@@ -2,6 +2,7 @@
 still lands on whole centimetres, the grid is drawn 12 cm wide and the startup persp camera keeps its clipping. A new
 Create cube follows the unit (1 m)."""
 
+import json
 import os
 import sys
 from importlib import import_module
@@ -119,6 +120,57 @@ def add_unit(system, unit, label, cube_size):
 
 
 add_unit('METRIC', 'METERS', "metre scene", 1.0)
+
+
+# Grid Options as a floating window in the metre scene: the lengths read in metres (0.12 / 0.05), and Apply with a
+# length typed in metres keeps it in centimetres (the grid is drawn 30 cm wide)
+@step
+def s_editor_open():
+    mod(".operators.option_windows").store("grid_options", None)
+    with bpy.context.temp_override(window=win()):
+        res = bpy.ops.allset.option_editor_open(key="grid_options", values=json.dumps(
+            mod(".operators.option_windows").current("grid_options")))
+    check(f"Grid Options opens as a floating window ({res})", res == {'FINISHED'})
+
+
+step(lambda: None)
+
+
+@step
+def s_editor_values():
+    editor = mod(".ui.option_editor")
+    holder = editor.owner(bpy.context.window_manager, "grid_options")
+    check(f"metre scene: Grid Options reads 0.12 / 0.05 ({holder.size:.4f} / {holder.spacing:.4f})",
+          abs(holder.size - 0.12) < 1e-6 and abs(holder.spacing - 0.05) < 1e-6)
+    holder.size = 0.3
+    w = editor.find(bpy.context, "grid_options")
+    check("the floating window is there", w is not None)
+    C["editor"] = w
+
+
+@step
+def s_editor_apply():
+    w = C["editor"]
+    with bpy.context.temp_override(window=w, area=w.screen.areas[0]):
+        res = bpy.ops.allset.option_editor_action(action='APPLY')
+    check(f"Grid Options Apply ran ({res})", 'FINISHED' in res)
+
+
+@step
+def s_editor_applied():
+    s = mod(".ui.maya_grid").settings()
+    check(f"the typed 0.3 m is kept as 30 cm ({s['size']})", abs(s["size"] - 30.0) < 1e-4)
+    w = C["editor"]
+    with bpy.context.temp_override(window=w, area=w.screen.areas[0]):
+        bpy.ops.allset.option_editor_action(action='RESET')
+    holder = mod(".ui.option_editor").owner(bpy.context.window_manager, "grid_options")
+    check(f"Reset Settings reads 0.12 again ({holder.size:.4f})", abs(holder.size - 0.12) < 1e-6)
+    with bpy.context.temp_override(window=w, area=w.screen.areas[0]):
+        bpy.ops.allset.option_editor_action(action='CLOSE')
+    mod(".operators.option_windows").store("grid_options", None)
+
+
+step(lambda: None)
 add_unit('METRIC', 'MILLIMETERS', "millimetre scene", 0.001)
 add_unit('IMPERIAL', 'INCHES', "inch scene", 0.0254)
 add_unit('METRIC', 'CENTIMETERS', "centimetre scene", 0.01)
