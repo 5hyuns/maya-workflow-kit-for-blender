@@ -2,7 +2,9 @@
 
 Maya Workflow Kit layout, a cube in edit mode, face mode, the face toward the camera selected. For each tool (Move W,
 Scale R) and each plane handle that lies over a face of the cube on screen: hover it, press, drag 40 px, release.
-The selection stays the one face and the cube's points move (the handle ran, no click-select happened)."""
+The selection stays the one face and the cube's points move (the handle ran, no click-select happened).
+Then clicks (press + release, no drag) on axis and plane handles lying over another face: like Maya, the handle
+becomes the active one and the selection stays; a click on a face away from the manipulator still selects it."""
 
 import os
 import sys
@@ -215,9 +217,134 @@ for _tool in ("builtin.move", "builtin.scale"):
         run_case(_tool, _plane)
 
 
+# --- clicks (press + release, no drag) ---------------------------------------------------------------------------
+
+def axis_point(axis):
+    c, frame = manip_frame()
+    return screen(c + (frame @ AXES[axis]) * 0.75 * arrow_len_px() * px_world(c))
+
+
+def click_case(tool, where, pick_face):
+    name = f"click_{tool}_{where}_{pick_face}"
+
+    def s_sel():
+        set_tool(tool)
+        ob = ob1()
+        bm = bmesh.from_edit_mesh(ob.data)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces:
+            f.select_set(False)
+        f = bm.faces[pick_face]
+        f.select_set(True)
+        bm.select_history.clear()
+        bm.select_history.add(f)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(ob.data)
+        C["centre"] = ob.matrix_world @ f.calc_center_median()
+        C[name + "_sel"] = selected_faces()
+        redraw()
+
+    def s_hover():
+        p = plane_point(where) if len(where) == 2 else axis_point(where)
+        C[name + "_p"] = p
+        C[name + "_over"] = over_face(p)
+        hover(p)
+
+    def s_press():
+        p = C[name + "_p"]
+        ev('LEFTMOUSE', 'PRESS', x=int(p.x), y=int(p.y))
+
+    def s_release():
+        p = C[name + "_p"]
+        ev('LEFTMOUSE', 'RELEASE', x=int(p.x), y=int(p.y))
+
+    def s_check():
+        kind = 'TRANSLATE' if tool.endswith("move") else 'RESIZE'
+        h = mod("operators.manip").HANDLES.get(kind)
+        got = h and tuple(h.get('constraint_axis', ()))
+        hit = kind in mod("operators.manip").HANDLES     # the press picked a handle (the centre stores None)
+        under, before, after = C[name + '_over'], C[name + '_sel'], selected_faces()
+        print(f"ISSUE591C {name}: face under {under}, selection {before} -> {after}, active handle {got}", flush=True)
+        if under is not None and [under] != before:
+            # (where handles overlap on screen the click may pick a neighbour handle: any handle counts)
+            check(f"{name}: a click on the {where} handle over face {under} makes a handle active ({got}) and "
+                  f"keeps the selection {before} -> {after}", hit and after == before)
+            C["click_cases"] = C.get("click_cases", 0) + 1
+        mod("operators.manip").HANDLES.clear()
+
+    for s in (s_sel, s_hover, s_press, s_release, s_check):
+        step(s)
+
+
+def over_face(p):
+    _area, region = view3d()
+    rv3d = region.data
+    co = (p.x - region.x, p.y - region.y)
+    origin = region_2d_to_origin_3d(region, rv3d, co)
+    direction = region_2d_to_vector_3d(region, rv3d, co)
+    ob = ob1()
+    inv = ob.matrix_world.inverted()
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromBMesh(bmesh.from_edit_mesh(ob.data))
+    return tree.ray_cast(inv @ origin, (inv.to_3x3() @ direction).normalized())[2]
+
+
+def control_case():
+    @step
+    def s_sel():
+        set_tool("builtin.move")
+        ob = ob1()
+        bm = bmesh.from_edit_mesh(ob.data)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces:
+            f.select_set(False)
+        bm.faces[C["face"][0]].select_set(True)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(ob.data)
+        redraw()
+
+    @step
+    def s_find():
+        # a point over another face, away from the manipulator
+        _area, region = view3d()
+        c = screen(C["centre"])
+        best = None
+        for fx in range(1, 20):
+            for fy in range(1, 20):
+                p = Vector((region.x + region.width * fx / 20, region.y + region.height * fy / 20))
+                f = over_face(p)
+                if f is not None and f != C["face"][0] and (best is None or (p - c).length > (best[0] - c).length):
+                    best = (p, f)
+        C["ctrl"] = best if best and (best[0] - c).length > 1.6 * arrow_len_px() else None
+        if best:
+            hover(best[0])
+
+    @step
+    def s_click():
+        if C["ctrl"]:
+            p = C["ctrl"][0]
+            ev('LEFTMOUSE', 'PRESS', x=int(p.x), y=int(p.y))
+            ev('LEFTMOUSE', 'RELEASE', x=int(p.x), y=int(p.y))
+
+    @step
+    def s_check():
+        check(f"a click on face {C['ctrl'] and C['ctrl'][1]} away from the manipulator still selects it "
+              f"({selected_faces()})", C["ctrl"] is not None and selected_faces() == [C["ctrl"][1]])
+
+
+control_case()
+
+
+for _tool in ("builtin.move", "builtin.scale"):
+    for _face in range(6):
+        for _where in ("YZ", "XZ", "XY", "X", "Y", "Z"):
+            click_case(_tool, _where, _face)
+
+
 @step
 def s_done():
     check(f"some plane handles lay over the cube ({C.get('over_cases', 0)} cases)", C.get("over_cases", 0) >= 2)
+    check(f"some handle clicks over another face ({C.get('click_cases', 0)} cases)", C.get("click_cases", 0) >= 10)
 
 
 run()

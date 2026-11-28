@@ -530,6 +530,20 @@ class ALLSET_OT_manip_press(bpy.types.Operator):
         return {'PASS_THROUGH'}
 
 
+class ALLSET_OT_manip_click(bpy.types.Operator):
+    """LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects
+    nothing under it (#591)"""
+    bl_idname = "allset.manip_click"
+    bl_label = "Manipulator Click"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, _event):
+        if not from_xform_gizmo(context):
+            return {'PASS_THROUGH'}
+        gz = next((g for g in context.gizmo_group.gizmos if g.is_highlight), None)
+        return {'FINISHED'} if gz is not None else {'PASS_THROUGH'}
+
+
 def _slider_takes_mmb(context):
     """True when the Channel Box virtual slider takes a middle drag in the view (picked channels to change)."""
     from ..ui import cb_slider
@@ -1152,6 +1166,6 @@ def option_state(option):
 
 
 classes = (ALLSET_OT_manip_duplicate, ALLSET_OT_manip_release, ALLSET_OT_manip_option, ALLSET_OT_manip_size,
-           ALLSET_OT_manip_press, ALLSET_OT_manip_mmb_pick, ALLSET_OT_manip_mmb, ALLSET_OT_manip_ctrl, ALLSET_OT_manip_mmb_auto,
+           ALLSET_OT_manip_press, ALLSET_OT_manip_click, ALLSET_OT_manip_mmb_pick, ALLSET_OT_manip_mmb, ALLSET_OT_manip_ctrl, ALLSET_OT_manip_mmb_auto,
            ALLSET_OT_manip_slide, ALLSET_OT_manip_slide_hint, ALLSET_OT_manip_slide_hint_move,
            ALLSET_OT_manip_mmb_edge)
