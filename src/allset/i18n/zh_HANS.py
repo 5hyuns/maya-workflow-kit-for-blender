@@ -5851,7 +5851,7 @@ STRINGS = {
     'New set of the selected objects, also listed under Edit > Quick Select Sets': '由选定对象组成的新集，同时列在 编辑 > 快速选择集 下',
     'No: leave the mesh with its one skin': '否：网格只保留其一个蒙皮',
     'Nodes below this line': '此线以下的节点',
-    'One Maya manipulator handle: custom shapes, picked with a fatter invisible shape.': '一个 Maya 操纵器手柄：自定义形状，用更粗的不可见形状进行拾取。',
+    'One Maya manipulator handle: custom shapes, picked with a fatter invisible shape.': '一个 Maya 操纵器控制柄：自定义形状，用更粗的不可见形状进行拾取。',
     'One handle of the Maya extrude manipulator (custom shapes; plane handles: translucent fill + rim).': 'Maya 挤出操纵器的一个手柄 (自定义形状；平面手柄：半透明填充 + 边框)。',
     'Only this kind of object can be selected (Maya selection mask preset)': '只能选择此类对象 (Maya 选择遮罩预设)',
     'Open / close this compound attribute': '展开 / 折叠此复合属性',
@@ -7789,6 +7789,11 @@ STRINGS = {
     "Create a node: type its name (Maya's Tab field in the Hypershade / Node Editor)": '创建节点：输入其名称 (Hypershade / 节点编辑器中 Maya 的 Tab 字段)',
     'Maya graph marking menu command on the node the menu was opened over': '对打开菜单处节点执行的 Maya 图表标记菜单命令',
     "Maya's node view mode (keys 1 / 2 / 3 / 4) for the selected nodes, or every node when none is selected": '选定节点 (未选择时为所有节点) 的 Maya 节点视图模式 (按键 1 / 2 / 3 / 4)',
+    'Lengths in centimetres (the grid keeps its size whatever the linear unit)': '长度单位为厘米 (更改线性单位时网格大小不变)',
+    'Manipulator Click': '操纵器单击',
+    'Navigate (Alt + Mouse)': '导航 (Alt + 鼠标)',
+    'LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects\nnothing under it': '左键单击 (不拖动) 操纵器控制柄: 控制柄保持为活动控制柄, 与 Maya 相同, 单击不会选择其下方的任何对象',
+    'Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key': 'Maya 的 Alt+鼠标导航 (也适用于键位映射中有自己 Alt+鼠标键的工具)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

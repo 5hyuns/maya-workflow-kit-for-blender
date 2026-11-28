@@ -7788,6 +7788,11 @@ STRINGS = {
     "Create a node: type its name (Maya's Tab field in the Hypershade / Node Editor)": 'ノードを作成: 名前を入力 (Hypershade / ノード エディタの Maya の Tab フィールド)',
     'Maya graph marking menu command on the node the menu was opened over': 'メニューを開いた位置のノードに対する Maya のグラフ マーキング メニュー コマンド',
     "Maya's node view mode (keys 1 / 2 / 3 / 4) for the selected nodes, or every node when none is selected": '選択したノード (選択がなければすべてのノード) の Maya のノード表示モード (キー 1 / 2 / 3 / 4)',
+    'Lengths in centimetres (the grid keeps its size whatever the linear unit)': '長さはセンチメートル単位 (リニア単位を変えてもグリッドの大きさは変わりません)',
+    'Manipulator Click': 'マニピュレータ クリック',
+    'Navigate (Alt + Mouse)': 'ナビゲート (Alt + マウス)',
+    'LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects\nnothing under it': 'マニピュレータのハンドルを左クリック (ドラッグなし): ハンドルはアクティブのままで、Maya と同じくクリックでその下のものは選択されません',
+    'Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key': 'Maya の Alt+マウス ナビゲーション (キーマップに独自の Alt+マウス キーを持つツールでも)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

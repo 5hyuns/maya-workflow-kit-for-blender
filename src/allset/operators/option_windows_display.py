@@ -52,6 +52,15 @@ FIELDS = [
 ]
 
 
+def _grid_extra(layout, context):
+    """The grid keeps its size in centimetres when the linear unit changes (Maya: a metre scene has a 12 cm grid), so
+    outside a centimetre scene the window says what its lengths are in."""
+    from . import units
+    us = context.scene.unit_settings if context.scene else None
+    if us is not None and us.system != 'NONE' and abs(units.maya_unit(context.scene) - units.cm_unit(context.scene)) > 1e-12:
+        layout.label(text="Lengths in centimetres (the grid keeps its size whatever the linear unit)", icon='INFO')
+
+
 def _run_grid(context, v):
     """Apply = the grid redraws with the window's values (execute / Apply stored them first). Maya's Apply doesn't
     turn a hidden grid on (the values only change how the grid looks, Display > Grid shows / hides it)."""
@@ -83,7 +92,7 @@ WINDOWS = [
     Window(KEY, "Grid Options", "Apply and Close", None, FIELDS, _run_grid, paths=("Display/Grid",),
            missing=("Perspective grid numbers: Hide / On Axes / Along Edge (default Hide)",
                     "Orthographic grid numbers: Hide / On Axes / Along Edge (default Hide)"),
-           click_saved=False),
+           click_saved=False, extra=_grid_extra),
 ]
 
 

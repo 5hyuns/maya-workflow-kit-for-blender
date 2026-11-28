@@ -532,7 +532,7 @@ class ALLSET_OT_manip_press(bpy.types.Operator):
 
 class ALLSET_OT_manip_click(bpy.types.Operator):
     """LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects
-    nothing under it (#591)"""
+    nothing under it"""
     bl_idname = "allset.manip_click"
     bl_label = "Manipulator Click"
     bl_options = {'INTERNAL'}

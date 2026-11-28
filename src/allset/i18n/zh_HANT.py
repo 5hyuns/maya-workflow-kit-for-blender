@@ -7789,6 +7789,11 @@ STRINGS = {
     "Create a node: type its name (Maya's Tab field in the Hypershade / Node Editor)": '建立節點：輸入其名稱 (Hypershade / 節點編輯器中 Maya 的 Tab 欄位)',
     'Maya graph marking menu command on the node the menu was opened over': '對開啟選單處節點執行的 Maya 圖表標記選單命令',
     "Maya's node view mode (keys 1 / 2 / 3 / 4) for the selected nodes, or every node when none is selected": '選定節點 (未選擇時為所有節點) 的 Maya 節點檢視模式 (按鍵 1 / 2 / 3 / 4)',
+    'Lengths in centimetres (the grid keeps its size whatever the linear unit)': '長度單位為公分 (變更線性單位時格線大小不變)',
+    'Manipulator Click': '操縱器按一下',
+    'Navigate (Alt + Mouse)': '導航 (Alt + 滑鼠)',
+    'LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects\nnothing under it': '左鍵按一下 (不拖曳) 操縱器控制柄: 控制柄保持為作用中控制柄, 與 Maya 相同, 按一下不會選取其下方的任何物件',
+    'Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key': 'Maya 的 Alt+滑鼠導航 (也適用於鍵盤對應中有自己 Alt+滑鼠鍵的工具)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
