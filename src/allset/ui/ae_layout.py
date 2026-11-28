@@ -297,7 +297,7 @@ TYPE = [
 IMAGE_PLANE = [
     S("Image Plane Attributes", True,
       ("prop", "ob", "allset_image_plane_display", "Display Mode"),
-      ("prop", "data", "filepath", "Image Name"),
+      ("draw", "image_name"),                                       # #589: also before the first image
       ("prop", "ob", "allset_alpha_gain", "Alpha Gain")),          # #436: see-through reference images
 ]
 

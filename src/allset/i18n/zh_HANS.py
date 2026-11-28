@@ -7459,6 +7459,8 @@ STRINGS = {
     'Import a movie file': '导入影片文件',
     'Import one more image, also when the camera has one': '再导入一张图像 (摄影机已有图像时也是)',
     "Delete the first image plane of this view's camera": '删除此视图摄影机的第一个图像平面',
+    "Image Name": '图像名称',
+    "Pick the image file this image plane shows (Image Name's folder button)": '选择此图像平面显示的图像文件（图像名称的文件夹按钮）',
     "Display Mode of the first image plane of this view's camera": '此视图摄影机的第一个图像平面的显示模式',
     "Display Mode of the first image plane of this view's camera: None hides it, RGBA shows it (Blender draws an\nimage empty with its colours and alpha)": '此视图摄影机的第一个图像平面的显示模式: 无 = 隐藏, RGBA = 显示 (Blender 以颜色和 Alpha\n绘制图像空物体)',
     "Maya View > Image Plane: import an image or a movie onto this view's camera": 'Maya 视图 > 图像平面: 将图像或影片导入到此视图的摄影机',

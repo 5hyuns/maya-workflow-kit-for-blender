@@ -282,6 +282,50 @@ class ALLSET_OT_image_plane(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class ALLSET_OT_image_plane_load(bpy.types.Operator):
+    """Pick the image file this image plane shows (Image Name's folder button)"""
+    bl_idname = "allset.image_plane_load"
+    bl_label = "Image Name"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    filepath: StringProperty(subtype='FILE_PATH', options={'SKIP_SAVE'})
+    filter_image: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+    filter_movie: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+    filter_folder: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+
+    def _plane(self, context):
+        ob = context.view_layer.objects.get(self.name) if self.name else context.active_object
+        return ob if is_image_plane(ob) else None
+
+    def invoke(self, context, _event):
+        if self._plane(context) is None:
+            return {'CANCELLED'}
+        if not self.filepath:
+            from . import project
+            folder = project.texture_folder(context)     # the project's sourceimages, like Maya's image dialogs
+            if folder:
+                self.filepath = os.path.join(folder, "")
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        plane = self._plane(context)
+        if plane is None:
+            return {'CANCELLED'}
+        path = bpy.path.abspath(self.filepath) if self.filepath else ""
+        if not os.path.isfile(path):
+            self.report({'WARNING'}, f"Image Plane: no image file '{self.filepath}'")
+            return {'CANCELLED'}
+        try:
+            image = bpy.data.images.load(path, check_existing=True)
+        except RuntimeError as ex:       # a file Blender can't read as an image
+            self.report({'WARNING'}, f"Image Plane: {ex}")
+            return {'CANCELLED'}
+        plane.data = image
+        return {'FINISHED'}
+
+
 def _first_plane(op, context):
     plane = next(iter(camera_planes(context)), None)
     if plane is None:
@@ -350,5 +394,5 @@ class ALLSET_OT_image_plane_attributes(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (ALLSET_OT_image_plane, ALLSET_OT_image_plane_display, ALLSET_OT_image_plane_delete,
-           ALLSET_OT_image_plane_attributes)
+classes = (ALLSET_OT_image_plane, ALLSET_OT_image_plane_load, ALLSET_OT_image_plane_display,
+           ALLSET_OT_image_plane_delete, ALLSET_OT_image_plane_attributes)

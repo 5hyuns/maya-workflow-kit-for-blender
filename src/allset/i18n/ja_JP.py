@@ -7458,6 +7458,8 @@ STRINGS = {
     'Import a movie file': 'ムービーファイルを読み込む',
     'Import one more image, also when the camera has one': 'カメラに既にある場合も、イメージをもう 1 つ読み込む',
     "Delete the first image plane of this view's camera": 'このビューのカメラの最初のイメージプレーンを削除',
+    "Image Name": 'イメージ名',
+    "Pick the image file this image plane shows (Image Name's folder button)": 'このイメージプレーンが表示するイメージ ファイルを選ぶ (イメージ名のフォルダ ボタン)',
     "Display Mode of the first image plane of this view's camera": 'このビューのカメラの最初のイメージプレーンの表示モード',
     "Display Mode of the first image plane of this view's camera: None hides it, RGBA shows it (Blender draws an\nimage empty with its colours and alpha)": 'このビューのカメラの最初のイメージプレーンの表示モード: なしで非表示、RGBA で表示 (Blender は\nイメージエンプティをカラーとアルファで描画)',
     "Maya View > Image Plane: import an image or a movie onto this view's camera": 'Maya の ビュー > イメージプレーン: このビューのカメラにイメージまたはムービーを読み込む',
