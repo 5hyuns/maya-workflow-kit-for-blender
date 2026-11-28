@@ -172,6 +172,52 @@ class ALLSET_OT_emulated_tumble(bpy.types.Operator):
         return ALLSET_OT_tumble.invoke(self, context, event)
 
 
+# --- Alt navigation in front of the select tools' keymaps (#399) --------------------------------------
+# Maya's Alt+LMB / MMB / RMB navigate whatever the tool. Blender runs the active tool's keymap before "3D View",
+# so an Alt+mouse press item there (added by another add-on or by hand in Preferences > Keymap) took the press
+# under that one tool only: the view stopped tumbling with the Lasso while the Box still tumbled. In front of the
+# select tools' keymaps this hands the press to what "3D View" would run for it, when that is the kit's navigation
+# (a kit item the user switched off or bound elsewhere passes the press on).
+TOOL_NAV = {'LEFTMOUSE': "allset.tumble", 'MIDDLEMOUSE': "allset.track_view", 'RIGHTMOUSE': "allset.dolly"}
+
+
+def view_nav_for(event):
+    """The kit navigation operator "3D View" runs first for this Alt press, or None."""
+    from .. import keymap
+    from ..keymap import maya_patches
+    kc = bpy.context.window_manager.keyconfigs.user
+    km = kc.keymaps.get("3D View") if kc is not None else None
+    if km is None:
+        return None
+    sig = (event.type, 'PRESS', False, int(event.shift), int(event.ctrl), int(event.alt), int(event.oskey), 'NONE')
+    passing = set(maya_patches.PASS_THROUGH_FIRST)
+    for kmi in km.keymap_items:
+        if kmi.active and kmi.idname not in passing and keymap.same_press(keymap._event_sig(kmi), sig):
+            return kmi.idname if kmi.idname == TOOL_NAV.get(event.type) else None
+    return None
+
+
+class ALLSET_OT_tool_nav(bpy.types.Operator):
+    """Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key"""
+    bl_idname = "allset.tool_nav"
+    bl_label = "Navigate (Alt + Mouse)"
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.region_data is not None
+
+    def invoke(self, context, event):
+        if not event.alt or context.mode in {'SCULPT', 'PAINT_VERTEX', 'PAINT_TEXTURE'} and event.type == 'RIGHTMOUSE':
+            return {'PASS_THROUGH'}      # their Alt+RMB stencil control stays (as the "3D View" dolly)
+        idname = view_nav_for(event)
+        if idname is None:
+            return {'PASS_THROUGH'}
+        group, name = idname.split(".")
+        getattr(getattr(bpy.ops, group), name)('INVOKE_DEFAULT')
+        return {'FINISHED'}
+
+
 # --- Alt+RMB dolly (#51) -----------------------------------------------------------------
 # Maya dollies with a left / right drag. Blender's view3d.zoom reads the drag axis from the
 # user preferences (Vertical by default), which the kit no longer writes (#40), so the drag is read here.
