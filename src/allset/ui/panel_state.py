@@ -9,7 +9,7 @@ import bpy
 from ..operators import view as view_ops
 from . import camera_bookmarks
 from .panel_cameras import _look_through_panel_camera, _space, camera_locked, panel_camera, view_camera
-from .panel_menu_data import ALL_TYPES, LAYOUTS, LIGHTING, RENDERER, SHADING, SHOW, VIEW
+from .panel_menu_data import ALL_TYPES, ARRANGEMENTS, LAYOUTS, LIGHTING, RENDERER, SHADING, SHOW, VIEW
 
 
 # Maya camera display toggles (Maya panel toolbar) -> Blender camera data.
@@ -93,6 +93,16 @@ TIPS = {
     "GAMMA": "Gamma: switch between 1 and the last gamma",
     "CM_ENABLE": "Colour management on / off (off = Blender's Raw view transform)",
     "LAYOUT_FOUR": "Four View: top, persp, front and side. " + view_ops.FOUR_VIEW_NOTE,
+    "ARR_SINGLE": "One panel: this one (Space brings the panels back)",
+    "ARR_VERTICAL2": "Two panels side by side",
+    "ARR_HORIZONTAL2": "Two panels, one above the other",
+    "ARR_TOP3": "Three panels: two on top, one below",
+    "ARR_LEFT3": "Three panels: two on the left, one on the right",
+    "ARR_BOTTOM3": "Three panels: one on top, two below",
+    "ARR_RIGHT3": "Three panels: one on the left, two on the right",
+    "ARR_QUAD": "Four panels",
+    "ARR_PREV": "The arrangement shown before this one",
+    "ARR_NEXT": "The arrangement shown after this one",
 }
 
 
@@ -222,7 +232,7 @@ def state(context, key):
 RADIO = {"SHADE_WIRE", "SHADE_SMOOTH", "LIGHT_DEFAULT", "LIGHT_ALL", "LIGHT_FLAT", "RENDER_VP2",
          "RENDER_ENGINE", "RENDER_EEVEE", "RENDER_CYCLES", "TUMBLE_SELECTION", "TUMBLE_COI", "LAYOUT_SINGLE", "LAYOUT_FOUR"}
 SET_KEYS = [s[1] for menu in (VIEW, SHADING, LIGHTING, SHOW, RENDERER, LAYOUTS) for s in menu
-            if s[0] == "set"]
+            if s[0] == "set"] + ["LAYOUT_SINGLE", "LAYOUT_FOUR"]     # the Tool Box / hotbox layouts
 # keys only the panel toolbar uses (ui/panel_toolbar.py)
 TOOLBAR_KEYS = ["FILM_GATE", "RES_GATE", "GATE_MASK", "FIELD_CHART", "SAFE_ACTION", "SAFE_TITLE", "ISOLATE",
                 "EXPOSURE", "GAMMA", "CM_ENABLE", "BOOKMARK", "PAN_ZOOM", "SELECTION_WIRE_AA"]
@@ -437,6 +447,15 @@ def apply(context, key):
         return camera_bookmarks.add(context) is not None
     elif key == "PAN_ZOOM":
         return camera_bookmarks.toggle_pan_zoom(context)
+    elif key in ARRANGEMENTS:
+        # Maya's Panels > Layouts arrangements and their history (ui/four_view.py)
+        from . import four_view
+        cfg = ARRANGEMENTS[key]
+        if cfg in ("PREV", "NEXT"):
+            got = four_view.step_history(context, context.window, -1 if cfg == "PREV" else 1, context.area)
+        else:
+            got = four_view.set_arrangement(context, context.window, cfg, context.area)
+        return got is not None
     elif key in ("LAYOUT_SINGLE", "LAYOUT_FOUR"):
         # Issue #148: Maya's layouts = four real panels (ui/four_view.py); Single Perspective View keeps
         # the persp panel, Four View puts every panel back with its own settings

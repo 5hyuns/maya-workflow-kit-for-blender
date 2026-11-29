@@ -3514,10 +3514,18 @@
    "Tear Off...": "Tear Off..."
   },
   "Panel menus/Panels/Layouts": {
-   "Four View": "Four View",
+   "Four Panes": "Four Panes",
    "Layouts": "Layouts",
+   "Next Arrangement": "Next Arrangement",
    "Panels": "Panels",
-   "Single Perspective View": "Single Perspective View"
+   "Previous Arrangement": "Previous Arrangement",
+   "Single Pane": "Single Pane",
+   "Three Panes Split Bottom": "Three Panes Split Bottom",
+   "Three Panes Split Left": "Three Panes Split Left",
+   "Three Panes Split Right": "Three Panes Split Right",
+   "Three Panes Split Top": "Three Panes Split Top",
+   "Two Panes Side by Side": "Two Panes Side by Side",
+   "Two Panes Stacked": "Two Panes Stacked"
   },
   "Panel menus/Menu bar": {
    "Lighting": "Lighting",
@@ -6169,6 +6177,8 @@
    "Blender's own fit: the render's longer side matches Horizontal Film Aperture and Vertical Film Aperture isn't used (the film gate is drawn square)": "Blender's own fit: the render's longer side matches Horizontal Film Aperture and Vertical Film Aperture isn't used (the film gate is drawn square)",
    "Fit Resolution Gate": "Fit Resolution Gate",
    "How the resolution gate (the render) sits on the film gate (the film back), like Maya; Blender's Sensor Fit follows": "How the resolution gate (the render) sits on the film gate (the film back), like Maya; Blender's Sensor Fit follows",
+   "Locator Scale": "Locator Scale",
+   "Size of the camera icon, like Maya: 1 draws it about 2 cm long whatever the scene's linear unit (Blender's display size)": "Size of the camera icon, like Maya: 1 draws it about 2 cm long whatever the scene's linear unit (Blender's display size)",
    "The film gate fits inside the resolution gate (the render)": "The film gate fits inside the resolution gate (the render)",
    "The resolution gate (the render) fits inside the film gate: as wide as the film gate when the render is wider than the film back, else as tall. Cameras made with Create > Cameras start with it, like Maya": "The resolution gate (the render) fits inside the film gate: as wide as the film gate when the render is wider than the film back, else as tall. Cameras made with Create > Cameras start with it, like Maya",
    "The resolution gate (the render) is as tall as the film gate": "The resolution gate (the render) is as tall as the film gate",
@@ -6473,12 +6483,15 @@
    "Twist type": "Twist type"
   },
   "Labels/operators/image_plane": {
+   "Added to the frame to get the file number shown (Blender: the image user's Offset)": "Added to the frame to get the file number shown (Blender: the image user's Offset)",
    "Alpha Gain": "Alpha Gain",
    "Delete Image Plane": "Delete Image Plane",
    "Display Mode": "Display Mode",
    "Display Mode of the image plane, like the Image Plane button's right-click menu": "Display Mode of the image plane, like the Image Plane button's right-click menu",
+   "Frame Offset": "Frame Offset",
    "How opaque the image plane is drawn: lower it to see through the image, e.g. to trace over it (Blender: the image empty's Opacity)": "How opaque the image plane is drawn: lower it to see through the image, e.g. to trace over it (Blender: the image empty's Opacity)",
    "Image Name": "Image Name",
+   "Image Number": "Image Number",
    "Image Plane": "Image Plane",
    "Image Plane Attributes": "Image Plane Attributes",
    "Image Plane Display Mode": "Image Plane Display Mode",
@@ -6487,7 +6500,10 @@
    "Import one more image, also when the camera has one": "Import one more image, also when the camera has one",
    "Movie": "Movie",
    "None": "None",
-   "RGBA": "RGBA"
+   "RGBA": "RGBA",
+   "Show the numbered file of the current frame (file number = frame + Frame Offset) instead of the Image Name file (Blender: the image's Source, Image Sequence)": "Show the numbered file of the current frame (file number = frame + Frame Offset) instead of the Image Name file (Blender: the image's Source, Image Sequence)",
+   "The frame whose file the image plane shows: the current frame while Use Image Sequence is on": "The frame whose file the image plane shows: the current frame while Use Image Sequence is on",
+   "Use Image Sequence": "Use Image Sequence"
   },
   "Labels/operators/interactive_create": {
    "Interactive Creation": "Interactive Creation",
@@ -6629,6 +6645,7 @@
    "Drag Active Handle Along Edges": "Drag Active Handle Along Edges",
    "Drag Along Closest Axis": "Drag Along Closest Axis",
    "Factor": "Factor",
+   "Manipulator Click": "Manipulator Click",
    "Manipulator Ctrl Handle": "Manipulator Ctrl Handle",
    "Manipulator Middle Press": "Manipulator Middle Press",
    "Manipulator Option": "Manipulator Option",
@@ -8248,6 +8265,7 @@
   "Labels/operators/view_nav": {
    "Axis-Locked Tumble/Track": "Axis-Locked Tumble/Track",
    "Dolly": "Dolly",
+   "Navigate (Alt + Mouse)": "Navigate (Alt + Mouse)",
    "Navigation Chord": "Navigation Chord",
    "Track": "Track",
    "Tumble": "Tumble",
@@ -9753,6 +9771,7 @@
    "Exposure: switch between 0 and the last exposure": "Exposure: switch between 0 and the last exposure",
    "Field Chart": "Field Chart",
    "Film gate (Blender: camera sensor frame)": "Film gate (Blender: camera sensor frame)",
+   "Four panels": "Four panels",
    "Gamma: switch between 1 and the last gamma": "Gamma: switch between 1 and the last gamma",
    "Gate mask (Blender: passepartout)": "Gate mask (Blender: passepartout)",
    "Grid": "Grid",
@@ -9765,6 +9784,7 @@
    "Lock Camera: the camera this view looks through can't be moved (Blender: its location and rotation channels are locked)": "Lock Camera: the camera this view looks through can't be moved (Blender: its location and rotation channels are locked)",
    "Look through a camera first (Panels > Perspective): Blender's persp view has no camera": "Look through a camera first (Panels > Perspective): Blender's persp view has no camera",
    "NURBS curves: curve objects in this view, and rig controls drawn as bone shapes (their bones are shown or hidden in every view)": "NURBS curves: curve objects in this view, and rig controls drawn as bone shapes (their bones are shown or hidden in every view)",
+   "One panel: this one (Space brings the panels back)": "One panel: this one (Space brings the panels back)",
    "Resolution Gate": "Resolution Gate",
    "Safe action (Blender draws the action and title safe areas together)": "Safe action (Blender draws the action and title safe areas together)",
    "Safe title (Blender draws the action and title safe areas together)": "Safe title (Blender draws the action and title safe areas together)",
@@ -9774,9 +9794,17 @@
    "Smooth Maya selection wires and tool handles in this viewport": "Smooth Maya selection wires and tool handles in this viewport",
    "Smooth shade all": "Smooth shade all",
    "Textured": "Textured",
+   "The arrangement shown after this one": "The arrangement shown after this one",
+   "The arrangement shown before this one": "The arrangement shown before this one",
    "This view has no camera: Select Camera works in a perspective view, the top / front / side views and a view that looks through a camera": "This view has no camera: Select Camera works in a perspective view, the top / front / side views and a view that looks through a camera",
+   "Three panels: one on the left, two on the right": "Three panels: one on the left, two on the right",
+   "Three panels: one on top, two below": "Three panels: one on top, two below",
+   "Three panels: two on the left, one on the right": "Three panels: two on the left, one on the right",
+   "Three panels: two on top, one below": "Three panels: two on top, one below",
    "Tumble around the center of interest: Orbit Around Selection off (opens Preferences > Navigation; the kit doesn't change preferences)": "Tumble around the center of interest: Orbit Around Selection off (opens Preferences > Navigation; the kit doesn't change preferences)",
    "Tumble around the selection: Blender's Orbit Around Selection preference (opens Preferences > Navigation; the kit doesn't change preferences)": "Tumble around the selection: Blender's Orbit Around Selection preference (opens Preferences > Navigation; the kit doesn't change preferences)",
+   "Two panels side by side": "Two panels side by side",
+   "Two panels, one above the other": "Two panels, one above the other",
    "Use all lights": "Use all lights",
    "Use default material": "Use default material",
    "Wireframe": "Wireframe"
@@ -12620,6 +12648,7 @@
    "Ctrl+LMB on the manipulator: a Move axis moves in the plane of the other two axes (with the Ctrl+Drag Snaps\npreference: along the axis with grid snapping), a Move plane / centre drag snaps, Ctrl+click on the Move centre\nfrees the active handle, a Scale axis handle scales the other two axes": "Ctrl+LMB on the manipulator: a Move axis moves in the plane of the other two axes (with the Ctrl+Drag Snaps\npreference: along the axis with grid snapping), a Move plane / centre drag snaps, Ctrl+click on the Move centre\nfrees the active handle, a Scale axis handle scales the other two axes",
    "Ctrl+Shift+drag on a manipulator handle in mesh edit mode: Move slides the selected components along their\nedges, Rotate / Scale rotate / scale them with every vertex kept on one of its edges (Maya)": "Ctrl+Shift+drag on a manipulator handle in mesh edit mode: Move slides the selected components along their\nedges, Rotate / Scale rotate / scale them with every vertex kept on one of its edges (Maya)",
    "Ctrl+Shift+middle-drag with the Rotate / Scale tool in mesh edit mode: rotate / scale along the active handle\nwith every vertex kept on one of its edges (Maya)": "Ctrl+Shift+middle-drag with the Rotate / Scale tool in mesh edit mode: rotate / scale along the active handle\nwith every vertex kept on one of its edges (Maya)",
+   "LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects\nnothing under it": "LMB click (no drag) on a manipulator handle: the handle stays the active one and, like Maya, the click selects\nnothing under it",
    "LMB on the manipulator: clicking or dragging a handle makes it the active handle (Maya active handle)": "LMB on the manipulator: clicking or dragging a handle makes it the active handle (Maya active handle)",
    "Left button released: a Smart Duplicate / Extrude press that never became a drag was a click": "Left button released: a Smart Duplicate / Extrude press that never became a drag was a click",
    "MMB drag anywhere: move/rotate/scale along the last picked manipulator handle\n(free when none, Maya)": "MMB drag anywhere: move/rotate/scale along the last picked manipulator handle\n(free when none, Maya)",
@@ -13167,6 +13196,7 @@
   "Tooltips/operators/view_nav": {
    "Alt+LMB tumble while Emulate 3 Button Mouse is on (Blender delivers that drag as a middle drag)": "Alt+LMB tumble while Emulate 3 Button Mouse is on (Blender delivers that drag as a middle drag)",
    "Dolly the view in / out with a left / right drag (Maya Alt+RMB)": "Dolly the view in / out with a left / right drag (Maya Alt+RMB)",
+   "Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key": "Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key",
    "Track the view (Maya Alt+MMB); pressing LMB as well dollies": "Track the view (Maya Alt+MMB); pressing LMB as well dollies",
    "Tumble or track the view along one axis only (Maya Alt+Shift+drag)": "Tumble or track the view along one axis only (Maya Alt+Shift+drag)",
    "Tumble the view (Maya Alt+LMB); locked in axis-aligned ortho views": "Tumble the view (Maya Alt+LMB); locked in axis-aligned ortho views",

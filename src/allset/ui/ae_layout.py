@@ -298,6 +298,7 @@ IMAGE_PLANE = [
     S("Image Plane Attributes", True,
       ("prop", "ob", "allset_image_plane_display", "Display Mode"),
       ("draw", "image_name"),                                       # #589: also before the first image
+      ("draw", "image_sequence"),                                   # #596: Use Image Sequence, Image Number, Frame Offset
       ("prop", "ob", "allset_alpha_gain", "Alpha Gain")),          # #436: see-through reference images
 ]
 

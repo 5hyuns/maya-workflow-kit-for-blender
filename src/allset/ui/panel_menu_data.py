@@ -231,9 +231,22 @@ PANEL_TYPES = (("Outliner", 'OUTLINER'), ("Graph Editor", 'FCURVES'), ("Dope She
                ("Script Editor", 'TEXT_EDITOR'))
 
 LAYOUTS = [
-    ("set", "LAYOUT_SINGLE", "Single Perspective View"),
-    ("set", "LAYOUT_FOUR", "Four View"),
+    ("set", "ARR_SINGLE", "Single Pane"),
+    ("set", "ARR_VERTICAL2", "Two Panes Side by Side"),
+    ("set", "ARR_HORIZONTAL2", "Two Panes Stacked"),
+    ("set", "ARR_TOP3", "Three Panes Split Top"),
+    ("set", "ARR_LEFT3", "Three Panes Split Left"),
+    ("set", "ARR_BOTTOM3", "Three Panes Split Bottom"),
+    ("set", "ARR_RIGHT3", "Three Panes Split Right"),
+    ("set", "ARR_QUAD", "Four Panes"),
+    _sep(),
+    ("set", "ARR_PREV", "Previous Arrangement"),
+    ("set", "ARR_NEXT", "Next Arrangement"),
 ]
+# Panels > Layouts keys -> ui/four_view.py arrangement ("PREV" / "NEXT": the arrangement history)
+ARRANGEMENTS = {"ARR_SINGLE": "single", "ARR_VERTICAL2": "vertical2", "ARR_HORIZONTAL2": "horizontal2",
+                "ARR_TOP3": "top3", "ARR_LEFT3": "left3", "ARR_BOTTOM3": "bottom3", "ARR_RIGHT3": "right3",
+                "ARR_QUAD": "quad", "ARR_PREV": "PREV", "ARR_NEXT": "NEXT"}
 
 # The menu bar, in Maya's order.
 BAR = (("View", "ALLSET_MT_panel_view"), ("Shading", "ALLSET_MT_panel_shading"),
