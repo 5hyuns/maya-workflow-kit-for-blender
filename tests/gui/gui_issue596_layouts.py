@@ -333,7 +333,49 @@ def s_front_persp():
     kinds = sorted(a.type for a in placed.values())
     p = places() if kinds == ['VIEW_3D', 'VIEW_3D'] else kinds
     check(f"Front/Persp: front | persp {p}", p == {"front": (0, 0.5), "persp": (1, 0.5)})
+    saved("Persp/Relationship Editor", view3d_main())
+
+
+settle(12)
+
+
+@step
+def s_relationship():
+    placed = fv().block(win().screen) or {}
+    kinds = {a.type: a for a in placed.values()}
+    check(f"Persp/Relationship Editor: a 3D View over an Outliner ({sorted(kinds)})",
+          sorted(kinds) == ['OUTLINER', 'VIEW_3D'])
+    if len(kinds) == 2:
+        v, o = kinds['VIEW_3D'], kinds['OUTLINER']
+        share = o.height / (o.height + v.height)
+        check(f"the Outliner below, {share:.2f} of the height", v.y > o.y and abs(share - 0.39) < 0.04)
+    C["windows"] = len(bpy.context.window_manager.windows)
+    C["hs"] = saved("Hypershade/Persp", view3d_main())
+
+
+settle(12)
+
+
+@step
+def s_hypershade_persp():
+    wm = bpy.context.window_manager
+    n = sum(1 for a in win().screen.areas if a.type == 'VIEW_3D' and not _column(a))
+    check(f"Hypershade/Persp ran ({C['hs']}): the persp view alone in the main window ({n} 3D View panes)",
+          C["hs"] == {'FINISHED'} and n == 1)
+    check(f"... and the Hypershade window opened beside it ({C['windows']} -> {len(wm.windows)} windows)",
+          len(wm.windows) == C["windows"] + 1)
+    for w in list(wm.windows):
+        if w != win():
+            with bpy.context.temp_override(window=w):
+                bpy.ops.wm.window_close()
     import_module(f"{MODULE}.switch").set_mode(False)
+
+
+def _column(area):
+    return import_module(f"{MODULE}.ui.toolbox").is_toolbox(area.spaces.active)
+
+
+C = {}
 
 
 settle(4)

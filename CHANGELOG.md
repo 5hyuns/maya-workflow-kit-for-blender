@@ -15,6 +15,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   toggles act on every mesh; **Limit to Selected** (now a working check item, kept between sessions) limits them to
   the selected meshes. Reset Display turns the normals off too, and the Attribute Editor's Display Normals rows are
   the mesh's own switches.
+- **Panels > Saved Layouts with the Hypergraph, the Hypershade or the Render View** (#596): these editors are
+  windows in the kit, so the layout sets its other panes and opens them beside it; Persp/Relationship Editor shows an
+  Outliner under the persp view (Blender keeps sets and layers as collections there).
 
 ## [0.26.0] — 2026-11-28
 

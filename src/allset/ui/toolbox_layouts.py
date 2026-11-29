@@ -62,12 +62,30 @@ class ALLSET_OT_saved_layout(bpy.types.Operator):
         area = context.area
         if area is None or (area.type == 'VIEW_3D' and is_toolbox(area.spaces.active)):
             area = main_view3d(context.screen)[0]
-        if self.name == "Single Perspective View" and area is not None and area.type == 'VIEW_3D':
+        name = self.name
+        windows = four_view.WINDOWS.get(name, ())
+        if windows and name not in four_view.SAVED:
+            name = "Single Perspective View"        # its other panels are windows: the persp view alone
+        if name == "Single Perspective View" and area is not None and area.type == 'VIEW_3D':
             from .panel_menus import main_region
             with context.temp_override(area=area, region=main_region(area)):
-                return bpy.ops.allset.panel_set(key="LAYOUT_SINGLE")
-        done = four_view.set_saved(context, context.window, self.name, area)
+                got = bpy.ops.allset.panel_set(key="LAYOUT_SINGLE")
+            done = 'FINISHED' in got
+        else:
+            done = four_view.set_saved(context, context.window, name, area)
+        if done:
+            open_windows(context, windows)
         return {'FINISHED'} if done else {'CANCELLED'}
+
+
+def open_windows(context, idnames):
+    """Open the windows a saved layout has beside its panes (Hypergraph, Hypershade, Render View)."""
+    for idname in idnames:
+        mod, op = idname.split(".")
+        try:
+            getattr(getattr(bpy.ops, mod), op)('INVOKE_DEFAULT')
+        except RuntimeError as ex:      # e.g. no window to open it from: the panes are still set
+            print(f"Maya Workflow Kit: {idname} not opened: {ex}")
 
 
 def outliner_areas(screen):

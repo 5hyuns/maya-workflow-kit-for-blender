@@ -250,9 +250,7 @@ SAVED_LAYOUT_NAMES = ("Single Perspective View", "Four View", "Front/Persp", "Pe
                       "Persp/Trax/Outliner", "Persp/Graph", "Persp/Relationship Editor", "Persp/UV Editor",
                       "Script Editor/Persp", "Hypershade/Render/Persp Vertical", "Stereo Persp",
                       "Stereo Persp/Outliner")
-SAVED_LAYOUTS_GREY = {"Persp/Hypergraph", "Persp/Graph/Hypergraph", "Hypershade/Render/Persp",
-                      "Hypershade/Outliner/Persp", "Hypershade/Persp", "Persp/Relationship Editor",
-                      "Hypershade/Render/Persp Vertical", "Stereo Persp", "Stereo Persp/Outliner"}
+SAVED_LAYOUTS_GREY = {"Stereo Persp", "Stereo Persp/Outliner"}
 SAVED_LAYOUTS = [_grey(n) if n in SAVED_LAYOUTS_GREY else _run(n, "allset.saved_layout", name=n)
                  for n in SAVED_LAYOUT_NAMES] + [_sep(), _grey("Edit Layouts...")]
 # Panels > Layouts keys -> ui/four_view.py arrangement ("PREV" / "NEXT": the arrangement history)

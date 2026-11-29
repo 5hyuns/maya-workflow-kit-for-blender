@@ -1116,8 +1116,10 @@ def step_history(context, window, step, area=None):
 
 
 # --- Panels > Saved Layouts: Maya's named layouts made of panels the kit shows in a pane ----------------------
-# name -> (arrangement, [(role, editor) for panes 1..], split factors or None = even). The other panels of a layout
-# (Hypergraph, Hypershade, Render View, Relationship Editor, Stereo) are kit windows or have no Blender editor.
+# name -> (arrangement, [(role, editor) for panes 1..], split factors or None = even). The Hypergraph, the Hypershade
+# and the Render View are kit / Blender windows, not panes: those layouts show the panes the kit can (WINDOWS) and open
+# the windows beside them, so one click still gives the editors next to the persp view. Blender has no Relationship
+# Editor: its pane is an Outliner (sets and layers are collections there). Stereo has no pane at all (greyed).
 SAVED = {
     "Four View": ("quad", [("top", 'VIEW_3D'), ("persp", 'VIEW_3D'), ("side", 'VIEW_3D'), ("front", 'VIEW_3D')],
                   None),
@@ -1131,6 +1133,18 @@ SAVED = {
     "Persp/Graph": ("horizontal2", [("persp", 'VIEW_3D'), ("top", 'FCURVES')], [0.539]),
     "Persp/UV Editor": ("vertical2", [("persp", 'VIEW_3D'), ("top", 'UV')], None),
     "Script Editor/Persp": ("vertical2", [("top", 'TEXT_EDITOR'), ("persp", 'VIEW_3D')], None),
+    "Persp/Graph/Hypergraph": ("horizontal2", [("persp", 'VIEW_3D'), ("top", 'FCURVES')], [0.5]),
+    "Hypershade/Outliner/Persp": ("vertical2", [("side", 'OUTLINER'), ("persp", 'VIEW_3D')], None),
+    "Persp/Relationship Editor": ("horizontal2", [("persp", 'VIEW_3D'), ("top", 'OUTLINER')], [0.39]),
+}
+# name -> the windows a saved layout opens beside its panes (a name not in SAVED: the single persp view)
+WINDOWS = {
+    "Persp/Hypergraph": ("allset.hypergraph",),
+    "Persp/Graph/Hypergraph": ("allset.hypergraph",),
+    "Hypershade/Render/Persp": ("allset.hypershade", "render.view_show"),
+    "Hypershade/Outliner/Persp": ("allset.hypershade",),
+    "Hypershade/Persp": ("allset.hypershade",),
+    "Hypershade/Render/Persp Vertical": ("allset.hypershade", "render.view_show"),
 }
 
 

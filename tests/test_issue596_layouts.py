@@ -214,6 +214,19 @@ def test_saved_layouts_plans():
     cfg, o, types, split = f.saved_plan("Persp/Graph/Outliner")
     assert cfg == "bottom3" and [types[r] for r in o[:3]] == ['VIEW_3D', 'FCURVES', 'OUTLINER'], (o, types)
     assert f.saved_plan("Persp/Hypergraph") is None and f.saved_plan("Single Perspective View") is None
+    # the Hypergraph / Hypershade / Render View are windows: the layout's panes, then those windows beside them
+    assert f.WINDOWS["Persp/Hypergraph"] == ("allset.hypergraph",)
+    assert f.WINDOWS["Hypershade/Render/Persp"] == ("allset.hypershade", "render.view_show")
+    cfg, o, types, split = f.saved_plan("Persp/Graph/Hypergraph")
+    assert cfg == "horizontal2" and [types[r] for r in o[:2]] == ['VIEW_3D', 'FCURVES'] and split == [0.5]
+    cfg, o, types, split = f.saved_plan("Hypershade/Outliner/Persp")
+    assert cfg == "vertical2" and [types[r] for r in o[:2]] == ['OUTLINER', 'VIEW_3D'], (o, types)
+    cfg, o, types, split = f.saved_plan("Persp/Relationship Editor")       # Blender: sets live in the Outliner
+    assert cfg == "horizontal2" and [types[r] for r in o[:2]] == ['VIEW_3D', 'OUTLINER'] and split == [0.39]
+    for name, ops in f.WINDOWS.items():
+        for idname in ops:
+            mod, op = idname.split(".")
+            assert hasattr(getattr(bpy.ops, mod), op), idname
     for name, (cfg, panes, split) in f.SAVED.items():
         assert cfg in f.CONFIGS and len(panes) == f.COUNT[cfg], name
         assert split is None or len(split) == len(f._inner(f.TREES[cfg])), name
@@ -228,7 +241,7 @@ def test_saved_layouts_menu_rows():
     for r in rows:
         if r[0] == "run":
             assert r[2] == "allset.saved_layout" and r[3]["name"] == r[1], r
-            assert r[1] == "Single Perspective View" or fv().saved_plan(r[1]) is not None, r
+            assert r[1] == "Single Perspective View" or fv().saved_plan(r[1]) is not None or r[1] in fv().WINDOWS, r
         elif r[0] == "grey":
             assert fv().saved_plan(r[1]) is None, r
             key = data.item_path("ALLSET_MT_panel_saved_layouts", r[1])

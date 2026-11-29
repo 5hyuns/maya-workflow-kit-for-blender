@@ -877,17 +877,6 @@ PANEL_MENU = {
     _PM + "Panels/Saved Layouts/Edit Layouts...": (
         "Windows > Workspaces", "Blender saves layouts as workspaces (Windows > Workspaces, the Status Line drop-down)."),
     **{_PM + "Panels/Saved Layouts/" + name.replace("/", "∕"): (
-        "Windows > General Editors", "The Hypergraph opens as its own window (Windows > General Editors > "
-        "Hypergraph), not in a pane: open it beside this layout.")
-       for name in ("Persp/Hypergraph", "Persp/Graph/Hypergraph")},
-    **{_PM + "Panels/Saved Layouts/" + name.replace("/", "∕"): (
-        "Windows > Rendering Editors", "The Hypershade and the Render View open as their own windows (Windows > "
-        "Rendering Editors), not in a pane: open them beside this layout.")
-       for name in ("Hypershade/Render/Persp", "Hypershade/Outliner/Persp", "Hypershade/Persp",
-                    "Hypershade/Render/Persp Vertical")},
-    _PM + "Panels/Saved Layouts/Persp∕Relationship Editor": (
-        "Outliner", "Blender has no Relationship Editor: sets and layers are collections in the Outliner."),
-    **{_PM + "Panels/Saved Layouts/" + name.replace("/", "∕"): (
         "Render Properties > Stereoscopy", "Blender's stereo is a scene setting (Stereoscopy, Views) shown in a "
         "stereo window mode, not a panel type.")
        for name in ("Stereo Persp", "Stereo Persp/Outliner")},
