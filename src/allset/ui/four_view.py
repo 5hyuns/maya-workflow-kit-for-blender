@@ -510,6 +510,8 @@ def _place(context, role, area, saved, window=None):
             apply(space, data, context.scene)
         else:
             default(space, role, context.scene)
+        from . import startup_camera_views
+        startup_camera_views.show(context.scene, area)      # a persp / top / front / side pane is that camera
         set_isolation(context, window or context.window, area, data.get("isolate"))
     area.tag_redraw()
 

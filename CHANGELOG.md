@@ -25,6 +25,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   be read and typed in; the In-View Editor keeps its five rows (#560).
 - **Edge mode: a second Shift+click on the edge picked on selected faces takes only the edge off**, the faces stay
   selected, like Maya's toggle (#546).
+- **persp / top / front / side cameras and undo:** undoing (redoing) a Channel Box or Attribute Editor edit of the
+  camera's translate, rotate or Orthographic Width sets only that channel back (again); the place the views moved the
+  camera to stays, like Maya. A view turned to top, front, side or persp shows that camera's place and width (#564).
 
 ## [0.26.0] — 2026-11-28
 
