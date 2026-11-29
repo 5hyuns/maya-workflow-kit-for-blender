@@ -85,18 +85,22 @@ class _System:
         ii = T[:, _EI].ravel()
         jj = T[:, _EJ].ravel()
         ww = w.ravel()
-        self.ii, self.jj, self.ww, self.n = ii, jj, ww, n
+        self.n = n
         self.free = free
         diag = np.bincount(ii, ww, n) + np.bincount(jj, ww, n)
         self.diag = np.maximum(diag, 1e-18)
+        # an edge shared by two triangles once, with both weights (the Laplacian only needs each point pair once)
+        key, inv = np.unique(np.minimum(ii, jj) * n + np.maximum(ii, jj), return_inverse=True)
+        self.ii, self.jj = key // n, key % n
+        self.ww = np.bincount(inv.ravel(), ww, len(key))
+        # both UV columns summed in one bincount: entry 2 * point + column
+        self.both = np.concatenate([2 * self.ii, 2 * self.ii + 1, 2 * self.jj, 2 * self.jj + 1])
 
     def apply(self, X):
         """Laplacian @ X for (n, 2) X."""
         d = (X[self.ii] - X[self.jj]) * self.ww[:, None]
-        out = np.zeros_like(X)
-        for c in range(2):
-            out[:, c] = np.bincount(self.ii, d[:, c], self.n) - np.bincount(self.jj, d[:, c], self.n)
-        return out
+        w = np.concatenate([d[:, 0], d[:, 1], -d[:, 0], -d[:, 1]])
+        return np.bincount(self.both, w, 2 * self.n).reshape(self.n, 2)
 
     def solve(self, B, X0, steps=_CG_STEPS):
         """Laplacian @ X = B on the free UVs, the held ones fixed at X0 (Jacobi-preconditioned conjugate gradient)."""
@@ -269,7 +273,8 @@ def quad_split(P, quad):
     """The two triangles of a quad ``quad`` (4 UV indices in face order) like Maya: split along the shorter 3D
     diagonal (c1-c3 when the two are equally long), corners taken from that diagonal's first end."""
     c = list(quad)
-    x = 1 if np.linalg.norm(P[c[0]] - P[c[2]]) < np.linalg.norm(P[c[1]] - P[c[3]]) else 0
+    d0, d1 = P[c[0]] - P[c[2]], P[c[1]] - P[c[3]]
+    x = 1 if math.sqrt(float(d0.dot(d0))) < math.sqrt(float(d1.dot(d1))) else 0
     c = c[x:] + c[:x]
     return (c[0], c[1], c[3]), (c[3], c[1], c[2])
 
