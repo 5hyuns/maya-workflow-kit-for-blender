@@ -3,6 +3,14 @@
 All notable changes to Maya Workflow Kit (earlier versions were called Allset for Maya Users and, before that, Maya Kit). Format: [Keep a Changelog](https://keepachangelog.com/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Mesh Display normals** (thanks to @AlexBarbulescu, #592): Face / Vertex Normals also draw on meshes outside Edit
+  Mode; Lighting > Two Sided Lighting (off marks the faces turned away from the camera); Set to Face works on vertex
+  and face selections; Average works across every selected mesh with the distance in world space and Replace Zero
+  Normals By; Set Vertex Normal, Lock and Unlock act on the selected faces' corners in face selection.
+
 ## [0.26.0] — 2026-11-28
 
 **The Hypershade works with a Maya user's hands:** right-click node menus, Tab to create a node, middle-mouse drag to

@@ -461,7 +461,6 @@ STRINGS = {
     'Blender X-rays the whole view (X-Ray), not only the components being edited.': 'Blender 會對整個視圖使用透視 (X-Ray)，而不僅是正在編輯的元素。',
     'Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing).': 'Blender 始終繪製抗鋸齒線框 (這是一項偏好設置：視圖 > 質量 > 抗鋸齒)。',
     'Blender always keeps vertex, edge or face picking on: switch with F9 / F10 / F11.': 'Blender 始終保持頂點、邊或面的拾取開啟：用 F9 / F10 / F11 切換。',
-    'Blender always lights both sides of a face in the viewport (Backface Culling hides back faces).': 'Blender 在視圖中始終照亮面的兩側 (背面剔除可隱藏背面)。',
     'Blender always plays a baked cache: Delete Cache to simulate again.': 'Blender 始終播放已烘焙的緩存：刪除緩存後才能重新模擬。',
     'Blender assets are data-blocks marked as assets (Asset Browser), not containers.': 'Blender 的資產是標記為資產的數據塊 (資產瀏覽器)，而不是容器。',
     'Blender brings workspaces from other files with File > Append > WorkSpace.': 'Blender 通過 檔案 > 追加 > WorkSpace 從其他檔案引入工作區。',
@@ -6777,7 +6776,6 @@ STRINGS = {
     'All keyable except:': '除以下之外的所有可設置關鍵格:',
     'All non-deformer history': '所有非變形器歷史',
     'Allow multiple bind poses': '允許多個綁定姿勢',
-    'Allow zero normals / Replace zero normal with (1, 0, 0)': '允許零法線 / 用 (1, 0, 0) 替換零法線',
     'Along normal': '沿法線',
     'Alpha value': 'Alpha 值',
     'Alternate Output File Location': '備用輸出檔案位置',
@@ -7839,6 +7837,11 @@ STRINGS = {
     'Windows > Rendering Editors': '視窗 > 算圖編輯器',
     'Saved Layout': '已儲存的佈局',
     'Maya Panels > Saved Layouts: a named layout of panels': 'Maya 面板 > 已儲存的佈局: 有名稱的面板佈局',
+    'Allow zero normals': '允許零法線',
+    'Grouping threshold': '分組閾值',
+    'Replace Zero Normals By': '零法線替換為',
+    'Replace zero normals by': '零法線替換為',
+    "Two Sided Lighting: off marks the faces whose normals point away from the camera (Blender's Face Orientation overlay, red by default; Preferences > Themes > 3D Viewport > Face Orientation Back sets the colour)": '雙面照明: 關閉時標記法線背向攝影機的面 (Blender 的面朝向疊加層, 預設紅色; 偏好設定 > 主題 > 3D 視圖 > Face Orientation Back 設定顏色)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

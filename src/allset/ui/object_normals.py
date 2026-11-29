@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""tnt: normals drawn on meshes outside edit mode, like Maya's Display > Polygons > Face / Vertex Normals.
+"""Normals drawn on meshes outside edit mode, like Maya's Display > Polygons > Face / Vertex Normals.
 
 Maya draws normals on a mesh in object mode. Blender draws its overlays (Face / Vertex / Split Normals, Normal Size)
 only on meshes in edit mode, so the shelf's Toggle Normals and Display > Polygons > Face Normals / Normals Size...
@@ -17,6 +17,12 @@ _handle = []
 _cache = {}     # (object pointer, kind) -> (geometry stamp, matrix, length, batch)
 _reported = []  # the first draw error, printed once
 _stamp = [0]    # bumped on every geometry update: a cached batch with an older stamp is rebuilt
+
+
+def colours(theme):
+    """{normals kind: its colour} from the 3D Viewport theme (Blender calls the face normal colour ``normal``)."""
+    return {"show_face_normals": theme.normal, "show_vertex_normals": theme.vertex_normal,
+            "show_split_normals": theme.split_normal}
 
 
 def _arr(seq, attr, n, width=3):
@@ -83,9 +89,7 @@ def _draw():
         if not obs:
             return
         import gpu
-        theme = context.preferences.themes[0].view_3d
-        colours = {"show_face_normals": theme.normal,      # Blender's theme name for the face normal colour "show_vertex_normals": theme.vertex_normal,
-                   "show_split_normals": theme.split_normal}
+        colour = colours(context.preferences.themes[0].view_3d)
         depsgraph = context.evaluated_depsgraph_get()
         sh = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
         region = context.region
@@ -95,7 +99,7 @@ def _draw():
             sh.uniform_float("viewportSize", (region.width, region.height))
             sh.uniform_float("lineWidth", context.preferences.system.pixel_size)
             for kind in kinds:
-                sh.uniform_float("color", (*colours[kind][:3], 1.0))
+                sh.uniform_float("color", (*colour[kind][:3], 1.0))
                 for ob in obs:
                     batch = _batch(ob, kind, depsgraph, ov.normals_length, sh)
                     if batch is not None:

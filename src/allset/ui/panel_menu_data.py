@@ -143,7 +143,7 @@ LIGHTING = [
     ("set", "LIGHT_FLAT", "Use Flat Lighting"),
     _grey("Use No Lights"),
     _sep(),
-    ("set", "TWO_SIDED", "Two Sided Lighting"),  # tnt: off = Face Orientation overlay (back faces shown)
+    ("set", "TWO_SIDED", "Two Sided Lighting"),  # off = Face Orientation overlay (back faces shown)
     ("prop", "shading", "show_shadows", "Shadows"),
 ]
 

@@ -461,7 +461,6 @@ STRINGS = {
     'Blender X-rays the whole view (X-Ray), not only the components being edited.': 'Blender は編集中のコンポーネントだけでなく、ビュー全体を透過表示します (透過)。',
     'Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing).': 'Blender のワイヤーは常にアンチエイリアス表示です (プリファレンス: ビューポート > 品質 > アンチエイリアス)。',
     'Blender always keeps vertex, edge or face picking on: switch with F9 / F10 / F11.': 'Blender では頂点・エッジ・フェースの選択が常に有効です: F9 / F10 / F11 で切り替えます。',
-    'Blender always lights both sides of a face in the viewport (Backface Culling hides back faces).': 'Blender のビューポートではフェースの両面が常にライティングされます (裏面カリングで裏面を非表示にできます)。',
     'Blender always plays a baked cache: Delete Cache to simulate again.': 'Blender はベイク済みキャッシュを常に再生します: 再度シミュレーションするにはキャッシュを削除します。',
     'Blender assets are data-blocks marked as assets (Asset Browser), not containers.': 'Blender のアセットはアセットとしてマークされたデータブロックで (アセットブラウザー)、コンテナではありません。',
     'Blender brings workspaces from other files with File > Append > WorkSpace.': 'Blender は他のファイルからワークスペースを ファイル > アペンド > WorkSpace で取り込みます。',
@@ -6776,7 +6775,6 @@ STRINGS = {
     'All keyable except:': '以下を除くすべてのキー設定可能:',
     'All non-deformer history': 'デフォーマ以外のヒストリ全部',
     'Allow multiple bind poses': '複数のバインドポーズを許可',
-    'Allow zero normals / Replace zero normal with (1, 0, 0)': 'ゼロ法線を許可 / ゼロ法線を (1, 0, 0) に置き換え',
     'Along normal': '法線に沿って',
     'Alpha value': 'アルファ値',
     'Alternate Output File Location': '別の出力ファイルの場所',
@@ -7838,6 +7836,11 @@ STRINGS = {
     'Windows > Rendering Editors': 'ウィンドウ > レンダリングエディタ',
     'Saved Layout': '保存済みレイアウト',
     'Maya Panels > Saved Layouts: a named layout of panels': 'Maya のパネル > 保存済みレイアウト: 名前の付いたパネルのレイアウト',
+    'Allow zero normals': 'ゼロ法線を許可',
+    'Grouping threshold': 'グループ化のしきい値',
+    'Replace Zero Normals By': 'ゼロ法線の置き換え',
+    'Replace zero normals by': 'ゼロ法線の置き換え',
+    "Two Sided Lighting: off marks the faces whose normals point away from the camera (Blender's Face Orientation overlay, red by default; Preferences > Themes > 3D Viewport > Face Orientation Back sets the colour)": '両面ライティング: オフにすると法線がカメラと反対を向く面に印を付けます (Blender の面の向きオーバーレイ、既定は赤; プリファレンス > テーマ > 3D ビューポート > Face Orientation Back で色を設定)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
