@@ -6691,6 +6691,12 @@
    "Smart Duplicate / Extrude": "Smart Duplicate / Extrude",
    "Smart Extrude": "Smart Extrude"
   },
+  "Labels/operators/manip_move": {
+   "Axis": "Axis",
+   "Centre": "Centre",
+   "Move Manipulator Drag": "Move Manipulator Drag",
+   "Plane": "Plane"
+  },
   "Labels/operators/manip_scale": {
    "Ctrl on an axis handle: scale the other two axes": "Ctrl on an axis handle: scale the other two axes",
    "Ctrl+Shift: keep every vertex on one of its edges (mesh edit mode)": "Ctrl+Shift: keep every vertex on one of its edges (mesh edit mode)",
@@ -12727,6 +12733,9 @@
    "Shift+MMB drag: move / scale along the manipulator axis closest to the drag direction (Maya)": "Shift+MMB drag: move / scale along the manipulator axis closest to the drag direction (Maya)",
    "Shift+drag a manipulator: duplicate the selected objects or extrude the selected\nfaces/edges, then the drag moves, rotates or scales them (Maya Smart Duplicate /\nSmart Extrude)": "Shift+drag a manipulator: duplicate the selected objects or extrude the selected\nfaces/edges, then the drag moves, rotates or scales them (Maya Smart Duplicate /\nSmart Extrude)",
    "Toggle a manipulator option (W/E/R hold menu: Smart Duplicate, Smart Extrude)": "Toggle a manipulator option (W/E/R hold menu: Smart Duplicate, Smart Extrude)"
+  },
+  "Tooltips/operators/manip_move": {
+   "Drag the Move manipulator: X / C / V / J pressed during the drag snap it, like Maya": "Drag the Move manipulator: X / C / V / J pressed during the drag snap it, like Maya"
   },
   "Tooltips/operators/manip_scale": {
    "Drag the Scale manipulator the Maya way: the centre scales uniformly by the horizontal drag, an axis or\nplane handle by the drag along it": "Drag the Scale manipulator the Maya way: the centre scales uniformly by the horizontal drag, an axis or\nplane handle by the drag along it"

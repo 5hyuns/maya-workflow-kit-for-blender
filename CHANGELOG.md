@@ -45,6 +45,20 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   camera's translate, rotate or Orthographic Width sets only that channel back (again); the place the views moved the
   camera to stays, like Maya. A view turned to top, front, side or persp shows that camera's place and width (#564).
 
+### Fixed
+- **Snap keys pressed during a Move manipulator drag** (#597): holding V (or X, C, J) after the drag of an arrow,
+  plane handle or the centre has started snaps from then on, like Maya; before, only a key held before the press
+  snapped. With V the moved pivot goes onto the vertex drawn nearest the mouse however far it is, like Maya (before,
+  the mouse had to be right over the vertex). A plain drag moves exactly as before, and one undo takes the whole drag
+  back.
+- **No long axis line across the view while dragging the Move manipulator** (#601): an arrow, plane handle or centre
+  drag shows only the manipulator with its yellow active handle, like Maya, also with V, X or J held (X and J land
+  on whole grid steps as before). In a front / side / top view or on a rotated handle X and J still use Blender's
+  move, which shows its line.
+- **Shelf buttons that open an editor** (#599): a shelf button made with Ctrl+Shift+click from Windows > Hypershade,
+  Graph Editor, UV Editor, Dope Sheet or Node Editor (or UV > UV Editor) opens that editor, also when it is not open
+  yet; items of an editor's own menu bar still run in that editor.
+
 ## [0.26.0] — 2026-11-28
 
 **The Hypershade works with a Maya user's hands:** right-click node menus, Tab to create a node, middle-mouse drag to
@@ -84,9 +98,6 @@ joint marking menu and fixes from your reports.
   name with Select and Select Hierarchy.
 
 ### Fixed
-- **Shelf buttons that open an editor** (#599): a shelf button made with Ctrl+Shift+click from Windows > Hypershade,
-  Graph Editor, UV Editor, Dope Sheet or Node Editor (or UV > UV Editor) opens that editor, also when it is not open
-  yet; items of an editor's own menu bar still run in that editor.
 - **UV Editor manipulator follows a pick at once** (#579, #582): with UV Sync Selection off, picking UVs, edges or
   faces with a single click (plain, Shift, Ctrl+Shift or Ctrl) moves the Move / Rotate / Scale manipulator to the
   picked components right away, not only after a marquee selection or the next edit.
