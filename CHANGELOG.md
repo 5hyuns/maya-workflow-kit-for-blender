@@ -55,6 +55,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   drag shows only the manipulator with its yellow active handle, like Maya, also with V, X or J held (X and J land
   on whole grid steps as before). In a front / side / top view or on a rotated handle X and J still use Blender's
   move, which shows its line.
+- **Ctrl+middle-drag with the Move tool on edges or faces** (#552): edges or faces that meet at an angle push the
+  vertex they share further along their normals, like Maya, so the moved part keeps its offset (two faces at a right
+  angle move their shared corner the full distance along both normals). Vertices still move each along its own
+  normal by the same distance, so a selection of vertices grows like a scale.
 - **Shelf buttons that open an editor** (#599): a shelf button made with Ctrl+Shift+click from Windows > Hypershade,
   Graph Editor, UV Editor, Dope Sheet or Node Editor (or UV > UV Editor) opens that editor, also when it is not open
   yet; items of an editor's own menu bar still run in that editor.

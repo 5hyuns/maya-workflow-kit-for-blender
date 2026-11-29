@@ -6760,7 +6760,7 @@ STRINGS = {
     'Mouse move in the 3D View: remember where the mouse is and whether Ctrl+Shift is held, so the slide label\nshows when the mouse comes onto a Move handle with both keys already held, and follows the mouse': '3D ビューでのマウス移動: マウス位置と Ctrl+Shift を押しているかを記録し、両方を押したまま移動ハンドルに乗ったときも\nスライド表示を出し、マウスに付いて動かす',
     'Ctrl / Shift pressed or let go over a Move manipulator handle: show the slide label while both are held': '移動マニピュレータのハンドル上で Ctrl / Shift を押す・離す: 両方を押している間スライド表示を出す',
     'Move Edges Along Normals': 'エッジを法線に沿って移動',
-    'Move the selected edges along their own normals, keeping their length (Maya Ctrl+middle-drag with the Move\ntool)': '選択したエッジを長さを保ったままそれぞれの法線に沿って移動 (Maya の移動ツールで Ctrl+中ボタンドラッグ)',
+    'Move the selected edges or faces along their own normals (Maya Ctrl+middle-drag with the Move tool)': '選択したエッジまたはフェースをそれぞれの法線に沿って移動 (Maya の移動ツールで Ctrl+中ボタンドラッグ)',
     'Rotate / Scale Components Locally': 'ローカルにコンポーネントを回転 / スケール',
     'Rotate the selected component groups about their own normals, or scale them across their normals (Maya\nCtrl+middle-drag with the Rotate / Scale tool)': '選択したコンポーネントのグループをそれぞれの法線を軸に回転、または法線に垂直な面内でスケール (Maya の回転 / スケールツールで Ctrl+中ボタンドラッグ)',
     '10s': '10 秒',

@@ -6761,7 +6761,7 @@ STRINGS = {
     'Mouse move in the 3D View: remember where the mouse is and whether Ctrl+Shift is held, so the slide label\nshows when the mouse comes onto a Move handle with both keys already held, and follows the mouse': '在 3D 视图中移动鼠标：记录鼠标位置以及是否按住 Ctrl+Shift，使按住两键移到移动控制柄上时\n也显示滑动标签，并跟随鼠标',
     'Ctrl / Shift pressed or let go over a Move manipulator handle: show the slide label while both are held': '在移动操纵器控制柄上按下或松开 Ctrl / Shift：两者都按住时显示滑动标签',
     'Move Edges Along Normals': '沿法线移动边',
-    'Move the selected edges along their own normals, keeping their length (Maya Ctrl+middle-drag with the Move\ntool)': '沿各自的法线移动选定的边并保持其长度 (Maya 移动工具的 Ctrl+中键拖动)',
+    'Move the selected edges or faces along their own normals (Maya Ctrl+middle-drag with the Move tool)': '沿各自的法线移动选定的边或面 (Maya 移动工具的 Ctrl+中键拖动)',
     'Rotate / Scale Components Locally': '局部旋转 / 缩放组件',
     'Rotate the selected component groups about their own normals, or scale them across their normals (Maya\nCtrl+middle-drag with the Rotate / Scale tool)': '将选定的组件组绕各自的法线旋转，或在垂直于法线的平面内缩放 (Maya 旋转 / 缩放工具的 Ctrl+中键拖动)',
     '10s': '10 秒',
