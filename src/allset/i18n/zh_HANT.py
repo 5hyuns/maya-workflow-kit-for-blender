@@ -7718,6 +7718,8 @@ STRINGS = {
     "Shadow color, like Maya (kept by the kit; Blender's shadows are black)": '陰影顏色，與 Maya 相同 (由套件保存；Blender 的陰影是黑色)',
     'Shutter Angle': '快門角度',
     "Shutter Angle in degrees, like Maya (kept by the kit; Blender's motion blur is a render setting)": '以度為單位的快門角度，與 Maya 相同 (由套件保存；Blender 的動態模糊是算圖設定)',
+    'Locator Scale': '定位器比例',
+    "Size of the camera icon, like Maya: 1 draws it about 2 cm long whatever the scene's linear unit (Blender's display size)": '攝影機圖示的大小，與 Maya 相同：1 表示不論場景線性單位為何都繪製約 2 cm 長 (Blender 的顯示大小)',
     "Spot light Dropoff, like Maya (kept by the kit; Blender's spot blend is the Penumbra Angle)": '聚光燈的衰減，與 Maya 相同 (由套件保存；Blender 的聚光混合是半影角度)',
     'Use Depth Map Shadows': '使用深度貼圖陰影',
     "Use Depth Map Shadows, like Maya (kept by the kit; Blender's shadows are its own)": '使用深度貼圖陰影，與 Maya 相同 (由套件保存；Blender 的陰影是它自己的)',

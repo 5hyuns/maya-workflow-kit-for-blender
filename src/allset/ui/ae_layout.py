@@ -122,7 +122,7 @@ CAMERA = [
       ("prop", "data", "show_passepartout", "Display Film Gate Mask"),
       ("prop", "data", "passepartout_alpha", "Gate Mask Opacity"),
       ("prop", "data", "allset_overscan", "Overscan"),
-      ("prop", "data", "display_size", "Locator Scale")),
+      ("prop", "data", "allset_locator_scale", "Locator Scale")),
     S("Orthographic Views", False,
       ("prop", "data", "type", "Projection"),
       ("prop", "data", "ortho_scale", "Orthographic Width")),

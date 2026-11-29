@@ -7717,6 +7717,8 @@ STRINGS = {
     "Shadow color, like Maya (kept by the kit; Blender's shadows are black)": 'シャドウのカラー、Maya と同じ (キットが保持。Blender のシャドウは黒です)',
     'Shutter Angle': 'シャッター角度',
     "Shutter Angle in degrees, like Maya (kept by the kit; Blender's motion blur is a render setting)": '度単位のシャッター角度、Maya と同じ (キットが保持。Blender のモーションブラーはレンダー設定です)',
+    'Locator Scale': 'ロケータ スケール',
+    "Size of the camera icon, like Maya: 1 draws it about 2 cm long whatever the scene's linear unit (Blender's display size)": 'カメラ アイコンのサイズ、Maya と同じ: 1 でシーンのリニア単位に関係なく約 2 cm の長さに描きます (Blender のディスプレイ サイズ)',
     "Spot light Dropoff, like Maya (kept by the kit; Blender's spot blend is the Penumbra Angle)": 'スポットライトのドロップオフ、Maya と同じ (キットが保持。Blender のスポットのブレンドは半影角度です)',
     'Use Depth Map Shadows': '深度マップシャドウを使用',
     "Use Depth Map Shadows, like Maya (kept by the kit; Blender's shadows are its own)": '深度マップシャドウを使用、Maya と同じ (キットが保持。Blender のシャドウは Blender 独自です)',
