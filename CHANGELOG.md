@@ -10,6 +10,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Mode; Lighting > Two Sided Lighting (off marks the faces turned away from the camera); Set to Face works on vertex
   and face selections; Average works across every selected mesh with the distance in world space and Replace Zero
   Normals By; Set Vertex Normal, Lock and Unlock act on the selected faces' corners in face selection.
+- **Display > Polygons > Face / Vertex Normals are kept on each mesh, like Maya:** the display stays on after the
+  mesh is deselected, shows in Object and Edit Mode in every view, is saved with the scene and follows undo. The
+  toggles act on every mesh; **Limit to Selected** (now a working check item, kept between sessions) limits them to
+  the selected meshes. Reset Display turns the normals off too, and the Attribute Editor's Display Normals rows are
+  the mesh's own switches.
 
 ## [0.26.0] — 2026-11-28
 

@@ -477,7 +477,6 @@ STRINGS = {
     "Blender doesn't have this built in; Add (Shift+A) and the Extra Objects extension have the closest shapes.": 'Blender 没有内置此功能；添加 (Shift+A) 和 Extra Objects 扩展中有最接近的形状。',
     "Blender draws a curve's or surface's control points and control polygon (hull) only in Edit Mode, and always there: they can't be shown in Object Mode or hidden per view.": 'Blender 只在编辑模式中绘制曲线或曲面的控制点和控制多边形 (壳)，且在该模式下始终显示：无法在物体模式中显示，也无法按视图隐藏。',
     'Blender draws joints by bone length: this sizes where a click picks them.': 'Blender 按骨骼长度绘制关节：此项决定单击拾取关节的范围大小。',
-    'Blender draws normals on meshes in edit mode.': 'Blender 在编辑模式下为网格绘制法线。',
     'Blender draws seams in the 3D View, not texture borders here.': 'Blender 在 3D 视图中绘制接缝，而不是在此处绘制纹理边界。',
     'Blender draws the control polygon but has no hull component: select its control points.': 'Blender 会绘制控制多边形，但没有壳元素：请选择其控制点。',
     'Blender draws this through the Viewport Overlays popover or Object properties > Viewport Display; there is no per-camera visibility.': 'Blender 通过视图叠加层弹出面板或物体属性 > 视图显示来绘制此项；没有按摄像机设置的可见性。',
@@ -5649,7 +5648,6 @@ STRINGS = {
     "Maya Display > Animation > Joint Size: the scene's joint display scale (sizes the joints' click spheres)": 'Maya 显示 > 动画 > 关节大小：场景的关节显示比例 (决定关节单击球体的大小)',
     'Maya Display > Object Display: template / bounding box display of the selected objects': 'Maya 显示 > 对象显示：选定对象的模板 / 边界框显示',
     'Maya Display > Polygons > Normals Size: the length of the face and vertex normals drawn in the 3D View': 'Maya 显示 > 多边形 > 法线大小：3D 视图中绘制的面法线和顶点法线的长度',
-    'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults': 'Maya 显示 > 多边形 > 重置显示：法线、边和面的显示恢复为默认值',
     'Maya Display > Transform Display > Local Rotation Axes: show / hide the axes of the selected joints or objects': 'Maya 显示 > 变换显示 > 局部旋转轴：显示 / 隐藏选定关节或对象的轴',
     'Maya EP Curve Tool: click edit points the curve passes through, Enter to finish, Backspace removes the last': 'Maya EP 曲线工具：单击曲线要经过的编辑点，Enter 完成，Backspace 移除最后一个',
     'Maya Edit > Change Curve Color (option box = the colour) / Remove Curve Color on the selected curves': '对选定曲线执行 Maya 编辑 > 更改曲线颜色 (选项框 = 颜色) / 移除曲线颜色',
@@ -7842,6 +7840,15 @@ STRINGS = {
     'Replace Zero Normals By': '零法线替换为',
     'Replace zero normals by': '零法线替换为',
     "Two Sided Lighting: off marks the faces whose normals point away from the camera (Blender's Face Orientation overlay, red by default; Preferences > Themes > 3D Viewport > Face Orientation Back sets the colour)": '双面照明: 关闭时标记法线背向摄像机的面 (Blender 的面朝向叠加层, 默认红色; 偏好设置 > 主题 > 3D 视图 > Face Orientation Back 设置颜色)',
+    'Display Normals (Face)': '显示法线 (面)',
+    'Display Normals (Vertex)': '显示法线 (顶点)',
+    "Draw this mesh's face normals in the 3D View": '在 3D 视图中绘制此网格的面法线',
+    "Draw this mesh's vertex normals in the 3D View": '在 3D 视图中绘制此网格的顶点法线',
+    'Normals': '法线',
+    'Normals Display': '法线显示',
+    'Polygon display toggles act on the selected meshes only (off: on every mesh)': '多边形显示切换只作用于选定的网格 (关闭: 所有网格)',
+    'Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to\nSelected: on the selected meshes)': 'Maya 显示 > 多边形 > 面法线 / 顶点法线：显示或隐藏所有网格的法线 (仅限选定项：选定的网格)',
+    'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)': 'Maya 显示 > 多边形 > 重置显示：法线、边和面的显示恢复为默认值 (法线在所有网格上关闭，仅限选定项时在选定的网格上关闭)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

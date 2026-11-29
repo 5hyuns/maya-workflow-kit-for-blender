@@ -3,7 +3,7 @@
 Average works on every selected mesh at once with the distance in world space (vertices of two meshes that touch are
 averaged together; a group whose normals cancel out gets Replace Zero Normals By). Set to Face gives the chosen
 corners their face normal: the faces' edges become hard, and with Set user normal they are locked; without it they are
-computed (unlocked) face normals. Normals drawn outside Edit Mode: every normals kind has its theme colour,
+computed (unlocked) face normals. Normals drawn by the kit: every normals kind has its theme colour,
 and the line ends are the points moved along their world normals."""
 
 from importlib import import_module
@@ -161,13 +161,12 @@ def test_set_to_face_on_a_mesh_with_a_locked_normal_gives_unlocked_face_normals(
 class _Theme:
     normal = (0.1, 0.2, 0.3)
     vertex_normal = (0.4, 0.5, 0.6)
-    split_normal = (0.7, 0.8, 0.9)
 
 
 def test_every_normals_kind_has_its_colour():
     got = on.colours(_Theme)
-    assert set(got) == set(on.KINDS), got
-    assert got["show_vertex_normals"] == _Theme.vertex_normal and got["show_face_normals"] == _Theme.normal
+    assert set(got) == set(on.PROPS), got
+    assert got["VERTEX"] == _Theme.vertex_normal and got["FACE"] == _Theme.normal
 
 
 def test_segments_follow_the_world_normal():

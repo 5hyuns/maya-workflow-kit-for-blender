@@ -7308,7 +7308,6 @@
    "Slide": "Slide"
   },
   "Labels/operators/poly_display": {
-   "Blender draws normals on meshes in edit mode.": "Blender draws normals on meshes in edit mode.",
    "Length of the normals drawn in the 3D View (Blender units)": "Length of the normals drawn in the 3D View (Blender units)",
    "No 3D View to display polygons in": "No 3D View to display polygons in",
    "Normals Size": "Normals Size",
@@ -8539,6 +8538,7 @@
    "Keyboard": "Keyboard",
    "Keys Maya mode uses stay Maya keys: Ctrl+Tab, Q, W, E, R, . (period), F, Space": "Keys Maya mode uses stay Maya keys: Ctrl+Tab, Q, W, E, R, . (period), F, Space",
    "Limit Autosaves": "Limit Autosaves",
+   "Limit to Selected": "Limit to Selected",
    "Line numbers in errors": "Line numbers in errors",
    "Linear": "Linear",
    "Lock Tumble in Ortho Views": "Lock Tumble in Ortho Views",
@@ -8601,6 +8601,7 @@
    "Pick Walk Skips Hidden Bone Collections": "Pick Walk Skips Hidden Bone Collections",
    "Plateau": "Plateau",
    "Playback speed of a new scene made with File > New Scene / Ctrl+N in Maya mode (like Maya's New Scene Options). The open scene and Blender's startup file are not changed": "Playback speed of a new scene made with File > New Scene / Ctrl+N in Maya mode (like Maya's New Scene Options). The open scene and Blender's startup file are not changed",
+   "Polygon display toggles act on the selected meshes only (off: on every mesh)": "Polygon display toggles act on the selected meshes only (off: on every mesh)",
    "Polygon primitives from the Create menu and shelf are drawn in a view: drag to place and size": "Polygon primitives from the Create menu and shelf are drawn in a view: drag to place and size",
    "Pre-Select Highlight": "Pre-Select Highlight",
    "Pre-selection Highlight": "Pre-selection Highlight",
@@ -9662,6 +9663,16 @@
   },
   "Labels/ui/node_attributes": {
    "Edit Node Attributes": "Edit Node Attributes"
+  },
+  "Labels/ui/object_normals": {
+   "Display Normals (Face)": "Display Normals (Face)",
+   "Display Normals (Vertex)": "Display Normals (Vertex)",
+   "Draw this mesh's face normals in the 3D View": "Draw this mesh's face normals in the 3D View",
+   "Draw this mesh's vertex normals in the 3D View": "Draw this mesh's vertex normals in the 3D View",
+   "Face Normals": "Face Normals",
+   "Normals": "Normals",
+   "Normals Display": "Normals Display",
+   "Vertex Normals": "Vertex Normals"
   },
   "Labels/ui/option_click": {
    "Click Point": "Click Point"
@@ -12853,7 +12864,7 @@
   },
   "Tooltips/operators/poly_display": {
    "Maya Display > Polygons > Normals Size: the length of the face and vertex normals drawn in the 3D View": "Maya Display > Polygons > Normals Size: the length of the face and vertex normals drawn in the 3D View",
-   "Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults": "Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults",
+   "Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)": "Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)",
    "Open Preferences > Themes on one 3D Viewport setting (Maya's Vertex Size / Edge Width are Blender theme\npreferences)": "Open Preferences > Themes on one 3D Viewport setting (Maya's Vertex Size / Edge Width are Blender theme\npreferences)"
   },
   "Tooltips/operators/poly_draw": {
@@ -13587,6 +13598,9 @@
   },
   "Tooltips/ui/node_attributes": {
    "Commit modeling attributes as one undoable edit from any attribute UI": "Commit modeling attributes as one undoable edit from any attribute UI"
+  },
+  "Tooltips/ui/object_normals": {
+   "Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to\nSelected: on the selected meshes)": "Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to\nSelected: on the selected meshes)"
   },
   "Tooltips/ui/option_click": {
    "Where the last click went (called with INVOKE from inside an EXEC operator: the window's latest event)": "Where the last click went (called with INVOKE from inside an EXEC operator: the window's latest event)"

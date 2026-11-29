@@ -86,7 +86,7 @@ def _on_object(path):
 
 
 def _overlay(prop):
-    # Maya's Soft / Hard Edge and Normals display toggles = the 3D View's edit-mode overlays (check boxes).
+    # Maya's Soft / Hard Edge display toggle = the 3D View's edit-mode overlay (check box).
     return ("wm.context_toggle", {"data_path": f"space_data.overlay.{prop}"})
 
 
@@ -574,7 +574,7 @@ SHIFT_VERTEX = MarkingMenu(
         "E": ("Chamfer Vertex", _item("Edit Mesh/Chamfer Vertices")),
         "SW": ("Delete Vertex", "mesh.dissolve_verts"),
         "SE": ("Vertex Normals", Sub(radial={
-            "S": ("Toggle Vertex Normal Display", _overlay("show_vertex_normals")),
+            "S": ("Toggle Vertex Normal Display", ("allset.poly_normals_display", {"kind": 'VERTEX'})),
             "NE": ("Average Normals", "mesh.average_normals"),
             "E": ("Vertex Normal Edit Tool", _item("Mesh Display/Vertex Normal Edit Tool")),
             "SE": ("Set Normals to Face", "mesh.set_normals_from_faces"),
@@ -662,7 +662,7 @@ SHIFT_FACE = MarkingMenu(
         "NE": ("Poke Face", "mesh.poke"),
         "E": ("Bevel Face", _item("Edit Mesh/Bevel")),
         "SE": ("Face Normals", Sub(radial={
-            "S": ("Toggle Face Normal Display", _overlay("show_face_normals")),
+            "S": ("Toggle Face Normal Display", ("allset.poly_normals_display", {"kind": 'FACE'})),
             "NE": ("Reverse Propagate", _poly('REVERSE_PROPAGATE')),     # polyNormal -normalMode 4
             "SE": ("Conform Normals", "mesh.normals_make_consistent"),
             "E": ("Reverse Normals", _item("Mesh Display/Reverse")),

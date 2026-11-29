@@ -1,17 +1,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Normals drawn on meshes outside edit mode, like Maya's Display > Polygons > Face / Vertex Normals.
+"""Face / vertex normals display kept on each mesh, like Maya's Display > Polygons > Face / Vertex Normals.
 
-Maya draws normals on a mesh in object mode. Blender draws its overlays (Face / Vertex / Split Normals, Normal Size)
-only on meshes in edit mode, so the shelf's Toggle Normals and Display > Polygons > Face Normals / Normals Size...
-showed nothing in object mode. This draws the same overlays, with the same switches, length and theme colours, on the
-selected meshes that are not in edit mode (Blender draws the ones in edit mode itself). Uses the evaluated mesh
-(modifiers on), like Maya's shaded result.
+Maya keeps the normals display on the mesh itself: it stays on after the mesh is deselected, shows in every view, is
+saved with the scene and follows undo. Display > Polygons > Limit to Selected (a check item Maya remembers between
+sessions) picks what the toggles act on: off = every mesh in the scene, on = the selected meshes only.
+
+The kit keeps the same switch on each object (``Object.allset_face_normals`` / ``allset_vertex_normals``) and draws
+the normals itself, in Object and Edit Mode, with the 3D View's Normal Size and the theme's normal colours (Blender
+draws its own overlay normals only on meshes in Edit Mode, per view; those check boxes stay Blender's). Uses the
+evaluated mesh (modifiers on) and, in Edit Mode, the mesh being edited.
+
+When the meshes a toggle acts on are mixed (some on, some off), all of them get the same new state: the opposite of
+the active mesh (or the first one by name), so one toggle turns the display on or off everywhere.
 """
 
 import bpy
 import numpy as np
+from bpy.props import BoolProperty, EnumProperty
 
-KINDS = ("show_face_normals", "show_vertex_normals", "show_split_normals")
+from .. import results
+
+PROPS = {"FACE": "allset_face_normals", "VERTEX": "allset_vertex_normals"}
+THEME = {"FACE": "normal", "VERTEX": "vertex_normal"}     # 3D Viewport theme colours
+LIMIT_PREF = "poly_display_limit_selected"                # add-on preference: Display > Polygons > Limit to Selected
 
 _handle = []
 _cache = {}     # (object pointer, kind) -> (geometry stamp, matrix, length, batch)
@@ -21,8 +32,45 @@ _stamp = [0]    # bumped on every geometry update: a cached batch with an older 
 
 def colours(theme):
     """{normals kind: its colour} from the 3D Viewport theme (Blender calls the face normal colour ``normal``)."""
-    return {"show_face_normals": theme.normal, "show_vertex_normals": theme.vertex_normal,
-            "show_split_normals": theme.split_normal}
+    return {kind: getattr(theme, name) for kind, name in THEME.items()}
+
+
+def limited(context):
+    """Display > Polygons > Limit to Selected (off when the preference can't be read)."""
+    from .. import preferences
+    prefs = preferences.get(context)
+    return bool(getattr(prefs, LIMIT_PREF, False))
+
+
+def targets(context, limit=None):
+    """The meshes a Display > Polygons toggle acts on: every mesh in the view layer, or with Limit to Selected the
+    selected meshes."""
+    if limit is None:
+        limit = limited(context)
+    obs = context.selected_objects if limit else context.view_layer.objects
+    return [ob for ob in obs if ob.type == 'MESH']
+
+
+def _leader(context, obs):
+    active = context.view_layer.objects.active
+    return active if active in obs else min(obs, key=lambda ob: ob.name)
+
+
+def toggle(context, kind, limit=None):
+    """Turn ``kind`` normals on or off on the meshes the toggle acts on; returns (meshes, new state)."""
+    obs = targets(context, limit)
+    if not obs:
+        return [], None
+    prop = PROPS[kind]
+    state = not getattr(_leader(context, obs), prop)
+    for ob in obs:
+        setattr(ob, prop, state)
+    return obs, state
+
+
+def shown(ob, kinds=PROPS):
+    """The normals kinds turned on for object ``ob``."""
+    return [kind for kind in kinds if getattr(ob, PROPS[kind], False)]
 
 
 def _arr(seq, attr, n, width=3):
@@ -33,17 +81,11 @@ def _arr(seq, attr, n, width=3):
 
 def object_space(me, kind):
     """(points, unit directions) of one normals kind on mesh ``me``, in object space."""
-    if kind == "show_face_normals":
+    if kind == "FACE":
         n = len(me.polygons)
         return _arr(me.polygons, "center", n), _arr(me.polygons, "normal", n)
-    if kind == "show_vertex_normals":
-        n = len(me.vertices)
-        return _arr(me.vertices, "co", n), _arr(me.vertices, "normal", n)
-    n = len(me.loops)
-    vidx = np.empty(n, dtype=np.int32)
-    me.loops.foreach_get("vertex_index", vidx)
-    co = _arr(me.vertices, "co", len(me.vertices))
-    return co[vidx], _arr(me.corner_normals, "vector", n)
+    n = len(me.vertices)
+    return _arr(me.vertices, "co", n), _arr(me.vertices, "normal", n)
 
 
 def segments(points, dirs, matrix, length):
@@ -59,17 +101,29 @@ def segments(points, dirs, matrix, length):
     return out
 
 
+def world_segments(ob, kind, depsgraph, length):
+    """The normals lines of object ``ob`` in world space. In Edit Mode the evaluated object's own data is not filled
+    in; ``to_mesh`` gives the mesh being edited."""
+    ev = ob.evaluated_get(depsgraph)
+    if ob.mode == 'EDIT':
+        me = ev.to_mesh()
+        try:
+            pts, dirs = object_space(me, kind)
+        finally:
+            ev.to_mesh_clear()
+    else:
+        pts, dirs = object_space(ev.data, kind)
+    return segments(pts, dirs, ob.matrix_world, length) if len(pts) else None
+
+
 def _batch(ob, kind, depsgraph, length, shader):
     from gpu_extras.batch import batch_for_shader
     key = (ob.as_pointer(), kind)
     got = _cache.get(key)
     if got is not None and got[0] == _stamp[0] and got[1] == ob.matrix_world and got[2] == length:
         return got[3]
-    me = ob.evaluated_get(depsgraph).data
-    pts, dirs = object_space(me, kind)
-    batch = None
-    if len(pts):
-        batch = batch_for_shader(shader, 'LINES', {"pos": segments(pts, dirs, ob.matrix_world, length)})
+    lines = world_segments(ob, kind, depsgraph, length)
+    batch = None if lines is None else batch_for_shader(shader, 'LINES', {"pos": lines})
     if len(_cache) > 256:
         _cache.clear()
     _cache[key] = (_stamp[0], ob.matrix_world.copy(), length, batch)
@@ -81,11 +135,10 @@ def _draw():
     try:
         space = context.space_data
         ov = space.overlay
-        kinds = [k for k in KINDS if getattr(ov, k)]
-        if not kinds or not ov.show_overlays:
+        if not ov.show_overlays:
             return
-        obs = [ob for ob in context.selected_objects
-               if ob.type == 'MESH' and ob.mode != 'EDIT' and ob.visible_get(viewport=space)]
+        obs = [(ob, shown(ob)) for ob in context.visible_objects if ob.type == 'MESH']
+        obs = [(ob, kinds) for ob, kinds in obs if kinds and ob.visible_get(viewport=space)]
         if not obs:
             return
         import gpu
@@ -98,28 +151,68 @@ def _draw():
         try:
             sh.uniform_float("viewportSize", (region.width, region.height))
             sh.uniform_float("lineWidth", context.preferences.system.pixel_size)
-            for kind in kinds:
+            for kind in PROPS:
                 sh.uniform_float("color", (*colour[kind][:3], 1.0))
-                for ob in obs:
-                    batch = _batch(ob, kind, depsgraph, ov.normals_length, sh)
-                    if batch is not None:
-                        batch.draw(sh)
+                for ob, kinds in obs:
+                    if kind in kinds:
+                        batch = _batch(ob, kind, depsgraph, ov.normals_length, sh)
+                        if batch is not None:
+                            batch.draw(sh)
         finally:
             gpu.state.blend_set('NONE')
             gpu.state.depth_test_set('NONE')
     except (ReferenceError, AttributeError, KeyError, ValueError, RuntimeError, TypeError) as ex:
         if not _reported:       # once: a draw handler error must not spam the console every redraw
             _reported.append(ex)
-            print(f"Maya Workflow Kit: object-mode normals not drawn: {ex!r}")
+            print(f"Maya Workflow Kit: mesh normals not drawn: {ex!r}")
         return
 
 
+def _redraw_views(context):
+    for window in context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+
+
+class ALLSET_OT_poly_normals_display(bpy.types.Operator):
+    """Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to
+    Selected: on the selected meshes)"""
+    bl_idname = "allset.poly_normals_display"
+    bl_label = "Normals Display"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    kind: EnumProperty(items=(("FACE", "Face Normals", "Normals at the face centres"),
+                              ("VERTEX", "Vertex Normals", "Normals at the vertices")),
+                       name="Normals", default="FACE", options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        obs, state = toggle(context, self.kind)
+        if not obs:
+            self.report({'WARNING'}, "Select a polygon mesh first" if limited(context) else "No polygon meshes")
+            return {'CANCELLED'}
+        _redraw_views(context)
+        label = "Face normals" if self.kind == "FACE" else "Vertex normals"
+        results.result(self, f"{label} {'shown' if state else 'hidden'}")
+        return {'FINISHED'}
+
+
+classes = (ALLSET_OT_poly_normals_display,)
+
+
+@bpy.app.handlers.persistent
 def _on_depsgraph(_scene, depsgraph):
     if any(u.is_updated_geometry for u in depsgraph.updates):
         _stamp[0] += 1
 
 
 def register():
+    bpy.types.Object.allset_face_normals = BoolProperty(
+        name="Display Normals (Face)", description="Draw this mesh's face normals in the 3D View")
+    bpy.types.Object.allset_vertex_normals = BoolProperty(
+        name="Display Normals (Vertex)", description="Draw this mesh's vertex normals in the 3D View")
+    for cls in classes:
+        bpy.utils.register_class(cls)
     if not _handle:
         _handle.append(bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW'))
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
@@ -131,3 +224,8 @@ def unregister():
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
     _cache.clear()
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+    for prop in PROPS.values():
+        if hasattr(bpy.types.Object, prop):
+            delattr(bpy.types.Object, prop)

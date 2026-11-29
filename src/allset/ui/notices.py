@@ -303,8 +303,6 @@ NOTICES.update({
     "Display/Polygons/Metadata/Visualize Metadata": (
         "Spreadsheet", "Blender shows mesh attributes in the Spreadsheet editor; the Viewer node draws them in the "
         "3D View."),
-    "Display/Polygons/Limit to Selected": (
-        "Edit mode", "Blender's overlays draw on every mesh in edit mode, not on a selection."),
     "Display/Toggle Show/Hide": (
         "Maya visibility toggle", "Blender: same as h (selected objects shown / hidden)."),
     **{f"Mesh Tools/Sculpting Tools/{maya} Tool": (brush, f"Blender has no {maya} brush: the {brush} sculpt brush "

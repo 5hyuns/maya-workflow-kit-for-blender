@@ -477,7 +477,6 @@ STRINGS = {
     "Blender doesn't have this built in; Add (Shift+A) and the Extra Objects extension have the closest shapes.": 'Blender にはこれが組み込まれていません: 追加 (Shift+A) と Extra Objects エクステンションに最も近い形状があります。',
     "Blender draws a curve's or surface's control points and control polygon (hull) only in Edit Mode, and always there: they can't be shown in Object Mode or hidden per view.": 'Blender はカーブやサーフェスの制御点と制御ポリゴン (ハル) を編集モードでのみ、常に表示します: オブジェクトモードで表示したり、ビューごとに隠したりはできません。',
     'Blender draws joints by bone length: this sizes where a click picks them.': 'Blender はジョイントをボーンの長さで描画します: これはクリックで選択できる範囲の大きさです。',
-    'Blender draws normals on meshes in edit mode.': 'Blender は編集モードのメッシュに法線を描画します。',
     'Blender draws seams in the 3D View, not texture borders here.': 'Blender はここにテクスチャ境界ではなく、3D ビューにシームを描画します。',
     'Blender draws the control polygon but has no hull component: select its control points.': 'Blender は制御ポリゴンを表示しますが、ハルのコンポーネントはありません: その制御点を選択します。',
     'Blender draws this through the Viewport Overlays popover or Object properties > Viewport Display; there is no per-camera visibility.': 'Blender ではビューポートオーバーレイのポップオーバーかオブジェクトプロパティ > ビューポート表示で表示します: カメラごとの表示切り替えはありません。',
@@ -5649,7 +5648,6 @@ STRINGS = {
     "Maya Display > Animation > Joint Size: the scene's joint display scale (sizes the joints' click spheres)": 'Maya の ディスプレイ > アニメーション > ジョイントサイズ: シーンのジョイント表示スケール (ジョイントのクリック球の大きさ)',
     'Maya Display > Object Display: template / bounding box display of the selected objects': 'Maya の ディスプレイ > オブジェクト表示: 選択オブジェクトのテンプレート / バウンディングボックス表示',
     'Maya Display > Polygons > Normals Size: the length of the face and vertex normals drawn in the 3D View': 'Maya の ディスプレイ > ポリゴン > 法線のサイズ: 3D ビューに描画するフェース法線と頂点法線の長さ',
-    'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults': 'Maya の ディスプレイ > ポリゴン > 表示をリセット: 法線、エッジ、フェースの表示を既定に戻す',
     'Maya Display > Transform Display > Local Rotation Axes: show / hide the axes of the selected joints or objects': 'Maya の ディスプレイ > トランスフォーム表示 > ローカル回転軸: 選択ジョイントまたはオブジェクトの軸を表示 / 非表示',
     'Maya EP Curve Tool: click edit points the curve passes through, Enter to finish, Backspace removes the last': 'Maya EP カーブツール: カーブが通るエディットポイントをクリック、Enter で終了、Backspace で最後を削除',
     'Maya Edit > Change Curve Color (option box = the colour) / Remove Curve Color on the selected curves': '選択カーブでの Maya の 編集 > カーブの色を変更 (オプションボックス = 色) / カーブの色を除去',
@@ -7841,6 +7839,15 @@ STRINGS = {
     'Replace Zero Normals By': 'ゼロ法線の置き換え',
     'Replace zero normals by': 'ゼロ法線の置き換え',
     "Two Sided Lighting: off marks the faces whose normals point away from the camera (Blender's Face Orientation overlay, red by default; Preferences > Themes > 3D Viewport > Face Orientation Back sets the colour)": '両面ライティング: オフにすると法線がカメラと反対を向く面に印を付けます (Blender の面の向きオーバーレイ、既定は赤; プリファレンス > テーマ > 3D ビューポート > Face Orientation Back で色を設定)',
+    'Display Normals (Face)': '法線を表示 (フェース)',
+    'Display Normals (Vertex)': '法線を表示 (頂点)',
+    "Draw this mesh's face normals in the 3D View": 'このメッシュのフェース法線を 3D ビューに描画',
+    "Draw this mesh's vertex normals in the 3D View": 'このメッシュの頂点法線を 3D ビューに描画',
+    'Normals': '法線',
+    'Normals Display': '法線の表示',
+    'Polygon display toggles act on the selected meshes only (off: on every mesh)': 'ポリゴン表示の切り替えを選択したメッシュだけに適用 (オフ: すべてのメッシュ)',
+    'Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to\nSelected: on the selected meshes)': 'Maya の ディスプレイ > ポリゴン > フェース法線 / 頂点法線: すべてのメッシュの法線を表示 / 非表示 (選択項目に限定: 選択したメッシュ)',
+    'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)': 'Maya の ディスプレイ > ポリゴン > 表示をリセット: 法線、エッジ、フェースの表示を既定に戻す (法線はすべてのメッシュ、選択項目に限定なら選択したメッシュでオフ)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
