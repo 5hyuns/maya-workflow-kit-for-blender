@@ -78,6 +78,9 @@ joint marking menu and fixes from your reports.
   name with Select and Select Hierarchy.
 
 ### Fixed
+- **Shelf buttons that open an editor** (#599): a shelf button made with Ctrl+Shift+click from Windows > Hypershade,
+  Graph Editor, UV Editor, Dope Sheet or Node Editor (or UV > UV Editor) opens that editor, also when it is not open
+  yet; items of an editor's own menu bar still run in that editor.
 - **UV Editor manipulator follows a pick at once** (#579, #582): with UV Sync Selection off, picking UVs, edges or
   faces with a single click (plain, Shift, Ctrl+Shift or Ctrl) moves the Move / Rotate / Scale manipulator to the
   picked components right away, not only after a marquee selection or the next edit.
