@@ -668,7 +668,7 @@ STRINGS = {
     'Maya Hypershade swatch menu command': 'Maya ハイパーシェードのスウォッチ メニュー コマンド',
     'Maya Outliner': 'Maya アウトライナ',
     'Maya Show > Isolate Select > Add / Remove Selected Objects': 'Maya 表示 > 選択項目の分離 > 選択オブジェクトを追加 / 除去',
-    'Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected mesh, live (press and hold the menu item for the Transfer Attributes Options)': 'Maya アトリビュートを転送: 最後に選択したメッシュが、他の選択メッシュから頂点位置、法線、UV セット、カラー セットを\nライブで受け取ります (メニュー項目を長押しすると アトリビュートを転送オプション)',
+    'Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected meshes, live (press and hold the menu item for the Transfer Attributes Options)': 'Maya アトリビュートを転送: 最後に選択したメッシュが、他の選択メッシュから頂点位置、法線、UV セット、カラー セットを\nライブで受け取ります (メニュー項目を長押しすると アトリビュートを転送オプション)',
     'Middle Mouse': '中マウス',
     'Middle mouse initiates': '中マウスで開始',
     'Middle-mouse drag a node onto another to connect them (Maya)': 'ノードを別のノードへ中ボタンでドラッグして接続 (Maya)',

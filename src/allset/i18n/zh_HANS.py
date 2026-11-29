@@ -668,7 +668,7 @@ STRINGS = {
     'Maya Hypershade swatch menu command': 'Maya Hypershade 样例菜单命令',
     'Maya Outliner': 'Maya 大纲视图',
     'Maya Show > Isolate Select > Add / Remove Selected Objects': 'Maya 显示 > 孤立选择 > 添加 / 移除选定对象',
-    'Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected mesh, live (press and hold the menu item for the Transfer Attributes Options)': 'Maya 传递属性: 最后选择的网格从其他选择的网格实时获取顶点位置、法线、UV 集和颜色集\n(按住菜单项打开 传递属性选项)',
+    'Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected meshes, live (press and hold the menu item for the Transfer Attributes Options)': 'Maya 传递属性: 最后选择的网格从其他选择的网格实时获取顶点位置、法线、UV 集和颜色集\n(按住菜单项打开 传递属性选项)',
     'Middle Mouse': '鼠标中键',
     'Middle mouse initiates': '鼠标中键启动',
     'Middle-mouse drag a node onto another to connect them (Maya)': '用中键将节点拖到另一个节点上以连接 (Maya)',

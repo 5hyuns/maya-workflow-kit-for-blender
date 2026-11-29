@@ -6,6 +6,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Added
+- **Mesh > Transfer Attributes, every option like Maya** (#554): more than one source (each target point takes the
+  closest of them); Mirroring X / Y / Z across the target's own plane; Flip UVs U / V; Color borders Ignore (one
+  color per point) and Preserve (color borders stay where the source has them); Sample space Local for positions;
+  Component reads positions, normals and colors through the UVs and Topology by point number (positions only when
+  the point counts match). Points read off a bent quad follow its shorter diagonal. The options window shows Sample
+  space in two rows, and Flip UVs / Color borders are greyed only while UV Sets / Color Sets are Off.
 - **Mesh Display normals** (thanks to @AlexBarbulescu, #592): Face / Vertex Normals also draw on meshes outside Edit
   Mode; Lighting > Two Sided Lighting (off marks the faces turned away from the camera); Set to Face works on vertex
   and face selections; Average works across every selected mesh with the distance in world space and Replace Zero

@@ -13086,7 +13086,7 @@
    "Toggle object / component selection (Maya F8, SelectToggleMode) with Maya's in-view message": "Toggle object / component selection (Maya F8, SelectToggleMode) with Maya's in-view message"
   },
   "Tooltips/operators/transfer_attributes": {
-   "Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected mesh, live (press and hold the menu item for the Transfer Attributes Options)": "Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected mesh, live (press and hold the menu item for the Transfer Attributes Options)"
+   "Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected meshes, live (press and hold the menu item for the Transfer Attributes Options)": "Maya Transfer Attributes: the last selected mesh takes vertex positions, normals, UV sets and color sets\nfrom the other selected meshes, live (press and hold the menu item for the Transfer Attributes Options)"
   },
   "Tooltips/operators/trax_clips": {
    "Delete this source clip and all its instances": "Delete this source clip and all its instances",
