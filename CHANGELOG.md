@@ -21,6 +21,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   toggles act on every mesh; **Limit to Selected** (now a working check item, kept between sessions) limits them to
   the selected meshes. Reset Display turns the normals off too, and the Attribute Editor's Display Normals rows are
   the mesh's own switches.
+- **Mesh > Mirror keeps a polyMirror node you can change right away** (#600): with Combine with original on, the
+  mirror is a history node shown with its In-View Editor and manipulator, like Maya: Cut Geometry, Axis Position,
+  Offset (also by dragging the manipulator arrow), Axis, Direction, Border, Merge Threshold, Smoothing Angle and
+  Flip UVs change the result live and are also in the Channel Box INPUTS. The options window adds Border (Merge
+  border vertices / Bridge border edges / Do not merge borders), Smoothing Angle and Flip UVs with its direction.
+  Choice rows of the In-View Editor show the value name: drag sideways to step through the values, click for the list.
 - **Panels > Saved Layouts with the Hypergraph, the Hypershade or the Render View** (#596): these editors are
   windows in the kit, so the layout sets its other panes and opens them beside it; Persp/Relationship Editor shows an
   Outliner under the persp view (Blender keeps sets and layers as collections there).

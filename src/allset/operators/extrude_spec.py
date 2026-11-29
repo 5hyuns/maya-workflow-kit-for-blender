@@ -46,7 +46,9 @@ class Spec:
                  manip=(), in_view=True, object_check=None, pre_uv=False, hidden=(), with_object=False,
                  view_fields=None, component=None, full_manip=False,
                  choices=None, enabled=None, atomic=False, preview=None, prepare=None, cleanup=None,
-                 object_note=None):
+                 object_note=None, frame=None):
+        self.frame = frame                     # (ob, rec) -> (world centre, unit arrow direction, world length of
+        #                                        one arrow unit): where its manipulator sits, when not on its faces
         self.view_fields = tuple(view_fields if view_fields is not None else fields)   # In-View Editor rows
         self.component = component             # 'FACE' / 'EDGE' / 'VERTEX': where its manipulator points
         self.full_manip = full_manip           # every Local Translate / Local Scale handle (else only its arrow)

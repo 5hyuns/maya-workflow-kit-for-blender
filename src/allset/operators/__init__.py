@@ -116,6 +116,8 @@ classes += trax_clips.classes
 
 from . import poly_attribute_nodes
 classes += poly_attribute_nodes.classes
+from . import poly_mirror
+classes += poly_mirror.classes
 
 from . import color_sets_maya, normals_maya  # noqa: E402  Mesh Display normals and colour sets
 

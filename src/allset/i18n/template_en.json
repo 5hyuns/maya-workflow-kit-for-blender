@@ -6759,7 +6759,9 @@
   "Labels/operators/mesh_maya": {
    "Automatic": "Automatic",
    "Boolean": "Boolean",
+   "Border": "Border",
    "Bounding Box": "Bounding Box",
+   "Bridge border edges": "Bridge border edges",
    "Combine": "Combine",
    "Combine with Original": "Combine with Original",
    "Custom threshold (Maya units)": "Custom threshold (Maya units)",
@@ -6767,10 +6769,16 @@
    "Cut Out": "Cut Out",
    "Difference (A - B)": "Difference (A - B)",
    "Difference (B - A)": "Difference (B - A)",
+   "Direction": "Direction",
+   "Do not merge borders": "Do not merge borders",
+   "Flip UVs": "Flip UVs",
    "Hole Punch": "Hole Punch",
    "Intersection": "Intersection",
+   "Local U": "Local U",
+   "Local V": "Local V",
    "Merge Threshold": "Merge Threshold",
    "Merge border vertices": "Merge border vertices",
+   "Merged seam edges whose faces meet at more than this angle (degrees) are hard": "Merged seam edges whose faces meet at more than this angle (degrees) are hard",
    "Mirror": "Mirror",
    "Mirror Axis": "Mirror Axis",
    "Mirror Axis Position": "Mirror Axis Position",
@@ -6781,9 +6789,12 @@
    "Plane offset along the axis (Maya units)": "Plane offset along the axis (Maya units)",
    "Separate": "Separate",
    "Slice": "Slice",
+   "Smoothing Angle": "Smoothing Angle",
    "Split Edges": "Split Edges",
    "Union": "Union",
-   "World": "World"
+   "World": "World",
+   "World U": "World U",
+   "World V": "World V"
   },
   "Labels/operators/mesh_tools": {
    "Center": "Center",
@@ -7375,6 +7386,19 @@
    "Radial Offset": "Radial Offset",
    "Threshold": "Threshold",
    "Twist": "Twist"
+  },
+  "Labels/operators/poly_mirror": {
+   "Axis": "Axis",
+   "Axis Position": "Axis Position",
+   "Border": "Border",
+   "Cut Geometry": "Cut Geometry",
+   "Direction": "Direction",
+   "Flip UVs": "Flip UVs",
+   "Merge Threshold": "Merge Threshold",
+   "Merge Threshold Type": "Merge Threshold Type",
+   "Offset": "Offset",
+   "Smoothing Angle": "Smoothing Angle",
+   "polyMirror": "polyMirror"
   },
   "Labels/operators/poly_smooth": {
    "Division levels": "Division levels",
@@ -12742,7 +12766,7 @@
   "Tooltips/operators/mesh_maya": {
    "Maya Booleans: select the first object, then the others; the first meets all the others together": "Maya Booleans: select the first object, then the others; the first meets all the others together",
    "Maya Combine: the selected meshes become one new mesh (pivot at its centre)": "Maya Combine: the selected meshes become one new mesh (pivot at its centre)",
-   "Maya Mirror: mirror the selected meshes across a world / object / bounding-box plane (applied to the mesh;\npress and hold the menu item for the Mirror Options)": "Maya Mirror: mirror the selected meshes across a world / object / bounding-box plane (applied to the mesh;\npress and hold the menu item for the Mirror Options)",
+   "Maya Mirror: mirror the selected meshes across a world / object / bounding-box plane; the polyMirror node's\nvalues can then be changed in the In-View Editor or Channel Box INPUTS (press and hold the menu item for the\nMirror Options)": "Maya Mirror: mirror the selected meshes across a world / object / bounding-box plane; the polyMirror node's\nvalues can then be changed in the In-View Editor or Channel Box INPUTS (press and hold the menu item for the\nMirror Options)",
    "Maya Separate: each piece of the selected meshes becomes its own object (under a group)": "Maya Separate: each piece of the selected meshes becomes its own object (under a group)"
   },
   "Tooltips/operators/mesh_tools": {
@@ -12880,6 +12904,9 @@
    "Arrange the selected loop of components evenly on a circle (Maya Edit Mesh > Circularize)": "Arrange the selected loop of components evenly on a circle (Maya Edit Mesh > Circularize)",
    "Cut the shape of the active (second) face as a hole into the other selected face of the same mesh\n(Maya Mesh Tools > Make Hole)": "Cut the shape of the active (second) face as a hole into the other selected face of the same mesh\n(Maya Mesh Tools > Make Hole)",
    "Merge the selected vertices closer than the threshold to their centre; two vertices always merge\n(Maya Edit Mesh > Merge)": "Merge the selected vertices closer than the threshold to their centre; two vertices always merge\n(Maya Edit Mesh > Merge)"
+  },
+  "Tooltips/operators/poly_mirror": {
+   "Change the last Mirror (Maya: edit the polyMirror node)": "Change the last Mirror (Maya: edit the polyMirror node)"
   },
   "Tooltips/operators/poly_smooth": {
    "Change the last Smooth (Maya: edit the polySmoothFace node). Blender keeps no history, so only the last one\ncan be changed": "Change the last Smooth (Maya: edit the polySmoothFace node). Blender keeps no history, so only the last one\ncan be changed",
@@ -13504,6 +13531,7 @@
    "Drag the In-View Editor by its title to move it": "Drag the In-View Editor by its title to move it",
    "In-View Editor drag speed: click or drag round the pie (empty = slowest, full = full speed)": "In-View Editor drag speed: click or drag round the pie (empty = slowest, full = full speed)",
    "In-View Editor: drag sideways to change the value (Ctrl: finer, Shift: coarser), click to type it": "In-View Editor: drag sideways to change the value (Ctrl: finer, Shift: coarser), click to type it",
+   "Pick this value (In-View Editor)": "Pick this value (In-View Editor)",
    "Row ``row`` of the In-View Editor: picking only (drawn by ``draw_box``).": "Row ``row`` of the In-View Editor: picking only (drawn by ``draw_box``).",
    "The In-View Editor's drag-speed pie: picking only, drawn by ``draw_box``": "The In-View Editor's drag-speed pie: picking only, drawn by ``draw_box``",
    "The In-View Editor's title bar (off its pie): picking only, drawn by ``draw_box``": "The In-View Editor's title bar (off its pie): picking only, drawn by ``draw_box``",

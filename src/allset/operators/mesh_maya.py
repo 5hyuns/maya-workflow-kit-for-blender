@@ -8,7 +8,8 @@ Maya:
   group).
 - Mesh > Mirror options: Cut Geometry on, Mirror Axis Position
   World, Offset 0, Mirror Axis X, Direction -, Combine with Original on, Merge border vertices, threshold Automatic.
-The kit applies the result to the mesh (Maya's state after Delete History; no empty transforms are left).
+  With Combine on, Mirror leaves an editable polyMirror node and shows its In-View Editor (operators/poly_mirror.py).
+Combine and Separate apply the result to the mesh (Maya's state after Delete History; no empty transforms are left).
 """
 
 import bmesh
@@ -186,8 +187,9 @@ def _outer(d):
 
 
 class ALLSET_OT_mirror(bpy.types.Operator):
-    """Maya Mirror: mirror the selected meshes across a world / object / bounding-box plane (applied to the mesh;
-    press and hold the menu item for the Mirror Options)"""
+    """Maya Mirror: mirror the selected meshes across a world / object / bounding-box plane; the polyMirror node's
+    values can then be changed in the In-View Editor or Channel Box INPUTS (press and hold the menu item for the
+    Mirror Options)"""
     bl_idname = "allset.mirror"
     bl_label = "Mirror"
     bl_options = {'REGISTER', 'UNDO'}
@@ -205,10 +207,21 @@ class ALLSET_OT_mirror(bpy.types.Operator):
                             items=(('POSITIVE', "+", "The copy goes to the + side"),
                                    ('NEGATIVE', "-", "The copy goes to the - side")))
     combine: BoolProperty(name="Combine with Original", default=True)
-    merge: BoolProperty(name="Merge border vertices", default=True)
+    border: EnumProperty(name="Border", default='MERGE',
+                         items=(('MERGE', "Merge border vertices", "Border vertices close to their mirror image "
+                                 "meet on the mirror plane"),
+                                ('BRIDGE', "Bridge border edges", "Faces join each border edge to its mirror image"),
+                                ('NONE', "Do not merge borders", "The copy stays loose at the seam")))
     auto_threshold: BoolProperty(name="Automatic", default=True)
     threshold: FloatProperty(name="Merge Threshold", description="Custom threshold (Maya units)",
                              default=0.001, min=0.0, precision=4)
+    smoothing_angle: FloatProperty(name="Smoothing Angle", default=30.0, min=0.0, max=180.0,
+                                   description="Merged seam edges whose faces meet at more than this angle "
+                                               "(degrees) are hard")
+    flip_uvs: BoolProperty(name="Flip UVs", default=False)
+    flip_uv_direction: EnumProperty(name="Direction", default='LOCAL_U',
+                                    items=(('LOCAL_U', "Local U", ""), ('LOCAL_V', "Local V", ""),
+                                           ('WORLD_U', "World U", ""), ('WORLD_V', "World V", "")))
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
@@ -234,13 +247,41 @@ class ALLSET_OT_mirror(bpy.types.Operator):
         col.prop(self, "combine")
         sub = col.column()
         sub.active = self.combine
-        sub.prop(self, "merge")
+        sub.prop(self, "border")
+        sub = sub.column()
+        sub.active = self.border == 'MERGE'
         sub.prop(self, "auto_threshold")
         row = sub.row()
         row.active = not self.auto_threshold
         row.prop(self, "threshold")
+        sub.prop(self, "smoothing_angle")
+        col = lay.column(heading="UV Settings")
+        col.prop(self, "flip_uvs")
+        row = col.row()
+        row.active = self.flip_uvs
+        row.prop(self, "flip_uv_direction")
+
+    def node_params(self):
+        """The polyMirror node values for these options."""
+        return {"cut_mesh": self.cut, "mirror_axis": ('BOUNDING_BOX', 'OBJECT', 'WORLD').index(self.position),
+                "offset": self.offset, "axis": "XYZ".index(self.axis),
+                "axis_direction": 0 if self.direction == 'POSITIVE' else 1,
+                "merge_mode": {'MERGE': 1, 'BRIDGE': 2, 'NONE': 3}[self.border],
+                "merge_threshold": self.threshold, "threshold_type": 0 if self.auto_threshold else 1,
+                "smoothing_angle": self.smoothing_angle,
+                "flip_uvs": (('LOCAL_U', 'LOCAL_V', 'WORLD_U', 'WORLD_V').index(self.flip_uv_direction) + 1
+                             if self.flip_uvs else 0)}
 
     def execute(self, context):
+        if self.combine:
+            # like Maya: a polyMirror node, its manipulator and In-View Editor shown at once (#600)
+            from . import modify_maya, poly_mirror
+            if not poly_mirror.record(context, _mesh_selection(context), self.node_params()):
+                self.report({'WARNING'}, "Mirror: nothing left to mirror")
+                return {'CANCELLED'}
+            results.result(self, "Mirror")
+            modify_maya.show_last_input(context)
+            return {'FINISHED'}
         k = units.maya_unit(context.scene)
         threshold = (0.001 if self.auto_threshold else self.threshold) * k
         made = []
@@ -250,7 +291,7 @@ class ALLSET_OT_mirror(bpy.types.Operator):
             bm = bmesh.new()
             bm.from_mesh(ob.data)
             bmesh.ops.transform(bm, matrix=mw, verts=bm.verts[:])
-            copy = mirror_bmesh(bm, p, d, self.cut, self.combine, self.merge, threshold)
+            copy = mirror_bmesh(bm, p, d, self.cut, self.combine, self.border == 'MERGE', threshold)
             inv = mw.inverted_safe()
             if ob.data.users > 1:
                 ob.data = ob.data.copy()
