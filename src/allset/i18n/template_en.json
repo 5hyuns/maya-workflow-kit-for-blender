@@ -6172,6 +6172,11 @@
    "Twist": "Twist",
    "polyExtrudeFace": "polyExtrudeFace"
   },
+  "Labels/operators/extrude_spec": {
+   "Local Rotate X": "Local Rotate X",
+   "Local Rotate Y": "Local Rotate Y",
+   "Local Rotate Z": "Local Rotate Z"
+  },
   "Labels/operators/file_io": {
    "Animation": "Animation",
    "Convert to / from a Maya scene: centimetres and Y up": "Convert to / from a Maya scene: centimetres and Y up",

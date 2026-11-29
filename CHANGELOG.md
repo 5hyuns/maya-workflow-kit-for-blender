@@ -19,6 +19,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   windows in the kit, so the layout sets its other panes and opens them beside it; Persp/Relationship Editor shows an
   Outliner under the persp view (Blender keeps sets and layers as collections there).
 
+### Changed
+- **Extrude (face) in the Channel Box and the Attribute Editor:** the node shows Translate, Rotate, Scale, Local
+  Translate, Local Rotate and Local Scale with the other values, in Maya's order, so the values the manipulator set can
+  be read and typed in; the In-View Editor keeps its five rows (#560).
+- **Edge mode: a second Shift+click on the edge picked on selected faces takes only the edge off**, the faces stay
+  selected, like Maya's toggle (#546).
+
 ## [0.26.0] — 2026-11-28
 
 **The Hypershade works with a Maya user's hands:** right-click node menus, Tab to create a node, middle-mouse drag to
