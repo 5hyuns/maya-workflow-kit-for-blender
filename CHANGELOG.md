@@ -26,6 +26,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Outliner under the persp view (Blender keeps sets and layers as collections there).
 
 ### Changed
+- **UV Editor > Modify > Unfold flattens a shell in its true shape** (#521): a flat or developable part (a strip bent
+  in its own plane, an open tube) comes out exactly as it lies in 3D, and curved shells (domes, cups, cut spheres)
+  stretch less; each Iteration relaxes the stretch once more. Prevent self border intersections now acts: a shell
+  whose border would cross itself, or that would keep a flipped triangle, unfolds the earlier way instead.
 - **Extrude (face) in the Channel Box and the Attribute Editor:** the node shows Translate, Rotate, Scale, Local
   Translate, Local Rotate and Local Scale with the other values, in Maya's order, so the values the manipulator set can
   be read and typed in; the In-View Editor keeps its five rows (#560).

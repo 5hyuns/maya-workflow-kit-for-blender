@@ -13209,7 +13209,7 @@
    "Measure the texel density of the selected UV shells (all when none are selected): pixels per Maya unit": "Measure the texel density of the selected UV shells (all when none are selected): pixels per Maya unit",
    "Scale the selected UV shells (all when none are selected) to the texel density (pixels per Maya unit)": "Scale the selected UV shells (all when none are selected) to the texel density (pixels per Maya unit)",
    "Sew the UVs along the selected edges (Maya Sew UV Edges): the UVs on each edge meet half-way": "Sew the UVs along the selected edges (Maya Sew UV Edges): the UVs on each edge meet half-way",
-   "Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold; Blender Unwrap, Minimum Stretch)": "Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold; Blender Unwrap, Minimum Stretch)"
+   "Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold)": "Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold)"
   },
   "Tooltips/operators/uv_transform": {
    "Distribute the selected UVs evenly along U or V (UV Toolkit Move); the options button sets a custom distance": "Distribute the selected UVs evenly along U or V (UV Toolkit Move); the options button sets a custom distance",

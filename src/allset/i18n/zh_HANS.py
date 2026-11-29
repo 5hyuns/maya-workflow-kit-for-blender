@@ -7561,7 +7561,7 @@ STRINGS = {
     'V to': 'V 终点',
     'Vertical': '垂直',
     'Lay the selected UV shells (all when none are selected) out with the Layout options (Maya Layout; Blender\nPack Islands)': '用排布选项排列所选 UV 壳 (未选择时为全部) (Maya 排布；Blender 打包孤岛)',
-    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold; Blender Unwrap, Minimum Stretch)': '按展开选项展开所选 UV 壳 (未选择时为全部)，保持其边界和位置；只选中壳的一部分时只移动选中的 UV (Maya 展开；Blender 展开，最小拉伸)',
+    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold)': '按展开选项展开所选 UV 壳 (未选择时为全部)，保持其边界和位置；只选中壳的一部分时只移动选中的 UV (Maya 展开)',
     'Full square': '整个方形',
     'Top half': '上半部',
     'Top left': '左上',

@@ -7560,7 +7560,7 @@ STRINGS = {
     'V to': 'V の終了',
     'Vertical': '垂直',
     'Lay the selected UV shells (all when none are selected) out with the Layout options (Maya Layout; Blender\nPack Islands)': '選択した UV シェル (選択がなければすべて) をレイアウトのオプションで並べます (Maya のレイアウト、Blender のアイランドをパック)',
-    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold; Blender Unwrap, Minimum Stretch)': '選択した UV シェル (選択がなければすべて) を、境界と位置を保ったまま展開のオプションで展開します。シェルの一部だけを選択したときは選択した UV だけが動きます (Maya の展開、Blender の展開: 最小ストレッチ)',
+    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold)': '選択した UV シェル (選択がなければすべて) を、境界と位置を保ったまま展開のオプションで展開します。シェルの一部だけを選択したときは選択した UV だけが動きます (Maya の展開)',
     'Full square': '正方形全体',
     'Top half': '上半分',
     'Top left': '左上',
