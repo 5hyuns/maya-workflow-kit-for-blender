@@ -498,6 +498,9 @@ def _place(context, role, area, saved, window=None):
             area.ui_type = want
         except (TypeError, ValueError):
             area.ui_type = 'VIEW_3D'
+        if area.type == 'OUTLINER':
+            from . import maya_outliner
+            maya_outliner.setup(area.spaces.active)
     if area.type == 'VIEW_3D':
         space = area.spaces.active
         if space.region_3d is None:
@@ -649,6 +652,8 @@ def enter(context, area, window=None, whole=None):
     saved = st.get("panes", {})
     single = st.get("single", "persp")
     saved[single] = {**saved.get(single, {}), **capture_area(area, window.view_layer)}
+    for role, ui_type in (st.pop("types", None) or {}).items():     # a saved layout's panels
+        saved.setdefault(role, {})["ui_type"] = ui_type
     whole = list(whole or rect(area))
     cfg, o = config(st), order(st)
     tree = TREES[cfg]
@@ -797,9 +802,12 @@ def tap(context, area=None, window=None):
             return None
         if bpy.app.background:
             return "failed"          # screen.area_join needs the Blender window
+        st0 = state(screen)
+        cfg0, o0 = config(st0), order(st0)
+        role = next(r for r, a in four.items() if a.as_pointer() == area.as_pointer())
         if leave(context, keep=area, window=window) is None:
             return "failed"
-        _push(screen)
+        _push_pop(screen, cfg0, o0, role)
         return "single"
     one = single(screen)
     if area.type != 'VIEW_3D' and (one is None or one.as_pointer() != area.as_pointer()):
@@ -1105,3 +1113,85 @@ def step_history(context, window, step, area=None):
             return single(screen) or area
         return set_arrangement(context, window, "single", shown.get(role), push=False)
     return set_arrangement(context, window, cfg, area, order_=o, push=False)
+
+
+# --- Panels > Saved Layouts: Maya's named layouts made of panels the kit shows in a pane ----------------------
+# name -> (arrangement, [(role, editor) for panes 1..], split factors or None = even). The other panels of a layout
+# (Hypergraph, Hypershade, Render View, Relationship Editor, Stereo) are kit windows or have no Blender editor.
+SAVED = {
+    "Four View": ("quad", [("top", 'VIEW_3D'), ("persp", 'VIEW_3D'), ("side", 'VIEW_3D'), ("front", 'VIEW_3D')],
+                  None),
+    "Front/Persp": ("vertical2", [("front", 'VIEW_3D'), ("persp", 'VIEW_3D')], None),
+    "Persp/Graph/Outliner": ("bottom3", [("persp", 'VIEW_3D'), ("top", 'FCURVES'), ("side", 'OUTLINER')],
+                             [0.45, 0.221]),
+    "Persp/Trax": ("horizontal2", [("persp", 'VIEW_3D'), ("top", 'NLA_EDITOR')], [0.36]),
+    "Persp/Camera Sequencer": ("horizontal2", [("persp", 'VIEW_3D'), ("top", 'SEQUENCE_EDITOR')], [0.36]),
+    "Persp/Trax/Outliner": ("bottom3", [("persp", 'VIEW_3D'), ("top", 'NLA_EDITOR'), ("side", 'OUTLINER')],
+                            [0.45, 0.221]),
+    "Persp/Graph": ("horizontal2", [("persp", 'VIEW_3D'), ("top", 'FCURVES')], [0.539]),
+    "Persp/UV Editor": ("vertical2", [("persp", 'VIEW_3D'), ("top", 'UV')], None),
+    "Script Editor/Persp": ("vertical2", [("top", 'TEXT_EDITOR'), ("persp", 'VIEW_3D')], None),
+}
+
+
+def saved_plan(name):
+    """(arrangement, pane order, {role: editor}, split) of the saved layout ``name``; None for one the kit has not."""
+    got = SAVED.get(name)
+    if got is None:
+        return None
+    cfg, panes_, split = got
+    shown = [r for r, _t in panes_]
+    o = shown + [r for r in FOUR_ORDER if r not in shown]
+    return cfg, o, dict(panes_), split
+
+
+def set_saved(context, window, name, area=None):
+    """Panels > Saved Layouts ``name``: its arrangement, each pane showing its panel (any panel of another type comes
+    back as that editor), in the layout's sizes. Single Perspective View: ``set_layout``. Returns like
+    ``set_arrangement``."""
+    if name == "Single Perspective View":
+        return set_layout(context, window, False, area)
+    plan = saved_plan(name)
+    if plan is None:
+        return None
+    cfg, o, types, split = plan
+    from .toolbox import is_toolbox
+    screen = window.screen
+    if area is not None and area.type == 'VIEW_3D' and is_toolbox(area.spaces.active):
+        area = None
+    _seed(screen)
+    if block(screen):
+        if bpy.app.background:
+            return None
+
+        def again(_ctx, win, _panel):
+            s = state(win.screen)
+            s.update(config=cfg, order=o, split=split, types=types)
+            _save_state(win.screen, s)
+        done = in_one_panel(context, window, again, keep=_focused(screen, area), after=_push)
+        return True if done else None
+    target = single(screen) or area
+    if target is None:
+        return None
+    st = state(screen)
+    st.update(config=cfg, order=o, split=split, types=types)
+    _save_state(screen, st)
+    placed = enter(context, target, window) or None
+    if placed:
+        _push(screen)
+    return placed
+
+
+def _push_pop(screen, cfg, o, role):
+    """Space over a panel of an arrangement: the history also keeps the arrangement with that panel moved to pane 1
+    (where it goes while shown alone), just before the arrangement itself, like Maya's: Previous shows the
+    arrangement, then that one."""
+    st = state(screen)
+    hist, i = _history(st)
+    moved = _swap_first(o, role)
+    if moved != list(o) and hist and hist[i][0] == cfg:
+        hist = hist[:i] + [[cfg, moved, role]] + hist[i:]
+        drop = max(0, len(hist) - HISTORY)
+        st["hist"], st["hist_i"] = hist[drop:], i + 1 - drop
+        _save_state(screen, st)
+    _push(screen)

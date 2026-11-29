@@ -170,6 +170,83 @@ def test_layouts_do_nothing_headless():
     assert not fv().is_four(bpy.context.screen), got
 
 
+def test_space_over_a_panel_keeps_the_arrangement_with_it_first():
+    """Space over the side panel of left3: Previous shows left3, then left3 with the side panel in pane 1."""
+    s = Screen()
+    f = fv()
+    o = ["top", "persp", "side", "front"]
+    st = f.state(s)
+    st.update(on=True, config="left3", order=o)
+    f._save_state(s, st)
+    f._seed(s)
+    st = f.state(s)
+    st.update(on=False, single="side")
+    f._save_state(s, st)
+    f._push_pop(s, "left3", o, "side")
+    hist = f.state(s)["hist"]
+    assert [e[:2] for e in hist[-3:]] == [["left3", ["side", "persp", "top", "front"]], ["left3", o],
+                                          ["single", o]], hist
+    assert f.state(s)["hist_i"] == len(hist) - 1
+
+
+def test_space_over_pane_1_adds_nothing_else():
+    s = Screen()
+    f = fv()
+    o = ["persp", "top", "side", "front"]
+    st = f.state(s)
+    st.update(on=True, config="quad", order=o)
+    f._save_state(s, st)
+    f._seed(s)
+    st = f.state(s)
+    st.update(on=False, single="persp")
+    f._save_state(s, st)
+    f._push_pop(s, "quad", o, "persp")
+    assert [e[0] for e in f.state(s)["hist"]] == ["quad", "single"]
+
+
+def test_saved_layouts_plans():
+    f = fv()
+    cfg, o, types, split = f.saved_plan("Front/Persp")
+    assert cfg == "vertical2" and o[:2] == ["front", "persp"] and sorted(o) == sorted(f.FOUR_ORDER), o
+    assert types == {"front": 'VIEW_3D', "persp": 'VIEW_3D'} and split is None
+    cfg, o, types, split = f.saved_plan("Persp/Graph")
+    assert cfg == "horizontal2" and o[:2] == ["persp", "top"] and types["top"] == 'FCURVES' and split == [0.539]
+    cfg, o, types, split = f.saved_plan("Persp/Graph/Outliner")
+    assert cfg == "bottom3" and [types[r] for r in o[:3]] == ['VIEW_3D', 'FCURVES', 'OUTLINER'], (o, types)
+    assert f.saved_plan("Persp/Hypergraph") is None and f.saved_plan("Single Perspective View") is None
+    for name, (cfg, panes, split) in f.SAVED.items():
+        assert cfg in f.CONFIGS and len(panes) == f.COUNT[cfg], name
+        assert split is None or len(split) == len(f._inner(f.TREES[cfg])), name
+
+
+def test_saved_layouts_menu_rows():
+    data = import_module(f"{MOD}.ui.panel_menu_data")
+    notices = import_module(f"{MOD}.ui.notices")
+    rows = data.SAVED_LAYOUTS
+    names = [r[1] for r in rows if r[0] in ("run", "grey")]
+    assert names[:len(data.SAVED_LAYOUT_NAMES)] == list(data.SAVED_LAYOUT_NAMES) and names[-1] == "Edit Layouts..."
+    for r in rows:
+        if r[0] == "run":
+            assert r[2] == "allset.saved_layout" and r[3]["name"] == r[1], r
+            assert r[1] == "Single Perspective View" or fv().saved_plan(r[1]) is not None, r
+        elif r[0] == "grey":
+            assert fv().saved_plan(r[1]) is None, r
+            key = data.item_path("ALLSET_MT_panel_saved_layouts", r[1])
+            assert key in notices.PANEL_MENU, key
+    panels = [r for r in data.PANELS if r[0] == "menu" and r[1] == "Saved Layouts"]
+    assert panels and panels[0][2] == "ALLSET_MT_panel_saved_layouts"
+
+
+def test_saved_layout_and_front_persp_do_nothing_headless():
+    """Without a window no layout can be made: Front/Persp (Tool Box) and a saved layout change nothing."""
+    if bpy.context.screen is None or bpy.context.window is None:
+        raise kit.Skip("no window in background mode")
+    area = next(a for a in bpy.context.screen.areas if a.type == 'VIEW_3D')
+    assert not fv().set_saved(bpy.context, bpy.context.window, "Front/Persp", area)
+    assert not fv().is_four(bpy.context.screen)
+    assert hasattr(bpy.ops.allset, "saved_layout")
+
+
 # --- image plane: Use Image Sequence ---------------------------------------------------------------------------
 
 def _sequence_plane():

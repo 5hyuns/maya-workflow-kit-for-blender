@@ -242,6 +242,97 @@ def s_swap():
     # from one panel an arrangement starts with that panel: front changes places with persp in pane 1
     p = places()
     check(f"from the front panel alone: front | side {p}", p == {"front": (0, 0.5), "side": (1, 0.5)})
+    tap(fv().block(win().screen)["side"])
+
+
+settle()
+
+
+@step
+def s_pop_side():
+    panes = fv().panes(win().screen)
+    check(f"Space over the side panel: it alone ({[cam(a) for a in panes]})",
+          len(panes) == 1 and cam(panes[0]) == "side")
+    panel_set("ARR_PREV", panes[0])
+
+
+settle(10)
+
+
+@step
+def s_pop_prev():
+    p = places()
+    check(f"Previous: the arrangement as it was, front | side {p}", p == {"front": (0, 0.5), "side": (1, 0.5)})
+    panel_set("ARR_PREV", fv().block(win().screen)["front"])
+
+
+settle(10)
+
+
+@step
+def s_pop_prev2():
+    p = places()
+    check(f"Previous again: the same arrangement with the side panel first, side | front {p}",
+          p == {"side": (0, 0.5), "front": (1, 0.5)})
+    saved("Persp/Graph", fv().block(win().screen)["side"])
+
+
+settle(12)
+
+
+def saved(name, area):
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    with bpy.context.temp_override(window=win(), area=area, region=region):
+        return bpy.ops.allset.saved_layout(name=name)
+
+
+@step
+def s_persp_graph():
+    placed = fv().block(win().screen)
+    kinds = sorted(a.type for a in placed.values())
+    check(f"Saved Layouts > Persp/Graph: a 3D View over a Graph Editor ({kinds})",
+          kinds == ['GRAPH_EDITOR', 'VIEW_3D'])
+    if kinds == ['GRAPH_EDITOR', 'VIEW_3D']:
+        v = next(a for a in placed.values() if a.type == 'VIEW_3D')
+        g = next(a for a in placed.values() if a.type == 'GRAPH_EDITOR')
+        share = g.height / (g.height + v.height)
+        check(f"the persp view on top, the Graph Editor below, {share:.2f} of the height",
+              v.y > g.y and cam(v) == "persp" and abs(share - 0.539) < 0.04)
+    saved("Persp/Graph/Outliner", view3d_main())
+
+
+settle(12)
+
+
+@step
+def s_persp_graph_outliner():
+    placed = fv().block(win().screen)
+    kinds = {a.type: a for a in placed.values()}
+    check(f"Persp/Graph/Outliner: 3D View, Graph Editor, Outliner ({sorted(kinds)})",
+          sorted(kinds) == ['GRAPH_EDITOR', 'OUTLINER', 'VIEW_3D'])
+    if len(kinds) == 3:
+        v, g, o = kinds['VIEW_3D'], kinds['GRAPH_EDITOR'], kinds['OUTLINER']
+        check("the persp view across the top, the Outliner bottom left, the Graph Editor bottom right",
+              v.y > g.y and v.y > o.y and o.x < g.x and v.width > g.width)
+    region = next(r for r in view3d_main().regions if r.type == 'WINDOW')
+    with bpy.context.temp_override(window=win(), area=view3d_main(), region=region):
+        check("Tool Box Front/Persp -> FINISHED", bpy.ops.allset.quick_layout(layout='FRONT_PERSP') == {'FINISHED'})
+
+
+def view3d_main():
+    placed = fv().block(win().screen) or {}
+    return next((a for a in placed.values() if a.type == 'VIEW_3D'), None) or view3d()[0]
+
+
+settle(12)
+
+
+@step
+def s_front_persp():
+    placed = fv().block(win().screen)
+    kinds = sorted(a.type for a in placed.values())
+    p = places() if kinds == ['VIEW_3D', 'VIEW_3D'] else kinds
+    check(f"Front/Persp: front | persp {p}", p == {"front": (0, 0.5), "persp": (1, 0.5)})
     import_module(f"{MODULE}.switch").set_mode(False)
 
 
