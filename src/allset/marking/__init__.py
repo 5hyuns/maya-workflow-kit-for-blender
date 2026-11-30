@@ -296,7 +296,7 @@ def resolve(trigger, context, picked=None):
         return ("pie", idname(hypershade_hands.menu_kind(hypershade_hands.picked(context))))
     if space is not None and space.type == 'IMAGE_EDITOR':
         # UV Editor: Maya 2026's UV Editor RMB marking menu; Shift+RMB = its UV editing menu for the component
-        # (UVs, edges and vertices share the UV one); Ctrl+RMB = its selection conversion menu; Ctrl+Shift+RMB (above) =
+        # (UVs, UV shells, faces, edges, vertices); Ctrl+RMB = its selection conversion menu; Ctrl+Shift+RMB (above) =
         # the option menu of its active tool
         if mode != 'EDIT_MESH' or space.mode != 'UV':
             return None
@@ -308,7 +308,8 @@ def resolve(trigger, context, picked=None):
         if trigger == "SHIFT_RMB":
             from ..ui import uv_toolkit
             comp = uv_toolkit.current_component(context)
-            name = {'SHELL': "SHIFT_UV_SHELL", 'FACE': "SHIFT_UV_FACE", 'UV_FACE': "SHIFT_UV_FACE"}.get(comp, "SHIFT_UV")
+            name = {'SHELL': "SHIFT_UV_SHELL", 'FACE': "SHIFT_UV_FACE", 'UV_FACE': "SHIFT_UV_FACE",
+                    'EDGE': "SHIFT_UV_EDGE", 'UV_EDGE': "SHIFT_UV_EDGE", 'VERTEX': "SHIFT_UV_VERTEX"}.get(comp, "SHIFT_UV")
             return ("pie", idname(name))
         if trigger == "CTRL_RMB":       # its selection conversion menu
             return ("pie", idname("UV_CONVERT"))

@@ -1281,7 +1281,7 @@ NOTICES.update({
 
 
 # UV Editor Shift+RMB marking menus: greyed entries share the UV Editor menus' notices.
-_UV_MENUS = ("SHIFT_UV", "SHIFT_UV_SHELL", "SHIFT_UV_FACE")
+_UV_MENUS = ("SHIFT_UV", "SHIFT_UV_SHELL", "SHIFT_UV_FACE", "SHIFT_UV_EDGE", "SHIFT_UV_VERTEX")
 _UV_CONSTRAINTS = ("Select menu / Snapping", "Blender has no UV selection or transform constraints: pick with Select "
                    "Linked / Select Split and move along edges with snapping.")
 MARKING.update({
