@@ -5,6 +5,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-11-30
+
+**Mirror, Transfer Attributes and the Move manipulator work the Maya way:** Mirror keeps a polyMirror node with its
+In-View Editor and manipulator, Transfer Attributes gets every option, snap keys pressed during a Move drag snap,
+Panels > Layouts and Saved Layouts, normals display kept on each mesh, and many fixes from your reports.
+
 ### Added
 - **Mesh > Transfer Attributes, every option like Maya** (#554): more than one source (each target point takes the
   closest of them); Mirroring X / Y / Z across the target's own plane; Flip UVs U / V; Color borders Ignore (one
