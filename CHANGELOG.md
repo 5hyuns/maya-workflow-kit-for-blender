@@ -46,6 +46,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   over the graph run the 3D View's object keys (for example Ctrl+H, P / Shift+P, F8 / F9, your own edits included);
   a hidden object picked in the graph counts as selected, so show / hide keys and Delete act on it and its node is
   drawn selected.
+- **More keys over the Hypergraph, like Maya** (#615, #617): Q / W / E / R, Ctrl+T, the Space hold and Ctrl+C work
+  with the pointer over the graph, and [ / ] (Alt+Z / Alt+Y) step back and forward through the graph's own zooms and
+  frames.
+- **Hypergraph Alt+RMB and Alt+LMB+MMB zoom** (#619) follows only left / right movement and at a gentler speed, zooms
+  out a little faster than in, like Maya, and follows Blender's Invert Zoom setting.
 - **Ctrl+Shift+click to add a menu item to the shelf, and Shift / Ctrl+click for the option box, on macOS and Linux**
   (#609): the menu item reads the modifiers from the click itself where the system key state can't be read.
 - **Channel Box INPUTS value fields** of polyMirror, polySmartBevel, polyBridgeEdge, polySubdFace and
