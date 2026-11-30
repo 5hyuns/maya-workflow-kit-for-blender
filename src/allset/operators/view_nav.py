@@ -213,6 +213,11 @@ class ALLSET_OT_tool_nav(bpy.types.Operator):
         idname = view_nav_for(event)
         if idname is None:
             return {'PASS_THROUGH'}
+        if idname == "allset.dolly":
+            # an operator run from here gets the window's latest mouse state, not this press: hand the press on
+            bpy.ops.allset.dolly('INVOKE_DEFAULT', press_x=event.mouse_x, press_y=event.mouse_y,
+                                 press_button=event.type)
+            return {'FINISHED'}
         group, name = idname.split(".")
         getattr(getattr(bpy.ops, group), name)('INVOKE_DEFAULT')
         return {'FINISHED'}
@@ -319,6 +324,10 @@ class ALLSET_OT_dolly(bpy.types.Operator):
 
     # started from Alt+LMB+MMB: letting go of either button ends it
     chord: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    # the press that started it, when another operator starts the dolly for that press (allset.tool_nav)
+    press_x: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
+    press_y: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
+    press_button: bpy.props.StringProperty(default="", options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -335,11 +344,13 @@ class ALLSET_OT_dolly(bpy.types.Operator):
             if ob is None:
                 return {'CANCELLED'}
             self._camera = CameraDolly(context, ob)
-        self._last = (event.mouse_x, event.mouse_y)
+        handed = self.press_x >= 0 and self.press_y >= 0
+        self._last = (self.press_x, self.press_y) if handed else (event.mouse_x, event.mouse_y)
         self._drag = [0, 0]
         self._d0 = self._camera.d0 if self._camera is not None else rv3d.view_distance
         # the button that started it: RMB for Alt+RMB, LMB for the Dolly Tool (ui/camera_tools.py)
-        self._button = event.type if event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'} else 'RIGHTMOUSE'
+        button = self.press_button if handed else event.type
+        self._button = button if button in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'} else 'RIGHTMOUSE'
         self._ends = {'LEFTMOUSE', 'MIDDLEMOUSE'} if self.chord else {self._button}
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
