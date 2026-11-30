@@ -121,7 +121,11 @@ def patch_uv(kd):
     kd.remove(UV_KM, "wm.call_menu", type="RIGHTMOUSE")
     for trigger, mods in (("RMB", {}), ("SHIFT_RMB", {"shift": True}), ("CTRL_RMB", {"ctrl": True}),
                           ("TOOL_OPTIONS", {"ctrl": True, "shift": True})):
-        _add(kd, UV_KM, "allset.marking_menu", make_event("RIGHTMOUSE", **mods), {"trigger": trigger})
+        _add(kd, UV_KM, "allset.marking_menu", make_event("RIGHTMOUSE", **mods), {"trigger": trigger},
+             shadows=("Image",) if trigger == "RMB" else ())
+    # #603: the UV Editor keymap works only in edit mode; in object mode RMB there opens the component menu through
+    # the Image Editor's keymap (passes through everywhere else)
+    _add(kd, "Image", "allset.marking_menu", make_event("RIGHTMOUSE"), {"trigger": "RMB"})
     kd.remove(UV_KM, "wm.call_menu_pie", type="X", shift=True)
     kd.remove(UV_KM, "uv.select_linked", type="L", ctrl=True)
     _add(kd, UV_KM, "allset.uv_cut", make_event("X", shift=True))

@@ -273,7 +273,15 @@ def resolve(trigger, context, picked=None):
     space = getattr(context, "space_data", None)
     if trigger == "TOOL_OPTIONS" and space is not None and space.type == 'IMAGE_EDITOR':
         # the UV Editor's own tools have their own option menus (UV Editor in edit mode only)
-        if mode != 'EDIT_MESH' or space.mode != 'UV':
+        if space.mode != 'UV':
+            return None
+        if mode == 'OBJECT':
+            # #603: in object mode the UV Editor shows the selected meshes' UVs; RMB picks a component mode, like Maya
+            ob = context.active_object
+            if trigger == "RMB" and ob is not None and ob.type == 'MESH' and ob.select_get():
+                return ("pie", idname("UV_EDITOR_RMB"))
+            return None
+        if mode != 'EDIT_MESH':
             return None
         try:
             tool = context.workspace.tools.from_space_image_mode('UV', create=False)
@@ -298,7 +306,15 @@ def resolve(trigger, context, picked=None):
         # UV Editor: Maya 2026's UV Editor RMB marking menu; Shift+RMB = its UV editing menu for the component
         # (UVs, UV shells, faces, edges, vertices); Ctrl+RMB = its selection conversion menu; Ctrl+Shift+RMB (above) =
         # the option menu of its active tool
-        if mode != 'EDIT_MESH' or space.mode != 'UV':
+        if space.mode != 'UV':
+            return None
+        if mode == 'OBJECT':
+            # #603: in object mode the UV Editor shows the selected meshes' UVs; RMB picks a component mode, like Maya
+            ob = context.active_object
+            if trigger == "RMB" and ob is not None and ob.type == 'MESH' and ob.select_get():
+                return ("pie", idname("UV_EDITOR_RMB"))
+            return None
+        if mode != 'EDIT_MESH':
             return None
         if trigger == "RMB":
             from ..operators import uv_brush
