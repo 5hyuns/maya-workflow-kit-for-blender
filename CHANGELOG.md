@@ -27,6 +27,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Flip UVs change the result live and are also in the Channel Box INPUTS. The options window adds Border (Merge
   border vertices / Bridge border edges / Do not merge borders), Smoothing Angle and Flip UVs with its direction.
   Choice rows of the In-View Editor show the value name: drag sideways to step through the values, click for the list.
+  Geometry Type (with Cut Geometry off) adds Instance, an instance of each object scaled -1 along the axis, and
+  Flip, the object itself turned the same way (Flip UVs flips its UVs too); Axis Position Object mirrors across the
+  object's own axis plane, so a rotated object mirrors along its own axis like Maya.
 - **Panels > Saved Layouts with the Hypergraph, the Hypershade or the Render View** (#596): these editors are
   windows in the kit, so the layout sets its other panes and opens them beside it; Persp/Relationship Editor shows an
   Outliner under the persp view (Blender keeps sets and layers as collections there).

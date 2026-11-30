@@ -176,8 +176,9 @@ def mirror(bm, p, d, params, unit):
 
 
 def build(bm, params, unit, ob=None):
-    """The polyMirror node on ``bm`` (``ob``'s mesh, local space). Returns the copy's vertices."""
-    mw = ob.matrix_world.copy() if ob is not None else Matrix.Identity(4)
+    """The polyMirror node on ``bm`` (``ob``'s mesh, local space). Returns the copy's vertices. Axis Position Object
+    mirrors across the object's own axis plane through its pivot (like Maya), the others across a world plane."""
+    mw = ob.matrix_world.copy() if ob is not None and int(params["mirror_axis"]) != 1 else Matrix.Identity(4)
     bmesh.ops.transform(bm, matrix=mw, verts=bm.verts[:])
     pivot = mw.translation.copy()
     p, d = plane([v.co for v in bm.verts], pivot, int(params["axis"]), int(params["mirror_axis"]),
@@ -202,10 +203,14 @@ def manip_frame(ob, rec):
     if int(params["mirror_axis"]) == 0:         # the bounding box of the mesh before the mirror
         points = ([mw @ v.co for v in pre.verts] if pre is not None and pre.is_valid
                   else [mw @ Vector(c) for c in ob.bound_box])
-    p, _d = plane(points, mw.translation, int(params["axis"]), int(params["mirror_axis"]),
-                  params["offset"] * unit, int(params["axis_direction"]))
     n = Vector((0.0, 0.0, 0.0))
     n[int(params["axis"])] = 1.0
+    if int(params["mirror_axis"]) == 1:         # the object's own axis plane
+        p = mw @ (n * (params["offset"] * unit))
+        n = (mw.to_3x3() @ n).normalized()
+    else:
+        p, _d = plane(points, mw.translation, int(params["axis"]), int(params["mirror_axis"]),
+                      params["offset"] * unit, int(params["axis_direction"]))
     corners = [mw @ Vector(c) for c in ob.bound_box]
     centre = sum(corners, Vector()) / len(corners)
     centre -= n * (centre - p).dot(n)
