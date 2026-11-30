@@ -28,6 +28,9 @@ _handle = []
 _cache = {}     # (object pointer, kind) -> (geometry stamp, matrix, length, batch)
 _reported = []  # the first draw error, printed once
 _stamp = [0]    # bumped on every geometry update: a cached batch with an older stamp is rebuilt
+# (scene name, view layer name) -> names of the meshes with a normals display on. Found again only after something
+# other than a move (a switch set, objects added / removed, undo, a file load), not on every redraw of a busy scene.
+_on = {}
 
 
 def colours(theme):
@@ -66,6 +69,36 @@ def toggle(context, kind, limit=None):
     for ob in obs:
         setattr(ob, prop, state)
     return obs, state
+
+
+@bpy.app.handlers.persistent     # a load_post handler that isn't persistent is gone before the load ends
+def _forget(*_args):
+    _on.clear()
+
+
+def _switched(_self, context):
+    _on.clear()
+    if context is not None and context.window_manager is not None:
+        _redraw_views(context)
+
+
+def meshes_on(view_layer, scene):
+    """The meshes of ``view_layer`` with a normals display on (names kept between redraws, see ``_on``)."""
+    key = (scene.name, view_layer.name)
+    names = _on.get(key)
+    if names is None:
+        face, vert = PROPS["FACE"], PROPS["VERTEX"]
+        names = _on[key] = tuple(ob.name for ob in view_layer.objects
+                                 if ob.type == 'MESH' and (getattr(ob, face, False) or getattr(ob, vert, False)))
+    objects = view_layer.objects
+    out = []
+    for name in names:
+        ob = objects.get(name)
+        if ob is None:              # renamed or gone: look again next time
+            _on.pop(key, None)
+            continue
+        out.append(ob)
+    return out
 
 
 def shown(ob, kinds=PROPS):
@@ -137,8 +170,11 @@ def _draw():
         ov = space.overlay
         if not ov.show_overlays:
             return
-        obs = [(ob, shown(ob)) for ob in context.visible_objects if ob.type == 'MESH']
-        obs = [(ob, kinds) for ob, kinds in obs if kinds and ob.visible_get(viewport=space)]
+        # no pass over every object and no list or tuple per object on each redraw: thousands of meshes must not
+        # cost a draw time or set off the garbage collector
+        obs = [(ob, shown(ob)) for ob in meshes_on(context.view_layer, context.scene)
+               if ob.visible_get(viewport=space)]
+        obs = [(ob, kinds) for ob, kinds in obs if kinds]
         if not obs:
             return
         import gpu
@@ -202,20 +238,33 @@ classes = (ALLSET_OT_poly_normals_display,)
 
 @bpy.app.handlers.persistent
 def _on_depsgraph(_scene, depsgraph):
-    if any(u.is_updated_geometry for u in depsgraph.updates):
-        _stamp[0] += 1
+    moves_only = True
+    for u in depsgraph.updates:
+        if u.is_updated_geometry:
+            _stamp[0] += 1
+            _on.clear()
+            return
+        if moves_only and not (u.is_updated_transform and isinstance(u.id, bpy.types.Object)):
+            moves_only = False
+    if not moves_only:          # objects added, removed, linked ...: the meshes with normals on are found again
+        _on.clear()
+
+
+_RESETS = ("load_post", "undo_post", "redo_post")
 
 
 def register():
     bpy.types.Object.allset_face_normals = BoolProperty(
-        name="Display Normals (Face)", description="Draw this mesh's face normals in the 3D View")
+        name="Display Normals (Face)", description="Draw this mesh's face normals in the 3D View", update=_switched)
     bpy.types.Object.allset_vertex_normals = BoolProperty(
-        name="Display Normals (Vertex)", description="Draw this mesh's vertex normals in the 3D View")
+        name="Display Normals (Vertex)", description="Draw this mesh's vertex normals in the 3D View", update=_switched)
     for cls in classes:
         bpy.utils.register_class(cls)
     if not _handle:
         _handle.append(bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW'))
         bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+        for name in _RESETS:
+            getattr(bpy.app.handlers, name).append(_forget)
 
 
 def unregister():
@@ -223,7 +272,12 @@ def unregister():
         bpy.types.SpaceView3D.draw_handler_remove(_handle.pop(), 'WINDOW')
     if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
+    for name in _RESETS:
+        handlers = getattr(bpy.app.handlers, name)
+        if _forget in handlers:
+            handlers.remove(_forget)
     _cache.clear()
+    _on.clear()
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
     for prop in PROPS.values():
