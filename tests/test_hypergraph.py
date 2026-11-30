@@ -255,6 +255,31 @@ def test_hidden_objects_are_picked_from_the_graph():
     cube.hide_viewport = False
 
 
+def test_objects_hidden_in_the_view_layer_are_picked_too():
+    """#608: an object hidden with Blender's own hide (the view layer's eye, ``hide_set``) is picked from the graph
+    like one hidden through its visibility attribute: its node is drawn selected and Delete finds it."""
+    ots = import_module(kit.MODULE + ".ui.outliner_tree_select")
+    g, cube, other = _scene()
+    ctx = bpy.context
+    cube.hide_set(True)
+    try:
+        assert not cube.visible_get() and not cube.hide_viewport
+        _nodes, by = hg.graph(ctx.scene)
+        hg.select(ctx, by, [cube.session_uid], 'REPLACE', lead=cube.session_uid)
+        sig = ots.visible_signature(ctx)
+        assert ots.is_picked(cube, sig) and ctx.view_layer.objects.active == cube
+        assert hg.node_state(ctx, cube.session_uid, cube)[0]
+        assert cube in ots.picked_unselectable(ctx)
+        hg.select(ctx, by, [other.session_uid], 'TOGGLE', lead=other.session_uid)
+        assert other.select_get() and ots.is_picked(cube, ots.visible_signature(ctx))
+        hg.select(ctx, by, [cube.session_uid], 'TOGGLE')
+        assert not ots.is_picked(cube, ots.visible_signature(ctx)) and other.select_get()
+        hg.select(ctx, by, [], 'REPLACE')
+        assert not ots.is_picked(cube, ots.visible_signature(ctx))
+    finally:
+        cube.hide_set(False)
+
+
 def test_hotkeys_over_the_graph_find_the_3d_view_item():
     """#607: a key over the graph runs the 3D View's object keymap item (Ctrl+H hide, P / Shift+P, F8 / F9), user
     keys included; keys whose command follows the mouse in a view stay out."""
