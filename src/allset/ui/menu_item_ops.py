@@ -68,6 +68,22 @@ def set_prop(context, target, props):
     return {'FINISHED'}
 
 
+# Ctrl / Shift of the click that runs a menu item operator (set by ClickModifiers.invoke while it runs): the key
+# state where the OS key state is unknown (macOS, Linux).
+CLICK = {"ctrl": False, "shift": False}
+
+
+class ClickModifiers:
+    """Menu item operators: keep the clicking event's Ctrl / Shift for ``ctrl_shift_held`` / ``modifier_held``."""
+
+    def invoke(self, context, event):
+        CLICK["ctrl"], CLICK["shift"] = bool(event.ctrl), bool(event.shift)
+        try:
+            return self.execute(context)
+        finally:
+            CLICK["ctrl"] = CLICK["shift"] = False
+
+
 class ALLSET_OT_menu_set_value(bpy.types.Operator):
     """Maya radio menu item: set this choice"""
     bl_idname = "allset.menu_set_value"
@@ -105,7 +121,7 @@ class ALLSET_OT_menu_unavailable(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-class ALLSET_OT_menu_item(bpy.types.Operator):
+class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
     """Maya menu item with an option box (press and hold: Option Box)"""
     bl_idname = "allset.menu_item"
     bl_label = "Menu Item"
@@ -433,13 +449,20 @@ def _run_on_owners(context, action, path):
 # to the shelf tab shown, factory tabs included, and prints nothing. The kit button runs
 # the path like the menu (``shelf_store.add_menu_item``, ``marking.modal.run_action(("item", path))``).
 
-def ctrl_shift_held():
-    """Ctrl and Shift both physically down (OS key state; unknown = not held)."""
+def keys_down(keys, clicked):
+    """Any of ``keys`` physically down by the OS key state; ``clicked`` (the click's modifier) where the OS can't
+    tell."""
     from ..operators import keystate
+    states = [keystate.is_down(k) for k in keys]
+    if any(s is None for s in states):
+        return clicked
+    return any(states)
 
-    def down(keys):
-        return any(keystate.is_down(k) for k in keys)
-    return down(("LEFT_SHIFT", "RIGHT_SHIFT")) and down(("LEFT_CTRL", "RIGHT_CTRL"))
+
+def ctrl_shift_held():
+    """Ctrl and Shift both down."""
+    return (keys_down(("LEFT_SHIFT", "RIGHT_SHIFT"), CLICK["shift"])
+            and keys_down(("LEFT_CTRL", "RIGHT_CTRL"), CLICK["ctrl"]))
 
 
 def add_to_shelf_if_asked(op, context, path):
@@ -479,7 +502,7 @@ def _view3d(context):
     return best
 
 
-class ALLSET_OT_menu_run(bpy.types.Operator):
+class ALLSET_OT_menu_run(ClickModifiers, bpy.types.Operator):
     """Run a Blender operator in the largest 3D View (for Maya menu items)"""
     bl_idname = "allset.menu_run"
     bl_label = "Run in 3D View"
@@ -523,7 +546,7 @@ class ALLSET_OT_menu_run(bpy.types.Operator):
 COMPONENT_TWIN = {}       # tools a component mode swaps for another (none: the Universal Manipulator works on components too)
 
 
-class ALLSET_OT_menu_tool(bpy.types.Operator):
+class ALLSET_OT_menu_tool(ClickModifiers, bpy.types.Operator):
     """Switch the 3D View tool (for Maya menu items that pick a tool)"""
     bl_idname = "allset.menu_tool"
     bl_label = "Set Tool"
