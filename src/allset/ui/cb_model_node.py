@@ -13,6 +13,10 @@ from ..operators import bevel_maya, extrude  # noqa: F401  bevel_maya: registers
 from ..operators import uv_tools  # noqa: F401  registers the polyAutoProj spec
 from ..operators import move_component  # noqa: F401  registers the polyMoveFace / Edge / Vertex specs
 from ..operators import extrude_curve  # noqa: F401  registers the extrusion along a curve
+from ..operators import poly_mirror  # noqa: F401  registers polyMirror
+from ..operators import smart_bevel  # noqa: F401  registers polySmartBevel
+from ..operators import poly_attribute_nodes  # noqa: F401  registers polyBridgeEdge / polySubdFace
+from ..operators import poly_average  # noqa: F401  registers polyAverageVertex
 
 
 # --- Channel Box INPUTS ------------------------------------------------------------------------------

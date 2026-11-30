@@ -49,6 +49,8 @@ class Spec:
                  object_note=None, frame=None):
         self.frame = frame                     # (ob, rec) -> (world centre, unit arrow direction, world length of
         #                                        one arrow unit): where its manipulator sits, when not on its faces
+        self.rings = None                      # (ob, rec) -> (world centre, 3x3 world ring axes, arrow direction):
+        self.ring_fields = ()                  # its manipulator's X / Y / Z rotate rings turn these (XYZ Euler)
         self.view_fields = tuple(view_fields if view_fields is not None else fields)   # In-View Editor rows
         self.component = component             # 'FACE' / 'EDGE' / 'VERTEX': where its manipulator points
         self.full_manip = full_manip           # every Local Translate / Local Scale handle (else only its arrow)

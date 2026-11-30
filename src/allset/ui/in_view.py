@@ -76,6 +76,7 @@ OBJECT_GAP = (80, 12)   # object mode: box left past the object's right edge on 
 FLOAT_STEP = 0.01   # Maya units per px of a sideways drag
 ANGLE_STEP = 1.0    # degrees per px (creation node angles)
 DIV_PX = 20         # px per division
+CHOICE_PX = 100     # px per entry of a choice row (Maya: the next entry half way, at 50 px)
 KINDS = {"thickness": "NONE", "local_translate_z": "NONE", "offset": "NONE", "divisions": "INT",
          "keep_faces_together": "BOOL"}
 
@@ -512,7 +513,7 @@ class ALLSET_OT_inview_drag(bpy.types.Operator):
         start = self._start[self._field]
         kind = field_kind(self._rec, self._field)
         if kind == "ENUM":
-            return enum_step(self._rec, self._field, start, int(round(dx / DIV_PX)))
+            return enum_step(self._rec, self._field, start, int(round(dx / CHOICE_PX)))
         if kind == "INT":
             value = int(start + round(dx / DIV_PX))
             return self._rec.clamp(self._field, value) if is_creation(self._rec) else max(1, value)
@@ -664,16 +665,18 @@ class ALLSET_OT_inview_type(bpy.types.Operator):
         rec, field = self._field(context)
         if field is None:
             return {'CANCELLED'}
-        if field_kind(rec, field) == "ENUM":         # a choice row: its list to pick from
+        if field_kind(rec, field) == "ENUM":
+            # a choice row: like Maya's, a plain list of its choices (no title), each with a radio mark, the
+            # current one on
             labels, values = rec.spec.choices[field]
             row = self.row
 
             def draw(menu, _context):
                 for label, value in zip(labels, values):
                     op = menu.layout.operator("allset.inview_choice", text=label,
-                                              icon='LAYER_ACTIVE' if value == rec.params[field] else 'BLANK1')
+                                              icon='RADIOBUT_ON' if value == rec.params[field] else 'RADIOBUT_OFF')
                     op.row, op.value = row, value
-            context.window_manager.popup_menu(draw, title=rec.spec.labels[field])
+            context.window_manager.popup_menu(draw, title="")
             return {'FINISHED'}
         prop = self._prop(rec, field)
         setattr(self, prop, (int if prop != "number" else float)(rec.params[field]))

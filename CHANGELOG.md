@@ -5,7 +5,22 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Added
+- **Mirror Plane Rotate on the polyMirror node** (#600): Channel Box INPUTS shows Mirror Plane Rotate X / Y / Z and the
+  Mirror manipulator has X / Y / Z rotate rings on the plane's own turned axes (a drag turns the plane about that
+  ring's axis); the cut, the copy and the merged seam follow the turned plane like Maya. The manipulator sits at the
+  mirror plane centre, its arrow in the mirror axis's colour and turned with the plane, and its yellow centre square
+  drags Offset like the arrow.
+
+### Changed
+- **In-View Editor choice rows like Maya** (#600): a click shows a plain list of the choices with a radio mark on the
+  current one (no title); a sideways drag moves one entry per 100 px.
+- **Mirror's Automatic merge threshold** (#600) is worked out once when the node is made and then shown and kept as
+  its Merge Threshold value, like Maya.
+
 ### Fixed
+- **Channel Box INPUTS value fields** of polyMirror, polySmartBevel, polyBridgeEdge, polySubdFace and
+  polyAverageVertex were missing.
 - **No axis line in the other Move manipulator drags either** (#601): C pressed during the drag, a Status Line snap
   button turned on, Ctrl held at the press or pressed during the drag, Shift during the drag, the middle drag along
   the active handle, and X / J in a front / side / top view or on a rotated handle now show only the manipulator,

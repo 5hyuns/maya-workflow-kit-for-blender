@@ -6768,6 +6768,8 @@
   "Labels/operators/manip_move": {
    "Axis": "Axis",
    "Centre": "Centre",
+   "Left": "Left",
+   "Middle": "Middle",
    "Move Manipulator Drag": "Move Manipulator Drag",
    "Plane": "Plane"
   },
@@ -7484,6 +7486,9 @@
    "Flip UVs": "Flip UVs",
    "Merge Threshold": "Merge Threshold",
    "Merge Threshold Type": "Merge Threshold Type",
+   "Mirror Plane Rotate X": "Mirror Plane Rotate X",
+   "Mirror Plane Rotate Y": "Mirror Plane Rotate Y",
+   "Mirror Plane Rotate Z": "Mirror Plane Rotate Z",
    "Offset": "Offset",
    "Smoothing Angle": "Smoothing Angle",
    "polyMirror": "polyMirror"
