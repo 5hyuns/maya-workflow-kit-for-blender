@@ -297,7 +297,7 @@ def test_hotkeys_over_the_graph_find_the_3d_view_item():
         assert kmi is not None and kmi.idname == idname, (key, mod, kmi and kmi.idname)
         if action:
             assert kmi.properties.action == action
-    assert hg.forward_item(ctx, ev("W")) is None          # a hold key (Move tool): needs the pointer in a view
+    assert hg.forward_item(ctx, ev("D")) is None          # a hold key (pivot): needs the pointer in a view
     assert hg.forward_item(ctx, ev("F8", ctrl=True, alt=True, shift=True)) is None
     km = kit.maya_kc().keymaps["View2D Buttons List"]
     keys = [k for k in km.keymap_items if k.idname == "allset.hg_key"]
@@ -305,3 +305,49 @@ def test_hotkeys_over_the_graph_find_the_3d_view_item():
     first = [k.idname for k in km.keymap_items]
     assert first.index("allset.hg_frame") < first.index("allset.hg_key")      # F / A frame the graph first
     assert not bpy.ops.allset.hg_key.poll()
+
+
+def test_tool_keys_copy_and_space_over_the_graph():
+    """#615: Q / W / E / R / Ctrl+T over the graph pick their tool, Ctrl+C copies the selection, Space opens the
+    hotbox, like with the pointer over Maya's Hypergraph; the tools' hold menus and the view's own keys stay out."""
+    import types
+
+    def ev(t, **m):
+        return types.SimpleNamespace(type=t, value='PRESS', is_repeat=False, shift=m.get("shift", False),
+                                     ctrl=m.get("ctrl", False), alt=m.get("alt", False), oskey=False)
+    ctx = bpy.context
+    if ctx.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for key, binding in (("Q", "tool_select"), ("W", "tool_move"), ("E", "tool_rotate"), ("R", "tool_scale")):
+        kmi = hg.forward_item(ctx, ev(key))
+        assert kmi is not None and kmi.idname == "allset.tap_hold" and kmi.properties.binding == binding, (
+            key, kmi and kmi.idname)
+    kmi = hg.forward_item(ctx, ev("C", ctrl=True))
+    assert kmi is not None and kmi.idname == "view3d.copybuffer", kmi and kmi.idname
+    kmi = hg.forward_item(ctx, ev("T", ctrl=True))           # Ctrl+T: the Universal Manipulator's tool
+    assert kmi is not None and kmi.idname == "wm.tool_set_by_id", kmi and kmi.idname
+    for key, mods in (("FOUR", {}), ("ONE", {"ctrl": True}), ("X", {}), ("LEFT_BRACKET", {})):
+        kmi = hg.forward_item(ctx, ev(key, **mods))       # view display / isolate / snap hold / view history
+        assert kmi is None, (key, kmi.idname)
+    km = kit.maya_kc().keymaps["View2D Buttons List"]
+    assert any(k.idname == "allset.hg_key" and k.type == "SPACE" for k in km.keymap_items)
+
+
+
+def test_graph_zoom_follows_the_invert_zoom_settings():
+    """#619: Alt+RMB / Alt+LMB+MMB drag zoom follows Invert Zoom Direction and the wheel follows Invert Wheel Zoom
+    Direction in the Hypergraph, like the kit's other views (right / up drag and wheel up zoom in by default)."""
+    ctx = bpy.context
+    inputs = ctx.preferences.inputs
+    old = inputs.invert_mouse_zoom, inputs.invert_zoom_wheel
+    try:
+        inputs.invert_mouse_zoom = inputs.invert_zoom_wheel = False
+        assert hg.dolly_factor(ctx, 40) > 1.0 > hg.dolly_factor(ctx, -40)
+        assert hg.wheel_factor(ctx, True) > 1.0 > hg.wheel_factor(ctx, False)
+        # a gentle zoom in to the right, a faster zoom out to the left (Maya's Hypergraph dolly)
+        assert 1.1 < hg.dolly_factor(ctx, 120) < 1.25 and 0.6 < hg.dolly_factor(ctx, -120) < 0.8
+        inputs.invert_mouse_zoom = inputs.invert_zoom_wheel = True
+        assert hg.dolly_factor(ctx, 40) < 1.0 < hg.dolly_factor(ctx, -40)
+        assert hg.wheel_factor(ctx, True) < 1.0 < hg.wheel_factor(ctx, False)
+    finally:
+        inputs.invert_mouse_zoom, inputs.invert_zoom_wheel = old

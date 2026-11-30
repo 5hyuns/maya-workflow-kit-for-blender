@@ -19,9 +19,10 @@ Hypergraph region):
   click on empty space = select nothing; double-click a node = collapse / expand its children;
   MMB drag a node onto another = parent it there (the selection when the dragged node is selected), onto empty
   space = unparent to the world (world position kept, like Edit > Parent / Unparent);
-  Alt+MMB (or MMB on empty space) = track, Alt+RMB and Alt+LMB+MMB = dolly, wheel = zoom at the pointer,
-  F / A = frame the selection / everything, RMB = the Hypergraph menu; other hotkeys run like over the 3D View
-  (``hg_key``). The strip at the top holds the same commands.
+  Alt+MMB (or MMB on empty space) = track, Alt+RMB and Alt+LMB+MMB = dolly (left / right), wheel = zoom at the
+  pointer, F / A = frame the selection / everything, [ / ] (Alt+Z / Alt+Y) = back / forward through the zooms and
+  frames, RMB = the Hypergraph menu; Space = the hotbox; other hotkeys run like over the 3D View (``hg_key``). The
+  strip at the top holds the same commands.
 
 The view (pan / zoom) lives per area in ``VIEWS`` and the collapsed nodes per session in ``COLLAPSED`` (object
 ``session_uid``): nothing is written into the scene, so the window adds no data to the file and no undo steps of
@@ -39,6 +40,8 @@ from . import marked_window
 
 KIND = "HYPERGRAPH"
 VIEWS = {}            # area pointer -> hypergraph_layout.View
+HISTORY = {}          # area pointer -> ([views before each zoom / frame], [views to redo]) for [ / ]
+HISTORY_LIMIT = 50
 COLLAPSED = set()     # object session_uid
 OVERLAY = {"area": 0, "box": None, "drag": None}   # marquee (a, b) / drag (from key, point) in region px
 STRIP_PX = 24         # tool strip height (unscaled px)
@@ -147,8 +150,46 @@ def view_for(area, region, scene, context=None):
     return v
 
 
+def view_state(view):
+    """Comparable (offset x, offset y, zoom) of a graph view."""
+    return round(view.ox, 2), round(view.oy, 2), round(view.zoom, 5)
+
+
+def history_for(area):
+    h = HISTORY.get(area.as_pointer())
+    if h is None:
+        h = HISTORY[area.as_pointer()] = ([], [])
+    return h
+
+
+def remember(area, view):
+    """Note the view before a zoom or a frame, for [ (Maya's Hypergraph keeps those view changes, not tracking)."""
+    undo, redo = history_for(area)
+    state = view_state(view)
+    if not undo or undo[-1] != state:
+        undo.append(state)
+        del undo[:-HISTORY_LIMIT]
+    redo.clear()
+
+
+def step_view(context, direction):
+    """[ / Alt+Z (``'UNDO'``) and ] / Alt+Y (``'REDO'``) over the graph: back to the view before the last zoom or
+    frame, or forward again (scene undo is not touched). False when there is none."""
+    area, region = context.area, context.region
+    view = view_for(area, region, context.scene, context)
+    undo, redo = history_for(area)
+    src, dst = (undo, redo) if direction == 'UNDO' else (redo, undo)
+    if not src:
+        return False
+    dst.append(view_state(view))
+    view.ox, view.oy, view.zoom = src.pop()
+    area.tag_redraw()
+    return True
+
+
 def frame(area, region, scene, selected_only=False, context=None):
     v = view_for(area, region, scene, context)
+    remember(area, v)
     cents, _nodes, by = centres(scene)
     if selected_only:
         cents = {k: c for k, c in cents.items() if node_state(context or bpy.context, k, by[k])[0]} or cents
@@ -594,7 +635,24 @@ def _end_overlay(context):
 
 # Alt+LMB+MMB zooms like Alt+RMB, whichever button comes first (#606, as in the Hypershade); Alt+MMB alone tracks
 # until both were held, Alt+LMB alone holds the view still. Letting go of both ends it.
-DOLLY_PER_PX = 0.006
+# Like Maya's Hypergraph, only the left / right part of the drag zooms, and zooming out goes faster than zooming in.
+DOLLY_IN_PER_PX = 0.0013
+DOLLY_OUT_PER_PX = 0.0029
+
+
+def dolly_factor(context, dx):
+    """Zoom factor of a dolly drag step of ``dx`` px (right = in, left = out; the up / down part of a drag does not
+    zoom), reversed by Blender's Invert Zoom Direction like the kit's other drag zooms."""
+    from ..operators.view_nav import invert_zoom
+    d = -dx if invert_zoom(context) else dx
+    return math.exp(d * (DOLLY_IN_PER_PX if d > 0 else DOLLY_OUT_PER_PX))
+
+
+def wheel_factor(context, zoom_in):
+    """Zoom factor of one wheel step (wheel up = in), reversed by Blender's Invert Wheel Zoom Direction."""
+    if bool(getattr(context.preferences.inputs, "invert_zoom_wheel", False)):
+        zoom_in = not zoom_in
+    return 1.15 if zoom_in else 1 / 1.15
 
 
 def _nav_start(op, context, event):
@@ -621,6 +679,7 @@ def _nav_modal(op, context, event):
             nav["pans"] = False         # once both were held, MMB alone holds the view still too
             if nav["mode"] != 'ZOOM':
                 nav["anchor"] = (x, y)
+                remember(context.area, view_for(context.area, context.region, context.scene, context))
         nav["mode"] = mode
         nav["last"] = (x, y)
         return {'RUNNING_MODAL'}
@@ -631,7 +690,7 @@ def _nav_modal(op, context, event):
         if nav["mode"] == 'PAN':
             view.pan(dx, dy)
         elif nav["mode"] == 'ZOOM':
-            view.zoom_at(math.exp((dx + dy) * DOLLY_PER_PX), *nav["anchor"])
+            view.zoom_at(dolly_factor(context, dx), *nav["anchor"])
         context.area.tag_redraw()
     elif event.type == 'ESC':
         return {'FINISHED'}
@@ -786,15 +845,16 @@ class ALLSET_OT_hg_rmb(bpy.types.Operator):
             return {'FINISHED'}
         self.origin = (event.mouse_region_x, event.mouse_region_y)
         self.prev = self.origin
+        remember(context.area, view_for(context.area, context.region, context.scene, context))
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event):
         x, y = event.mouse_region_x, event.mouse_region_y
         if event.type == 'MOUSEMOVE':
-            d = (x - self.prev[0]) + (y - self.prev[1])
+            d = x - self.prev[0]
             view = view_for(context.area, context.region, context.scene, context)
-            view.zoom_at(math.exp(d * 0.006), *self.origin)
+            view.zoom_at(dolly_factor(context, d), *self.origin)
             self.prev = (x, y)
             context.area.tag_redraw()
         elif event.type == 'RIGHTMOUSE' and event.value == 'RELEASE' or event.type == 'ESC':
@@ -816,7 +876,8 @@ class ALLSET_OT_hg_zoom(bpy.types.Operator):
 
     def invoke(self, context, event):
         view = view_for(context.area, context.region, context.scene, context)
-        f = 1.15 if self.direction == 'IN' else 1 / 1.15
+        remember(context.area, view)
+        f = wheel_factor(context, self.direction == 'IN')
         view.zoom_at(f, event.mouse_region_x, event.mouse_region_y)
         context.area.tag_redraw()
         return {'FINISHED'}
@@ -861,11 +922,19 @@ class ALLSET_OT_hg_collapse_all(bpy.types.Operator):
 # F8 / F9 switch the selection's mode, and the user's own keys too. The Hypergraph is a Properties region, which the
 # 3D View's object keymaps never reach, so a key pressed over it runs the item those keymaps (as they are now, user
 # edits included) have for it, in the largest 3D View. Keys whose command follows the mouse in a view (hold keys,
-# view navigation, transforms) stay out: they need the pointer over that view.
+# view navigation, transforms) stay out: they need the pointer over that view. The tool keys (Q / W / E / R) pick
+# their tool, Ctrl+C copies the selection and Space opens the hotbox over the graph too, like in Maya.
 MODE_KEYMAPS = {'OBJECT': "Object Mode", 'EDIT_MESH': "Mesh", 'POSE': "Pose", 'EDIT_ARMATURE': "Armature",
                 'EDIT_CURVE': "Curve", 'EDIT_SURFACE': "Curve", 'EDIT_LATTICE': "Lattice"}
 FORWARD_SKIP = ("allset.hold", "allset.tap_hold", "allset.cb_virtual_slider", "transform.", "view3d.",
-                "wm.call_menu_pie", "wm.tool_set_by_id")
+                "wm.call_menu_pie")
+# 3D View items that act on the selection, not on the view
+VIEW_ITEMS = ("view3d.copybuffer",)
+# the graph's own view history keys (Maya: [ / ] and Alt+Z / Alt+Y step through the Hypergraph's view changes)
+VIEW_HISTORY_KEYS = {('LEFT_BRACKET', False): 'UNDO', ('RIGHT_BRACKET', False): 'REDO', ('Z', True): 'UNDO',
+                     ('Y', True): 'REDO'}
+# tap / hold keys whose tap runs over the graph: the tool keys (their hold menu needs the pointer in a view)
+TOOL_BINDINGS = ("tool_select", "tool_move", "tool_rotate", "tool_scale")
 
 
 def _mod_ok(want, held):
@@ -889,7 +958,7 @@ def forward_item(context, event):
     keyconfig holds the merged items with the user's edits; without a running UI it is empty, so the add-on
     keyconfig's own items answer then."""
     kcs = context.window_manager.keyconfigs
-    for name in (MODE_KEYMAPS.get(context.mode), "Object Non-modal"):
+    for name in (MODE_KEYMAPS.get(context.mode), "Object Non-modal", "3D View"):
         km = None
         for kc in (kcs.user, kcs.addon):
             km = kc.keymaps.get(name) if name else None
@@ -898,10 +967,17 @@ def forward_item(context, event):
         if km is None:
             continue
         for kmi in km.keymap_items:
-            if _matches(kmi, event):
-                if kmi.idname.startswith(FORWARD_SKIP):
-                    return None
-                return kmi
+            if not _matches(kmi, event):
+                continue
+            if name == "3D View":
+                if kmi.idname in VIEW_ITEMS:
+                    return kmi
+                continue
+            if kmi.idname == "allset.tap_hold":
+                return kmi if getattr(kmi.properties, "binding", "") in TOOL_BINDINGS else None
+            if kmi.idname.startswith(FORWARD_SKIP):
+                return None
+            return kmi
     return None
 
 
@@ -930,6 +1006,16 @@ class ALLSET_OT_hg_key(bpy.types.Operator):
         return _poll(context)
 
     def invoke(self, context, event):
+        direction = VIEW_HISTORY_KEYS.get((event.type, event.alt))
+        if direction is not None and not (event.shift or event.ctrl or event.oskey):
+            if not step_view(context, direction):
+                self.report({'INFO'}, "No more view changes")
+            return {'FINISHED'}
+        if event.type == 'SPACE':
+            # the hotbox opens over the graph (a tap toggles the pane); Ctrl / Shift+Space stay the screen's
+            if event.shift or event.ctrl or event.alt or event.oskey:
+                return {'PASS_THROUGH'}
+            return bpy.ops.allset.hotbox('INVOKE_DEFAULT')
         kmi = forward_item(context, event)
         if kmi is None:
             return {'PASS_THROUGH'}
@@ -940,7 +1026,11 @@ class ALLSET_OT_hg_key(bpy.types.Operator):
         mod, name = kmi.idname.split(".", 1)
         try:
             with context.temp_override(window=window, screen=window.screen, area=area, region=region):
-                getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT', True, **_item_props(kmi))
+                if kmi.idname == "allset.tap_hold":
+                    from ..operators import taphold
+                    taphold.get_binding(kmi.properties.binding).tap(bpy.context)
+                else:
+                    getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT', True, **_item_props(kmi))
         except (RuntimeError, AttributeError, TypeError) as ex:
             self.report({'WARNING'}, str(ex).strip().splitlines()[-1] if str(ex).strip() else kmi.idname)
             return {'CANCELLED'}
@@ -980,6 +1070,7 @@ def register():
     _handle[0] = bpy.types.SpaceProperties.draw_handler_add(draw, (), 'WINDOW', 'POST_PIXEL')
     bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
     marked_window.AREA_STATE.append(VIEWS)        # the view stays when the window comes to the front
+    marked_window.AREA_STATE.append(HISTORY)
 
 
 def unregister():
@@ -988,9 +1079,10 @@ def unregister():
     if _handle[0] is not None:
         bpy.types.SpaceProperties.draw_handler_remove(_handle[0], 'WINDOW')
         _handle[0] = None
-    if VIEWS in marked_window.AREA_STATE:
-        marked_window.AREA_STATE.remove(VIEWS)
-    VIEWS.clear()
+    for state in (VIEWS, HISTORY):
+        if state in marked_window.AREA_STATE:
+            marked_window.AREA_STATE.remove(state)
+        state.clear()
     OVERLAY.update(area=0, box=None, drag=None)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

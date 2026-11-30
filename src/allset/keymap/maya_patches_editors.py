@@ -17,13 +17,13 @@ from .maya_patches_base import ADDED, PICK_WALK_KEYS, SLIDER_TOOL_KEYMAPS, UV_KM
 
 
 # key types the Hypergraph forwards to the 3D View's object keymaps (ui/hypergraph.py ``hg_key``): letters, digits,
-# function keys, editing keys
+# function keys, editing keys; Space opens the hotbox there
 HG_KEY_TYPES = (*"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
                 "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE",
                 *(f"F{i}" for i in range(1, 13)), "DEL", "BACK_SPACE", "INSERT", "HOME", "END", "PAGE_UP",
                 "PAGE_DOWN", "LEFT_ARROW", "RIGHT_ARROW", "UP_ARROW", "DOWN_ARROW", "MINUS", "EQUAL", "PLUS",
                 "COMMA", "PERIOD", "SLASH", "BACK_SLASH", "SEMI_COLON", "QUOTE", "ACCENT_GRAVE", "LEFT_BRACKET",
-                "RIGHT_BRACKET", "TAB", "NUMPAD_ASTERIX")
+                "RIGHT_BRACKET", "TAB", "NUMPAD_ASTERIX", "SPACE")
 
 
 def patch_cb_slider(kd):
