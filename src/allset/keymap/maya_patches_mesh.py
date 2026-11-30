@@ -288,6 +288,12 @@ def patch_key_batch_3(kd):
     else:       # 5.x IC: island picking is a toggle of tool_settings.use_uv_select_island on the same key
         kd.remove("UV Editor", "wm.context_toggle", type="FOUR")
     kd.remove("UV Editor", "mesh.select_mode", type="ONE", ctrl=True)
+    # #602: C (snap to curves) and D (pivot) are hold keys in Maya and never change the UV Editor's tool; IC's tool
+    # keys there (UV Editor and the Image Editor's own keymap) would switch to the Cursor / Annotate tool, whose drag
+    # moves the 2D cursor or draws.
+    for km in ("UV Editor", "Image"):
+        for key in ("C", "D"):
+            kd.remove(km, "wm.tool_set_by_id", type=key)
     for key, mode in (("FOUR", 'WIREFRAME'), ("FIVE", 'SHADED'), ("SIX", 'IMAGE'), ("EIGHT", 'SHELL_BORDERS'),
                       ("NINE", 'TEXTURE_BORDERS')):
         _add(kd, "UV Editor", "allset.uv_display", make_event(key), {"mode": mode})
