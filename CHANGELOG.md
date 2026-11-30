@@ -11,6 +11,16 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   ring's axis); the cut, the copy and the merged seam follow the turned plane like Maya. The manipulator sits at the
   mirror plane centre, its arrow in the mirror axis's colour and turned with the plane, and its yellow centre square
   drags Offset like the arrow.
+- **UV Editor Shift+RMB edge and vertex marking menus** (#604): with edges selected Shift+RMB opens the edge menu
+  (Move and Sew Edges, Straighten Shell, Optimize, Sew, Stitch Together, Cut, Unfold, Orient Shell to Edges), with
+  vertices selected the vertex menu (Optimize, Create UV Shell, Layout, Unfold, Normalize), each with the UV Editor
+  tool list below, like Maya. Before, both opened the UV menu.
+- **UV Statistics option box** (#604): View > Heads-Up Display > UV Statistics □ turns the shell, overlapping and
+  reversed counts off one by one and adds the percentage of used UV space (off at first) for a U / V range (0 - 1 at
+  first), counted on a 100 x 100 grid of points.
+- **UV Editor in object mode** (#603): the selected meshes' UVs are drawn at full strength (with the Shaded colours
+  when Shaded is on), and RMB opens the Face / Edge / UV / Vertex / UV Shell marking menu, which enters that
+  component mode, like Maya.
 
 ### Changed
 - **In-View Editor choice rows like Maya** (#600): a click shows a plain list of the choices with a radio mark on the
@@ -19,6 +29,18 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   its Merge Threshold value, like Maya.
 
 ### Fixed
+- **UV Editor drag selection after C or D** (#602): C and D over the UV Editor no longer switch Blender's tool to
+  Cursor or Annotate (with the toolbar hidden), after which a drag moved the 2D cursor or drew instead of drawing a
+  marquee. Q / W / E / R still pick the select / move / rotate / scale tools.
+- **Show > Lights off keeps the lighting** (#605) in views lit by the scene lights (Material Preview / Rendered with
+  Scene Lights): only the light shapes are hidden, like Maya. Turning Cameras or Locators on there brings the light
+  shapes back with them; Solid / Wireframe views hide the lights as before.
+- **Hypergraph** (#606, #607, #608): Alt+LMB+MMB zooms whichever button goes down first (Alt+MMB alone tracks); keys
+  over the graph run the 3D View's object keys (for example Ctrl+H, P / Shift+P, F8 / F9, your own edits included);
+  a hidden object picked in the graph counts as selected, so show / hide keys and Delete act on it and its node is
+  drawn selected.
+- **Ctrl+Shift+click to add a menu item to the shelf, and Shift / Ctrl+click for the option box, on macOS and Linux**
+  (#609): the menu item reads the modifiers from the click itself where the system key state can't be read.
 - **Channel Box INPUTS value fields** of polyMirror, polySmartBevel, polyBridgeEdge, polySubdFace and
   polyAverageVertex were missing.
 - **No axis line in the other Move manipulator drags either** (#601): C pressed during the drag, a Status Line snap
