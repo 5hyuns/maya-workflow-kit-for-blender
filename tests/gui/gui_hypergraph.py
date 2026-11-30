@@ -1,7 +1,8 @@
 """Hypergraph: Hierarchy in a real UI: group1 > pCube1, pSphere1 in a coloured display layer -> Windows > General
 Editors > Hypergraph: Hierarchy opens a kit window with one marked Properties area -> a click on the pCube1 node
 selects pCube1 (lead) -> MMB drag pCube1 onto pSphere1 parents it there (world position kept) -> MMB drag onto empty
-space unparents it -> a marquee over every node selects them all -> a double-click on group1 collapses it; shots with
+space unparents it -> a marquee over every node selects them all -> a double-click on group1 collapses it -> Alt+MMB
+drag tracks, Alt+LMB+MMB drag zooms (#606) -> Ctrl+H over the graph hides the selection (#607); shots with
 ``--shots``."""
 
 import os
@@ -271,6 +272,96 @@ def s_group_check():
     hg = mod(".ui.hypergraph")
     check("a double-click on group1 collapses it", bpy.data.objects[C["group"]].session_uid in hg.COLLAPSED)
     redraw()
+
+
+def _view():
+    hg = mod(".ui.hypergraph")
+    v = hg.VIEWS[hg_area()[1].as_pointer()]
+    return v.zoom, v.ox, v.oy
+
+
+def _empty_point():
+    _w, _area, region = hg_area()
+    return region.x + region.width // 2, region.y + 40
+
+
+@step
+def s_track_press():
+    # #606: Alt+MMB drag tracks the view
+    C["v0"] = _view()
+    x, y = _empty_point()
+    hev('MOUSEMOVE', 'NOTHING', x, y)
+    hev('MIDDLEMOUSE', 'PRESS', x, y, alt=True)
+
+
+@step
+def s_track_move():
+    x, y = _empty_point()
+    for i in range(1, 6):
+        hev('MOUSEMOVE', 'NOTHING', x + 8 * i, y + 4 * i, alt=True)
+
+
+@step
+def s_track_release():
+    x, y = _empty_point()
+    hev('MIDDLEMOUSE', 'RELEASE', x + 40, y + 20, alt=True)
+
+
+@step
+def s_track_check():
+    z0, ox0, oy0 = C["v0"]
+    z1, ox1, oy1 = _view()
+    check(f"Alt+MMB drag tracks the view (offset {ox0:.0f},{oy0:.0f} -> {ox1:.0f},{oy1:.0f}, zoom {z0:.3f} -> "
+          f"{z1:.3f})", abs(z1 - z0) < 1e-6 and (abs(ox1 - ox0) > 20 or abs(oy1 - oy0) > 10))
+    C["v1"] = _view()
+    x, y = _empty_point()
+    hev('LEFTMOUSE', 'PRESS', x, y, alt=True)          # Alt+LMB first, then MMB: dolly (#606)
+    hev('MIDDLEMOUSE', 'PRESS', x, y, alt=True)
+
+
+@step
+def s_dolly_move():
+    x, y = _empty_point()
+    for i in range(1, 6):
+        hev('MOUSEMOVE', 'NOTHING', x + 10 * i, y + 10 * i, alt=True)
+
+
+@step
+def s_dolly_release():
+    x, y = _empty_point()
+    hev('MIDDLEMOUSE', 'RELEASE', x + 50, y + 50, alt=True)
+    hev('LEFTMOUSE', 'RELEASE', x + 50, y + 50, alt=True)
+
+
+@step
+def s_dolly_check():
+    z1, _ox, _oy = C["v1"]
+    z2, _ox2, _oy2 = _view()
+    check(f"Alt+LMB+MMB drag zooms the view (zoom {z1:.3f} -> {z2:.3f})", z2 > z1 * 1.2)
+    cube = bpy.data.objects[C["cube"]]
+    for o in bpy.context.scene.objects:
+        o.select_set(o == cube)
+    bpy.context.view_layer.objects.active = cube
+    x, y = _empty_point()
+    hev('MOUSEMOVE', 'NOTHING', x, y)
+    redraw()
+
+
+@step
+def s_hide_key():
+    # #607: Ctrl+H over the graph hides the selection like over the 3D View
+    x, y = _empty_point()
+    hev('H', 'PRESS', x, y, ctrl=True)
+    hev('H', 'RELEASE', x, y, ctrl=True)
+
+
+@step
+def s_hide_check():
+    cube = bpy.data.objects[C["cube"]]
+    check(f"Ctrl+H over the graph hides the selected pCube1 (hidden {not cube.visible_get()})",
+          not cube.visible_get())
+    cube.hide_viewport = False
+    cube.hide_set(False)
 
 
 @step

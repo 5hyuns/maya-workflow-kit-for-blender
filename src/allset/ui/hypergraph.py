@@ -19,8 +19,9 @@ Hypergraph region):
   click on empty space = select nothing; double-click a node = collapse / expand its children;
   MMB drag a node onto another = parent it there (the selection when the dragged node is selected), onto empty
   space = unparent to the world (world position kept, like Edit > Parent / Unparent);
-  Alt+MMB (or MMB on empty space) = track, Alt+RMB = dolly, wheel = zoom at the pointer, F / A = frame the
-  selection / everything, RMB = the Hypergraph menu. The strip at the top holds the same commands.
+  Alt+MMB (or MMB on empty space) = track, Alt+RMB and Alt+LMB+MMB = dolly, wheel = zoom at the pointer,
+  F / A = frame the selection / everything, RMB = the Hypergraph menu; other hotkeys run like over the 3D View
+  (``hg_key``). The strip at the top holds the same commands.
 
 The view (pan / zoom) lives per area in ``VIEWS`` and the collapsed nodes per session in ``COLLAPSED`` (object
 ``session_uid``): nothing is written into the scene, so the window adds no data to the file and no undo steps of
@@ -211,6 +212,9 @@ def node_state(context, key, ob):
     except RuntimeError:            # not in the view layer
         ob_sel, ob_hidden = False, True
     if not is_joint(key):
+        if not ob_sel:
+            from . import outliner_tree_select as ots
+            ob_sel = ots.unselectable(ob) and ots.is_picked(ob, ots.visible_signature(context))
         sel = ob_sel and not (ob.type == 'ARMATURE' and ob.mode in ('POSE', 'EDIT'))
         return sel, sel and vl.objects.active == ob, ob_hidden
     name = key[2]
@@ -289,22 +293,28 @@ def select(context, by, keys, rule, lead=None):
                 objs.append(k)
         keys = objs
         lead = lead[1] if lead is not None and is_joint(lead) else lead
+    from . import outliner_tree_select as ots
     _object_mode(context, clear=rule == 'REPLACE')
     by = {k: ob for k, ob in by.items() if not is_joint(k)}
-    current = [k for k, ob in by.items() if ob.select_get()]
+    signature = ots.visible_signature(context)
+    # hidden objects are picked like in the Outliner (#608): Blender can't select them, so they keep the Outliner's
+    # pick mark for the visible selection, which h / Shift+H, Delete and the node colour read
+    hidden = {k for k, ob in by.items() if ots.unselectable(ob)}
+    current = [k for k, ob in by.items() if (ots.is_picked(ob, signature) if k in hidden else ob.select_get())]
     new = hl.apply_rule(current, keys, rule)
     for k, ob in by.items():
         want = k in new
-        if ob.select_get() != want:
+        if k not in hidden and ob.select_get() != want:
             try:
                 ob.select_set(want)
             except RuntimeError:       # not in the view layer (excluded collection)
                 pass
+    ots._keep_hidden(context, [by[k] for k in new if k in hidden], True)
     vl = context.view_layer
-    if lead is not None and lead in new and by[lead].select_get():
+    if lead is not None and lead in new and (lead in hidden or by[lead].select_get()):
         vl.objects.active = by[lead]
     elif vl.objects.active is not None and not vl.objects.active.select_get():
-        picked = [k for k in keys if k in new and by[k].select_get()]
+        picked = [k for k in keys if k in new and (k in hidden or by[k].select_get())]
         if picked:
             vl.objects.active = by[picked[-1]]
     redraw_all(context)
@@ -582,6 +592,52 @@ def _end_overlay(context):
     context.area.tag_redraw()
 
 
+# Alt+LMB+MMB zooms like Alt+RMB, whichever button comes first (#606, as in the Hypershade); Alt+MMB alone tracks
+# until both were held, Alt+LMB alone holds the view still. Letting go of both ends it.
+DOLLY_PER_PX = 0.006
+
+
+def _nav_start(op, context, event):
+    from ..operators.view_nav_2d import nav2d_mode
+    op._nav = {"held": frozenset({event.type}), "pans": event.type == 'MIDDLEMOUSE',
+               "last": (event.mouse_region_x, event.mouse_region_y), "anchor": None}
+    op._nav["mode"] = nav2d_mode(op._nav["held"], lmb_pans=False, mmb_pans=op._nav["pans"])
+    context.window_manager.modal_handler_add(op)
+    return {'RUNNING_MODAL'}
+
+
+def _nav_modal(op, context, event):
+    from ..operators.view_nav import chord_held
+    from ..operators.view_nav_2d import nav2d_mode
+    nav = op._nav
+    x, y = event.mouse_region_x, event.mouse_region_y
+    held = chord_held(nav["held"], event.type, event.value)
+    if held is not None:
+        nav["held"] = held
+        mode = nav2d_mode(held, lmb_pans=False, mmb_pans=nav["pans"])
+        if mode is None:
+            return {'FINISHED'}
+        if mode == 'ZOOM':
+            nav["pans"] = False         # once both were held, MMB alone holds the view still too
+            if nav["mode"] != 'ZOOM':
+                nav["anchor"] = (x, y)
+        nav["mode"] = mode
+        nav["last"] = (x, y)
+        return {'RUNNING_MODAL'}
+    if event.type == 'MOUSEMOVE':
+        dx, dy = x - nav["last"][0], y - nav["last"][1]
+        nav["last"] = (x, y)
+        view = view_for(context.area, context.region, context.scene, context)
+        if nav["mode"] == 'PAN':
+            view.pan(dx, dy)
+        elif nav["mode"] == 'ZOOM':
+            view.zoom_at(math.exp((dx + dy) * DOLLY_PER_PX), *nav["anchor"])
+        context.area.tag_redraw()
+    elif event.type == 'ESC':
+        return {'FINISHED'}
+    return {'RUNNING_MODAL'}
+
+
 class ALLSET_OT_hypergraph(bpy.types.Operator):
     """Open the Hypergraph: the scene hierarchy as a graph of nodes (Maya Windows > General Editors >
     Hypergraph: Hierarchy)"""
@@ -618,6 +674,8 @@ class ALLSET_OT_hg_click(bpy.types.Operator):
             if tool is not None:
                 run_tool(context, tool)
             return {'CANCELLED'}       # view only: no undo step (the press is still taken)
+        if event.alt:
+            return _nav_start(self, context, event)     # view only: no undo step
         _view, _cents, by, key = _hit(context, x, y)
         self.rule = hl.select_rule(event.shift, event.ctrl)
         if key is not None:
@@ -636,6 +694,8 @@ class ALLSET_OT_hg_click(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event):
+        if getattr(self, "_nav", None) is not None:
+            return {'CANCELLED'} if _nav_modal(self, context, event) == {'FINISHED'} else {'RUNNING_MODAL'}
         x, y = event.mouse_region_x, event.mouse_region_y
         if event.type == 'MOUSEMOVE':
             OVERLAY["box"] = (self.start, (x, y))
@@ -670,15 +730,19 @@ class ALLSET_OT_hg_mmb(bpy.types.Operator):
 
     def invoke(self, context, event):
         x, y = event.mouse_region_x, event.mouse_region_y
+        if event.alt:
+            return _nav_start(self, context, event)
         _view, _cents, _by, key = _hit(context, x, y)
         self.prev = (x, y)
-        self.key = None if event.alt else key
+        self.key = key
         if self.key is not None:
             OVERLAY.update(area=context.area.as_pointer(), drag=(self.key, (x, y)), box=None)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event):
+        if getattr(self, "_nav", None) is not None:
+            return {'CANCELLED'} if _nav_modal(self, context, event) == {'FINISHED'} else {'RUNNING_MODAL'}
         x, y = event.mouse_region_x, event.mouse_region_y
         if event.type == 'MOUSEMOVE':
             if self.key is None:
@@ -792,6 +856,98 @@ class ALLSET_OT_hg_collapse_all(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# --- hotkeys over the graph (#607) -----------------------------------------------------------------------------------
+# Maya's hotkeys work with the pointer over any panel: Ctrl+H hides the selection, P / Shift+P parent / unparent,
+# F8 / F9 switch the selection's mode, and the user's own keys too. The Hypergraph is a Properties region, which the
+# 3D View's object keymaps never reach, so a key pressed over it runs the item those keymaps (as they are now, user
+# edits included) have for it, in the largest 3D View. Keys whose command follows the mouse in a view (hold keys,
+# view navigation, transforms) stay out: they need the pointer over that view.
+MODE_KEYMAPS = {'OBJECT': "Object Mode", 'EDIT_MESH': "Mesh", 'POSE': "Pose", 'EDIT_ARMATURE': "Armature",
+                'EDIT_CURVE': "Curve", 'EDIT_SURFACE': "Curve", 'EDIT_LATTICE': "Lattice"}
+FORWARD_SKIP = ("allset.hold", "allset.tap_hold", "allset.cb_virtual_slider", "transform.", "view3d.",
+                "wm.call_menu_pie", "wm.tool_set_by_id")
+
+
+def _mod_ok(want, held):
+    return want == -1 or bool(want) == bool(held)       # -1: any
+
+
+def _matches(kmi, event):
+    if not kmi.active or kmi.map_type != 'KEYBOARD' or kmi.type != event.type:
+        return False
+    if kmi.value not in (event.value, 'ANY') or (event.is_repeat and not kmi.repeat):
+        return False
+    if kmi.key_modifier != 'NONE':
+        return False
+    if kmi.any:
+        return True
+    return all(_mod_ok(getattr(kmi, m), getattr(event, m)) for m in ("shift", "ctrl", "alt", "oskey"))
+
+
+def forward_item(context, event):
+    """The 3D View keymap item a key over the graph runs (mode keymap, then Object Non-modal), or None. The user
+    keyconfig holds the merged items with the user's edits; without a running UI it is empty, so the add-on
+    keyconfig's own items answer then."""
+    kcs = context.window_manager.keyconfigs
+    for name in (MODE_KEYMAPS.get(context.mode), "Object Non-modal"):
+        km = None
+        for kc in (kcs.user, kcs.addon):
+            km = kc.keymaps.get(name) if name else None
+            if km is not None and len(km.keymap_items):
+                break
+        if km is None:
+            continue
+        for kmi in km.keymap_items:
+            if _matches(kmi, event):
+                if kmi.idname.startswith(FORWARD_SKIP):
+                    return None
+                return kmi
+    return None
+
+
+def _item_props(kmi):
+    props = {}
+    p = kmi.properties
+    if p is None:
+        return props
+    for prop in p.bl_rna.properties:
+        k = prop.identifier
+        if k == "rna_type" or prop.type in {'POINTER', 'COLLECTION'} or not p.is_property_set(k):
+            continue
+        v = getattr(p, k)
+        props[k] = v[:] if getattr(prop, "is_array", False) else v
+    return props
+
+
+class ALLSET_OT_hg_key(bpy.types.Operator):
+    """Hypergraph: a hotkey pressed over the graph runs like over the 3D View"""
+    bl_idname = "allset.hg_key"
+    bl_label = "Hypergraph Hotkey"
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return _poll(context)
+
+    def invoke(self, context, event):
+        kmi = forward_item(context, event)
+        if kmi is None:
+            return {'PASS_THROUGH'}
+        from .menu_item_ops import _view3d
+        window, area, region = _view3d(context)
+        if area is None:
+            return {'PASS_THROUGH'}
+        mod, name = kmi.idname.split(".", 1)
+        try:
+            with context.temp_override(window=window, screen=window.screen, area=area, region=region):
+                getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT', True, **_item_props(kmi))
+        except (RuntimeError, AttributeError, TypeError) as ex:
+            self.report({'WARNING'}, str(ex).strip().splitlines()[-1] if str(ex).strip() else kmi.idname)
+            return {'CANCELLED'}
+        redraw_all(context)
+        return {'FINISHED'}
+
+
 class ALLSET_MT_hypergraph(bpy.types.Menu):
     bl_idname = "ALLSET_MT_hypergraph"
     bl_label = "Hypergraph"
@@ -815,7 +971,7 @@ def _on_depsgraph(_scene, _depsgraph=None):
 
 
 classes = (ALLSET_OT_hypergraph, ALLSET_OT_hg_click, ALLSET_OT_hg_mmb, ALLSET_OT_hg_rmb,
-           ALLSET_OT_hg_zoom, ALLSET_OT_hg_frame, ALLSET_OT_hg_collapse_all, ALLSET_MT_hypergraph)
+           ALLSET_OT_hg_zoom, ALLSET_OT_hg_frame, ALLSET_OT_hg_collapse_all, ALLSET_OT_hg_key, ALLSET_MT_hypergraph)
 
 
 def register():

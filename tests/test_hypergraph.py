@@ -228,3 +228,55 @@ def test_operators_pass_outside_the_window():
     # no Hypergraph region in the context: every input item polls False (other Properties editors keep their keys)
     for name in ("hg_click", "hg_mmb", "hg_rmb", "hg_zoom", "hg_frame"):
         assert not getattr(bpy.ops.allset, name).poll(), name
+
+
+def test_hidden_objects_are_picked_from_the_graph():
+    """#608: a hidden object picked in the graph counts as selected (the Outliner's pick of a hidden object), so the
+    show / hide keys and Delete act on it, and its node is drawn selected."""
+    vis = import_module(kit.MODULE + ".operators.visibility")
+    ots = import_module(kit.MODULE + ".ui.outliner_tree_select")
+    g, cube, other = _scene()
+    cube.hide_viewport = True                    # the kit's h hides through the visibility attribute
+    ctx = bpy.context
+    _nodes, by = hg.graph(ctx.scene)
+    hg.select(ctx, by, [cube.session_uid], 'REPLACE', lead=cube.session_uid)
+    sig = ots.visible_signature(ctx)
+    assert ots.is_picked(cube, sig) and ctx.view_layer.objects.active == cube
+    assert hg.node_state(ctx, cube.session_uid, cube)[0]
+    hg.select(ctx, by, [other.session_uid], 'TOGGLE', lead=other.session_uid)       # Shift adds a visible one
+    assert other.select_get() and ots.is_picked(cube, ots.visible_signature(ctx))
+    hg.select(ctx, by, [cube.session_uid], 'TOGGLE')                               # Shift again drops the hidden
+    assert not ots.is_picked(cube, ots.visible_signature(ctx)) and other.select_get()
+    hg.select(ctx, by, [g.session_uid, cube.session_uid], 'REPLACE')               # a marquee over both
+    assert g.select_get() and not other.select_get() and ots.is_picked(cube, ots.visible_signature(ctx))
+    assert vis.KEPT in cube
+    hg.select(ctx, by, [], 'REPLACE')
+    assert not ots.is_picked(cube, ots.visible_signature(ctx))
+    cube.hide_viewport = False
+
+
+def test_hotkeys_over_the_graph_find_the_3d_view_item():
+    """#607: a key over the graph runs the 3D View's object keymap item (Ctrl+H hide, P / Shift+P, F8 / F9), user
+    keys included; keys whose command follows the mouse in a view stay out."""
+    import types
+    ev = lambda t, **m: types.SimpleNamespace(type=t, value='PRESS', is_repeat=False, shift=m.get("shift", False),  # noqa: E731
+                                             ctrl=m.get("ctrl", False), alt=m.get("alt", False), oskey=False)
+    ctx = bpy.context
+    if ctx.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    want = {("H", "ctrl"): ("allset.visibility", "HIDE"), ("P", ""): ("allset.parent", None),
+            ("P", "shift"): ("allset.unparent", None), ("F8", ""): ("allset.toggle_sel_mode", None),
+            ("F9", ""): ("allset.component_mode", None)}
+    for (key, mod), (idname, action) in want.items():
+        kmi = hg.forward_item(ctx, ev(key, **({mod: True} if mod else {})))
+        assert kmi is not None and kmi.idname == idname, (key, mod, kmi and kmi.idname)
+        if action:
+            assert kmi.properties.action == action
+    assert hg.forward_item(ctx, ev("W")) is None          # a hold key (Move tool): needs the pointer in a view
+    assert hg.forward_item(ctx, ev("F8", ctrl=True, alt=True, shift=True)) is None
+    km = kit.maya_kc().keymaps["View2D Buttons List"]
+    keys = [k for k in km.keymap_items if k.idname == "allset.hg_key"]
+    assert {k.type for k in keys} >= {"H", "P", "F8", "F9"} and all(k.any for k in keys)
+    first = [k.idname for k in km.keymap_items]
+    assert first.index("allset.hg_frame") < first.index("allset.hg_key")      # F / A frame the graph first
+    assert not bpy.ops.allset.hg_key.poll()
