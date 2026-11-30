@@ -314,6 +314,12 @@ def patch_key_batch_3(kd):
                       ("NINE", 'TEXTURE_BORDERS')):
         _add(kd, "UV Editor", "allset.uv_display", make_event(key), {"mode": mode})
     _add(kd, "UV Editor", "allset.uv_isolate", make_event("ONE", ctrl=True))          # macOS: Cmd+1 too
+    # #613: A / F frame the UVs the UV Editor shows (object mode: the selected meshes'), like Maya; IC's Frame All
+    # framed the 0-1 image area, and Frame Selection did nothing in object mode
+    kd.remove("Image", "image.view_all", type="A")
+    kd.remove("Image", "image.view_selected", type="F")
+    _add(kd, "Image", "allset.uv_frame", make_event("A"))
+    _add(kd, "Image", "allset.uv_frame", make_event("F"), {"selected": True})
     _add(kd, "UV Editor", "allset.uv_delete", make_event("DEL"))
     _add(kd, "UV Editor", "allset.uv_create_shell", make_event("X", ctrl=True, shift=True))
 

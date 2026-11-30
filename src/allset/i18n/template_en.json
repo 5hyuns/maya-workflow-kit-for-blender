@@ -10533,6 +10533,7 @@
   "Labels/ui/uv_display": {
    "Action": "Action",
    "Filter Selection": "Filter Selection",
+   "Frame UVs": "Frame UVs",
    "Isolate Select": "Isolate Select",
    "Isolate Select (UV)": "Isolate Select (UV)",
    "Isolate Select Set (UV)": "Isolate Select Set (UV)",
@@ -10543,6 +10544,7 @@
    "Maya UV Editor: only the selected UVs' faces shown (Ctrl+1)": "Maya UV Editor: only the selected UVs' faces shown (Ctrl+1)",
    "Mode": "Mode",
    "Move UV Shell": "Move UV Shell",
+   "Selection": "Selection",
    "Shaded": "Shaded",
    "Shell Borders": "Shell Borders",
    "Texture Borders": "Texture Borders",
@@ -13974,6 +13976,7 @@
   "Tooltips/ui/uv_display": {
    "Maya Ctrl+1 in the UV Editor: show only the selected UVs' faces; again = show all": "Maya Ctrl+1 in the UV Editor: show only the selected UVs' faces; again = show all",
    "Maya Tools > Move UV Shell: a click on a UV picks its whole shell, a drag moves it\n(Blender: UV shell selection + the Move tool; another UV tool goes back to UV selection)": "Maya Tools > Move UV Shell: a click on a UV picks its whole shell, a drag moves it\n(Blender: UV shell selection + the Move tool; another UV tool goes back to UV selection)",
+   "Maya UV Editor Frame All (A) / Frame Selection (F): frame the shown UVs (object mode: the selected meshes')": "Maya UV Editor Frame All (A) / Frame Selection (F): frame the shown UVs (object mode: the selected meshes')",
    "Maya UV Editor View > Isolate Select > Add Selected / Remove Selected / Remove All": "Maya UV Editor View > Isolate Select > Add Selected / Remove Selected / Remove All",
    "Maya UV Editor display keys: 4 Wireframe, 5 Shaded, 6 texture image, 8 shell borders, 9 texture borders": "Maya UV Editor display keys: 4 Wireframe, 5 Shaded, 6 texture image, 8 shell borders, 9 texture borders"
   },

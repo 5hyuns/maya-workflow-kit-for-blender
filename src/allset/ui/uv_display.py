@@ -14,6 +14,8 @@ Maya UV Editor hotkeys (context polyTexturePlacementPanel) and View menu:
   cut_sew.py calls them that too), on by default in the Maya View menu (checked). Drawn 3 px in the
   theme's UV wire colour, i.e. the same edge, thicker.
 - Ctrl+1 UVEditor_ToggleUVIsolateViewSelected -> ``allset.uv_isolate``.
+- A / F (Frame All / Frame Selection) -> ``allset.uv_frame``: the UVs the editor shows (object mode: the selected
+  meshes'), not the 0-1 image area; F in edit mode = the selected UVs (Blender's ``image.view_selected``).
 - Shaded (5, View > Shaded) also colours each shown face by its UV winding, like Maya's shaded UV display:
   counter-clockwise (front-facing) faces blue, clockwise (flipped) faces red; Wireframe (4) turns it off
   (``WindowManager.allset_uv_face_colors``).
@@ -817,6 +819,99 @@ class ALLSET_OT_uv_move_shell(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# --- A / F: Frame All / Frame Selection -------------------------------------------------------------------------
+
+FRAME_FILL = 0.8        # share of the view the framed UVs fill (a margin all round)
+FRAME_MIN_SPAN = 0.02   # a single UV (or a line of UVs) is framed as at least this much UV space
+
+
+def shown_uv_bounds(context, selected_only=False):
+    """(u min, v min, u max, v max) of the UVs the UV Editor shows, or None: in object mode those of the selected
+    meshes (#603), in edit mode those of the faces it draws (all faces with UV Sync Selection, else the selected
+    ones); ``selected_only`` (edit mode): only the selected UVs among them."""
+    from .. import compat
+    lo = hi = None
+
+    def grow(a):
+        nonlocal lo, hi
+        if len(a):
+            lo = a.min(0) if lo is None else np.minimum(lo, a.min(0))
+            hi = a.max(0) if hi is None else np.maximum(hi, a.max(0))
+
+    if context.mode == 'EDIT_MESH':
+        synced = context.scene.tool_settings.use_uv_select_sync
+        for ob in _edit_meshes(context):
+            bm = bmesh.from_edit_mesh(ob.data)
+            uv = bm.loops.layers.uv.active
+            if uv is None:
+                continue
+            pts = [tuple(lp[uv].uv) for f in bm.faces if not f.hide and (synced or f.select) for lp in f.loops
+                   if not selected_only or (lp.vert.select if synced else compat.uv_vert_selected(lp, uv))]
+            grow(np.array(pts, dtype=np.float64).reshape(-1, 2))
+    elif context.mode == 'OBJECT':
+        from . import uv_object_mode
+        for ob in uv_object_mode.shown_meshes(context):
+            me = ob.data
+            layer = me.uv_layers.active
+            if layer is None or not len(me.loops):
+                continue
+            a = np.empty(len(me.loops) * 2, dtype=np.float64)
+            layer.uv.foreach_get("vector", a)
+            grow(a.reshape(-1, 2))
+    return None if lo is None else (float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1]))
+
+
+def frame_view(context, bounds):
+    """Pan and zoom the UV Editor so that ``bounds`` (UV space) fill FRAME_FILL of its view, centred."""
+    region = context.region
+    v2d = region.view2d
+    u0, v0 = v2d.region_to_view(0, 0)
+    u1, v1 = v2d.region_to_view(region.width, region.height)
+    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+    bu0, bv0, bu1, bv1 = bounds
+    du = max(bu1 - bu0, FRAME_MIN_SPAN)
+    dv = max(bv1 - bv0, FRAME_MIN_SPAN)
+    # the pan offset is in image pixels: UV units x the image size (the view's pixels per UV over its zoom)
+    zoom = context.space_data.zoom
+    size_u = region.width / max(u1 - u0, 1e-9) / max(zoom[0], 1e-9)
+    size_v = region.height / max(v1 - v0, 1e-9) / max(zoom[1], 1e-9)
+    bpy.ops.image.view_pan(offset=(((bu0 + bu1) / 2 - cu) * size_u, ((bv0 + bv1) / 2 - cv) * size_v))
+    factor = min((u1 - u0) * FRAME_FILL / du, (v1 - v0) * FRAME_FILL / dv)
+    if abs(factor - 1.0) > 1e-6:
+        bpy.ops.image.view_zoom(factor=factor)
+
+
+class ALLSET_OT_uv_frame(bpy.types.Operator):
+    """Maya UV Editor Frame All (A) / Frame Selection (F): frame the shown UVs (object mode: the selected meshes')"""
+    bl_idname = "allset.uv_frame"
+    bl_label = "Frame UVs"
+    bl_options = {'INTERNAL'}
+
+    # not remembered between runs: A (no value given) must not take F's last value
+    selected: BoolProperty(name="Selection", default=False, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        space = context.space_data
+        return space is not None and space.type == 'IMAGE_EDITOR' and context.region is not None             and context.region.type == 'WINDOW'
+
+    def execute(self, context):
+        space = context.space_data
+        if space.mode != 'UV' or (self.selected and context.mode == 'EDIT_MESH'):
+            # an image (not UVs) or the selected UVs in edit mode: Blender's own framing
+            op = bpy.ops.image.view_selected if self.selected else bpy.ops.image.view_all
+            if op.poll():
+                op()
+            return {'FINISHED'}
+        bounds = shown_uv_bounds(context)
+        if bounds is None:
+            if bpy.ops.image.view_all.poll():
+                bpy.ops.image.view_all()
+            return {'FINISHED'}
+        frame_view(context, bounds)
+        return {'FINISHED'}
+
+
 @bpy.app.handlers.persistent
 def _load_pre(*_args):
     _isolated.clear()
@@ -834,7 +929,8 @@ def _load_pre(*_args):
         pass
 
 
-classes = (ALLSET_OT_uv_display, ALLSET_OT_uv_isolate, ALLSET_OT_uv_isolate_edit, ALLSET_OT_uv_move_shell)
+classes = (ALLSET_OT_uv_display, ALLSET_OT_uv_isolate, ALLSET_OT_uv_isolate_edit, ALLSET_OT_uv_move_shell,
+           ALLSET_OT_uv_frame)
 
 FILTER_ITEMS = (('NONE', "None", "All faces shown"),
                 ('CONNECTED', "Connected Faces", "Only the faces connected to the UV selection shown"),
