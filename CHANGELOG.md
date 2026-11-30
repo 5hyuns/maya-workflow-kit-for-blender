@@ -5,6 +5,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Fixed
+- **No axis line in the other Move manipulator drags either** (#601): C pressed during the drag, a Status Line snap
+  button turned on, Ctrl held at the press or pressed during the drag, Shift during the drag, the middle drag along
+  the active handle, and X / J in a front / side / top view or on a rotated handle now show only the manipulator,
+  like Maya. C puts the pivot onto the edge or curve drawn near the mouse, X onto the grid point nearest the mouse
+  and J moves in whole steps along the handle, as Blender's snapping does; in an orthographic view the grid step
+  follows the zoom as before. Blender-only snapping (faces, edge midpoints, aligned rotation) still uses Blender's
+  move.
+
 ## [0.27.0] — 2026-11-30
 
 **Mirror, Transfer Attributes and the Move manipulator work the Maya way:** Mirror keeps a polyMirror node with its
