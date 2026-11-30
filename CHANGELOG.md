@@ -32,6 +32,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Editor drag selection after C or D** (#602): C and D over the UV Editor no longer switch Blender's tool to
   Cursor or Annotate (with the toolbar hidden), after which a drag moved the 2D cursor or drew instead of drawing a
   marquee. Q / W / E / R still pick the select / move / rotate / scale tools.
+- **UV Editor X / V / J snap the UVs while held** (#611): snap to the grid, to UV points or in steps during a drag,
+  and back to the earlier setting on release, like Maya. Before, X turned the 3D View's snapping on and left it on,
+  and V / J did nothing there.
+- **C and D switch no tool in other modes either** (#612): in curve edit, Weight / Vertex / Texture Paint, Metaball
+  and the hair-curve modes D no longer picks Annotate, and in Weight Paint C no longer picks Cursor.
+- **UV Editor A / F frame the UVs on screen** (#613), also in object mode (the selected meshes' UVs), like Maya;
+  View > Frame All / Frame Selection do the same. Before, A framed the 0 - 1 area and F did nothing in object mode.
 - **Show > Lights off keeps the lighting** (#605) in views lit by the scene lights (Material Preview / Rendered with
   Scene Lights): only the light shapes are hidden, like Maya. Turning Cameras or Locators on there brings the light
   shapes back with them; Solid / Wireframe views hide the lights as before.
