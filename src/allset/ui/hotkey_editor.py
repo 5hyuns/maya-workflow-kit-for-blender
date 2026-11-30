@@ -988,7 +988,7 @@ def _details(layout, context, row):
         col.label(text="Kit: " + (f"{name} = " if name else "") + idname + (f"({args})" if args else "")
                        + f"  in  {where}")
     else:
-        col.label(text=f"Kit: {row['status_text']}" + (f" (step {row['step']})" if row["step"] else ""))
+        col.label(text=f"Kit: {row['status_text']}")
     same = _SAME_COMMAND.get((row["command"], row["context"]), ()) if row["command"] else ()
     if len(same) > 1:
         col.label(text=f"{row['command']} has {len(same)} Maya hotkeys ({', '.join(r['maya_key'] for r in same)}): "

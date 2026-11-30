@@ -69,8 +69,8 @@ def maya_event(hotkey):
     return ev
 
 
-def _e(status, check=None, step=None, note=""):
-    return {"status": status, "check": check, "step": step, "note": note}
+def _e(status, check=None, note=""):
+    return {"status": status, "check": check, "step": None, "note": note}
 
 
 V3D, OBJ, OBJ_NM = "3D View", "Object Mode", "Object Non-modal"
@@ -99,7 +99,7 @@ ENTRIES = {
                                        note="여백 0.95, 사이드바 밑 제외, 선택 없으면 전체"),
     "SelectAllMarkingMenu": _e("KIT", (V3D, "allset.tap_hold", {"binding": "select_all"}),
                                note="탭=Frame All, 홀드+클릭=선택 메뉴"),
-    "RepeatLast": _e("KIT", ("Screen", "allset.repeat_last", {}), step=175,
+    "RepeatLast": _e("KIT", ("Screen", "allset.repeat_last", {}),
                      note="메뉴 · 셸프 · 마킹 명령도 반복 (Blender repeat_last 는 등록된 연산자만)"),
     "SetKey": _e("KIT", (OBJ, "allset.set_key", {}),
                   note="키 가능한 모든 채널 (가시성·커스텀 포함, Hide/Nonkeyable 제외), 포즈 모드 = 선택 본; "
@@ -590,14 +590,10 @@ ENTRIES = {
     # --- rows new in Maya 2026 ---
     "dopeSheetPanel:DopeSheetFrameAll": _e("IC", ("Dopesheet", "action.view_all", {})),
     "dopeSheetPanel:DopeSheetFrameSelected": _e("IC", ("Dopesheet", "action.view_selected", {})),
-    "dopeSheetPanel:DopeSheetFramePlaybackRange": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "RANGE"}),
-                                                     step=269, note="Timeline 에서는 통과 (g = Repeat Last)"),
-    "dopeSheetPanel:DopeSheetCenterCurrentTime": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "CENTER"}),
-                                                    step=269),
-    "dopeSheetPanel:DopeSheetLockChannel": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "LOCK"}),
-                                              step=269),
-    "dopeSheetPanel:DopeSheetUnlockChannel": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "UNLOCK"}),
-                                                step=269),
+    "dopeSheetPanel:DopeSheetFramePlaybackRange": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "RANGE"}), note="Timeline 에서는 통과 (g = Repeat Last)"),
+    "dopeSheetPanel:DopeSheetCenterCurrentTime": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "CENTER"})),
+    "dopeSheetPanel:DopeSheetLockChannel": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "LOCK"})),
+    "dopeSheetPanel:DopeSheetUnlockChannel": _e("KIT", ("Dopesheet", "allset.dope_sheet_key", {"action": "UNLOCK"})),
     "CutSliderExpandShots": _e("NO", note="Camera Sequencer 샷 없음 (Blender 는 마커 / VSE); IC Ctrl+화살표 그대로"),
     "CutSliderShrinkShots": _e("NO", note="Camera Sequencer 샷 없음"),
     "CutSliderPrevShot": _e("NO", note="Camera Sequencer 샷 없음"),
