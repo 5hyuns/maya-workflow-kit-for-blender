@@ -298,6 +298,18 @@ def patch_key_batch_3(kd):
     for km in ("UV Editor", "Image"):
         for key in ("C", "D"):
             kd.remove(km, "wm.tool_set_by_id", type=key)
+    # #612: the same tool keys in curve edit mode, the paint modes and the other 3D modes (the Cursor / Annotate tool
+    # there would select or paint no more); C then reaches the 3D View's snap-to-curves hold
+    for km, keys in (("Curve", ("D",)), ("Metaball", ("D",)), ("Curves", ("D",)), ("Sculpt Curves", ("D",)),
+                     ("Image Paint", ("D",)), ("Vertex Paint", ("D",)), ("Weight Paint", ("C", "D"))):
+        for key in keys:
+            kd.remove(km, "wm.tool_set_by_id", type=key)
+    # #611: X / V / J over the UV Editor snap UVs while held (grid / UV points / step) like Maya; IC's X toggled the
+    # 3D View's snapping there
+    kd.remove("UV Editor", "wm.context_toggle", type="X")
+    for key, name in (("X", "uv_grid"), ("V", "uv_point"), ("J", "uv_step")):
+        _add(kd, "UV Editor", "allset.hold", make_event(key), {"name": name},
+             shadows=("Image",) if key == "J" else ())      # the Image Editor's J (render slots) outside edit mode
     for key, mode in (("FOUR", 'WIREFRAME'), ("FIVE", 'SHADED'), ("SIX", 'IMAGE'), ("EIGHT", 'SHELL_BORDERS'),
                       ("NINE", 'TEXTURE_BORDERS')):
         _add(kd, "UV Editor", "allset.uv_display", make_event(key), {"mode": mode})

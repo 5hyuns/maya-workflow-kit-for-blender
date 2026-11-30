@@ -126,13 +126,13 @@ ENTRIES = {
 
     # --- Planned ---
     "SnapToGridPress": _e("KIT", (V3D, "allset.hold", {"name": "grid"}),
-                          note="누르는 동안 GRID 스냅 (절대 그리드 선, 매니퓰레이터 중심), 놓으면 복원"),
+                          note="누르는 동안 GRID 스냅 (절대 그리드 선, 매니퓰레이터 중심), 놓으면 복원. UV Editor 도: UV GRID 스냅 (uv_grid, #611)"),
     "SnapToCurvePress": _e("KIT", (V3D, "allset.hold", {"name": "curve"}),
                            note="누르는 동안 EDGE 스냅 (커브 전용 없음, 근사)"),
     "SnapToPointPress": _e("KIT", (V3D, "allset.hold", {"name": "point"}),
-                           note="누르는 동안 VERTEX 스냅 (매니퓰레이터 중심이 정점에)"),
+                           note="누르는 동안 VERTEX 스냅 (매니퓰레이터 중심이 정점에). UV Editor 도: UV 점 스냅 (uv_point, #611)"),
     "MoveRotateScaleToolToggleSnapMode": _e("KIT", (V3D, "allset.hold", {"name": "step"}),
-                                            note="누르는 동안 INCREMENT 스냅"),
+                                            note="누르는 동안 INCREMENT 스냅. UV Editor 도: UV INCREMENT 스냅 (uv_step, #611)"),
     "MoveRotateScaleToolToggleSnapRelativeMode": _e("KIT", (V3D, "allset.hold", {"name": "step"}),
                                                     note="J 와 동일 (INCREMENT 는 상대 증분)"),
     "ModifyUpperRadiusPress": _e("KIT", (V3D, "allset.tap_hold", {"binding": "soft_select"}),

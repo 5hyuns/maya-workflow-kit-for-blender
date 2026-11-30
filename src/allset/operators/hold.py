@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Maya X/C/V/J hold snapping and D tap-toggle / hold pivot editing.
+"""Maya X/C/V/J hold snapping (X/V/J in the UV Editor too) and D tap-toggle / hold pivot editing.
 
 Maya press/release hotkeys, D hold /
 Insert, X grid, C curve, V point; j =
@@ -55,6 +55,27 @@ class SnapGroup(HoldGroup):
         ts.snap_target = target
         if affect:
             ts.use_snap_translate, ts.use_snap_rotate, ts.use_snap_scale = affect
+
+
+class UVSnapGroup(HoldGroup):
+    """X / V / J held over the UV Editor (#611): UV snapping (its own switch and elements, not the 3D View's) while
+    held, like Maya's grid / point / step snapping of UVs."""
+    ELEMENTS = {"uv_grid": {'GRID'}, "uv_point": {'VERTEX'}, "uv_step": {'INCREMENT'}}
+
+    def capture(self, ts):
+        return (ts.use_snap_uv, set(ts.snap_uv_element), ts.use_snap_translate, ts.use_snap_rotate,
+                ts.use_snap_scale)
+
+    def apply(self, ts, names):
+        ts.snap_uv_element = set().union(*(self.ELEMENTS[n] for n in names))
+        ts.use_snap_uv = True
+        ts.use_snap_translate = ts.use_snap_rotate = ts.use_snap_scale = True
+
+    def restore(self, ts, state):
+        use_snap, elements, *affect = state
+        ts.snap_uv_element = elements
+        ts.use_snap_uv = use_snap
+        ts.use_snap_translate, ts.use_snap_rotate, ts.use_snap_scale = affect
 
 
 class PivotGroup(HoldGroup):
@@ -458,10 +479,11 @@ def unregister_component():
     pivot_follow.clear()
 
 
-GROUPS = {"snap": SnapGroup(), "pivot": PivotGroup(), "component_pivot": ComponentPivotGroup(),
-          "preserve_children": PreserveChildrenGroup()}
-HOLDS = {"grid": "snap", "curve": "snap", "point": "snap", "step": "snap", "pivot": "pivot",
-         "component_pivot": "component_pivot", "preserve_children": "preserve_children"}
+GROUPS = {"snap": SnapGroup(), "uv_snap": UVSnapGroup(), "pivot": PivotGroup(),
+          "component_pivot": ComponentPivotGroup(), "preserve_children": PreserveChildrenGroup()}
+HOLDS = {"grid": "snap", "curve": "snap", "point": "snap", "step": "snap", "uv_grid": "uv_snap",
+         "uv_point": "uv_snap", "uv_step": "uv_snap", "pivot": "pivot", "component_pivot": "component_pivot",
+         "preserve_children": "preserve_children"}
 
 # group -> {"saved": state, "active": [hold names in press order]}
 _state = {}
@@ -531,6 +553,9 @@ _HOLD_ITEMS = (
     ("curve", "Curve Snap", "Maya C: snap to curves/edges while held"),
     ("point", "Point Snap", "Maya V: snap to vertices while held"),
     ("step", "Step Snap", "Maya J: incremental snap while held"),
+    ("uv_grid", "UV Grid Snap", "Maya X in the UV Editor: snap UVs to the grid while held"),
+    ("uv_point", "UV Point Snap", "Maya V in the UV Editor: snap UVs to UV points while held"),
+    ("uv_step", "UV Step Snap", "Maya J in the UV Editor: incremental snap while held"),
     ("pivot", "Pivot Edit", "Maya D: tap to toggle pivot editing, or hold temporarily"),
     ("component_pivot", "Component Pivot", "Maya D: tap to toggle component pivot editing, or hold temporarily"),
     ("preserve_children", "Preserve Children", "Maya D on joints: move the joint only, its children stay"),
