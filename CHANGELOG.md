@@ -44,6 +44,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **persp / top / front / side cameras and undo:** undoing (redoing) a Channel Box or Attribute Editor edit of the
   camera's translate, rotate or Orthographic Width sets only that channel back (again); the place the views moved the
   camera to stays, like Maya. A view turned to top, front, side or persp shows that camera's place and width (#564).
+- **A new skeleton's origin is its root joint:** the Joint Tool (and `cmds.joint`) puts the skeleton's origin on the
+  first joint, so the Move / Rotate / Scale manipulator of the selected skeleton sits on the root joint and the
+  skeleton turns and scales about it, like Maya; the root joint's Translate in the Channel Box is its place. Skeletons
+  in existing files keep their origin.
 
 ### Fixed
 - **Snap keys pressed during a Move manipulator drag** (#597): holding V (or X, C, J) after the drag of an arrow,
