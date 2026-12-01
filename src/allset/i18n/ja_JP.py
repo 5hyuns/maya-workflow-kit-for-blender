@@ -461,7 +461,6 @@ STRINGS = {
     'Blender Pies': 'Blender のパイメニュー',
     'Blender Preferences': 'Blender のプリファレンス',
     'Blender X-rays the whole view (X-Ray), not only the components being edited.': 'Blender は編集中のコンポーネントだけでなく、ビュー全体を透過表示します (透過)。',
-    'Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing).': 'Blender のワイヤーは常にアンチエイリアス表示です (プリファレンス: ビューポート > 品質 > アンチエイリアス)。',
     'Blender always keeps vertex, edge or face picking on: switch with F9 / F10 / F11.': 'Blender では頂点・エッジ・フェースの選択が常に有効です: F9 / F10 / F11 で切り替えます。',
     'Blender always plays a baked cache: Delete Cache to simulate again.': 'Blender はベイク済みキャッシュを常に再生します: 再度シミュレーションするにはキャッシュを削除します。',
     'Blender assets are data-blocks marked as assets (Asset Browser), not containers.': 'Blender のアセットはアセットとしてマークされたデータブロックで (アセットブラウザー)、コンテナではありません。',
@@ -7879,6 +7878,8 @@ STRINGS = {
     'Polygon display toggles act on the selected meshes only (off: on every mesh)': 'ポリゴン表示の切り替えを選択したメッシュだけに適用 (オフ: すべてのメッシュ)',
     'Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to\nSelected: on the selected meshes)': 'Maya の ディスプレイ > ポリゴン > フェース法線 / 頂点法線: すべてのメッシュの法線を表示 / 非表示 (選択項目に限定: 選択したメッシュ)',
     'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)': 'Maya の ディスプレイ > ポリゴン > 表示をリセット: 法線、エッジ、フェースの表示を既定に戻す (法線はすべてのメッシュ、選択項目に限定なら選択したメッシュでオフ)',
+    'Rotate Manipulator Drag': '回転マニピュレータのドラッグ',
+    'Drag a Rotate manipulator ring: only the manipulator is drawn and J during the drag steps the angle, like\nMaya': '回転マニピュレータのリングをドラッグ: マニピュレータだけを表示し、ドラッグ中の J で角度をステップします (Maya と同じ)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

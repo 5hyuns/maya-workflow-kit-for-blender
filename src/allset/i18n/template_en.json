@@ -5181,7 +5181,6 @@
    "Bind Skin / Paint Skin Weights": "Bind Skin / Paint Skin Weights",
    "Blender Help menu": "Blender Help menu",
    "Blender X-rays the whole view (X-Ray), not only the components being edited.": "Blender X-rays the whole view (X-Ray), not only the components being edited.",
-   "Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing).": "Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing).",
    "Blender always keeps vertex, edge or face picking on: switch with F9 / F10 / F11.": "Blender always keeps vertex, edge or face picking on: switch with F9 / F10 / F11.",
    "Blender always plays a baked cache: Delete Cache to simulate again.": "Blender always plays a baked cache: Delete Cache to simulate again.",
    "Blender assets are data-blocks marked as assets (Asset Browser), not containers.": "Blender assets are data-blocks marked as assets (Asset Browser), not containers.",
@@ -6772,6 +6771,11 @@
    "Middle": "Middle",
    "Move Manipulator Drag": "Move Manipulator Drag",
    "Plane": "Plane"
+  },
+  "Labels/operators/manip_rotate": {
+   "Left": "Left",
+   "Middle": "Middle",
+   "Rotate Manipulator Drag": "Rotate Manipulator Drag"
   },
   "Labels/operators/manip_scale": {
    "Ctrl on an axis handle: scale the other two axes": "Ctrl on an axis handle: scale the other two axes",
@@ -12837,6 +12841,9 @@
   },
   "Tooltips/operators/manip_move": {
    "Drag the Move manipulator: X / C / V / J pressed during the drag snap it, like Maya": "Drag the Move manipulator: X / C / V / J pressed during the drag snap it, like Maya"
+  },
+  "Tooltips/operators/manip_rotate": {
+   "Drag a Rotate manipulator ring: only the manipulator is drawn and J during the drag steps the angle, like\nMaya": "Drag a Rotate manipulator ring: only the manipulator is drawn and J during the drag steps the angle, like\nMaya"
   },
   "Tooltips/operators/manip_scale": {
    "Drag the Scale manipulator the Maya way: the centre scales uniformly by the horizontal drag, an axis or\nplane handle by the drag along it": "Drag the Scale manipulator the Maya way: the centre scales uniformly by the horizontal drag, an axis or\nplane handle by the drag along it"

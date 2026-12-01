@@ -840,8 +840,6 @@ PANEL_MENU = {
         "X-Ray", "Blender X-rays the whole view (X-Ray), not only the components being edited."),
     _PM + "Shading/Interactive Shading": (
         "none", "Blender keeps the view's shading while you tumble (no wireframe fallback): nothing to switch."),
-    _PM + "Shading/Smooth Wireframe": (
-        "none", "Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing)."),
     _PM + "Shading/Hardware Fog": (
         "Mist pass", "Blender's viewport has no fog: the render's Mist pass (View Layer properties) gives depth fog."),
     _PM + "Lighting/Use Selected Lights": (

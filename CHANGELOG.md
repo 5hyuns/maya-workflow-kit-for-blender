@@ -6,6 +6,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Thin component-mode wire** (#624): the blue wire of a mesh in component mode and its orange selected edges are
+  one pixel wide, like the green object-mode wire (two pixels at UI scale 2, the width of Blender's own edit edges).
+  Before, they were drawn about twice as thick. **Shading > Smooth Wireframe** in the view's menu bar now works: it
+  antialiases the Maya selection and component wires of that view, like the panel toolbar's anti-aliasing button.
 - **Snap keys at any moment of a Move drag** (#622): X / C / V / J held before the drag and let go during it stop
   snapping at once, and can be pressed and let go again as often as you like, like the keys pressed during the drag.
   The middle drag with no active handle and Shift + middle drag snap with keys pressed during them too, and a key

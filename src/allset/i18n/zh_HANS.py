@@ -461,7 +461,6 @@ STRINGS = {
     'Blender Pies': 'Blender 饼菜单',
     'Blender Preferences': 'Blender 偏好设置',
     'Blender X-rays the whole view (X-Ray), not only the components being edited.': 'Blender 会对整个视图使用透视 (X-Ray)，而不仅是正在编辑的元素。',
-    'Blender always draws anti-aliased wires (a preference: Viewport > Quality > Anti-Aliasing).': 'Blender 始终绘制抗锯齿线框 (这是一项偏好设置：视图 > 质量 > 抗锯齿)。',
     'Blender always keeps vertex, edge or face picking on: switch with F9 / F10 / F11.': 'Blender 始终保持顶点、边或面的拾取开启：用 F9 / F10 / F11 切换。',
     'Blender always plays a baked cache: Delete Cache to simulate again.': 'Blender 始终播放已烘焙的缓存：删除缓存后才能重新模拟。',
     'Blender assets are data-blocks marked as assets (Asset Browser), not containers.': 'Blender 的资产是标记为资产的数据块 (资产浏览器)，而不是容器。',
@@ -7880,6 +7879,8 @@ STRINGS = {
     'Polygon display toggles act on the selected meshes only (off: on every mesh)': '多边形显示切换只作用于选定的网格 (关闭: 所有网格)',
     'Maya Display > Polygons > Face / Vertex Normals: show or hide the normals on every mesh (with Limit to\nSelected: on the selected meshes)': 'Maya 显示 > 多边形 > 面法线 / 顶点法线：显示或隐藏所有网格的法线 (仅限选定项：选定的网格)',
     'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)': 'Maya 显示 > 多边形 > 重置显示：法线、边和面的显示恢复为默认值 (法线在所有网格上关闭，仅限选定项时在选定的网格上关闭)',
+    'Rotate Manipulator Drag': '旋转操纵器拖动',
+    'Drag a Rotate manipulator ring: only the manipulator is drawn and J during the drag steps the angle, like\nMaya': '拖动旋转操纵器的环: 只绘制操纵器，拖动中按 J 按步长旋转角度 (与 Maya 相同)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
