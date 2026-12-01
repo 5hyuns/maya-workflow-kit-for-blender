@@ -19,6 +19,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   nothing.
 - **Move and Scale drags keep the rotation numbers**: an object at Rotate Z 200 (or X 370) keeps those values after a
   Move or Scale manipulator drag; before, they turned into the same rotation written another way (-160, 10).
+- **Graph Editor: joints with driven keys** (#630): a joint whose channel has a Set Driven Key is listed under its
+  own name with the driven channel, like a keyed joint; a selected joint without keys is listed as its own node too.
+  Driven-key curves of joints and objects are now drawn in the graph (the driver's value across, the driven value
+  up, in the channel's colour, with their keys). Before, the list showed only the skeleton's node and the graph
+  stayed empty.
 
 ## [0.27.1] — 2026-12-01
 
