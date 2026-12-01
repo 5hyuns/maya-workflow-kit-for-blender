@@ -5,6 +5,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Fixed
+- **Snap keys at any moment of a Move drag** (#622): X / C / V / J held before the drag and let go during it stop
+  snapping at once, and can be pressed and let go again as often as you like, like the keys pressed during the drag.
+  The middle drag with no active handle and Shift + middle drag snap with keys pressed during them too, and a key
+  given to these snaps in the Hotkey Editor works during the drag the same way. Before, a key let go during the drag
+  kept snapping until the drag ended, and those middle drags ignored the keys.
+- **No axis line in Shift + middle drags** (#623): Shift + middle drag with the Move and Scale tools draws only the
+  manipulator, like the other Move and Scale drags; before, a long line ran across the view along the axis.
+
 ## [0.27.1] — 2026-12-01
 
 **UV Editor, Hypergraph and hidden skeletons, from your reports:** UV Editor drag selection, snap keys and framing,

@@ -31,6 +31,7 @@ from mathutils import Matrix, Vector
 from . import group, manip_scale
 
 HOLD_KEYS = {"X": "grid", "C": "curve", "V": "point", "J": "step"}
+MODIFIERS = ("ctrl", "shift", "alt", "oskey")
 MOVES = {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', 'NOTHING'}
 CTRL_KEYS = {'LEFT_CTRL', 'RIGHT_CTRL'}
 SHIFT_KEYS = {'LEFT_SHIFT', 'RIGHT_SHIFT'}
@@ -45,6 +46,31 @@ UNIT_LENGTHS = {
     'METRIC': (1e-6, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0, 1000.0),
     'IMPERIAL': (0.0000254, 0.0254, 0.3048, 0.9144, 20.1168, 201.168, 1609.344),
 }
+
+
+def hold_items(context):
+    """[(event type, {modifier: wanted}, hold name)] of the 3D View snap holds: X / C / V / J, or the keys the
+    Hotkey Editor gave them."""
+    out = []
+    kc = context.window_manager.keyconfigs.user
+    km = kc.keymaps.get("3D View") if kc is not None else None
+    for it in km.keymap_items if km is not None else ():
+        name = getattr(it.properties, "name", "") if it.idname == "allset.hold" else ""
+        if it.active and name in HOLD_KEYS.values() and it.value == 'PRESS':
+            out.append((it.type, {m: getattr(it, m) for m in MODIFIERS}, name))
+    if not out:
+        out = [(key, {m: -1 if m == "shift" else 0 for m in MODIFIERS}, name) for key, name in HOLD_KEYS.items()]
+    return out
+
+
+def hold_for(items, event, release=False):
+    """The snap hold that ``event`` presses (or, ``release``, lets go of), or None."""
+    for key, mods, name in items:
+        if key != event.type:
+            continue
+        if release or all(want == -1 or bool(want) == bool(getattr(event, m)) for m, want in mods.items()):
+            return name
+    return None
 
 
 def view_vector(rv3d, point):
@@ -406,6 +432,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
         self._state = manip_scale.save_state(context)
         self._delta = Vector()
         self._points = self._edges = None
+        self._holds = hold_items(context)
         context.window_manager.modal_handler_add(self)
         self._update(context, event)
         return {'RUNNING_MODAL'}
@@ -600,10 +627,20 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type in ALT_KEYS:
             return {'RUNNING_MODAL'}            # Alt does nothing to a Maya manipulator drag
+        if event.value == 'RELEASE':
+            name = hold_for(self._holds, event, release=True)
+            if name is not None:
+                # a snap key held since before the press let go of during the drag: the drag stops snapping that
+                # way at once; its hold (waiting below this drag) gets the release too and ends
+                from . import hold
+                hold.end(ts, name)
+                self._update(context, event, force=True)
+                return {'PASS_THROUGH'}
+            return {'RUNNING_MODAL'}
         if event.value != 'PRESS' or event.is_repeat:
             return {'RUNNING_MODAL'}
-        name = HOLD_KEYS.get(event.type)
-        if name is not None and not (event.ctrl or event.alt or event.oskey):
+        name = hold_for(self._holds, event)
+        if name is not None:
             # X / C / V / J: this drag snaps that way from now on, until the key is released
             try:
                 bpy.ops.allset.hold('INVOKE_DEFAULT', name=name)
