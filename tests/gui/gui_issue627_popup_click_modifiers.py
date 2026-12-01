@@ -96,7 +96,7 @@ def s_check():
     calls, read, added = C["plain"]
     check(f"plain click in the popup runs Display > Grid with EXEC ({calls})", calls == [PATH])
     check(f"... the item read Blender's latest event: a dict, nothing held ({read})",
-          bool(read) and all(r == {"ctrl": False, "shift": False} for r in read))
+          bool(read) and all(r == {"ctrl": False, "shift": False, "alt": False} for r in read))
     check(f"... nothing added to the shelf ({added})", added == 0)
     calls, read, added = C["ctrl_shift"]
     check(f"Ctrl+Shift+click in the popup: one Grid button added to the shelf ({added}, calls {calls})",
