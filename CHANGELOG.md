@@ -13,13 +13,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   slide. The picked axes are Maya's: X along the surface normal, Y along an edge. The pivot orientation rings show
   only their front halves and the arrows, plane handles and centre win where they cross, so grabbing the pivot no
   longer turns it by accident.
-- **Hold keys end after an undo**: pressing Ctrl+Z while holding D (pivot edit) or X / C / V / J (snapping) and then
+- **Hold keys end after an undo** (#639): pressing Ctrl+Z while holding D (pivot edit) or X / C / V / J (snapping) and then
   letting the key go ends the hold as usual; before, Affect Only Origins or snapping stayed on.
-- **Object mode D / Insert only with Move, Rotate and Scale**: with the Select tool, D and Insert no longer turn
+- **Object mode D / Insert only with Move, Rotate and Scale** (#640): with the Select tool, D and Insert no longer turn
   pivot editing on, so D + click selects as usual, like Maya and like component mode.
 - **Thin component-mode wire** (#624): the blue wire of a mesh in component mode and its orange selected edges are
   one pixel wide, like the green object-mode wire (two pixels at UI scale 2, the width of Blender's own edit edges).
-  Before, they were drawn about twice as thick. **Shading > Smooth Wireframe** in the view's menu bar now works: it
+  Before, they were drawn about twice as thick. **Shading > Smooth Wireframe** in the view's menu bar now works (#636): it
   antialiases the Maya selection and component wires of that view, like the panel toolbar's anti-aliasing button.
 - **Snap keys at any moment of a Move drag** (#622): X / C / V / J held before the drag and let go during it stop
   snapping at once, and can be pressed and let go again as often as you like, like the keys pressed during the drag.
@@ -32,24 +32,24 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   to these snaps in the Hotkey Editor works the same way. The snapped results are those of Blender's UV snapping.
   Only the manipulator is drawn, and the drag is one undo step. Before, the keys pressed during the drag did nothing
   (X drew an axis line), and a key let go during it kept snapping until the drag ended.
-- **UV Editor: Shift + middle drag**: with the UV Move or Scale tool, Shift + middle drag moves or scales the
+- **UV Editor: Shift + middle drag** (#642): with the UV Move or Scale tool, Shift + middle drag moves or scales the
   selected UVs along U or V, whichever the drag goes along first, like Maya and like the 3D View; before, it did
   nothing.
-- **UV Editor: Scale drag by the drag length**: the UV Scale manipulator's factor is 1 plus the horizontal drag
+- **UV Editor: Scale drag by the drag length** (#644): the UV Scale manipulator's factor is 1 plus the horizontal drag
   (the vertical drag for the V box) over a fixed screen length, wherever the handle was grabbed, like Maya and the
   3D View's Scale drag; a middle drag up or down changes nothing and to the left shrinks. Before, the factor was the
   mouse's distance from the pivot over the press point's, so a press near the pivot scaled far too fast and moving
   up or down changed it.
-- **Scale manipulator: J at any moment of the drag**: J pressed during an object Scale drag (handle or middle
+- **Scale manipulator: J at any moment of the drag** (#643): J pressed during an object Scale drag (handle or middle
   drag) steps the scale in tenths at once, and let go stops at once, as often as you like, like the Move and Rotate
   drags; before, J pressed during the drag did nothing and a J held before the drag kept stepping until it ended.
 - **No axis line in Shift + middle drags** (#623): Shift + middle drag with the Move and Scale tools draws only the
   manipulator, like the other Move and Scale drags; before, a long line ran across the view along the axis.
-- **Rotate manipulator: no axis line across the view**: dragging a Rotate ring, or middle-dragging with an active
+- **Rotate manipulator: no axis line across the view** (#632): dragging a Rotate ring, or middle-dragging with an active
   ring, draws only the manipulator, like Maya, and J pressed or let go during the drag steps the angle on / off.
   Before, a long line along the rotation axis and a dashed line to the cursor were drawn and keys during the drag did
   nothing.
-- **Move and Scale drags keep the rotation numbers**: an object at Rotate Z 200 (or X 370) keeps those values after a
+- **Move and Scale drags keep the rotation numbers** (#633): an object at Rotate Z 200 (or X 370) keeps those values after a
   Move or Scale manipulator drag; before, they turned into the same rotation written another way (-160, 10).
 - **Graph Editor: joints with driven keys** (#630): a joint whose channel has a Set Driven Key is listed under its
   own name with the driven channel, like a keyed joint; a selected joint without keys is listed as its own node too.
