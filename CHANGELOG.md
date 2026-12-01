@@ -57,6 +57,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Delete over the Hypergraph deletes picked joints with the joints below them.
 - **Hypergraph middle-mouse drag left hidden nodes behind** (#620): dragging a selected node parents the whole
   selection, hidden nodes included; an unselected node goes alone and becomes the selection.
+- **Showing a hidden joint left the joints below it hidden** (#625): a joint hidden with Ctrl+H and shown again with
+  its Outliner eye or Channel Box Visibility now brings the joints below it back too, like Maya (a joint below that
+  was hidden on its own stays hidden).
+- **Delete did nothing on joints picked in the viewport** (#626): Delete / Backspace in Pose Mode and skeleton Edit
+  Mode delete the picked joints with the joints below them, like Maya.
 - **Ctrl+Shift+click to add a menu item to the shelf, and Shift / Ctrl+click for the option box, on macOS and Linux**
   (#609): the menu item reads the modifiers from the click itself where the system key state can't be read.
 - **Channel Box INPUTS value fields** of polyMirror, polySmartBevel, polyBridgeEdge, polySubdFace and
