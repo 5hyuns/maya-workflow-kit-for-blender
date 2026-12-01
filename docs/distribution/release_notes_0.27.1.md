@@ -45,7 +45,8 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
 - **Move manipulator (#601):** no axis line in the other drags either (C, snap buttons, Ctrl, Shift, middle drag, X /
   J in front / side / top views).
 - **macOS and Linux (#609, #627):** Ctrl+Shift+click adds a menu item to the shelf and Shift / Ctrl+click opens its
-  option box, in the menu bar and the hotbox. Alt+LMB tumbles with Emulate 3 Button Mouse on, as on Windows.
+  option box, in the menu bar and the hotbox. Alt+LMB tumbles with Emulate 3 Button Mouse on, as on Windows
+  (#629).
 
 ## Contributors
 

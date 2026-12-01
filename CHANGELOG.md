@@ -74,8 +74,8 @@ and Alt+LMB with Emulate 3 Button Mouse on macOS and Linux.
 - **Ctrl+Shift+click to add a menu item to the shelf, and Shift / Ctrl+click for the option box, on macOS and Linux**
   (#609): the menu item reads the modifiers from the click itself where the system key state can't be read.
   The hotbox's Maya menus do the same (#627).
-- **Alt+LMB tumble with Emulate 3 Button Mouse on macOS and Linux**: with Blender's middle-mouse emulation on, Alt+LMB
-  drag now tumbles there too, as on Windows.
+- **Alt+LMB tumble with Emulate 3 Button Mouse on macOS and Linux** (#629): with Blender's middle-mouse emulation on,
+  Alt+LMB drag now tumbles there too, as on Windows.
 - **Channel Box INPUTS value fields** of polyMirror, polySmartBevel, polyBridgeEdge, polySubdFace and
   polyAverageVertex were missing.
 - **No axis line in the other Move manipulator drags either** (#601): C pressed during the drag, a Status Line snap
