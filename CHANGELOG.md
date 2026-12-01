@@ -35,6 +35,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Editor: Shift + middle drag**: with the UV Move or Scale tool, Shift + middle drag moves or scales the
   selected UVs along U or V, whichever the drag goes along first, like Maya and like the 3D View; before, it did
   nothing.
+- **Scale manipulator: J at any moment of the drag**: J pressed during an object Scale drag (handle or middle
+  drag) steps the scale in tenths at once, and let go stops at once, as often as you like, like the Move and Rotate
+  drags; before, J pressed during the drag did nothing and a J held before the drag kept stepping until it ended.
 - **No axis line in Shift + middle drags** (#623): Shift + middle drag with the Move and Scale tools draws only the
   manipulator, like the other Move and Scale drags; before, a long line ran across the view along the axis.
 - **Rotate manipulator: no axis line across the view**: dragging a Rotate ring, or middle-dragging with an active

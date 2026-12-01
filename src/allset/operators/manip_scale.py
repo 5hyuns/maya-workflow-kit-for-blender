@@ -16,8 +16,7 @@ Maya:
 - Plane handle: both plane axes by ``f = 1 + d · D_Q / (0.44 · L · D0)``, ``d`` = movement along the screen
   direction of the point ``Q`` 0.44 handle lengths out on the plane's diagonal.
 - Ctrl at the press on an axis handle scales the other two axes by that handle's factor; Ctrl on the centre or a
-  plane handle changes nothing; Shift duplicates first (Smart Duplicate). Keys pressed during the drag
-  change nothing, and nothing slows down or snaps the drag.
+  plane handle changes nothing; Shift duplicates first (Smart Duplicate). Nothing slows the drag down.
 - MMB drag anywhere with an axis / plane as the active handle: the same at half speed; with the centre: the same.
 - Object mode: every selected object scales about its own pivot; ``R`` includes the lead's children.
 - A move whose factor lands within 1e-5 of 0 is skipped (the previous value stays), so a drag never writes a scale
@@ -29,7 +28,8 @@ of reach. ``allset.manip_scale`` computes Maya's factor and runs ``transform.res
 after putting back the state saved at the press (no undo, not registered), and once more on release with
 ``undo=True`` — one undo step, and the registered resize keeps what the active handle and the Smart
 Duplicate / Extrude watcher read. So Blender's pivot point, orientation, proportional editing and
-mesh symmetry apply exactly as in its own resize.
+mesh symmetry apply exactly as in its own resize. J (step snapping, or the key the Hotkey Editor gave it) pressed or
+let go during the drag rounds the factor to tenths or stops at once, like the Move and Rotate drags.
 """
 
 import math
@@ -506,6 +506,8 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
                 self._len *= MMB_SLOWER
         from . import snap_align
         self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE') != 'OFF'
+        from . import manip_move
+        self._holds = manip_move.hold_items(context)     # J (or its Hotkey Editor key) steps the drag at any time
         from . import component_scale
         # Prevent Negative Scale: every handle (axis, Ctrl other axes, plane, centre) stops components at zero, so a
         # selection can be scaled flat or onto its pivot (Maya); object mode keeps negative scaling
@@ -531,9 +533,13 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
         self._update(context, event)
         return {'RUNNING_MODAL'}
 
-    def _update(self, context, event):
+    def _update(self, context, event, force=False):
+        from . import snap_align
+        # step snapping as it is now: J pressed or let go during the drag counts at once (a J hold that ends above
+        # this drag takes its release, so it is read again on every move)
+        self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE') != 'OFF'
         f = drag_factor(self, event.mouse_x - self._region_xy[0], event.mouse_y - self._region_xy[1])
-        if f == self._f or (skip_factor(f) and not (self._clamp and f == 0.0)):
+        if (f == self._f and not force) or (skip_factor(f) and not (self._clamp and f == 0.0)):
             return
         self._f = LAST["factor"] = f
         restore(self._state)
@@ -563,6 +569,7 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
             self._update(context, event)
             return {'RUNNING_MODAL'}
         if event.type == self.button and event.value == 'RELEASE':
+            self._update(context, event)        # the step snapping as it is now
             restore(self._state)
             try:
                 if self._edge:
@@ -583,6 +590,21 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
             restore(self._state)
             self._end(context)
             return {'CANCELLED'}
+        # J (step snap) pressed or let go during the drag steps the scale on / off at once, like the Move and Rotate
+        # drags; other keys change nothing
+        from . import manip_move
+        name = manip_move.hold_for(getattr(self, "_holds", ()), event, release=event.value == 'RELEASE')
+        if name == "step" and event.value == 'RELEASE':
+            from . import hold
+            hold.end(context.scene.tool_settings, name)     # a J held since before the press: its hold ends too
+            self._update(context, event, force=True)
+            return {'PASS_THROUGH'}
+        if name == "step" and event.value == 'PRESS' and not event.is_repeat:
+            try:
+                bpy.ops.allset.hold('INVOKE_DEFAULT', name=name)
+            except RuntimeError:
+                pass
+            self._update(context, event, force=True)
         return {'RUNNING_MODAL'}
 
 
