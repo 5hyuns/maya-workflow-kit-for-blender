@@ -35,6 +35,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Editor: Shift + middle drag**: with the UV Move or Scale tool, Shift + middle drag moves or scales the
   selected UVs along U or V, whichever the drag goes along first, like Maya and like the 3D View; before, it did
   nothing.
+- **UV Editor: Scale drag by the drag length**: the UV Scale manipulator's factor is 1 plus the horizontal drag
+  (the vertical drag for the V box) over a fixed screen length, wherever the handle was grabbed, like Maya and the
+  3D View's Scale drag; a middle drag up or down changes nothing and to the left shrinks. Before, the factor was the
+  mouse's distance from the pivot over the press point's, so a press near the pivot scaled far too fast and moving
+  up or down changed it.
 - **Scale manipulator: J at any moment of the drag**: J pressed during an object Scale drag (handle or middle
   drag) steps the scale in tenths at once, and let go stops at once, as often as you like, like the Move and Rotate
   drags; before, J pressed during the drag did nothing and a J held before the drag kept stepping until it ended.

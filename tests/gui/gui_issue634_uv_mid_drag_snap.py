@@ -3,8 +3,8 @@
 The UV Editor's Move / Rotate / Scale handles and the middle drag snap the moment X (grid), V (UV points) or J (step)
 goes down during the drag and stop the moment it comes up, as often as the user likes, whichever came first, the
 press of the button or of the key; only the manipulator is drawn (no axis line) and the drag is one undo step. Each
-snapped result is the one Blender's own UV snapping gives for the same mouse path (Blender's transform run with the
-same snap setting as a reference). Cases: a UV of a grid (UV Sync), the U arrow, the centre square, the middle drag,
+snapped move and turn is the one Blender's own UV snapping gives for the same mouse path (Blender's transform run
+with the same snap setting as a reference); a stepped scale is in whole tenths. Cases: a UV of a grid (UV Sync), the U arrow, the centre square, the middle drag,
 the ring and the U box; X / V / J on, off, on again; a key held before the press and let go during the drag; the grid
 snap hold on another key (Hotkey Editor); UV Sync off with shared-location sticky selection; a whole UV shell; a
 non-square image; the UV Editor in object mode."""
@@ -565,11 +565,10 @@ def scale_after(box):
     check(f"box_j_during: scaled along U ({f:.4f})", f > 1.05)
     check(f"box_j_during: by a whole tenth ({f:.4f})", on_step(f, 0.1))
     check("box_j_during: along U only", all(abs(a[1] - b[1]) < 1e-6 for a, b in zip(box["start"], box["end"])))
-    check("box_j_during: Blender's own step snap gives the same scale", same(box["end"], box["ref"]))
 
 
 drag_case("box_j_during", 'U', lambda p: (p[0] + 120, p[1]), keys={3: [('J', 'PRESS')]}, select=pick_face,
-          tool="builtin.scale", reference={'INCREMENT'}, after=scale_after)
+          tool="builtin.scale", after=scale_after)
 
 
 # --- a non-square image: the grid and the free move in its proportions --------------------------------------------

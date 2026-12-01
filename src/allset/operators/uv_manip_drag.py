@@ -43,6 +43,7 @@ SNAP_DISTANCE_PX = 30.0         # Blender's snap distance for UV points
 GRID_STEPS = 8                  # the UV grid's levels (Blender's dynamic grid divides by 8)
 GRID_PRECISION = 0.5            # Shift: half the grid step for grid and step snapping of a move
 SCALE_STEP = 0.1                # step snapping of a scale factor (Shift: a tenth of it)
+SCALE_PX = 113.5                # the drag that adds 1 to a scale factor (UI scale 1, default manipulator size)
 PRECISION = 0.1                 # Shift: the drag at a tenth
 AUTO_PX = 6                     # Shift + middle drag: the movement that picks U or V (x UI scale)
 TICK = 0.05                     # how often the drag looks at the snapping while the mouse rests
@@ -277,6 +278,14 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
         self._center = self._pivot(space)
         self._center2d = self._to_window(region, self._center)
         self._press = (event.mouse_x, event.mouse_y)
+        if self.kind == 'RESIZE' and event.value == 'CLICK_DRAG':
+            # a handle drag starts past the drag threshold: the scale counts from the press, as in Maya
+            self._press = (getattr(event, "mouse_prev_press_x", event.mouse_x),
+                           getattr(event, "mouse_prev_press_y", event.mouse_y))
+        prefs = context.preferences
+        from ..ui import manipulator
+        self._scale_px = (SCALE_PX * prefs.view.ui_scale * prefs.view.gizmo_size / manip_scale.GIZMO_SIZE_DEFAULT
+                          * manipulator.SIZE[0])
         self._precise = False
         self._anchor = self._base = self._press
         self._prev = self._press
@@ -445,16 +454,12 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
         return angle
 
     def _scale_value(self, x, y, kinds):
-        """Blender's resize factor: the mouse's distance from the pivot on screen over the press's (negative once
-        the mouse crosses to the other side)."""
-        cx, cy = self._center2d
+        """The scale factor, like Maya's (and the 3D View's) Scale drag: 1 plus the drag over a fixed screen length,
+        the drag being the horizontal mouse movement since the press (along V for the V box), wherever the handle
+        was grabbed; left of the press it shrinks, through 0 to negative."""
         vx, vy = self._virtual(x, y)
-        a = (self._press[0] - cx, self._press[1] - cy)
-        b = (vx - cx, vy - cy)
-        la = math.hypot(*a)
-        f = math.hypot(*b) / la if la > 1e-6 else 1.0
-        if a[0] * b[0] + a[1] * b[1] < 0.0:
-            f = -f
+        d = (vy - self._press[1]) if self.handle == 'V' else (vx - self._press[0])
+        f = 1.0 + d / self._scale_px
         if "step" in kinds:
             f = round_to(f, SCALE_STEP * (PRECISION if self._precise else 1.0))
         if self.handle == 'U':
