@@ -41,7 +41,7 @@ and Alt+LMB with Emulate 3 Button Mouse on macOS and Linux.
   marquee. Q / W / E / R still pick the select / move / rotate / scale tools.
 - **UV Editor X / V / J snap the UVs while held** (#611): snap to the grid, to UV points or in steps during a drag,
   and back to the earlier setting on release, like Maya. Before, X turned the 3D View's snapping on and left it on,
-  and V / J did nothing there.
+  and V / J did nothing there. A new key given to these snaps in the Hotkey Editor works in the UV Editor too.
 - **C and D switch no tool in other modes either** (#612): in curve edit, Weight / Vertex / Texture Paint, Metaball
   and the hair-curve modes D no longer picks Annotate, and in Weight Paint C no longer picks Cursor.
 - **UV Editor A / F frame the UVs on screen** (#613), also in object mode (the selected meshes' UVs), like Maya;
