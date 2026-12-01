@@ -41,10 +41,11 @@ from . import group
 # prefix).
 MODAL_ID = "ALLSET_OT_manip_scale"
 # Modal transforms: Blender's and the kit's own drags (manipulator scale, pivot edit, component scale, live move,
-# Universal Manipulator, edge-constrained rotate).
+# Universal Manipulator, edge-constrained rotate, the UV Editor manipulator drag).
 TRANSFORM_MODALS = ("TRANSFORM_OT_", MODAL_ID, "ALLSET_OT_manip_move", "ALLSET_OT_manip_rotate",
                     "ALLSET_OT_pivot_translate", "ALLSET_OT_pivot_rotate", "ALLSET_OT_um_",
-                    "ALLSET_OT_component_scale", "ALLSET_OT_live_translate", "ALLSET_OT_edge_rotate")
+                    "ALLSET_OT_component_scale", "ALLSET_OT_live_translate", "ALLSET_OT_edge_rotate",
+                    "ALLSET_OT_uv_manip_drag")
 
 MODES = (('CENTER', "Centre", "Uniform scale (centre handle)"),
          ('AXIS', "Axis", "Scale along one axis (axis handle)"),

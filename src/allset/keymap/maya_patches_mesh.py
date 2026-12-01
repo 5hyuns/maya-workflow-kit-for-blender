@@ -310,6 +310,13 @@ def patch_key_batch_3(kd):
     for key, name in (("X", "uv_grid"), ("V", "uv_point"), ("J", "uv_step")):
         _add(kd, "UV Editor", "allset.hold", make_event(key), {"name": name},
              shadows=("Image",) if key == "J" else ())      # the Image Editor's J (render slots) outside edit mode
+    # #634: the middle drag of the UV Move / Rotate / Scale tools is the kit's UV drag, like their handles: X / V / J
+    # pressed or released during it snap (Blender's transform took the keys as axis keys)
+    for tool, kind, idname in (("Move", 'TRANSLATE', "transform.translate"), ("Rotate", 'ROTATE', "transform.rotate"),
+                               ("Scale", 'RESIZE', "transform.resize")):
+        km = "Image Editor Tool: Uv, " + tool
+        kd.remove(km, idname, type="MIDDLEMOUSE")
+        _add(kd, km, "allset.uv_manip_drag", make_event("MIDDLEMOUSE"), {"kind": kind, "button": 'MIDDLEMOUSE'})
     for key, mode in (("FOUR", 'WIREFRAME'), ("FIVE", 'SHADED'), ("SIX", 'IMAGE'), ("EIGHT", 'SHELL_BORDERS'),
                       ("NINE", 'TEXTURE_BORDERS')):
         _add(kd, "UV Editor", "allset.uv_display", make_event(key), {"mode": mode})

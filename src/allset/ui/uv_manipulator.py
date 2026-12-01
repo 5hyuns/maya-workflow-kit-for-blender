@@ -6,9 +6,10 @@ Move = a red U arrow, a green V arrow and a centre square (free move); Rotate = 
 ending in boxes and a centre box (uniform). Dragging a handle moves the selected UVs along that handle.
 
 The kit swaps the widget of the UV Editor's Move / Rotate / Scale tools (``IMAGE_PT_tools_active._tools['UV']``)
-for ``ALLSET_GGT_uv_xform``, the same way the 3D manipulator swaps the 3D View tools. Each handle starts Blender's
-own transform (``transform.translate`` / ``rotate`` / ``resize``) with the handle's axis, so snapping, numeric input
-and the tool keys (W / E / R, the tool's own keymap) keep working; the handles act on Blender's UV data.
+for ``ALLSET_GGT_uv_xform``, the same way the 3D manipulator swaps the 3D View tools. Each handle starts the kit's UV
+drag along the handle's axis (operators/uv_manip_drag.py: Blender's ``transform.translate`` / ``rotate`` / ``resize``
+applied from the drag, so X / V / J work whenever they are pressed or released during it), and any other key gives
+the drag to Blender's own transform; the handles act on Blender's UV data.
 Handles are drawn by the kit (no Maya art) in region pixels and picked by their screen distance.
 """
 
@@ -30,8 +31,6 @@ PICK_PX = 8             # how near the pointer must be to a handle
 HEAD = 0.18             # arrow head / box size, in handle lengths
 CENTER = 0.1            # half size of the centre square / box
 
-OPS = {'TRANSLATE': "transform.translate", 'ROTATE': "transform.rotate", 'RESIZE': "transform.resize"}
-AXES = {'U': (True, False, False), 'V': (False, True, False), 'UV': (False, False, False)}
 LAST = {}               # region pointer -> (x, y) region pixels of the centre last drawn (tests read it)
 DRAWN = {}              # region pointer -> [(shapes, colour, matrix)] of the handles drawn in this redraw
 
@@ -228,10 +227,10 @@ class ALLSET_GGT_uv_xform(GizmoGroup):
         for handle in names:
             gz = self.gizmos.new(GIZMO)
             gz.build(kind, handle)
-            props = gz.target_set_operator(OPS[kind])
-            if kind != 'ROTATE':
-                props.constraint_axis = AXES[handle]
-                props.orient_type = 'GLOBAL'
+            # the kit's drag (operators/uv_manip_drag.py): X / V / J snap whenever pressed or released during it
+            props = gz.target_set_operator("allset.uv_manip_drag")
+            props.kind = kind
+            props.handle = handle
             props.release_confirm = True        # Maya: letting go of the handle ends the drag
             gz.color = {'U': colours['X'], 'V': colours['Y']}.get(handle, colours['Z'] if kind == 'ROTATE'
                                                                   else manipulator.CENTER_IDLE)

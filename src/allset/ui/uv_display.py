@@ -121,7 +121,7 @@ _drag = {}           # (object pointer, synced) -> (side array the loops were ta
                      # BMesh)
 _drag_sel = {}       # (object pointer, synced) -> bool mask of the selected border sides, last drawn
 _drag_dots = {}      # (object pointer, synced) -> bool mask of the selected border side ends, last drawn
-FOLLOW_MODALS = ("TRANSFORM_OT", "UV_OT")    # they move UVs only: the loops stay
+FOLLOW_MODALS = ("TRANSFORM_OT", "UV_OT", "ALLSET_OT_uv_manip_drag")    # they move UVs only: the loops stay
 
 
 def _keep_for_drag(ob, synced):

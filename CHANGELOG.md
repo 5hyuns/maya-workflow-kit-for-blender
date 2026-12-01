@@ -26,6 +26,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   The middle drag with no active handle and Shift + middle drag snap with keys pressed during them too, and a key
   given to these snaps in the Hotkey Editor works during the drag the same way. Before, a key let go during the drag
   kept snapping until the drag ended, and those middle drags ignored the keys.
+- **UV Editor: snap keys at any moment of a manipulator drag** (#634): X (grid), V (UV points) and J (step) pressed
+  during a drag of the UV Move, Rotate or Scale manipulator, or during the middle drag of these tools, snap at once,
+  and let go stop snapping at once, as often as you like; a key held before the drag works as before, and a key given
+  to these snaps in the Hotkey Editor works the same way. The snapped results are those of Blender's UV snapping.
+  Only the manipulator is drawn, and the drag is one undo step. Before, the keys pressed during the drag did nothing
+  (X drew an axis line), and a key let go during it kept snapping until the drag ended.
 - **No axis line in Shift + middle drags** (#623): Shift + middle drag with the Move and Scale tools draws only the
   manipulator, like the other Move and Scale drags; before, a long line ran across the view along the axis.
 - **Rotate manipulator: no axis line across the view**: dragging a Rotate ring, or middle-dragging with an active
