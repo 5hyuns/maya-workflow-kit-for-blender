@@ -6,6 +6,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **No band on the last edge picked** (#637): in edge mode, edges picked around a face (or every edge selected and one
+  clicked) all look the same, like Maya; before, the last one had a thick white band. The Wedge hinge mark now shows
+  only for an edge picked on a face that was picked as a face (face mode, then edge mode and the edge, or the face and
+  the edge in Multi-Component mode).
 - **Custom pivot (D / Insert) snaps to any mesh** (#610): while the pivot is edited, a click on a vertex, edge or
   face of any visible mesh, not only the selected ones, puts the pivot there (Shift: position only, Ctrl:
   orientation only), in object and component mode; the pre-selection highlight shows that component, and the
