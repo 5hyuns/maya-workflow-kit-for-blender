@@ -386,6 +386,8 @@ class ALLSET_GGT_xform(GizmoGroup):
             op = "allset.pivot_translate"
         # #597: the plain Move drag is the kit's, so X / C / V / J pressed during it snap (operators/manip_move.py)
         kit_move = kind == 'TRANSLATE' and not editing and not groups
+        # the Rotate rings too: no long line along the axis during the drag (operators/manip_rotate.py)
+        kit_rotate = kind == 'ROTATE' and not groups
         for gz, role, data in self.handles:
             if kind == 'RESIZE' and role in ('AXIS', 'PLANE', 'CENTER'):
                 # #200: Maya's scale drag (operators/manip_scale.py)
@@ -438,7 +440,7 @@ class ALLSET_GGT_xform(GizmoGroup):
                 props = gz.target_set_operator("allset.pivot_rotate")
                 props.axis = data
             elif role == 'RING':
-                props = gz.target_set_operator(op)
+                props = gz.target_set_operator("allset.manip_rotate" if kit_rotate else op)
                 props.constraint_axis = tuple(a == data for a in 'XYZ')
                 props.orient_axis = data
                 ALLSET_GGT_xform._orient(props, otype, frame)

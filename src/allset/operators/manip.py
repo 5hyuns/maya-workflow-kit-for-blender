@@ -624,6 +624,8 @@ class ALLSET_OT_manip_mmb(bpy.types.Operator):
                             ctrl_kept=True):
                     return {'FINISHED'}
                 res = live_translate.start(context, kwargs, 'MIDDLEMOUSE')
+            elif handle and kit_rotate(context, handle, button='MIDDLEMOUSE', ctrl_kept=True):
+                return {'FINISHED'}
             else:
                 res = op('INVOKE_DEFAULT', **kwargs)
         except RuntimeError:     # nothing to transform (poll failed)
@@ -832,6 +834,28 @@ def kit_move(context, axes, otype, button='LEFTMOUSE', ctrl_kept=False):
                                     orient_type=otype if otype in builtin else 'GLOBAL', orient_matrix_type='GLOBAL',
                                     orient_matrix=frame.to_3x3() if custom else Matrix.Identity(3),
                                     release_confirm=True, ctrl_kept=ctrl_kept, button=button, **kw)
+    return bool(res & {'RUNNING_MODAL', 'FINISHED'})
+
+
+def kit_rotate(context, handle, button='LEFTMOUSE', ctrl_kept=False):
+    """A Rotate about the one axis of ``handle`` as the kit's own ring drag (operators/manip_rotate.py: no line drawn
+    across the view, J works during it). False for the view ring / trackball and hidden groups: the caller runs
+    Blender's rotate."""
+    from mathutils import Matrix
+    from ..ui import manipulator
+    from . import group
+    axes = tuple(bool(a) for a in handle.get("constraint_axis", ()))
+    if sum(axes) != 1 or (context.mode == 'OBJECT' and group.hidden_groups(context)):
+        return False
+    otype = handle.get("orient_type", 'GLOBAL')
+    builtin = {'GLOBAL', 'LOCAL', 'NORMAL', 'GIMBAL', 'VIEW', 'CURSOR', 'PARENT'}
+    frame = manipulator.pivot_frame(context, 'ROTATE')[1]
+    custom = otype not in builtin and frame is not None
+    res = bpy.ops.allset.manip_rotate('INVOKE_DEFAULT', orient_axis='XYZ'[axes.index(True)], constraint_axis=axes,
+                                      orient_type=otype if otype in builtin else 'GLOBAL',
+                                      orient_matrix_type='GLOBAL',
+                                      orient_matrix=frame.to_3x3() if custom else Matrix.Identity(3),
+                                      release_confirm=True, ctrl_kept=ctrl_kept, button=button)
     return bool(res & {'RUNNING_MODAL', 'FINISHED'})
 
 

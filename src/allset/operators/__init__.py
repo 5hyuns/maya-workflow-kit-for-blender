@@ -201,6 +201,8 @@ from . import manip_scale  # noqa: E402  #200: Maya Scale manipulator centre / a
 classes += manip_scale.classes
 from . import manip_move  # noqa: E402  #597: Move manipulator drag that takes X / C / V / J during the drag
 classes += manip_move.classes
+from . import manip_rotate  # noqa: E402  Rotate manipulator ring drag without Blender's axis line
+classes += manip_rotate.classes
 from . import edge_rotate  # noqa: E402  #429: Ctrl+Shift Rotate drag kept on the edges
 classes += edge_rotate.classes
 from . import edge_marquee  # noqa: E402  #438: an edge marquee picks every edge it touches

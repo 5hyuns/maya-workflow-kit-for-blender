@@ -13,6 +13,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   kept snapping until the drag ended, and those middle drags ignored the keys.
 - **No axis line in Shift + middle drags** (#623): Shift + middle drag with the Move and Scale tools draws only the
   manipulator, like the other Move and Scale drags; before, a long line ran across the view along the axis.
+- **Rotate manipulator: no axis line across the view**: dragging a Rotate ring, or middle-dragging with an active
+  ring, draws only the manipulator, like Maya, and J pressed or let go during the drag steps the angle on / off.
+  Before, a long line along the rotation axis and a dashed line to the cursor were drawn and keys during the drag did
+  nothing.
 
 ## [0.27.1] — 2026-12-01
 
