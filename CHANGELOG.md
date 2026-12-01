@@ -24,6 +24,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Driven-key curves of joints and objects are now drawn in the graph (the driver's value across, the driven value
   up, in the channel's colour, with their keys). Before, the list showed only the skeleton's node and the graph
   stayed empty.
+- **Shift + double-click on an edge ring** (#628): pick an edge, then Shift + double-click a parallel edge across the
+  same row of quads to select the edges of the ring between them (the shorter way round a closed ring), ready for
+  Edit Mesh > Collapse. Before, the clicked edge's whole loop was added instead.
 
 ## [0.27.1] — 2026-12-01
 
