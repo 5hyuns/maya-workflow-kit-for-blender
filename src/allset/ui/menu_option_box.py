@@ -40,9 +40,9 @@ _hold = {"t": -1.0, "back": None}
 
 def modifier_held():
     """Shift or Ctrl down: the OS key state, else (macOS, Linux) the modifiers of the click running the item."""
-    from .menu_item_ops import CLICK, keys_down
-    return (keys_down(("LEFT_SHIFT", "RIGHT_SHIFT"), CLICK["shift"])
-            or keys_down(("LEFT_CTRL", "RIGHT_CTRL"), CLICK["ctrl"]))
+    from .menu_item_ops import click_held, keys_down
+    return (keys_down(("LEFT_SHIFT", "RIGHT_SHIFT"), lambda: click_held("shift"))
+            or keys_down(("LEFT_CTRL", "RIGHT_CTRL"), lambda: click_held("ctrl")))
 
 
 def _point_at_hold_row_later(context):

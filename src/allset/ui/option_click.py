@@ -220,10 +220,24 @@ class ALLSET_OT_click_point(bpy.types.Operator):
 
     def invoke(self, context, event):
         _CLICK["at"] = (event.mouse_x, event.mouse_y, event.type)
+        _CLICK["mods"] = {"ctrl": bool(event.ctrl), "shift": bool(event.shift)}
         return {'FINISHED'}
 
     def execute(self, context):
         return {'CANCELLED'}
+
+
+def latest_modifiers():
+    """Ctrl / Shift of the window's latest event ({"ctrl", "shift"}; {} without a window). A popup menu called at the
+    pointer (the hotbox's Maya menus) runs its items with EXEC, without an event: this is what Blender knows is held."""
+    if bpy.app.background or getattr(bpy.context, "window", None) is None:
+        return {}
+    _CLICK.pop("mods", None)
+    try:
+        bpy.ops.allset.click_point('INVOKE_DEFAULT')
+    except RuntimeError:
+        return {}
+    return dict(_CLICK.get("mods") or {})
 
 
 def on_box(context, path):

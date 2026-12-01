@@ -450,19 +450,28 @@ def _run_on_owners(context, action, path):
 # the path like the menu (``shelf_store.add_menu_item``, ``marking.modal.run_action(("item", path))``).
 
 def keys_down(keys, clicked):
-    """Any of ``keys`` physically down by the OS key state; ``clicked`` (the click's modifier) where the OS can't
-    tell."""
+    """Any of ``keys`` physically down by the OS key state; ``clicked`` (the click's modifier: a bool, or a function
+    giving it) where the OS can't tell."""
     from ..operators import keystate
     states = [keystate.is_down(k) for k in keys]
     if any(s is None for s in states):
-        return clicked
+        return clicked() if callable(clicked) else clicked
     return any(states)
+
+
+def click_held(name):
+    """"ctrl" / "shift" of the click running a menu item: from its ``invoke``, else (an item a popup menu runs
+    without an event: the hotbox's menus) Blender's latest event state."""
+    if CLICK[name]:
+        return True
+    from . import option_click
+    return bool(option_click.latest_modifiers().get(name))
 
 
 def ctrl_shift_held():
     """Ctrl and Shift both down."""
-    return (keys_down(("LEFT_SHIFT", "RIGHT_SHIFT"), CLICK["shift"])
-            and keys_down(("LEFT_CTRL", "RIGHT_CTRL"), CLICK["ctrl"]))
+    return (keys_down(("LEFT_SHIFT", "RIGHT_SHIFT"), lambda: click_held("shift"))
+            and keys_down(("LEFT_CTRL", "RIGHT_CTRL"), lambda: click_held("ctrl")))
 
 
 def add_to_shelf_if_asked(op, context, path):
