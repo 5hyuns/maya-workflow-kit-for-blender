@@ -599,7 +599,8 @@ class ALLSET_OT_hold(bpy.types.Operator):
         if self.name == "component_pivot":
             COMPONENT.finish(context)
         else:
-            end(self._ts, self.name)
+            # the scene's tool settings now: an undo during the hold (Ctrl+Z with D down) gives the scene new memory
+            end(context.scene.tool_settings, self.name)
         context.window_manager.event_timer_remove(self._timer)
         return {'FINISHED'}
 
@@ -608,7 +609,7 @@ class ALLSET_OT_hold(bpy.types.Operator):
             COMPONENT.toggled = True
             watch_component()
         else:
-            latch_object_pivot(self._ts)
+            latch_object_pivot(context.scene.tool_settings)
         context.window_manager.event_timer_remove(self._timer)
         _redraw()
         return {'FINISHED'}
