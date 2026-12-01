@@ -6,6 +6,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Custom pivot (D / Insert) snaps to any mesh** (#610): while the pivot is edited, a click on a vertex, edge or
+  face of any visible mesh, not only the selected ones, puts the pivot there (Shift: position only, Ctrl:
+  orientation only), in object and component mode; the pre-selection highlight shows that component, and the
+  selection stays. Press and drag slides the pivot over the meshes under the mouse, one undo step for the whole
+  slide. The picked axes are Maya's: X along the surface normal, Y along an edge. The pivot orientation rings show
+  only their front halves and the arrows, plane handles and centre win where they cross, so grabbing the pivot no
+  longer turns it by accident.
+- **Hold keys end after an undo**: pressing Ctrl+Z while holding D (pivot edit) or X / C / V / J (snapping) and then
+  letting the key go ends the hold as usual; before, Affect Only Origins or snapping stayed on.
 - **Thin component-mode wire** (#624): the blue wire of a mesh in component mode and its orange selected edges are
   one pixel wide, like the green object-mode wire (two pixels at UI scale 2, the width of Blender's own edit edges).
   Before, they were drawn about twice as thick. **Shading > Smooth Wireframe** in the view's menu bar now works: it

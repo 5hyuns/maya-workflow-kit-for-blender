@@ -13,10 +13,20 @@ pivot, the small rings turn its axes, and the components stay where they are.
 Clicking empty space puts the pivot back on the centre of the selection with
 world axes.
 
-While editing, click a visible vertex, edge or face to place and align the pivot.
+While editing, click a visible vertex, edge or face to place and align the pivot,
+on the selected objects or on any other visible mesh (the pre-selection highlight
+shows the component under the mouse; the selection never changes).
 Vertices use their exact position, edges their midpoint, and faces their median
 centre. Vertex and edge hits take priority near their screen positions.
-The manipulator handles retain priority on their own pixels.
+The manipulator handles retain priority on their own pixels. Press and drag to
+slide the pivot over the meshes under the mouse: it sits on a vertex, on the
+closest point of an edge or on the point of a face, taking that component's
+orientation (with **Shift** the orientation stays); one undo step takes the
+whole slide back.
+
+The pivot orientation rings show their front halves only, and the arrows, plane
+handles and centre win where they cross a ring, so grabbing the pivot does not
+turn it by accident.
 
 - **Click:** position and orientation, respecting Snap Pivot Position/Orientation.
 - **Shift-click:** position only.
@@ -60,9 +70,9 @@ world steps when Move Absolute is selected). Rotation uses the configured angula
 increment. The temporary J state preserves the previous snap preferences. Cursor
 dragging in mesh component pivot editing also supports J translation steps.
 
-The component frame uses X along an incident edge and Z along the surface normal.
-At vertices or faces with several incident edges, the longest world-space edge
-supplies X. This gives a stable right-handed frame under nonuniform object scale.
+The component frame is Maya's: X along the surface normal, Y along an edge (an
+edge's own direction, a face's first edge, a vertex's first edge) and Z = X x Y.
+It stays right-handed under nonuniform object scale.
 
 This follows Autodesk Maya 2026's documented D/Insert workflow and modifier clicks:
 

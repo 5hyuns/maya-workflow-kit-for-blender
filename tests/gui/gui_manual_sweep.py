@@ -2116,7 +2116,7 @@ def _m77_1_pick():
 
 @named("m77_1_clicked")
 def _m77_1_clicked():
-    loc, z = cursor().location.copy(), cursor().matrix.to_3x3().col[2]
+    loc, z = cursor().location.copy(), cursor().matrix.to_3x3().col[0]     # Maya: X = the face normal
     # a component of that face: its centre, or an edge / vertex of it when one is near the click on screen
     on_face = abs(loc.x - 0.5 * k()) < 0.02 * k() and abs(loc.y) <= 0.5 * k() + 1e-6 and abs(loc.z) <= 0.5 * k() + 1e-6
     check(f"[M77-1] a click on a face puts the cursor on a component of it ({cm(loc)} cm), its axis turned to it "
@@ -2144,10 +2144,12 @@ def _m77_1_off():
     slot = bpy.context.scene.transform_orientation_slots[1].type
     with override():
         centre, frame, _o = mod("ui.manipulator").pivot_frame(bpy.context, 'TRANSLATE')
-    zx = abs(Vector(frame.col[2]).x) if hasattr(frame, "col") else 0
+    # Maya's picked frame: X = the face normal; a face frame that equals the world axes keeps the World slot
+    xx = abs(Vector(frame.col[0]).x) if hasattr(frame, "col") else 0
     check(f"[M77-1] Insert again: the Move tool ({tool_id()}), manipulator at the pivot ({cm(centre)} cm), "
-          f"face-normal axes ({slot})",
-          tool_id() == "builtin.move" and (centre - C["pivot"]).length < 1e-6 and slot == "Maya Pivot")
+          f"face-normal axes ({slot}, X.x {xx:.3f})",
+          tool_id() == "builtin.move" and (centre - C["pivot"]).length < 1e-6
+          and (slot == "Maya Pivot" or slot == "GLOBAL") and xx > 0.99)
     hover()
     tap('INSERT')
 

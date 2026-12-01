@@ -238,7 +238,6 @@ class ALLSET_GT_maya_ring(Gizmo):
 # Blender's gizmo_size preference, which the kit never writes.
 SIZE = [1.0]
 PIVOT_RING_CACHE = {}  # region pointer -> (plain numeric signature, projected ring paths)
-_PIVOT_RING_POINTS = tuple(Vector(p) for p in _ring(1.0, 48)[::2])
 
 
 def _cache_pivot_rings(context, handles, editing):
@@ -255,11 +254,13 @@ def _cache_pivot_rings(context, handles, editing):
     if previous is not None and previous[0] == signature:
         return
     from ..operators import preselect
+    view_z = context.region_data.view_matrix.inverted_safe().col[2].xyz.normalized()
     paths = []
     for matrix in matrices:
-        xy, front = preselect.project([matrix @ p for p in _PIVOT_RING_POINTS], projection, region.width, region.height)
-        if front.all():
-            paths.append(xy)
+        for arc in front_arcs(matrix, view_z, 48):      # the drawn (and picked) front half of the ring
+            xy, front = preselect.project(arc, projection, region.width, region.height)
+            if front.all():
+                paths.append(xy)
     PIVOT_RING_CACHE[key] = (signature, paths)
 
 
@@ -323,13 +324,13 @@ class ALLSET_GGT_xform(GizmoGroup):
         gz.alpha = gz.alpha_highlight = ALPHA
         return gz
 
-    def _ring(self, axis):
+    def _ring(self, axis, role='RING', line_width=ROTATE_LINE):
         gz = self.gizmos.new(RING_GIZMO)
-        gz.handle_role, gz.handle_axis = 'RING', axis
+        gz.handle_role, gz.handle_axis = role, axis
         gz.use_draw_scale = True
         gz.use_draw_modal = True
         gz.use_tooltip = False
-        gz.line_width = ROTATE_LINE
+        gz.line_width = line_width
         gz.color_highlight = YELLOW
         gz.alpha = gz.alpha_highlight = ALPHA
         return gz
@@ -349,14 +350,17 @@ class ALLSET_GGT_xform(GizmoGroup):
     def _build(self, context, kind, pivot):
         self._clear()
         if kind == 'TRANSLATE':
+            if pivot:
+                # #610: the pivot orientation rings, like Maya's: only their front halves are drawn and picked, and
+                # they are made first so the arrows, plane handles and centre win where they cross (Blender picks
+                # from the last made gizmo): grabbing the pivot does not turn it by accident
+                for ax in 'XYZ':
+                    self.handles.append((self._ring(ax, 'PIVOT_RING', 1.5), 'PIVOT_RING', ax))
             for ax in 'XYZ':
                 self.handles.append((self._new('ARROW', 'AXIS', ax), 'AXIS', ax))
             for pl in PLANES:
                 self.handles.append((self._new('PLANE', 'PLANE', pl), 'PLANE', pl))
             self.handles.append((self._new('PIVOT_CENTER' if pivot else 'CENTER', 'CENTER'), 'CENTER', None))
-            if pivot:
-                for ax in 'XYZ':
-                    self.handles.append((self._dial(), 'PIVOT_RING', ax))
         elif kind == 'ROTATE':
             # the trackball (outline drawn, whole disc picked where nothing else is), the view ring, then the axis
             # rings drawn and picked on their front half only. Blender keeps the first hit of its gizmo list,
