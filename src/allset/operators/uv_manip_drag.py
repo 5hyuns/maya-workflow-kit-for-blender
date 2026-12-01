@@ -31,9 +31,11 @@ from mathutils import Vector
 from . import manip_move, manip_scale
 
 KINDS = (('TRANSLATE', "Move", ""), ('ROTATE', "Rotate", ""), ('RESIZE', "Scale", ""))
-HANDLES = (('U', "U", ""), ('V', "V", ""), ('UV', "Free", ""))
+HANDLES = (('U', "U", ""), ('V', "V", ""), ('UV', "Free", ""),
+           ('AUTO', "Closest", "U or V, whichever the drag goes along first (Shift + middle drag)"))
 OPS = {'TRANSLATE': "translate", 'ROTATE': "rotate", 'RESIZE': "resize"}
-CONSTRAINT = {'U': (True, False, False), 'V': (False, True, False), 'UV': (False, False, False)}
+CONSTRAINT = {'U': (True, False, False), 'V': (False, True, False), 'UV': (False, False, False),
+              'AUTO': (False, False, False)}
 HOLD_KEYS = {"X": "uv_grid", "V": "uv_point", "J": "uv_step"}
 SNAP_KINDS = {'GRID': "grid", 'VERTEX': "point", 'INCREMENT': "step"}
 HOLD_KIND = {"uv_grid": "grid", "uv_point": "point", "uv_step": "step"}
@@ -42,6 +44,7 @@ GRID_STEPS = 8                  # the UV grid's levels (Blender's dynamic grid d
 GRID_PRECISION = 0.5            # Shift: half the grid step for grid and step snapping of a move
 SCALE_STEP = 0.1                # step snapping of a scale factor (Shift: a tenth of it)
 PRECISION = 0.1                 # Shift: the drag at a tenth
+AUTO_PX = 6                     # Shift + middle drag: the movement that picks U or V (x UI scale)
 TICK = 0.05                     # how often the drag looks at the snapping while the mouse rests
 PROBE = 1.0                     # the trial move that tells which UVs a transform moves and how far
 
@@ -470,7 +473,17 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
             return self._rotate_value(context, kinds)
         return self._scale_value(x, y, kinds)
 
+    def _pick_axis(self, context, event):
+        """Shift + middle drag: U or V, whichever the drag goes along, once it has gone far enough (Maya)."""
+        dx, dy = event.mouse_x - self._press[0], event.mouse_y - self._press[1]
+        if math.hypot(dx, dy) >= AUTO_PX * (context.preferences.system.ui_scale or 1.0):
+            self.handle = 'U' if abs(dx) >= abs(dy) else 'V'
+
     def _update(self, context, event, force=False):
+        if self.handle == 'AUTO':
+            self._pick_axis(context, event)
+            if self.handle == 'AUTO':
+                return
         value = self._value_now(context, event.mouse_x, event.mouse_y)
         if not force and value == self._value:
             return
@@ -535,7 +548,8 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type == self.button and event.value == 'RELEASE':
             # the snapping as it is now (a hold may have ended above this drag since the last move)
-            self._value = self._value_now(context, event.mouse_x, event.mouse_y)
+            if self.handle != 'AUTO':
+                self._value = self._value_now(context, event.mouse_x, event.mouse_y)
             write_uvs(self._meshes, self._loops, self._saved, self._moved)
             self._end(context)
             if self._is_zero():

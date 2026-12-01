@@ -32,6 +32,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   to these snaps in the Hotkey Editor works the same way. The snapped results are those of Blender's UV snapping.
   Only the manipulator is drawn, and the drag is one undo step. Before, the keys pressed during the drag did nothing
   (X drew an axis line), and a key let go during it kept snapping until the drag ended.
+- **UV Editor: Shift + middle drag**: with the UV Move or Scale tool, Shift + middle drag moves or scales the
+  selected UVs along U or V, whichever the drag goes along first, like Maya and like the 3D View; before, it did
+  nothing.
 - **No axis line in Shift + middle drags** (#623): Shift + middle drag with the Move and Scale tools draws only the
   manipulator, like the other Move and Scale drags; before, a long line ran across the view along the axis.
 - **Rotate manipulator: no axis line across the view**: dragging a Rotate ring, or middle-dragging with an active
