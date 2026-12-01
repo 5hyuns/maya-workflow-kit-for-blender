@@ -6,8 +6,9 @@ and using the mouse keeps the existing temporary workflow: releasing **D** exits
 A tap is an unused press shorter than 0.3 seconds.
 Choosing a transform tool (**Q / W / E / R**) also finishes a tapped pivot edit.
 
-In mesh Edit Mode the pivot is edited with the Move, Rotate or Scale tool, like
-Maya (with the Select tool **D / Insert** do nothing). The tool stays and its
+The pivot is edited with the Move, Rotate or Scale tool, like Maya (with the
+Select tool **D / Insert** do nothing, in Object Mode and in mesh Edit Mode).
+In mesh Edit Mode the tool stays and its
 manipulator shows the pivot handles: the arrows, planes and centre move the
 pivot, the small rings turn its axes, and the components stay where they are.
 Clicking empty space puts the pivot back on the centre of the selection with

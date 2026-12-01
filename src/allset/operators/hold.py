@@ -200,10 +200,10 @@ EDIT_MODE = 'EDIT_MESH'
 PIVOT_TOOLS = ("builtin.move", "builtin.rotate", "builtin.scale")
 
 
-def pivot_tool(context):
-    """True when the active edit-mode tool edits the component pivot with D / Insert."""
+def pivot_tool(context, mode=EDIT_MODE):
+    """True when the active tool of ``mode`` edits the pivot with D / Insert (Move / Rotate / Scale, like Maya)."""
     try:
-        tool = context.workspace.tools.from_space_view3d_mode(EDIT_MODE, create=False)
+        tool = context.workspace.tools.from_space_view3d_mode(mode, create=False)
     except (AttributeError, TypeError):
         return False
     return tool is not None and tool.idname in PIVOT_TOOLS
@@ -589,6 +589,8 @@ class ALLSET_OT_hold(bpy.types.Operator):
         elif self.name == "pivot" and self._ts.use_transform_data_origin:
             toggle_object_pivot(self._ts)
             return {'FINISHED'}
+        elif self.name == "pivot" and not pivot_tool(context, 'OBJECT'):
+            return {'PASS_THROUGH'}         # Maya: the Select tool has no pivot edit, D does nothing
         else:
             begin(self._ts, self.name)
         self._timer = context.window_manager.event_timer_add(self._POLL_INTERVAL, window=context.window)
@@ -665,7 +667,8 @@ class ALLSET_OT_pivot_toggle(bpy.types.Operator):
                 watch_component()
             return {'FINISHED'}
         ts = context.scene.tool_settings
-        toggle_object_pivot(ts)
+        if ts.use_transform_data_origin or pivot_tool(context, 'OBJECT'):     # Move / Rotate / Scale only
+            toggle_object_pivot(ts)
         return {'FINISHED'}
 
 

@@ -15,6 +15,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   longer turns it by accident.
 - **Hold keys end after an undo**: pressing Ctrl+Z while holding D (pivot edit) or X / C / V / J (snapping) and then
   letting the key go ends the hold as usual; before, Affect Only Origins or snapping stayed on.
+- **Object mode D / Insert only with Move, Rotate and Scale**: with the Select tool, D and Insert no longer turn
+  pivot editing on, so D + click selects as usual, like Maya and like component mode.
 - **Thin component-mode wire** (#624): the blue wire of a mesh in component mode and its orange selected edges are
   one pixel wide, like the green object-mode wire (two pixels at UI scale 2, the width of Blender's own edit edges).
   Before, they were drawn about twice as thick. **Shading > Smooth Wireframe** in the view's menu bar now works: it
