@@ -7490,6 +7490,8 @@ STRINGS = {
     'Image Plane Display Mode': '图像平面显示模式',
     'Import a movie file': '导入影片文件',
     'Import one more image, also when the camera has one': '再导入一张图像 (摄影机已有图像时也是)',
+    "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)": '删除所选关节及其下方的关节 (Maya 编辑 > 删除，选中关节时)',
+    "Select All / Invert Selection in Object Mode, like Maya: skeletons whose root joint is hidden are left out": '对象模式下的全选 / 反选 (与 Maya 相同)：根关节隐藏的骨架不会被选中',
     "Delete the first image plane of this view's camera": '删除此视图摄影机的第一个图像平面',
     "Image Name": '图像名称',
     "Pick the image file this image plane shows (Image Name's folder button)": '选择此图像平面显示的图像文件（图像名称的文件夹按钮）',

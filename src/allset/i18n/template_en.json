@@ -8426,10 +8426,14 @@
    "Action": "Action",
    "All Components": "All Components",
    "Dependent": "Dependent",
+   "Deselect All": "Deselect All",
    "First Selection": "First Selection",
    "Independent": "Independent",
+   "Invert": "Invert",
    "Maya Visibility": "Maya Visibility",
    "Saved": "Saved",
+   "Select All": "Select All",
+   "Toggle": "Toggle",
    "Type": "Type"
   },
   "Labels/operators/weight_paint": {
@@ -12493,6 +12497,7 @@
    "Unfold the UV shells, then lay them out (Maya 3D Cut and Sew d: UnfoldUV + LayoutUV)": "Unfold the UV shells, then lay them out (Maya 3D Cut and Sew d: UnfoldUV + LayoutUV)"
   },
   "Tooltips/operators/dag": {
+   "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)": "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)",
    "Delete the selected objects and everything below them (Maya Edit > Delete)": "Delete the selected objects and everything below them (Maya Edit > Delete)",
    "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back": "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back"
   },
@@ -13385,6 +13390,7 @@
   },
   "Tooltips/operators/visibility": {
    "Maya object visibility (h, Ctrl+H, Alt+H, Shift+H, Ctrl+Shift+H)": "Maya object visibility (h, Ctrl+H, Alt+H, Shift+H, Ctrl+Shift+H)",
+   "Select All / Invert Selection in Object Mode, like Maya: skeletons whose root joint is hidden are left out": "Select All / Invert Selection in Object Mode, like Maya: skeletons whose root joint is hidden are left out",
    "Show every hidden vertex, edge and face of every mesh in the scene, selected or not (Maya Display > Show >\nAll Components, also from object mode)": "Show every hidden vertex, edge and face of every mesh in the scene, selected or not (Maya Display > Show >\nAll Components, also from object mode)"
   },
   "Tooltips/operators/weight_paint": {

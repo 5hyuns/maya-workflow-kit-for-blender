@@ -7490,6 +7490,8 @@ STRINGS = {
     'Image Plane Display Mode': '圖像平面顯示模式',
     'Import a movie file': '導入影片檔案',
     'Import one more image, also when the camera has one': '再導入一張圖像 (攝影機已有圖像時也是)',
+    "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)": '刪除所選關節及其下方的關節 (Maya 編輯 > 刪除，選取關節時)',
+    "Select All / Invert Selection in Object Mode, like Maya: skeletons whose root joint is hidden are left out": '物件模式下的全選 / 反選 (與 Maya 相同)：根關節隱藏的骨架不會被選取',
     "Delete the first image plane of this view's camera": '刪除此視圖攝影機的第一個圖像平面',
     "Image Name": '圖像名稱',
     "Pick the image file this image plane shows (Image Name's folder button)": '選擇此圖像平面顯示的圖像檔案（圖像名稱的資料夾按鈕）',

@@ -454,7 +454,7 @@ class ALLSET_OT_select_all(bpy.types.Operator):
     bl_label = "Select All"
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(name="Action", default='SELECT', items=(
+    action: EnumProperty(name="Action", default='SELECT', options={'HIDDEN', 'SKIP_SAVE'}, items=(
         ('SELECT', "Select All", ""), ('INVERT', "Invert", ""), ('DESELECT', "Deselect All", ""),
         ('TOGGLE', "Toggle", "")))
 

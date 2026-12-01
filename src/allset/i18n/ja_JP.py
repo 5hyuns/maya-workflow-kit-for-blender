@@ -7489,6 +7489,8 @@ STRINGS = {
     'Image Plane Display Mode': 'イメージプレーンの表示モード',
     'Import a movie file': 'ムービーファイルを読み込む',
     'Import one more image, also when the camera has one': 'カメラに既にある場合も、イメージをもう 1 つ読み込む',
+    "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)": '選択したジョイントとその下のジョイントを削除 (Maya の 編集 > 削除、ジョイント選択時)',
+    "Select All / Invert Selection in Object Mode, like Maya: skeletons whose root joint is hidden are left out": 'オブジェクトモードのすべて選択 / 選択の反転 (Maya と同様): ルートジョイントが非表示のスケルトンは除外されます',
     "Delete the first image plane of this view's camera": 'このビューのカメラの最初のイメージプレーンを削除',
     "Image Name": 'イメージ名',
     "Pick the image file this image plane shows (Image Name's folder button)": 'このイメージプレーンが表示するイメージ ファイルを選ぶ (イメージ名のフォルダ ボタン)',
