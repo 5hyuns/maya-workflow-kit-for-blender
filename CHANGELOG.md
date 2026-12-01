@@ -31,6 +31,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Shift + double-click on an edge ring** (#628): pick an edge, then Shift + double-click a parallel edge across the
   same row of quads to select the edges of the ring between them (the shorter way round a closed ring), ready for
   Edit Mesh > Collapse. Before, the clicked edge's whole loop was added instead.
+- **UV Editor: every selected face looks selected** (#621): in face mode the selected faces are drawn with the same
+  orange stipple as in the 3D View, all of them alike, and the other faces are not filled, like Maya. Before, the
+  last face picked was drawn grey like an unselected face lying over another shell, and in UV and vertex mode faces
+  whose corners were all selected were filled too. The stipple follows the faces during a drag. It belongs to
+  **Component Colors** in the kit preferences: with it off, or after switching to Blender, the UV Editor fills its
+  faces itself again.
 - **Shift + double-click on the neighbouring edge selects the whole loop**: pick an edge, then Shift + double-click
   the edge right next to it along its loop, and the whole edge loop through both is selected, like neighbouring
   faces; before, only the two edges stayed selected.

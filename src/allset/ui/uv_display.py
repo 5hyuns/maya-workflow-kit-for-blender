@@ -5,6 +5,8 @@ Maya UV Editor hotkeys (context polyTexturePlacementPanel) and View menu:
 
 - 4 Wireframe / 5 Shaded (Display Mode radio) -> ``SpaceUVEditor.show_faces`` off / on (Shaded also sets
   ``uv_face_opacity`` 1). ``uv_face_opacity`` 0 alone still draws grey face fills (GUI shot): no wireframe.
+  With the Component Colors preference on, Blender's face fill stays off and the kit draws the faces instead
+  (``uv_face_stipple``, #621): 4 / 5 then switch only the kit's Shaded colours.
 - 6 UVEditor_ToggleUVTextureImage -> ``SpaceImageEditor.image`` = None / back (Blender has no "hide the image"
   flag; the image is remembered per editor, else the active material's image texture is shown).
 - 8 UVEditor_ToggleUVShellBorder = Maya's shell border display toggle: shell
@@ -45,7 +47,7 @@ from .. import update_summary
 from .. import compat
 from ..operators import uv_arrays, uv_tools
 from .. import i18n
-from . import uv_manipulator
+from . import uv_face_stipple, uv_manipulator
 
 BORDER_PX = 3.0                        # shell / texture border width
 SHELL_RGB = (0.25, 0.75, 1.0)          # Toggle Shell Borders colour (the kit's choice)
@@ -316,9 +318,12 @@ def _draw():
     context = bpy.context
     wm = context.window_manager
     drawn = uv_manipulator.take_drawn(context.region)     # taken on every redraw, used only over the borders
-    if not (wm.allset_uv_shell_borders or wm.allset_uv_texture_borders or wm.allset_uv_face_colors):
-        return
     space = context.space_data
+    kit_faces = uv_face_stipple.enabled()
+    if space is not None and space.mode == 'UV':
+        uv_face_stipple.switch(space, kit_faces)     # Blender's face fill off while the kit draws the faces (#621)
+    if not (wm.allset_uv_shell_borders or wm.allset_uv_texture_borders or wm.allset_uv_face_colors or kit_faces):
+        return
     region = context.region
     try:
         if context.mode != 'EDIT_MESH':
@@ -339,10 +344,14 @@ def _draw():
             got = _lines(context, wm, space)
         if got is None:
             return
-        faces, pts, sel, dots = got
+        faces, pts, sel, dots, stipple = got
         if faces:
             _draw_faces(faces, p0, p1)
+        if stipple:
+            uv_face_stipple.draw(np.concatenate(stipple), lambda q: to_region(q, p0, p1))
         if not pts:
+            if stipple:
+                uv_manipulator.draw_again(drawn)
             return
         theme = context.preferences.themes[0].image_editor
         if wm.allset_uv_shell_borders:
@@ -370,24 +379,31 @@ def _draw():
 
 def _forget():
     _cache.clear()
+    uv_face_stipple.forget()
     _drag.clear()      # kept loops of a mesh that has gone (undo, edit mode left)
     uv_arrays.invalidate()
 
 
 def _lines(context, wm, space):
     """What this redraw draws: (face triangle sets [(rgba, points)], border points, selected border points,
-    UV points drawn over the borders [(points, selected mask)]), or None when nothing is drawn. Everything is read
-    before anything is drawn."""
+    UV points drawn over the borders [(points, selected mask)], selected face triangle points), or None when nothing
+    is drawn. Everything is read before anything is drawn."""
     ts = context.scene.tool_settings
     synced = ts.use_uv_select_sync
     obs = _edit_meshes(context)
     faces = []
     dots = []
+    stipple = []
+    kit_faces = uv_face_stipple.enabled()
+    stippled = kit_faces and uv_face_stipple.face_mode(ts)
     if uv_arrays.editing_now(wm):
         # a UV drag runs: the mesh is not read (crash fix, operators/uv_arrays.py); the borders follow the drag
         # from the loops kept before it, so they stay on screen (#571)
-        if not (wm.allset_uv_shell_borders or wm.allset_uv_texture_borders) or not _only_follow_modals(wm):
-            return None
+        follow = _only_follow_modals(wm)
+        if stippled and follow:
+            stipple = [p for p in (uv_face_stipple.points(ob, synced, True) for ob in obs) if p is not None and len(p)]
+        if not (wm.allset_uv_shell_borders or wm.allset_uv_texture_borders) or not follow:
+            return (faces, [], [], [], stipple) if stipple else None
         got = [(ob, g) for ob, g in ((ob, _drag_segments(ob, synced)) for ob in obs) if g is not None]
         pts = [g[0] for _ob, g in got if len(g[0])]
         sel = [g[1] for _ob, g in got if len(g[1])]
@@ -397,10 +413,12 @@ def _lines(context, wm, space):
                 if mask is not None and len(mask) == len(g[0]):
                     dots.append((g[0], mask))
     else:
-        if wm.allset_uv_face_colors and space.uv_editor.show_faces:
+        if wm.allset_uv_face_colors and (space.uv_editor.show_faces or kit_faces):
             faces = _face_sets(obs, synced)
+        if stippled:
+            stipple = [p for p in (uv_face_stipple.points(ob, synced, False) for ob in obs) if p is not None and len(p)]
         if not (wm.allset_uv_shell_borders or wm.allset_uv_texture_borders):
-            return faces, [], [], []
+            return faces, [], [], [], stipple
         pts = [p for p in (segments_of(ob, synced) for ob in obs) if len(p)]
         sel = [p for p in (selected_segments(ob, synced) for ob in obs) if len(p)]
         if point_mode(ts):
@@ -408,7 +426,7 @@ def _lines(context, wm, space):
             dots = [d for d in dots if len(d[0])]
         for ob in obs:
             _keep_for_drag(ob, synced)
-    return faces, pts, sel, dots
+    return faces, pts, sel, dots, stipple
 
 
 DOT_SIDES = 12
@@ -459,7 +477,11 @@ def _redraw(_self, _context):
 
 
 def _shaded_changed(self, _context):
-    """View > Shaded / Wireframe: every UV Editor shows its faces (opaque) or none."""
+    """View > Shaded / Wireframe: every UV Editor shows its faces (opaque) or none. While the kit draws the faces
+    (#621) Blender's face fill stays off and only the kit's colours come and go."""
+    if uv_face_stipple.enabled():
+        redraw_uv_editors()
+        return
     for win in bpy.context.window_manager.windows:
         for area in win.screen.areas:
             for space in area.spaces:
@@ -522,13 +544,16 @@ class ALLSET_OT_uv_display(bpy.types.Operator):
     def execute(self, context):
         space = context.space_data
         wm = context.window_manager
+        kit_faces = uv_face_stipple.enabled()      # the kit draws the faces: Blender's face fill stays off (#621)
         if self.mode == 'WIREFRAME':
             wm.allset_uv_face_colors = False
-            space.uv_editor.show_faces = False
+            if not kit_faces:
+                space.uv_editor.show_faces = False
         elif self.mode == 'SHADED':
             wm.allset_uv_face_colors = True
-            space.uv_editor.show_faces = True
-            space.uv_editor.uv_face_opacity = 1.0
+            if not kit_faces:
+                space.uv_editor.show_faces = True
+                space.uv_editor.uv_face_opacity = 1.0
         elif self.mode == 'IMAGE':
             had = space.image is not None
             if toggle_image(space, context.view_layer.objects.active) is None and not had:
@@ -921,6 +946,7 @@ def _load_pre(*_args):
     _drag.clear()
     _drag_sel.clear()
     _drag_dots.clear()
+    uv_face_stipple.forget()
     _shell_tool["on"] = False
     try:
         bpy.context.window_manager.allset_uv_isolate = False
@@ -954,6 +980,7 @@ def register():
                                        description="Maya UV Editor Select > Filter Selection (Connected / Contained "
                                                    "Faces)")
     _handle.append(bpy.types.SpaceImageEditor.draw_handler_add(_draw, (), 'WINDOW', 'POST_PIXEL'))
+    uv_face_stipple.register()
     bpy.app.handlers.depsgraph_update_post.append(_invalidate)
     bpy.app.handlers.load_pre.append(_load_pre)
 
@@ -967,6 +994,7 @@ def unregister():
             lst.remove(h)
     while _handle:
         bpy.types.SpaceImageEditor.draw_handler_remove(_handle.pop(), 'WINDOW')
+    uv_face_stipple.unregister()
     wm = bpy.types.WindowManager
     for name in ("allset_uv_filter", "allset_uv_isolate", "allset_uv_texture_borders", "allset_uv_shell_borders",
                  "allset_uv_face_colors"):
