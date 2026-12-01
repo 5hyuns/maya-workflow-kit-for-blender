@@ -119,7 +119,7 @@ def patch_attribute_editor(kd):
     kd.remove("Object Mode", "object.select_all", type="A", ctrl=True)
     kd.remove("Object Mode", "object.select_all", type="A", ctrl=True, shift=True)
     _add(kd, "Object Mode", "allset.ae_toggle", make_event("A", ctrl=True))
-    _add(kd, "Object Mode", "object.select_all", make_event("A", ctrl=True, shift=True),
+    _add(kd, "Object Mode", "allset.select_all", make_event("A", ctrl=True, shift=True),
          {"action": 'SELECT'})
     _add(kd, "Object Mode", "allset.select_none", make_event("D", alt=True))
     # Ctrl+a is a global Maya hotkey (no editor context binds Ctrl+a): in every component /
@@ -224,7 +224,7 @@ def patch_undo_visibility(kd):
     kd.remove("Outliner", "outliner.drivers_add_selected", type="D", ctrl=True)
     _add(kd, "Outliner", "allset.duplicate", make_event("D", ctrl=True), shadows=("Outliner",))
 
-    _add(kd, "Object Mode", "object.select_all", make_event("I", ctrl=True, shift=True),
+    _add(kd, "Object Mode", "allset.select_all", make_event("I", ctrl=True, shift=True),
          {"action": 'INVERT'})
     _add(kd, "Mesh", "mesh.select_all", make_event("I", ctrl=True, shift=True), {"action": 'INVERT'})
 

@@ -223,7 +223,7 @@ MAP = {
     "Create/Sets/Set": "allset.create_set",                       # kit sets (operators/sets.py)
     "Create/Sets/Quick Select Set...": "allset.create_quick_select_set",
     # --- Select ---
-    "Select/All": ("object.select_all", {"action": 'SELECT'}),
+    "Select/All": ("allset.select_all", {"action": 'SELECT'}),
     "Select/Quick Select Sets": ("menu", "ALLSET_MT_quick_select_sets"),
     "Select/All by Type/Joints": ("object.select_by_type", {"type": 'ARMATURE'}),
     # the kit's own IK handles / clusters (operators/by_type.py), particle systems, rigid bodies
@@ -241,7 +241,7 @@ MAP = {
     "Select/All by Type/Lights": ("object.select_by_type", {"type": 'LIGHT'}),
     "Select/Deselect All": ("object.select_all", {"action": 'DESELECT'}),
     "Select/Hierarchy": ("object.select_grouped", {"type": 'CHILDREN_RECURSIVE', "extend": True}),
-    "Select/Inverse": ("object.select_all", {"action": 'INVERT'}),
+    "Select/Inverse": ("allset.select_all", {"action": 'INVERT'}),
     "Select/Similar": ("object.select_grouped", {"type": 'TYPE'}),
     "Select/Grow": "allset.grow_selection",        # Maya: edges grow by vertex, faces / vertices by face
     "Select/Shrink": "allset.shrink_selection",    # Maya: the open mesh border counts as outside

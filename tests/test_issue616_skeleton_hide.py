@@ -150,3 +150,25 @@ def test_delete_hidden_joints_picked_in_the_graph():
     assert ote.selected_items(ctx) == [(arm, n[1])]
     assert ote.delete_selected(ctx) == 2
     assert [b.name for b in arm.data.bones] == [n[0]]
+
+
+def test_select_all_and_invert_leave_a_hidden_skeleton_out():
+    """Select All / Invert Selection skip a skeleton whose root joint is hidden (Maya); Select All by Type > Joints
+    still picks it (Maya picks hidden joints there). Select Hierarchy and the marquee: the GUI test."""
+    menu_map = import_module(kit.MODULE + ".ui.menu_map")
+    arm, n, cube = _scene()
+    _pick(arm)
+    _vis('HIDE')
+    assert bpy.ops.allset.select_all(action='SELECT') == {'FINISHED'}
+    assert cube.select_get() and not arm.select_get()
+    _pick(cube)
+    bpy.ops.allset.select_all(action='INVERT')
+    assert not cube.select_get() and not arm.select_get()
+    _pick()
+    bpy.ops.object.select_by_type(type='ARMATURE')               # Select All by Type > Joints
+    assert arm.select_get()
+    assert menu_map.MAP["Select/All"][0] == menu_map.MAP["Select/Inverse"][0] == "allset.select_all"
+    km = kit.maya_kc().keymaps["Object Mode"]
+    for key, action in (("A", 'SELECT'), ("I", 'INVERT')):
+        items = [k for k in km.keymap_items if k.type == key and k.ctrl and k.shift and not k.alt]
+        assert items and items[0].idname == "allset.select_all" and items[0].properties.action == action, key

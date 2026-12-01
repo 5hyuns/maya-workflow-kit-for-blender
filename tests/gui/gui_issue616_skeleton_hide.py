@@ -1,7 +1,7 @@
 """#616 in a real UI: a kit skeleton picked in Object Mode, Ctrl+H over the viewport hides its root joint (the object
 stays shown), Ctrl+Z / Shift+Z undo and redo it in one step each; in the Hypergraph the hidden joint2 node is
 picked with a click and Delete over the graph deletes joint2 and joint3, Ctrl+Z brings them back; Ctrl+1 isolates
-the skeleton and comes back with its root joint still hidden."""
+the skeleton and comes back with its root joint still hidden. Select All and the like: gui_issue616_select_all.py."""
 
 import os
 import sys

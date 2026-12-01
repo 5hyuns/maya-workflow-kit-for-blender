@@ -435,4 +435,38 @@ class ALLSET_OT_show_all_components(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (ALLSET_OT_visibility, ALLSET_OT_show_all_components)
+def drop_hidden_skeletons(context):
+    """Unselect the kit skeletons whose root joints are hidden (#616): Blender still selects their object, Maya's
+    Select All / Invert Selection never pick a hidden root joint. Returns how many were dropped."""
+    n = 0
+    for ob in context.selected_objects:
+        if not ob.hide_viewport and joint_visibility.is_kit_skeleton(ob) and joint_visibility.roots_hidden(ob):
+            ob.select_set(False)
+            if context.view_layer.objects.active == ob:
+                context.view_layer.objects.active = None
+            n += 1
+    return n
+
+
+class ALLSET_OT_select_all(bpy.types.Operator):
+    """Select All / Invert Selection in Object Mode, like Maya: skeletons whose root joint is hidden are left out"""
+    bl_idname = "allset.select_all"
+    bl_label = "Select All"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    action: EnumProperty(name="Action", default='SELECT', items=(
+        ('SELECT', "Select All", ""), ('INVERT', "Invert", ""), ('DESELECT', "Deselect All", ""),
+        ('TOGGLE', "Toggle", "")))
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT' and context.view_layer is not None
+
+    def execute(self, context):
+        result = bpy.ops.object.select_all(action=self.action)
+        if 'FINISHED' in result and self.action != 'DESELECT':
+            drop_hidden_skeletons(context)
+        return result
+
+
+classes = (ALLSET_OT_visibility, ALLSET_OT_show_all_components, ALLSET_OT_select_all)
