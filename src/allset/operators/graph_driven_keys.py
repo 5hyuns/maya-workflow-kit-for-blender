@@ -16,8 +16,14 @@ value). Blender's Graph Editor edits drivers only in its Drivers mode, so the ki
   selected Blender key while driven keys are selected drags them all too (a click without a drag selects only that
   key, like Blender's click).
 - a marquee also picks the driven keys inside it (Shift toggles, Ctrl deselects, Ctrl+Shift adds).
-- Delete / Backspace delete the selected driven keys (and Blender's selected keys); a curve left without keys stays
-  at its channel's value (the driver is muted until it gets keys again by the Set Driven Key window).
+- Delete / Backspace delete the selected driven keys (and Blender's selected keys); a curve left without its last key
+  goes and its channel keeps its value.
+- Copy / Paste (Ctrl+C / Ctrl+V, the Edit menu and its Paste options): the selected driven keys go to the kit's own
+  clipboard (Blender's key buffer holds no driver keys) and paste like Maya's Graph Editor: the first key lands at
+  the current time number on the driver axis (Time Range Clipboard: where they were copied), Merge replaces only keys
+  at the same place, values in the Graph Editor's display units (rotations in degrees). Driven keys paste onto
+  driven-key curves only and time keys onto time curves only (pasting across makes no usable curve). Target: the
+  driven curves with selected keys, else the curves they were copied from, else the only driven curve shown.
 
 The middle-drag key tools (move / turn tangents / scale), Shift+middle drag, the tangent and infinity commands, the
 key edit menus and F / A framing take the selected driven keys along (their own modules ask ``ui/graph_driven``).
@@ -29,6 +35,7 @@ from bpy.props import EnumProperty
 
 from . import graph_move
 
+EPS = 1e-4                # keys this close on the driver axis are one key
 CLICK_PX = 10.0           # how close to a key a press picks it (x UI scale), Blender's key pick distance
 
 
@@ -67,7 +74,8 @@ def auto_indices(fc):
     out = set()
     for (left, right), i in zip(want, order):
         kp = kps[i]
-        if kp.interpolation == 'BEZIER' and kp.handle_left_type == 'ALIGNED' == kp.handle_right_type                 and _close(kp.handle_left, left) and _close(kp.handle_right, right):
+        if (kp.interpolation == 'BEZIER' and kp.handle_left_type == 'ALIGNED' == kp.handle_right_type
+                and _close(kp.handle_left, left) and _close(kp.handle_right, right)):
             out.add(i)
     return out
 
@@ -441,7 +449,8 @@ class ALLSET_OT_graph_driven_box(bpy.types.Operator):
     def invoke(self, context, event):
         press = dict(_PRESS)
         _PRESS.clear()
-        if not graph_move._graph_window(context) or press.get("area") != context.area.as_pointer()                 or not press.get("keys"):
+        if (not graph_move._graph_window(context) or press.get("area") != context.area.as_pointer()
+                or not press.get("keys")):
             return {'PASS_THROUGH'}
         wm = context.window_manager
         p = {"mode": self.mode, "before": press["before"], "keys": press["keys"],
@@ -564,6 +573,164 @@ def drop_curve(fc, chan):
             pass
 
 
+# --- Copy / Paste -------------------------------------------------------------------------------------------------
+
+_CLIP = {"curves": [], "native": False}
+
+
+def _curve_id(fc):
+    return (fc.id_data.name, type(fc.id_data).__name__, fc.data_path, fc.array_index)
+
+
+def has_clip():
+    return bool(_CLIP["curves"])
+
+
+def clip_native():
+    return _CLIP["native"]
+
+
+def clear_clip():
+    _CLIP["curves"] = []
+    _CLIP["native"] = False
+
+
+def copy_selected(context, native=None):
+    """Copy the selected driven keys to the kit clipboard: per curve its keys relative to the earliest copied key, in
+    display units. ``native`` = Blender's own selected keys were copied too. Returns how many driven keys."""
+    sel = _gd().selected_keys(context)
+    if not sel:
+        clear_clip()
+        return 0
+    start = min(kp.co.x for _fc, _chan, pts in sel for kp in pts)
+    curves = []
+    n = 0
+    from ..ui.graph_layers import value_factor
+    for fc, chan, pts in sel:
+        k = value_factor(context.scene, chan) or 1.0       # display units (rotations in degrees) per stored value
+        auto = auto_indices(fc)
+        index = {kp.as_pointer(): i for i, kp in enumerate(fc.keyframe_points)}
+        keys = []
+        for kp in sorted(pts, key=lambda p: p.co.x):
+            x = kp.co.x - start
+            keys.append({"co": (x, kp.co.y * k), "hl": (kp.handle_left.x - kp.co.x, (kp.handle_left.y - kp.co.y) * k),
+                         "hr": (kp.handle_right.x - kp.co.x, (kp.handle_right.y - kp.co.y) * k),
+                         "interp": kp.interpolation, "types": (kp.handle_left_type, kp.handle_right_type),
+                         "auto": index.get(kp.as_pointer()) in auto})
+        curves.append({"id": _curve_id(fc), "start": start, "keys": keys})
+        n += len(keys)
+    _CLIP["curves"] = curves
+    _CLIP["native"] = bool(native) if native is not None else any(
+        kp.select_control_point for fc in (getattr(context, "editable_fcurves", None) or ())
+        for kp in fc.keyframe_points)
+    return n
+
+
+def _targets(context):
+    """[(target curve, channel curve, clip curve)] a paste fills."""
+    shown = _gd().editable(context)
+    clips = _CLIP["curves"]
+    if not shown or not clips:
+        return []
+    picked = [(fc, chan) for fc, chan in shown if any(kp.select_control_point for kp in fc.keyframe_points)]
+    if picked:
+        if len(clips) == 1:
+            return [(fc, chan, clips[0]) for fc, chan in picked]
+        return [(fc, chan, c) for (fc, chan), c in zip(picked, clips)]
+    by_id = {_curve_id(fc): (fc, chan) for fc, chan in shown}
+    same = [(by_id[c["id"]][0], by_id[c["id"]][1], c) for c in clips if c["id"] in by_id]
+    if same:
+        return same
+    if len(shown) == 1 and len(clips) == 1:
+        return [(shown[0][0], shown[0][1], clips[0])]
+    return []
+
+
+def paste(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
+    """Paste the kit clipboard's driven keys (Maya Graph Editor paste). Returns how many keys were pasted."""
+    from . import time_keys
+    targets = _targets(context)
+    if not targets:
+        return 0
+    scene = context.scene
+    now = scene.frame_current + scene.frame_subframe
+    for fc, _chan in _gd().editable(context):
+        for kp in fc.keyframe_points:
+            kp.select_control_point = kp.select_left_handle = kp.select_right_handle = False
+    n = 0
+    for fc, chan, clip in targets:
+        from ..ui.graph_layers import value_factor
+        k = value_factor(context.scene, chan) or 1.0       # display units per stored value
+        keys = clip["keys"]
+        span = keys[-1]["co"][0] - keys[0]["co"][0]
+        base = (clip["start"] if time_range == "Clipboard" else now) + time_offset
+        auto_x = [fc.keyframe_points[i].co.x for i in auto_indices(fc)]
+        for c in range(max(1, int(copies))):
+            start = base + c * (span + 1.0)
+            if method == "Replace":
+                gone = [kp for kp in fc.keyframe_points if start - EPS <= kp.co.x <= start + span + EPS]
+                from . import graph_key_edits
+                graph_key_edits._remove(fc, gone)
+            elif method == "Insert":
+                for kp in fc.keyframe_points:
+                    if kp.co.x >= start - EPS:
+                        time_keys._move(kp, span + 1.0)
+                auto_x = [x + span + 1.0 if x >= start - EPS else x for x in auto_x]
+            for key in keys:
+                x = start + key["co"][0]
+                y = (key["co"][1] + value_offset) / k
+                old = next((kp for kp in fc.keyframe_points if abs(kp.co.x - x) < EPS), None)
+                kp = old if old is not None else fc.keyframe_points.insert(x, y, options={'FAST'})
+                kp.co = (x, y)
+                kp.interpolation = key["interp"]
+                kp.handle_left_type, kp.handle_right_type = key["types"]
+                kp.handle_left = (x + key["hl"][0], y + key["hl"][1] / k)
+                kp.handle_right = (x + key["hr"][0], y + key["hr"][1] / k)
+                kp.select_control_point = True
+                auto_x = [a for a in auto_x if abs(a - x) >= EPS]
+                if key["auto"]:
+                    auto_x.append(x)
+                n += 1
+        fc.update()
+        keep_auto(fc, {i for i, kp in enumerate(fc.keyframe_points) if any(abs(kp.co.x - a) < EPS for a in auto_x)})
+        time_keys._maya_auto(fc)
+        fc.mute = False
+        fc.id_data.update_tag()
+    return n
+
+
+class ALLSET_OT_graph_driven_copy(bpy.types.Operator):
+    """Copy the selected keys in the Graph Editor, the keys of driven-key curves too"""
+    bl_idname = "allset.graph_driven_copy"
+    bl_label = "Copy Keys"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        if not graph_move._graph_window(context) or not _gd().has_selection(context):
+            clear_clip()                        # Blender's own copy: the time keys are the clipboard now
+            return {'PASS_THROUGH'}
+        from . import graph_key_edits
+        graph_key_edits.copy_selected(context)
+        return {'FINISHED'}
+
+
+class ALLSET_OT_graph_driven_paste(bpy.types.Operator):
+    """Paste keys in the Graph Editor, the copied keys of driven-key curves too"""
+    bl_idname = "allset.graph_driven_paste"
+    bl_label = "Paste Keys"
+    bl_options = {'UNDO', 'INTERNAL'}
+
+    def invoke(self, context, event):
+        if not graph_move._graph_window(context) or not has_clip():
+            return {'PASS_THROUGH'}
+        from . import graph_key_edits
+        if not graph_key_edits.paste_editor(context):
+            self.report({'WARNING'}, "No driven-key curve to paste into: select one of its keys")
+            return {'CANCELLED'}
+        _redraw(context)
+        return {'FINISHED'}
+
+
 class ALLSET_OT_graph_driven_delete(bpy.types.Operator):
     """Delete the selected keys in the Graph Editor, the keys of driven-key curves too"""
     bl_idname = "allset.graph_driven_delete"
@@ -585,10 +752,12 @@ class ALLSET_OT_graph_driven_delete(bpy.types.Operator):
         return {'FINISHED'} if n or native else {'CANCELLED'}
 
 
-classes = (ALLSET_OT_graph_driven_click, ALLSET_OT_graph_driven_box, ALLSET_OT_graph_driven_delete)
+classes = (ALLSET_OT_graph_driven_click, ALLSET_OT_graph_driven_box, ALLSET_OT_graph_driven_delete,
+           ALLSET_OT_graph_driven_copy, ALLSET_OT_graph_driven_paste)
 
 
 def unregister_timers():
+    clear_clip()
     _PENDING.clear()
     _PRESS.clear()
     if bpy.app.timers.is_registered(_finish_box):

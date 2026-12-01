@@ -75,6 +75,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   together, auto tangents stay automatic, the driven channel follows at once, and every edit is one undo step.
   Deleting a curve's last key leaves the channel no longer driven at its current value, like Maya. New driven keys
   are no longer selected when they're made.
+- **Graph Editor: copy and paste driven keys** (#645): Ctrl+C / Ctrl+V and Edit > Copy / Paste take the keys of
+  driven-key curves, like Maya: the first pasted key lands at the current time number on the driver axis (with the
+  paste options' Time Range Clipboard, where it was copied), Merge replaces only keys at the same place, values are
+  the ones shown (degrees for rotations), and the pasted keys are selected. They go onto the driven-key curves with
+  selected keys, else back onto the curves they came from. Before, nothing was copied.
 
 ## [0.27.1] — 2026-12-01
 

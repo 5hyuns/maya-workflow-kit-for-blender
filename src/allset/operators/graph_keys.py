@@ -160,10 +160,9 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
                 self.report({'WARNING'}, "Select an animated object")
                 return {'CANCELLED'}
         if act in {"COPY", "CUT"}:
-            bpy.ops.graph.copy()
-            graph_key_menu._clip["from"] = "editor"
+            graph_key_menu.copy_selected(context)       # driven keys to the kit's clipboard too
         if act == "PASTE":
-            bpy.ops.graph.paste()
+            graph_key_menu.paste_editor(context)
         elif act in {"CUT", "DELETE"}:
             from . import graph_driven_keys
             graph_driven_keys.delete_selected(context)      # a driven-key curve without keys goes, like Maya

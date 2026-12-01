@@ -57,6 +57,7 @@ PASS_THROUGH_FIRST = ("allset.pivot_pick", "allset.tool_nav", "allset.inview_dra
                       "allset.hg_frame", "allset.marking_menu",
                       "allset.graph_handle_drag", "allset.graph_handle_box", "allset.motion_trail_key",
                       "allset.graph_driven_click", "allset.graph_driven_box", "allset.graph_driven_delete",
+                      "allset.graph_driven_copy", "allset.graph_driven_paste",
                       "allset.nav_2d", "allset.graph_hover", "allset.graph_marquee_watch",
                       "allset.graph_prefer_click", "allset.time_slider_bookmark_click",
                       "allset.time_slider_bookmark_hover", "allset.time_slider_bookmark_drag",

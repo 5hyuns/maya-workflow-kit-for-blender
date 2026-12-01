@@ -8,9 +8,9 @@ The kit's driven key is a Blender driver whose F-curve holds those keys (``opera
 Graph Editor draws and edits drivers only in its Drivers mode, so the kit draws the listed driven-key curves itself
 (WINDOW POST_VIEW, the channel's Maya colour, their keys, selected keys in the selected-key colour with their
 tangents), the same way as ``graph_layers`` draws other animation layers, and edits their keys
-(``operators/graph_driven_keys.py``: click, marquee, drag, Delete; the key tools, tangents, infinity and framing
-take the selected driven keys along). Which curves: those of the listed channels (``graph_list.listed_nodes``); once rows are picked in
-the outliner only the picked rows' curves (a picked node row = all its curves), like the keyed curves. A summed
+(``operators/graph_driven_keys.py``: click, marquee, drag, Delete, Copy / Paste; the key tools, tangents, infinity
+and framing take the selected driven keys along). Which curves: those of the listed channels
+(``graph_list.listed_nodes``); once rows are picked in the outliner only the picked rows' curves (a picked node row = all its curves), like the keyed curves. A summed
 channel (two or more drivers, Maya blendWeighted) draws each driver's curve. Mapping like Blender's: rotations in
 degrees, View > Normalize.
 """
