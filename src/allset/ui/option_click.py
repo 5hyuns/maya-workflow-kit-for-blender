@@ -220,7 +220,7 @@ class ALLSET_OT_click_point(bpy.types.Operator):
 
     def invoke(self, context, event):
         _CLICK["at"] = (event.mouse_x, event.mouse_y, event.type)
-        _CLICK["mods"] = {"ctrl": bool(event.ctrl), "shift": bool(event.shift)}
+        _CLICK["mods"] = {"ctrl": bool(event.ctrl), "shift": bool(event.shift), "alt": bool(event.alt)}
         return {'FINISHED'}
 
     def execute(self, context):
@@ -228,8 +228,10 @@ class ALLSET_OT_click_point(bpy.types.Operator):
 
 
 def latest_modifiers():
-    """Ctrl / Shift of the window's latest event ({"ctrl", "shift"}; {} without a window). A popup menu called at the
-    pointer (the hotbox's Maya menus) runs its items with EXEC, without an event: this is what Blender knows is held."""
+    """Ctrl / Shift / Alt of the window's latest event ({"ctrl", "shift", "alt"}; {} without a window). A popup menu
+    called at the pointer (the hotbox's Maya menus) runs its items with EXEC, without an event: this is what Blender
+    knows is held. Only key events set these, so a mouse event Blender changed (Emulate 3 Button Mouse takes Alt off
+    Alt+LMB) leaves them as the keys are."""
     if bpy.app.background or getattr(bpy.context, "window", None) is None:
         return {}
     _CLICK.pop("mods", None)
