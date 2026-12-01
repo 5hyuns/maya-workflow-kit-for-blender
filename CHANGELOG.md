@@ -17,6 +17,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   ring, draws only the manipulator, like Maya, and J pressed or let go during the drag steps the angle on / off.
   Before, a long line along the rotation axis and a dashed line to the cursor were drawn and keys during the drag did
   nothing.
+- **Move and Scale drags keep the rotation numbers**: an object at Rotate Z 200 (or X 370) keeps those values after a
+  Move or Scale manipulator drag; before, they turned into the same rotation written another way (-160, 10).
 
 ## [0.27.1] — 2026-12-01
 

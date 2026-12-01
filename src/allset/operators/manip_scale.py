@@ -248,12 +248,20 @@ def _mirror_on(ob):
     return any(getattr(me, f"use_mirror_{a}", False) for a in "xyz")
 
 
+CHANNELS = ("location", "rotation_euler", "rotation_quaternion", "rotation_axis_angle", "scale")
+
+
+def _channels(ob):
+    return {attr: tuple(getattr(ob, attr)) for attr in CHANNELS}
+
+
 def save_state(context):
-    """State to put back before each preview: matrix_basis of the selected objects, or the coordinates of the
-    (selected, or all with proportional editing / symmetry) vertices of every mesh in edit mode."""
+    """State to put back before each preview: the transform channels of the selected objects (as they are: a
+    matrix would turn Rotate Z 200 into -160), or the coordinates of the (selected, or all with proportional editing
+    / symmetry) vertices of every mesh in edit mode."""
     import bmesh
     if context.mode == 'OBJECT':
-        return {'mode': 'OBJECT', 'objects': [(ob.name, ob.matrix_basis.copy()) for ob in context.selected_objects]}
+        return {'mode': 'OBJECT', 'objects': [(ob.name, _channels(ob)) for ob in context.selected_objects]}
     ts = context.scene.tool_settings
     meshes = []
     for ob in context.objects_in_mode_unique_data or ():
@@ -270,10 +278,12 @@ def save_state(context):
 def restore(state):
     import bmesh
     if state['mode'] == 'OBJECT':
-        for name, m in state['objects']:
+        for name, channels in state['objects']:
             ob = bpy.data.objects.get(name)
             if ob is not None:
-                ob.matrix_basis = m
+                for attr, value in channels.items():
+                    if tuple(getattr(ob, attr)) != tuple(value):
+                        setattr(ob, attr, value)
         return
     for name, coords in state['meshes']:
         ob = bpy.data.objects.get(name)
