@@ -122,7 +122,9 @@ def used(key, mods):
     out = []
     for km in kcs().user.keymaps:
         for k in km.keymap_items:
-            if k.active and k.type == key and k.idname != "allset.hg_key" and (k.any or all(bool(getattr(k, m)) == bool(mods.get(m))
+            if k.idname == "allset.hg_key":
+                continue
+            if k.active and k.type == key and (k.any or all(bool(getattr(k, m)) == bool(mods.get(m))
                                                             for m in ("ctrl", "alt", "shift", "oskey"))):
                 out.append(f"{km.name}: {k.idname}")
     return out
