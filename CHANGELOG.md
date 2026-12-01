@@ -5,6 +5,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.27.1] — 2026-12-01
+
+**UV Editor, Hypergraph and hidden skeletons, from your reports:** UV Editor drag selection, snap keys and framing,
+UVs shown in object mode, the Shift+RMB edge / vertex menus and used UV space; the Hypergraph's zoom, keys and hidden
+nodes; skeletons hidden with Ctrl+H stay pickable; Show > Lights keeps the lighting; Ctrl / Shift+click on menu items
+and Alt+LMB with Emulate 3 Button Mouse on macOS and Linux.
+
 ### Added
 - **Mirror Plane Rotate on the polyMirror node** (#600): Channel Box INPUTS shows Mirror Plane Rotate X / Y / Z and the
   Mirror manipulator has X / Y / Z rotate rings on the plane's own turned axes (a drag turns the plane about that
