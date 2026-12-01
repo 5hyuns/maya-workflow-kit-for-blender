@@ -351,3 +351,28 @@ def test_graph_zoom_follows_the_invert_zoom_settings():
         assert hg.wheel_factor(ctx, True) < 1.0 < hg.wheel_factor(ctx, False)
     finally:
         inputs.invert_mouse_zoom, inputs.invert_zoom_wheel = old
+
+
+def test_mmb_drop_moves_hidden_picks_and_picks_an_unselected_node():
+    """#620: a selected node dragged onto another takes the whole selection with it, hidden picks too (whichever of
+    them is dragged); an unselected node goes alone and becomes the selection, like Maya's Hypergraph."""
+    ots = import_module(kit.MODULE + ".ui.outliner_tree_select")
+    ctx = bpy.context
+    for dragged in ("visible", "hidden"):
+        g, cube, other = _scene()
+        cube.parent = None
+        cube.hide_viewport = True
+        ctx.view_layer.update()
+        _nodes, by = hg.graph(ctx.scene)
+        hg.select(ctx, by, [other.session_uid, cube.session_uid], 'REPLACE')
+        src = other if dragged == "visible" else cube
+        n, _msg = hg.drop(ctx, by, src.session_uid, g.session_uid)
+        assert n == 2 and other.parent == g and cube.parent == g, (dragged, other.parent, cube.parent)
+        cube.hide_viewport = False
+    g, cube, other = _scene()
+    _nodes, by = hg.graph(ctx.scene)
+    hg.select(ctx, by, [cube.session_uid], 'REPLACE')
+    n, _msg = hg.drop(ctx, by, other.session_uid, g.session_uid)          # other is not selected
+    assert n == 1 and other.parent == g and cube.parent == g
+    assert other.select_get() and not cube.select_get() and ctx.view_layer.objects.active == other
+    assert not ots.picked_unselectable(ctx)

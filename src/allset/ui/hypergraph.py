@@ -386,21 +386,28 @@ def drop(context, by, source, target):
     if is_joint(source) or (target is not None and is_joint(target)):
         return _drop_joints(context, by, source, target)
     from ..operators import parenting
-    moving = ([k for k, ob in by.items() if not is_joint(k) and ob.select_get()] if by[source].select_get()
-              else [source])
+    # a selected node drags the whole selection, hidden picks too; an unselected one goes alone and becomes the
+    # selection (Maya)
+    picked = node_state(context, source, by[source])[0]
+    moving = [k for k, ob in by.items() if not is_joint(k) and node_state(context, k, ob)[0]] if picked else [source]
     if source not in moving:
         moving.append(source)
     obs = [by[k] for k in moving]
     _object_mode(context)
     if target is None:
         n = parenting.unparent(obs)
-        return n, ""
-    if target == source:
+    elif target == source:
         return 0, ""
-    parent = by[target]
-    done, cycles = parenting.parent_maya([o for o in obs if o is not parent], parent)
-    msg = f"Cannot parent {parent.name} under its own child" if cycles else ""
-    return len(done), msg
+    else:
+        parent = by[target]
+        done, cycles = parenting.parent_maya([o for o in obs if o is not parent], parent)
+        n = len(done)
+        if cycles:
+            return n, f"Cannot parent {parent.name} under its own child"
+    if not picked and n:
+        _nodes, by = graph(context.scene)
+        select(context, by, [source], 'REPLACE', lead=source)
+    return n, ""
 
 
 # --- drawing -------------------------------------------------------------------------------------------------------
@@ -1011,6 +1018,19 @@ class ALLSET_OT_hg_key(bpy.types.Operator):
             if not step_view(context, direction):
                 self.report({'INFO'}, "No more view changes")
             return {'FINISHED'}
+        if event.type in {'DEL', 'BACK_SPACE'} and not (event.shift or event.ctrl or event.alt or event.oskey):
+            ob = context.view_layer.objects.active
+            if ob is not None and ob.type == 'ARMATURE' and ob.mode in {'POSE', 'EDIT'}:
+                # joints picked in the graph (hidden ones too, #616): deleted with the joints below them, like the
+                # kit Outliner's Delete (the 3D View's Pose Mode has no Delete item)
+                from .. import undo_steps
+                from . import outliner_tree_edit
+
+                def run():
+                    return {'FINISHED'} if outliner_tree_edit.delete_selected(context) else {'CANCELLED'}
+                undo_steps.command("Delete", run)
+                redraw_all(context)
+                return {'FINISHED'}
         if event.type == 'SPACE':
             # the hotbox opens over the graph (a tap toggles the pane); Ctrl / Shift+Space stay the screen's
             if event.shift or event.ctrl or event.alt or event.oskey:
