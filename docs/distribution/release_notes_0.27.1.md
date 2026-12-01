@@ -63,7 +63,8 @@ only gets closer to Maya because you tell us where it falls short. Thank you, ev
 - @Nichosen: the Hypergraph's zoom (#606), its hotkeys (#607) and picking hidden objects (#608).
 - @lucafrancescoorlandi: Ctrl+Shift+click and the option box on macOS / Linux, with a proposed fix (#609).
 - @GUYVERZERO: the Mirror options (#600).
-- @envwarby: the axis line during a move (#601).
+- @envwarby: the axis line during a move (#601), and for trying the UV Editor snap keys with their own hotkeys
+  (#611).
 
 There is still a lot to improve, and your reports are what move it forward. Please keep telling us what breaks or
 feels off in real work: an issue or a Discussion post is always welcome, and every one is read with thanks.
