@@ -211,3 +211,28 @@ def test_keys_in_pose_and_edit_mode():
             assert first is not None and first.idname == "allset.visibility" and \
                 first.properties.action == action, f"{km} {key} ctrl={ctrl} shift={shift} alt={alt}: " \
                 f"{first and first.idname}"
+
+
+def test_outliner_eye_and_channel_box_bring_back_the_joints_below():
+    """#625: a joint hidden with Ctrl+H in Pose mode, shown again with its Outliner eye or its Channel Box
+    Visibility, brings the joints below it back too (Maya: only its own Visibility was off)."""
+    import types
+    ote = import_module(kit.MODULE + ".ui.outliner_tree_edit")
+    cbv = import_module(kit.MODULE + ".ui.cb_values")
+    arm, n = _chain()
+    _pick(arm, [n[1]])
+    _vis('HIDE')
+    assert _hidden(arm) == sorted(n[1:4])
+    row = types.SimpleNamespace(kind='JOINT', ob=arm.name, sub=n[1], top=False)
+    assert ote.set_column(bpy.context, row, 'EYE', True)
+    assert _hidden(arm) == [], _hidden(arm)
+    _pick(arm, [n[1]])
+    _vis('HIDE')
+    cbv.set_value(arm.pose.bones[n[1]], "v", True)
+    assert _hidden(arm) == [], _hidden(arm)
+    _pick(arm, [n[2]])                  # joint3 hidden on its own, then joint2: showing joint2 leaves joint3 hidden
+    _vis('HIDE')
+    _pick(arm, [n[1]])
+    _vis('HIDE')
+    cbv.set_value(arm.pose.bones[n[1]], "v", True)
+    assert _hidden(arm) == sorted(n[2:4]), _hidden(arm)

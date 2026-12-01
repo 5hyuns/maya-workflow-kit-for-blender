@@ -92,6 +92,32 @@ def apply(ob):
         _write(ob, b, _own_or_above(b))
 
 
+def shown_by_hand(ob, names):
+    """Joints ``names`` were just shown one at a time (the Outliner eye, the Channel Box Visibility): their own
+    Visibility is on again, and the joints below them that a hide hid with them come back too (Maya: only the hidden
+    joint's own Visibility was off)."""
+    bones = _bones(ob)
+    for name in names:
+        b = bones.get(name)
+        if b is None:
+            continue
+        for d in b.children_recursive:
+            # hidden only because of ``b`` (no own Visibility off between them): shown with it
+            p, own = d, False
+            while p is not None and p != b:
+                if p.get(OWN):
+                    own = True
+                    break
+                p = p.parent
+            if not own and _hidden_now(ob, d):
+                _write(ob, d, False)
+        for key in (OWN, LAST, KEPT):
+            if key in b:
+                del b[key]
+    normalize(ob)
+    apply(ob)
+
+
 def _armatures(context, in_mode=True):
     if in_mode:
         obs = [o for o in getattr(context, "objects_in_mode", ()) or () if o.type == 'ARMATURE']
