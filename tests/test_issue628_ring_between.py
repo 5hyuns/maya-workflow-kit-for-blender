@@ -109,3 +109,26 @@ def test_shift_double_click_operator_selects_the_ring_run():
     assert len(bm.faces) == faces - 3, (faces, len(bm.faces))
     bpy.ops.object.mode_set(mode='OBJECT')
 
+
+def _row_edges(bm, k):
+    """The horizontal edges at the k-th grid line (from the bottom), sorted by x: one edge loop."""
+    y = sorted({round(v.co.y, 5) for v in bm.verts})[k]
+    es = [e for e in bm.edges if all(abs(v.co.y - y) < 1e-5 for v in e.verts)]
+    return sorted(es, key=lambda e: sum(v.co.x for v in e.verts))
+
+
+def test_neighbouring_edges_on_a_loop_take_the_whole_loop():
+    # like two neighbouring faces: the second pick only gives the direction, the whole loop through both is taken
+    bm = _bm_grid()
+    row = _row_edges(bm, 2)
+    for e in (row[2], row[3]):
+        e.select_set(True)
+        bm.select_history.add(e)
+    assert loop_pick.select_run(bm) == len(row)
+    assert {e for e in bm.edges if e.select} == set(row)
+    bm, _ring = _tube(12)                  # a closed loop: the middle circle of a two-row tube
+    top = [e for e in bm.edges if all(abs(v.co.z - 1.0) < 1e-5 for v in e.verts)]
+    ret = bmesh.ops.extrude_edge_only(bm, edges=top)
+    bmesh.ops.translate(bm, verts=[g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)], vec=(0, 0, 1))
+    mid = [e for e in bm.edges if all(abs(v.co.z - 1.0) < 1e-5 for v in e.verts)]
+    assert len(mid) == 12 and set(loop_pick.edge_loop(mid[0])) == set(mid)

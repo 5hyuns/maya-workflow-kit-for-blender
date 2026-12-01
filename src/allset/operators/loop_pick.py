@@ -4,10 +4,10 @@
 Maya 2026 polygon selection: double-click an edge = its edge loop; double-click a vertex or a face = every
 vertex / face of its shell (the connected piece of the mesh). Select a component, then Shift+double-click a
 second one on the same loop = the run of components between the two (both kept); for two neighbouring faces
-that run is the whole face loop through both. Two edges on one edge ring (side by side across a row of quads)
-give the run of the ring between them (#628: pick one edge, Shift+double-click a parallel one, Collapse). A second
-component on no common loop or ring gets its whole loop (edge) or its shell (vertex / face, e.g.
-Shift+double-click a separate piece) added.
+that run is the whole face loop through both, and for two neighbouring edges on one loop the whole edge loop.
+Two edges on one edge ring (side by side across a row of quads) give the run of the ring between them (#628:
+pick one edge, Shift+double-click a parallel one, Collapse). A second component on no common loop or ring gets
+its whole loop (edge) or its shell (vertex / face, e.g. Shift+double-click a separate piece) added.
 
 Blender has the loop pick (``mesh.loop_select``: nearest edge decides the direction in every select mode) and
 the linked pick (``mesh.select_linked_pick``) but no "between two picks on the loop" — ``mesh.shortest_path_select``
@@ -62,6 +62,21 @@ def edge_run(a, b):
             at = nxt.other_vert(at)
             cur = nxt
     return _shortest(found)
+
+
+def edge_loop(a):
+    """Every edge of the edge loop through ``a`` (both ways, up to poles / borders, or round once when closed)."""
+    loop = [a]
+    for start in a.verts:
+        cur, at = a, start
+        while True:
+            nxt = _continue_edge(cur, at)
+            if nxt is None or nxt in loop:
+                break
+            loop.append(nxt)
+            at = nxt.other_vert(at)
+            cur = nxt
+    return loop
 
 
 def _opposite(face, edge):
@@ -187,7 +202,10 @@ def select_run(bm):
     if type(a) is not type(b) or not b.select:
         return 0
     if isinstance(a, bmesh.types.BMEdge):
-        run = edge_run(a, b) or ring_run(a, b)      # #628: a parallel edge on the ring = the ring between
+        run = edge_run(a, b)
+        if run is not None and len(run) == 2:     # neighbours on a loop: Maya takes the whole loop through both
+            run = edge_loop(a)
+        run = run or ring_run(a, b)               # #628: a parallel edge on the ring = the ring between
         elems = run or []
     elif isinstance(a, bmesh.types.BMVert):
         run = vert_run(a, b)

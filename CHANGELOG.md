@@ -27,6 +27,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Shift + double-click on an edge ring** (#628): pick an edge, then Shift + double-click a parallel edge across the
   same row of quads to select the edges of the ring between them (the shorter way round a closed ring), ready for
   Edit Mesh > Collapse. Before, the clicked edge's whole loop was added instead.
+- **Shift + double-click on the neighbouring edge selects the whole loop**: pick an edge, then Shift + double-click
+  the edge right next to it along its loop, and the whole edge loop through both is selected, like neighbouring
+  faces; before, only the two edges stayed selected.
 
 ## [0.27.1] — 2026-12-01
 
