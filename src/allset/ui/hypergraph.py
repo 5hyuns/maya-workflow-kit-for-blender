@@ -1016,7 +1016,8 @@ class ALLSET_OT_hg_key(bpy.types.Operator):
         direction = VIEW_HISTORY_KEYS.get((event.type, event.alt))
         if direction is not None and not (event.shift or event.ctrl or event.oskey):
             if not step_view(context, direction):
-                self.report({'INFO'}, "No more view changes")
+                from .. import results
+                results.result(self, "No more view changes")      # like the 3D View's [ / ]
             return {'FINISHED'}
         if event.type in {'DEL', 'BACK_SPACE'} and not (event.shift or event.ctrl or event.alt or event.oskey):
             ob = context.view_layer.objects.active
