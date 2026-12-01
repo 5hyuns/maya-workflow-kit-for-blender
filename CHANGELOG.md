@@ -51,6 +51,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   frames.
 - **Hypergraph Alt+RMB and Alt+LMB+MMB zoom** (#619) follows only left / right movement and at a gentler speed, zooms
   out a little faster than in, like Maya, and follows Blender's Invert Zoom setting.
+- **Hidden skeletons can be picked again** (#616): in Object Mode, Ctrl+H (h, Hide Unselected, Hide All) on a
+  skeleton hides its root joint instead of the object, like Maya, so its joints can still be picked in the Hypergraph
+  and Outliner. Show Last Hidden, Show All, Shift+H, the Outliner eye and the Channel Box Visibility bring them back.
+  Delete over the Hypergraph deletes picked joints with the joints below them.
+- **Hypergraph middle-mouse drag left hidden nodes behind** (#620): dragging a selected node parents the whole
+  selection, hidden nodes included; an unselected node goes alone and becomes the selection.
 - **Ctrl+Shift+click to add a menu item to the shelf, and Shift / Ctrl+click for the option box, on macOS and Linux**
   (#609): the menu item reads the modifiers from the click itself where the system key state can't be read.
 - **Channel Box INPUTS value fields** of polyMirror, polySmartBevel, polyBridgeEdge, polySubdFace and
