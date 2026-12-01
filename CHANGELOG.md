@@ -68,6 +68,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Shift + double-click on the neighbouring edge selects the whole loop**: pick an edge, then Shift + double-click
   the edge right next to it along its loop, and the whole edge loop through both is selected, like neighbouring
   faces; before, only the two edges stayed selected.
+- **Graph Editor: edit driven-key curves** (#635): the keys of a driven-key curve are picked and edited like other
+  keys: click (Shift toggles, Ctrl+Shift adds), marquee, left drag on a key or middle drag with the key tools (move,
+  turn tangents, scale), Shift drags along one axis, a left drag from a selected key's tangent end turns it, Tangents
+  and Curves > Pre / Post Infinity menus, Delete, and F / A frame the curve. Selected driven keys and time keys move
+  together, auto tangents stay automatic, the driven channel follows at once, and every edit is one undo step.
+  Deleting a curve's last key leaves the channel no longer driven at its current value, like Maya. New driven keys
+  are no longer selected when they're made.
 
 ## [0.27.1] — 2026-12-01
 

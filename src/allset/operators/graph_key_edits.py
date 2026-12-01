@@ -39,9 +39,11 @@ def editor_curves(context):
 
 
 def selected_keys(context):
-    """[(fcurve, [selected keyframe points])] in the key editor."""
+    """[(fcurve, [selected keyframe points])] in the key editor (in the Graph Editor the driven-key curves the kit
+    draws too)."""
+    from ..ui import graph_driven
     out = []
-    for fc in editor_curves(context):
+    for fc in editor_curves(context) + [fc for fc, _chan in graph_driven.editable(context)]:
         pts = [kp for kp in fc.keyframe_points if kp.select_control_point]
         if pts:
             out.append((fc, pts))
@@ -66,7 +68,8 @@ def _remove(fc, pts):
 
 def delete_selected(context):
     """Delete Keys from a key editor: the selected keys. Count removed."""
-    n = 0
+    from . import graph_driven_keys
+    n = graph_driven_keys.delete_selected(context)     # driven-key curves first: a curve without keys goes
     for fc, pts in selected_keys(context):
         n += len(pts)
         _remove(fc, pts)
@@ -81,7 +84,10 @@ def copy_selected(context):
     space = _space(context)
     if space is None or not has_selected_keys(context):
         return 0
-    (bpy.ops.graph.copy if space.type == 'GRAPH_EDITOR' else bpy.ops.action.copy)()
+    try:
+        (bpy.ops.graph.copy if space.type == 'GRAPH_EDITOR' else bpy.ops.action.copy)()
+    except RuntimeError:            # only driven keys selected: Blender's key buffer takes no driver keys
+        return 0
     _clip["from"] = "editor"
     return sum(len(p) for _f, p in selected_keys(context))
 

@@ -222,6 +222,8 @@ from . import graph_scale_box  # noqa: E402  Graph Editor Scale Keys manipulator
 classes += graph_scale_box.classes
 from . import graph_handle_drag  # noqa: E402  Graph Editor tangent handles like Maya (#296)
 classes += graph_handle_drag.classes
+from . import graph_driven_keys  # noqa: E402  Graph Editor: pick / move / delete driven-key curve keys (#635)
+classes += graph_driven_keys.classes
 from . import graph_region  # noqa: E402  Graph Editor Region Keys tool, Select > Prefer Selected Curves
 classes += graph_region.classes
 from . import graph_hover  # noqa: E402  Graph Editor Select > Pre-Select Highlight
@@ -433,6 +435,7 @@ def unregister():
     graph_hover.unregister_handlers()
     graph_region.unregister_timers()
     graph_handle_drag.unregister_timers()
+    graph_driven_keys.unregister_timers()
     graph_move.unregister_timers()
     graph_move.unregister_props()
     modify_maya.unregister_props()
