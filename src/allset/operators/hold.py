@@ -305,6 +305,7 @@ class ComponentPivotEdit:
         self.sel_sig = None           # the selection it was placed for (Pin Component Pivot off: reset on change)
         self.outside = None           # (pivot point, Move / Rotate orientation types) before the component pivot
         self.turned_axes = False      # this component pivot set the "Maya Pivot" axes
+        self.picked_axes = False      # a pick gave the pivot a component's axes (even ones equal to before)
 
     def start(self, context, toggled=False):
         """Begin editing the pivot (D / Insert check ``pivot_tool`` first). The 3D cursor stays hidden in the Maya
@@ -326,6 +327,7 @@ class ComponentPivotEdit:
         self.select_mode = tuple(ts.mesh_select_mode)
         self.selection = _selection_flags(context)
         self.on, self.toggled = True, toggled
+        self.picked_axes = False
         ts.transform_pivot_point = 'CURSOR'
         ts.mesh_select_mode = (True, True, True)      # a click places the pivot on a vertex, edge or face
         _restore_selection_flags(self.selection)      # switching select modes grows the selection: keep it as it was
@@ -349,10 +351,13 @@ class ComponentPivotEdit:
         ts.transform_pivot_point = component_pivot_after(self.pivot, moved or rotated)
         self.custom = ts.transform_pivot_point == 'CURSOR'
         self.sel_sig = selection_signature(context) if self.custom else None
-        if rotated:
+        if rotated or self.picked_axes:
+            # Maya: a picked component's axes make the axis orientation Custom, also when they equal the axes the
+            # pivot had (a face facing along World X with its first edge along Y)
             from . import pivot
             pivot.set_custom_orientation(context, rot)
             self.turned_axes = True
+        self.picked_axes = False
         if not moved and not rotated:
             cursor.matrix = self.previous_cursor
         if self.custom:
@@ -372,6 +377,7 @@ class ComponentPivotEdit:
         if orientation:
             cursor.rotation_mode = 'XYZ'
             cursor.rotation_euler = (0.0, 0.0, 0.0)
+            self.picked_axes = False
             from . import pivot
             pivot.leave_custom_orientation(context.scene)
         if self.on:                   # releasing D now = no custom pivot (the reset place counts as "not moved")

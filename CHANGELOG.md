@@ -16,6 +16,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the two (round corners, the shorter way), a neighbouring one = the whole border, like Maya. Before, the neighbours
   gave only the two edges and two border edges the whole border. In the UV Editor a double-click on a UV border edge
   selects just that edge (Shift adds it), like Maya; before, it took the whole side.
+- **Custom pivot slide and its axes** (#610): Esc during a D + drag slide no longer stops it; the pivot slides on until
+  the button is let go, like Maya. In component mode a picked component's axes always make the Move and Rotate axis
+  orientation Custom, also when they are the World axes; before, the orientation stayed as it was then (World, or the
+  object's axes with Object).
 - **No band on the last edge picked** (#637): in edge mode, edges picked around a face (or every edge selected and one
   clicked) all look the same, like Maya; before, the last one had a thick white band. The Wedge hinge mark now shows
   only for an edge picked on a face that was picked as a face (face mode, then edge mode and the edge, or the face and

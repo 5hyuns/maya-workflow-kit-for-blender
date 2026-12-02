@@ -268,6 +268,26 @@ def s_arrow_grab():
     check('... and its orientation did not turn (%s)' % (tuple(round(v, 3) for v in frame.col[0]),),
           near(frame.col[0], (1, 0, 0), 1e-4) and near(frame.col[2], (0, 0, 1), 1e-4))
     reset_object_pivot()
+    # the same slide with Esc half-way: Maya goes on sliding until the button is let go
+    a = screen(C['cap_click'])
+    b = screen(Vector((1.0, -3.5, 1.9)))
+    ev('MOUSEMOVE', 'NOTHING', x=a[0], y=a[1])
+    ev('LEFTMOUSE', 'PRESS', x=a[0], y=a[1])
+    for i in range(1, 13):
+        if i == 6:
+            ev('ESC', 'PRESS')
+            ev('ESC', 'RELEASE')
+        ev('MOUSEMOVE', 'NOTHING', x=round(a[0] + (b[0] - a[0]) * i / 12), y=round(a[1] + (b[1] - a[1]) * i / 12))
+    ev('LEFTMOUSE', 'RELEASE', x=b[0], y=b[1])
+
+
+@step
+def s_esc_slide():
+    p = cube().matrix_world.translation.copy()
+    check('Esc during the slide: the pivot slid on to where the button was let go (%s, without Esc %s)'
+          % (tuple(round(v, 3) for v in p), tuple(round(v, 3) for v in C['slid'])), near(p, C['slid'], 1e-3))
+    check('Esc during the slide: still editing the pivot', bpy.context.tool_settings.use_transform_data_origin)
+    reset_object_pivot()
     ev('D', 'RELEASE')
 
 

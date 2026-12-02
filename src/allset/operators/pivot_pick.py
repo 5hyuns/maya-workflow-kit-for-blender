@@ -119,6 +119,8 @@ def apply_component(context, point, axes, shift=False, ctrl=False):
         location = Vector(point) if position else cursor.location.copy()
         rotation = axes if orientation else cursor.matrix.to_3x3()
         cursor.matrix = Matrix.Translation(location) @ rotation.to_4x4()
+        if orientation and hold.COMPONENT.on:
+            hold.COMPONENT.picked_axes = True
     else:
         from . import freeze
         pivot.process(context)
@@ -204,8 +206,10 @@ class ALLSET_OT_pivot_pick(bpy.types.Operator):
     def modal(self, context, event):
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             return self._end(context)
-        if event.type in {'ESC', 'RIGHTMOUSE'}:
+        if event.type == 'RIGHTMOUSE':
             return self._end(context)
+        if event.type == 'ESC':
+            return {'RUNNING_MODAL'}        # Maya: Esc doesn't stop the slide, the release ends it
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
             mouse = (event.mouse_region_x, event.mouse_region_y)
             drag = context.preferences.inputs.drag_threshold_mouse
