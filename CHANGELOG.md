@@ -6,7 +6,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
-- **Curves, lattices and joints: only the manipulator during a drag**: Move, Rotate and Scale manipulator drags on
+- **Curves, lattices and joints: only the manipulator during a drag** (#646): Move, Rotate and Scale manipulator drags on
   curve and surface CVs, lattice points and joints (joint Edit Mode and Pose Mode) draw only the manipulator, like on
   objects and mesh components, and X / C / V / J pressed or let go during the drag snap at once. Joints now get the
   Maya manipulator too, at the joint's pivot with its axes; a click on it still picks the joint under it. Before, a
@@ -83,7 +83,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   whose corners were all selected were filled too. The stipple follows the faces during a drag. It belongs to
   **Component Colors** in the kit preferences: with it off, or after switching to Blender, the UV Editor fills its
   faces itself again.
-- **Shift + double-click on the neighbouring edge selects the whole loop**: pick an edge, then Shift + double-click
+- **Shift + double-click on the neighbouring edge selects the whole loop** (#647): pick an edge, then Shift + double-click
   the edge right next to it along its loop, and the whole edge loop through both is selected, like neighbouring
   faces; before, only the two edges stayed selected.
 - **Graph Editor: edit driven-key curves** (#635): the keys of a driven-key curve are picked and edited like other
