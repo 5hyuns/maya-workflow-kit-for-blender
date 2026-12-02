@@ -104,8 +104,13 @@ def _vectors(faces, together, direction=WORLD_X, fallback=MAYA_Z):
                     if len(ef) == 1:              # a border edge of the extruded region
                         perps.append(_inward(ef[0], e))
                 parts = [_face_parts(g, v, direction, fallback) for g in vf]
-                out[v.index] = (v.co.copy(), _thickness_dir(normals), _translate_dir(v, vf, normals, perps),
-                                _offset_dir(perps), *(_mean([p[i] for p in parts]) for i in range(5)),
+                lz = _translate_dir(v, vf, normals, perps)
+                means = [_mean([p[i] for p in parts]) for i in range(5)]
+                if not perps:
+                    # inside the region: Local Translate X / Y follow the vertex's own frame (its normal, the local
+                    # direction projected into its plane), like Maya
+                    means[0], means[1] = face_axes(lz, direction, fallback)
+                out[v.index] = (v.co.copy(), _thickness_dir(normals), lz, _offset_dir(perps), *means,
                                 tuple(p[5] for p in parts))
     else:
         for f in faces:

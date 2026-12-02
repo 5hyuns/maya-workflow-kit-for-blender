@@ -6,6 +6,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Local Translate X / Y inside a curved extrusion** (#656): on a curved region of faces (a band round a sphere, a
+  cylinder's side) the vertices inside the extruded region move along their own surface, like Maya's; before, they
+  took the mean of their faces' directions and the region tore (some vertices hardly moved).
 - **D / Insert pivot editing for curves, lattices and in the UV Editor** (#641): with the Move, Rotate or Scale tool, D
   (held, or a short tap to toggle) and Insert edit the pivot of curve CVs, surface CVs and lattice points like mesh
   components: the handles move and turn only the pivot and the points stay; the placed pivot then stays for Rotate
