@@ -151,6 +151,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   blue-grey field, and the box widens to fit its names and values.
 
 ### Added
+- **Pyramid, Prism, Pipe, Helix and Soccer Ball: Height Baseline and Create UVs** (#655): their creation nodes have
+  Height Baseline (-1 puts the bottom on the origin, 1 the top; the helix moves by half its Height) and Create UVs
+  (None: no UVs; the Soccer Ball keeps its UVs whatever the value), in Channel Box INPUTS and as In-View rows; the
+  Pipe has Round Cap Height Compensation (the round caps stay inside the Height).
 - **Bevel: Subdivide Ngons and Merge Vertices** (#655): Subdivide Ngons off leaves each corner where three or more
   bevelled edges meet one polygon; Merge Vertices off keeps the vertices the bevel makes on top of each other apart
   (Fraction 1), on merges them within Merge Vertex Tolerance, like Maya's. Force Parallel shows greyed out.

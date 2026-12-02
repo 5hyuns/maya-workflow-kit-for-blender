@@ -393,7 +393,7 @@ def _evaluate(ob, data):
             from . import prim_history, prim_shapes
             values = {**prim_shapes.defaults(creation['type']), **creation['attrs']}
             prim_history.fill_bmesh(bm, prim_shapes.build(creation['type'], values),
-                                    creation.get('unit', 1.0), prim_history.uvs_on(values, creation))
+                                    creation.get('unit', 1.0), prim_history.uvs_on(values, creation, creation.get('type')))
         else:
             bm.from_mesh(ob.data[BASE])
         seed_references(bm, creation)
@@ -425,7 +425,7 @@ def input_mesh(ob, node_id):
             from . import prim_history, prim_shapes
             values = {**prim_shapes.defaults(creation['type']), **creation['attrs']}
             prim_history.fill_bmesh(bm, prim_shapes.build(creation['type'], values),
-                                    creation.get('unit', 1), prim_history.uvs_on(values, creation))
+                                    creation.get('unit', 1), prim_history.uvs_on(values, creation, creation.get('type')))
         seed_references(bm, creation)
         for node in data['nodes']:
             _select(bm, node['selection'], node['name'], node['id'])
@@ -585,7 +585,7 @@ def binding_input(ob):
             from . import prim_history, prim_shapes
             values = {**prim_shapes.defaults(creation['type']), **creation['attrs']}
             prim_history.fill_bmesh(bm, prim_shapes.build(creation['type'], values),
-                                    creation.get('unit', 1), prim_history.uvs_on(values, creation))
+                                    creation.get('unit', 1), prim_history.uvs_on(values, creation, creation.get('type')))
         seed_references(bm, creation)
         for node in data['nodes']:
             if node['id'] == info['node_id']:
