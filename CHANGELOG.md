@@ -14,10 +14,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the same way: the U and V arrows drag it along U or V, the centre freely, the UVs stay; Rotate and Scale then turn
   and scale about it, a Move drag takes it along, a new UV selection drops it, and a click away from the manipulator
   ends the edit. Before, D and Insert did nothing there.
-- **Undo of a component pivot edit**: in component mode (and in the UV Editor) each pivot edit is one undo step, like
+- **Undo of a component pivot edit** (#648): in component mode (and in the UV Editor) each pivot edit is one undo step, like
   Maya's: Ctrl+Z puts a dragged, turned, picked or reset pivot back and Shift+Z brings it forward again, and Ctrl+Z
   after a Move drag that took a UV pivot along takes both back. Before, Ctrl+Z left the pivot where it was.
-- **UV Toolkit Pivot with Rotate and Scale**: after the UV Toolkit's Pivot buttons, the UV Editor's Rotate and Scale
+- **UV Toolkit Pivot with Rotate and Scale** (#649): after the UV Toolkit's Pivot buttons, the UV Editor's Rotate and Scale
   turn and scale the UVs about the picked point, with Pixel Coordinates on or off. Before, with Pixel Coordinates off
   (the default) they turned them about a point far outside the UV range.
 - **Curves, lattices and joints: only the manipulator during a drag** (#646): Move, Rotate and Scale manipulator drags on
