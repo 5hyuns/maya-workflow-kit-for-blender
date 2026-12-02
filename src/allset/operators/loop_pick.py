@@ -6,8 +6,10 @@ vertex / face of its shell (the connected piece of the mesh). Select a component
 second one on the same loop = the run of components between the two (both kept); for two neighbouring faces
 that run is the whole face loop through both, and for two neighbouring edges on one loop the whole edge loop.
 Two edges on one edge ring (side by side across a row of quads) give the run of the ring between them (#628:
-pick one edge, Shift+double-click a parallel one, Collapse). A second component on no common loop or ring gets
-its whole loop (edge) or its shell (vertex / face, e.g. Shift+double-click a separate piece) added.
+pick one edge, Shift+double-click a parallel one, Collapse); two neighbouring edges on a ring give the whole ring.
+Two border edges give the border between them (round corners, the shorter way), two neighbouring ones the whole
+border. A second component on no common loop, ring or border gets its whole loop (edge) or its shell (vertex /
+face, e.g. Shift+double-click a separate piece) added.
 
 Blender has the loop pick (``mesh.loop_select``: nearest edge decides the direction in every select mode) and
 the linked pick (``mesh.select_linked_pick``) but no "between two picks on the loop" — ``mesh.shortest_path_select``
@@ -109,6 +111,66 @@ def ring_run(a, b):
     return _shortest(found)
 
 
+def edge_ring(a):
+    """Every edge of the edge ring through ``a`` (across quads both ways, up to borders / other faces, or round
+    once when closed)."""
+    ring = [a]
+    for first in a.link_faces:
+        cur, face = a, first
+        while True:
+            nxt = _opposite(face, cur)
+            if nxt is None or nxt in ring:
+                break
+            ring.append(nxt)
+            others = [f for f in nxt.link_faces if f is not face]
+            if len(others) != 1:
+                break
+            cur, face = nxt, others[0]
+    return ring
+
+
+def _border_next(edge, vert):
+    """The border edge after the border edge ``edge`` at ``vert`` (None where the border isn't a plain line)."""
+    nxt = [e for e in vert.link_edges if e is not edge and e.is_boundary]
+    return nxt[0] if len(nxt) == 1 else None
+
+
+def border_run(a, b):
+    """Border edges from ``a`` to ``b`` along their common border (both included, round corners; the shorter way
+    on a closed border), or None."""
+    if not (a.is_boundary and b.is_boundary):
+        return None
+    if a is b:
+        return [a]
+    found = []
+    for start in a.verts:
+        path, cur, at = [a], a, start
+        while True:
+            nxt = _border_next(cur, at)
+            if nxt is None or nxt is a:
+                break
+            path.append(nxt)
+            if nxt is b:
+                found.append(path)
+                break
+            at, cur = nxt.other_vert(at), nxt
+    return _shortest(found)
+
+
+def border_loop(a):
+    """Every edge of the border through the border edge ``a``."""
+    loop = [a]
+    for start in a.verts:
+        cur, at = a, start
+        while True:
+            nxt = _border_next(cur, at)
+            if nxt is None or nxt in loop:
+                break
+            loop.append(nxt)
+            at, cur = nxt.other_vert(at), nxt
+    return loop
+
+
 def vert_run(a, b):
     """(vertices, edges) from ``a`` to ``b`` along an edge loop through both, or None."""
     if a is b:
@@ -205,7 +267,14 @@ def select_run(bm):
         run = edge_run(a, b)
         if run is not None and len(run) == 2:     # neighbours on a loop: Maya takes the whole loop through both
             run = edge_loop(a)
-        run = run or ring_run(a, b)               # #628: a parallel edge on the ring = the ring between
+        if not run:
+            run = ring_run(a, b)                  # #628: a parallel edge on the ring = the ring between
+            if run is not None and len(run) == 2:     # neighbours across one quad: the whole ring
+                run = edge_ring(a)
+        if not run:
+            run = border_run(a, b)                # two border edges: the border between (round corners)
+            if run is not None and len(run) == 2:     # neighbours on the border: the whole border
+                run = border_loop(a)
         elems = run or []
     elif isinstance(a, bmesh.types.BMVert):
         run = vert_run(a, b)

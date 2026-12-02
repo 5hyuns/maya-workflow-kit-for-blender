@@ -132,3 +132,60 @@ def test_neighbouring_edges_on_a_loop_take_the_whole_loop():
     bmesh.ops.translate(bm, verts=[g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)], vec=(0, 0, 1))
     mid = [e for e in bm.edges if all(abs(v.co.z - 1.0) < 1e-5 for v in e.verts)]
     assert len(mid) == 12 and set(loop_pick.edge_loop(mid[0])) == set(mid)
+
+
+def _select_pair(bm, a, b):
+    for e in bm.edges:
+        e.select_set(False)
+    bm.select_history.clear()
+    for e in (a, b):
+        e.select_set(True)
+        bm.select_history.add(e)
+
+
+def test_neighbouring_edges_on_a_ring_take_the_whole_ring():
+    # like neighbouring edges on a loop: across one quad the second pick gives the direction, the whole ring is taken
+    bm = _bm_grid()
+    col = _column_edges(bm, 2)
+    _select_pair(bm, col[2], col[3])
+    assert loop_pick.select_run(bm) == len(col)
+    assert {e for e in bm.edges if e.select} == set(col)
+    assert bm.select_history.active is col[3]
+    bm, ring = _tube(12)
+    assert set(loop_pick.edge_ring(ring[4])) == set(ring)       # closed: round once
+
+
+def _border(bm):
+    return [e for e in bm.edges if e.is_boundary]
+
+
+def _side(bm, x):
+    """The border edges on the side at ``x`` (left / right), sorted by y."""
+    es = [e for e in _border(bm) if all(abs(v.co.x - x) < 1e-5 for v in e.verts)]
+    return sorted(es, key=lambda e: sum(v.co.y for v in e.verts))
+
+
+def test_two_border_edges_take_the_border_between():
+    bm = _bm_grid()
+    left = _side(bm, -1.0)
+    assert len(left) == 6
+    _select_pair(bm, left[0], left[4])
+    assert loop_pick.select_run(bm) == 5
+    assert {e for e in bm.edges if e.select} == set(left[:5])
+    # round a corner: the last left edge and the second edge of the top side
+    top = sorted((e for e in _border(bm) if all(abs(v.co.y - 1.0) < 1e-5 for v in e.verts)),
+                 key=lambda e: sum(v.co.x for v in e.verts))
+    run = loop_pick.border_run(left[4], top[1])
+    assert run is not None and set(run) == {left[4], left[5], top[0], top[1]}, [e.index for e in run or []]
+    # the shorter way round the closed border
+    right = _side(bm, 1.0)
+    run = loop_pick.border_run(left[5], right[5])
+    assert run is not None and len(run) == 8, len(run or [])
+
+
+def test_neighbouring_border_edges_take_the_whole_border():
+    bm = _bm_grid()
+    left = _side(bm, -1.0)
+    _select_pair(bm, left[1], left[2])
+    assert loop_pick.select_run(bm) == len(_border(bm)) == 24
+    assert {e for e in bm.edges if e.select} == set(_border(bm))

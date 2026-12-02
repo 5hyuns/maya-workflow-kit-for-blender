@@ -11,6 +11,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   objects and mesh components, and X / C / V / J pressed or let go during the drag snap at once. Joints now get the
   Maya manipulator too, at the joint's pivot with its axes; a click on it still picks the joint under it. Before, a
   long line ran across the view along the axis and the snap keys did nothing during the drag.
+- **Shift+double-click on edge rings and borders** (#628): pick an edge, then Shift+double-click the parallel edge right
+  next to it across one quad = the whole edge ring; Shift+double-click a second border edge = the border edges between
+  the two (round corners, the shorter way), a neighbouring one = the whole border, like Maya. Before, the neighbours
+  gave only the two edges and two border edges the whole border. In the UV Editor a double-click on a UV border edge
+  selects just that edge (Shift adds it), like Maya; before, it took the whole side.
 - **No band on the last edge picked** (#637): in edge mode, edges picked around a face (or every edge selected and one
   clicked) all look the same, like Maya; before, the last one had a thick white band. The Wedge hinge mark now shows
   only for an edge picked on a face that was picked as a face (face mode, then edge mode and the edge, or the face and
