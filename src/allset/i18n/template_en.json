@@ -6406,6 +6406,17 @@
    "Peak Removal Filter": "Peak Removal Filter",
    "Select Curve Nodes": "Select Curve Nodes"
   },
+  "Labels/operators/graph_driven_keys": {
+   "Add": "Add",
+   "Copy Keys": "Copy Keys",
+   "Delete Keys": "Delete Keys",
+   "Deselect": "Deselect",
+   "Marquee Driven Keys": "Marquee Driven Keys",
+   "Paste Keys": "Paste Keys",
+   "Select Driven Keys": "Select Driven Keys",
+   "Set": "Set",
+   "Toggle": "Toggle"
+  },
   "Labels/operators/graph_frame": {
    "Frame": "Frame",
    "Frame All": "Frame All",
@@ -8211,6 +8222,11 @@
    "Ring": "Ring",
    "Select UV Loop (Double-Click)": "Select UV Loop (Double-Click)",
    "Select the UV edge ring instead of the loop": "Select the UV edge ring instead of the loop"
+  },
+  "Labels/operators/uv_manip_drag": {
+   "Left": "Left",
+   "Middle": "Middle",
+   "UV Manipulator Drag": "UV Manipulator Drag"
   },
   "Labels/operators/uv_modify": {
    "Distribute UVs": "Distribute UVs",
@@ -12656,6 +12672,13 @@
    "Replace isolated spikes among the selected keys by their neighbours' mean (Maya Curves > Peak Removal\nFilter)": "Replace isolated spikes among the selected keys by their neighbours' mean (Maya Curves > Peak Removal\nFilter)",
    "Select the curves of the selected keys (Maya Edit > Select Curve Nodes; Blender's curves aren't scene nodes:\ntheir channels are selected)": "Select the curves of the selected keys (Maya Edit > Select Curve Nodes; Blender's curves aren't scene nodes:\ntheir channels are selected)"
   },
+  "Tooltips/operators/graph_driven_keys": {
+   "Copy the selected keys in the Graph Editor, the keys of driven-key curves too": "Copy the selected keys in the Graph Editor, the keys of driven-key curves too",
+   "Delete the selected keys in the Graph Editor, the keys of driven-key curves too": "Delete the selected keys in the Graph Editor, the keys of driven-key curves too",
+   "Paste keys in the Graph Editor, the copied keys of driven-key curves too": "Paste keys in the Graph Editor, the copied keys of driven-key curves too",
+   "Pick and drag the keys of a driven-key curve in the Graph Editor like any other key": "Pick and drag the keys of a driven-key curve in the Graph Editor like any other key",
+   "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)": "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)"
+  },
   "Tooltips/operators/graph_frame": {
    "Frame the selected keys (or every curve shown) the Maya way": "Frame the selected keys (or every curve shown) the Maya way"
   },
@@ -13287,6 +13310,9 @@
   },
   "Tooltips/operators/uv_loop_pick": {
    "UV Editor double-click: a UV edge selects its UV edge loop (Ctrl: its edge ring), a UV or a UV face its\nUV shell; Shift adds to the selection": "UV Editor double-click: a UV edge selects its UV edge loop (Ctrl: its edge ring), a UV or a UV face its\nUV shell; Shift adds to the selection"
+  },
+  "Tooltips/operators/uv_manip_drag": {
+   "Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya": "Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya"
   },
   "Tooltips/operators/uv_modify": {
    "Lay the selected shells out in one row along U, tallest first, scaled to fit the 0-1 square (Maya Layout\nAlong)": "Lay the selected shells out in one row along U, tallest first, scaled to fit the 0-1 square (Maya Layout\nAlong)",

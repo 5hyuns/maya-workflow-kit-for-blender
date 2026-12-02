@@ -7880,6 +7880,15 @@ STRINGS = {
     'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)': 'Maya の ディスプレイ > ポリゴン > 表示をリセット: 法線、エッジ、フェースの表示を既定に戻す (法線はすべてのメッシュ、選択項目に限定なら選択したメッシュでオフ)',
     'Rotate Manipulator Drag': '回転マニピュレータのドラッグ',
     'Drag a Rotate manipulator ring: only the manipulator is drawn and J during the drag steps the angle, like\nMaya': '回転マニピュレータのリングをドラッグ: マニピュレータだけを表示し、ドラッグ中の J で角度をステップします (Maya と同じ)',
+    'Marquee Driven Keys': 'ドリブン キーの矩形選択',
+    'Select Driven Keys': 'ドリブン キーの選択',
+    'UV Manipulator Drag': 'UV マニピュレータのドラッグ',
+    'Copy the selected keys in the Graph Editor, the keys of driven-key curves too': 'グラフエディタで選択したキーをコピー (ドリブン キー カーブのキーも)',
+    'Delete the selected keys in the Graph Editor, the keys of driven-key curves too': 'グラフエディタで選択したキーを削除 (ドリブン キー カーブのキーも)',
+    'Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya': 'UV エディタのマニピュレータをドラッグ: ドラッグ中に X / V / J を押す・離すとすぐにスナップが変わります (Maya と同じ)',
+    'Paste keys in the Graph Editor, the copied keys of driven-key curves too': 'グラフエディタでキーを貼り付け (コピーしたドリブン キー カーブのキーも)',
+    'Pick and drag the keys of a driven-key curve in the Graph Editor like any other key': 'グラフエディタでドリブン キー カーブのキーを他のキーと同じように選択・ドラッグ',
+    "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)": 'グラフエディタの矩形選択で、キットが描くドリブン キー カーブのキーも選択 (矩形選択へ渡します。\nBlender 自身のキーがない場合はキットが矩形選択を行います)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

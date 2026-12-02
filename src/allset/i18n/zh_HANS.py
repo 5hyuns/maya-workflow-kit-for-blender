@@ -7881,6 +7881,15 @@ STRINGS = {
     'Maya Display > Polygons > Reset Display: normals, edge and face display back to their defaults (normals\nturned off on every mesh, or with Limit to Selected on the selected meshes)': 'Maya 显示 > 多边形 > 重置显示：法线、边和面的显示恢复为默认值 (法线在所有网格上关闭，仅限选定项时在选定的网格上关闭)',
     'Rotate Manipulator Drag': '旋转操纵器拖动',
     'Drag a Rotate manipulator ring: only the manipulator is drawn and J during the drag steps the angle, like\nMaya': '拖动旋转操纵器的环: 只绘制操纵器，拖动中按 J 按步长旋转角度 (与 Maya 相同)',
+    'Marquee Driven Keys': '框选受驱动关键帧',
+    'Select Driven Keys': '选择受驱动关键帧',
+    'UV Manipulator Drag': 'UV 操纵器拖动',
+    'Copy the selected keys in the Graph Editor, the keys of driven-key curves too': '复制曲线编辑器中选定的关键帧 (受驱动关键帧曲线的关键帧也包括)',
+    'Delete the selected keys in the Graph Editor, the keys of driven-key curves too': '删除曲线编辑器中选定的关键帧 (受驱动关键帧曲线的关键帧也包括)',
+    'Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya': '拖动 UV 编辑器操纵器: 拖动中按下或松开 X / V / J 立即改变捕捉 (与 Maya 相同)',
+    'Paste keys in the Graph Editor, the copied keys of driven-key curves too': '在曲线编辑器中粘贴关键帧 (复制的受驱动关键帧曲线的关键帧也包括)',
+    'Pick and drag the keys of a driven-key curve in the Graph Editor like any other key': '在曲线编辑器中像其他关键帧一样选择并拖动受驱动关键帧曲线的关键帧',
+    "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)": '曲线编辑器的框选也会选中套件绘制的受驱动关键帧曲线的关键帧 (传递给框选；\n没有 Blender 自身的关键帧可选时由套件执行框选)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
