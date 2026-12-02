@@ -56,6 +56,12 @@ def _bevel_props():
                                 description="Faces across the bevel"),
         "depth": FloatProperty(name="Depth", default=1.0, min=-1.0, max=1.0, options={'SKIP_SAVE'},
                                description="Roundness of the bevel: 1 round, 0 flat, -1 inverted"),
+        "mitering": IntProperty(name="Mitering", default=0, min=0, max=4, options={'SKIP_SAVE'},
+                                description="Corner where two bevelled edges turn in a flat surface: 0 Auto, "
+                                            "1 Uniform, 2 Patch, 3 Radial, 4 None"),
+        "miter_along": IntProperty(name="Miter Along", default=0, min=0, max=3, options={'SKIP_SAVE'},
+                                   description="Direction of the miter: 0 Auto (the other choices keep Auto's "
+                                               "shape)"),
         "chamfer": BoolProperty(name="Chamfer", default=True, options={'SKIP_SAVE'},
                                 description="Cut the edge off (off: keep the old corner, the new points run along "
                                             "the two faces)"),

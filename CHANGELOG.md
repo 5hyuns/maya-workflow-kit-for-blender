@@ -115,6 +115,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   paste options' Time Range Clipboard, where it was copied), Merge replaces only keys at the same place, values are
   the ones shown (degrees for rotations), and the pasted keys are selected. They go onto the driven-key curves with
   selected keys, else back onto the curves they came from. Before, nothing was copied.
+- **Bevel with Segments 2 or more** (#650): at the end of a bevelled chain on a flat surface the profile runs straight
+  across through the old end vertex, and a box corner where two bevelled edges meet keeps the same two corner points
+  as with Segments 1, like Maya. Before, the chain end lost a vertex and bent, and the corner points moved.
 - **In-View Editor rows** (#650): each node shows Maya's rows in Maya's order. Bevel: Fraction, Segments, Depth and
   Chamfer (Offset stays in Channel Box INPUTS); Add Divisions: Divisions only; Duplicate: Offset, Local Translate Z and
   Keep Faces Together, now a working switch (off: every copied face is a piece of its own); extrude along a curve: the
@@ -143,6 +146,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Center and Chamfer Vertices show their box after T (Show Manipulator Tool), like Maya. Extract with Separate extracted
   faces on makes the faces an object of their own and shows the node there, still in object mode; so does Duplicate with
   Separate duplicated faces on (before, it ended with the Move Tool and no box).
+- **Bevel Mitering and Miter Along** (#650): the polyBevel node has Mitering and Miter Along, in Channel Box INPUTS and in
+  the In-View Editor, whose rows are now Fraction, Segments, Depth, Mitering, Miter Along and Chamfer, like Maya's.
+  Mitering shapes the corner where two bevelled edges turn in a flat surface: Auto and Uniform keep a sharp outer
+  corner, Patch makes the corner a square of quads, Radial rounds its outside with an arc about the inner corner, None
+  leaves out the outer corner (each edge stops on the next edge, an arc between them). Miter Along shows Auto greyed
+  out (its other choices keep that shape).
 - **Reduce and Remesh In-View Editors** (#651): Mesh > Reduce and Mesh > Remesh show Maya's rows (Reduction Method,
   Percentage, Vertex Count, Triangle Count; Max Edge Length, with Collapse Threshold and Smooth Strength greyed out) and
   set the Decimate / Remesh modifier from them.

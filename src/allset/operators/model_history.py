@@ -326,7 +326,7 @@ def records(ob):
         return []
     from . import extrude
     return [SimpleNamespace(history_id=node['id'], name=node['name'], spec=extrude.SPECS[node['kind']],
-                            params=dict(node['params']), pre=None, dismissed=False,
+                            params=dict(extrude.SPECS[node['kind']].defaults, **node['params']), pre=None, dismissed=False,
                             cap_verts=[], cap_faces=[]) for node in data['nodes']]
 
 
@@ -342,7 +342,7 @@ def find(ob, name_or_id):
         return None
     from . import extrude
     return SimpleNamespace(history_id=node['id'], name=node['name'], spec=extrude.SPECS[node['kind']],
-                           params=dict(node['params']), pre=None, dismissed=False, cap_verts=[], cap_faces=[])
+                           params=dict(extrude.SPECS[node['kind']].defaults, **node['params']), pre=None, dismissed=False, cap_verts=[], cap_faces=[])
 
 
 def activate(ob, name_or_id):

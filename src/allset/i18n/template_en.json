@@ -5717,6 +5717,14 @@
    "Start": "Start",
    "Time Slider": "Time Slider"
   },
+  "Labels/operators/bevel_maya": {
+   "Miter Along": "Miter Along",
+   "Mitering": "Mitering"
+  },
+  "Labels/operators/bevel_miter": {
+   "Hard Edge": "Hard Edge",
+   "Patch": "Patch"
+  },
   "Labels/operators/blend_shapes_227": {
    "<blendShape>/<target>\\t<target>... picked in the Shape Editor": "<blendShape>/<target>\\t<target>... picked in the Shape Editor",
    "Add Combination Target": "Add Combination Target",
@@ -5840,16 +5848,20 @@
    "Bevel width in Maya units when Offset As Fraction is off": "Bevel width in Maya units when Offset As Fraction is off",
    "Chamfer": "Chamfer",
    "Convert Selection": "Convert Selection",
+   "Corner where two bevelled edges turn in a flat surface: 0 Auto, 1 Uniform, 2 Patch, 3 Radial, 4 None": "Corner where two bevelled edges turn in a flat surface: 0 Auto, 1 Uniform, 2 Patch, 3 Radial, 4 None",
    "Cut the edge off (off: keep the old corner, the new points run along the two faces)": "Cut the edge off (off: keep the old corner, the new points run along the two faces)",
    "Delete Components": "Delete Components",
    "Delete Edge/Vertex": "Delete Edge/Vertex",
    "Depth": "Depth",
+   "Direction of the miter: 0 Auto (the other choices keep Auto's shape)": "Direction of the miter: 0 Auto (the other choices keep Auto's shape)",
    "Edge rings instead of edge loops": "Edge rings instead of edge loops",
    "Edges": "Edges",
    "Faces": "Faces",
    "Faces across the bevel": "Faces across the bevel",
    "Fraction": "Fraction",
    "Grow Selection": "Grow Selection",
+   "Miter Along": "Miter Along",
+   "Mitering": "Mitering",
    "New edges whose faces meet at more than this angle (degrees) are hard, the others soft": "New edges whose faces meet at more than this angle (degrees) are hard, the others soft",
    "Offset": "Offset",
    "Offset As Fraction": "Offset As Fraction",

@@ -49,7 +49,8 @@ from contextlib import contextmanager
 import bmesh
 from mathutils import Matrix
 
-from . import extrude
+from .. import i18n
+from . import bevel_miter, extrude
 # the split-out parts, also read through this module by other operators and the tests
 from .bevel_width import (FIT, NEAR_LINE, ZERO, _corner, _corner_reach, _half_sin, corner_moves,  # noqa: F401
                           corners_of, end_moves, offset_end_moves, past_ends, profile, slide_limit, terminal_moves,
@@ -66,14 +67,17 @@ CHAMFER = 25.0        # Chamfer Vertex: 0.25 of each edge (unit cube and 4 x 1 x
 
 
 def bevel_edges(bm, edges, fraction=0.5, offset_as_fraction=True, offset=0.2, segments=1, depth=1.0, unit=1.0,
-                edge_ids=None, chamfer=True, smoothing_angle=SMOOTHING_ANGLE, corner_polygons=False, **_unused):
+                edge_ids=None, chamfer=True, smoothing_angle=SMOOTHING_ANGLE, corner_polygons=False, mitering=0,
+                miter_along=0, **_unused):
     """polyBevel3 on ``edges`` (bmesh). Returns the vertices the bevel made (empty: nothing done). ``edge_ids``
     ({BMEdge: Maya edge id}) replaces ``maya_edge_ids`` for a mesh whose Maya edge numbering the caller knows.
     ``smoothing_angle`` (degrees) decides which new edges are hard (``set_hardness``). ``corner_polygons``: a corner
-    where three or more bevelled edges meet is one polygon (Smart Bevel) instead of a patch of quads (Bevel)."""
+    where three or more bevelled edges meet is one polygon (Smart Bevel) instead of a patch of quads (Bevel).
+    ``mitering``: 0 Auto, 1 Uniform, 2 Patch, 3 Radial, 4 None (``bevel_miter``); ``miter_along`` is kept on the node
+    (the shapes here are Auto's)."""
     edges = [e for e in edges if e.is_valid and len(e.link_faces) == 2]      # like Maya: border edges stay
     ids = edge_ids if edge_ids is not None else maya_edge_ids(bm)
-    pairs2 = corner_pairs(edges, ids) if chamfer and int(segments) == 1 and offset_as_fraction else {}
+    pairs2 = corner_pairs(edges, ids) if chamfer and offset_as_fraction else {}
     triples = corner_triples(edges, ids) if chamfer and int(segments) == 1 and offset_as_fraction else {}
     splits = corner_splits(edges, ids) if chamfer and int(segments) == 1 and offset_as_fraction else {}
     w = width(edges, fraction, offset_as_fraction, offset, unit, pairs2, triples, splits)
@@ -87,7 +91,11 @@ def bevel_edges(bm, edges, fraction=0.5, offset_as_fraction=True, offset=0.2, se
     bseg = max(1, int(segments))
     if not chamfer:
         bseg += bseg % 2
-    plan = _plan(bm, edges, ids) if ids is not None and int(segments) == 1 and chamfer else None
+    mitering = int(mitering)
+    flat_turns = bevel_miter.turns(edges) if chamfer and mitering in (bevel_miter.PATCH, bevel_miter.RADIAL,
+                                                                     bevel_miter.NONE) else []
+    plan = (_plan(bm, edges, ids) if ids is not None and int(segments) == 1 and chamfer and not flat_turns
+            else None)
     bm.edges.index_update()
     picked = [e.index for e in edges]
     # face source indices ride along as custom data (bevel copies them onto what it makes); added before elements are
@@ -202,11 +210,11 @@ def bevel_edges(bm, edges, fraction=0.5, offset_as_fraction=True, offset=0.2, se
             if best is not None and gap(best) < 0.5 * w:
                 best.co = origin + offset * w
     for target, sources in merges:
-        # the made vertex that every face of the gap holds
-        for x in made:
-            if x.is_valid and sources <= {f[flay] for f in x.link_faces}:
-                x.co = target
-                break
+        # the made vertex that every face of the gap holds, the nearest one (Segments > 1: a profile point at a
+        # chain end can touch the same faces)
+        held = [x for x in made if x.is_valid and sources <= {f[flay] for f in x.link_faces}]
+        if held:
+            min(held, key=lambda x: (x.co - target).length_squared).co = target
     for far, origin, unit_dir, slide in overs:
         # the made vertex on that edge's line, at or near its far vertex
         def off_line(x, origin=origin, unit_dir=unit_dir):
@@ -223,6 +231,11 @@ def bevel_edges(bm, edges, fraction=0.5, offset_as_fraction=True, offset=0.2, se
             v[ilay] = 1
     if chamfer and bseg > 1 and corner_polygons:
         made = flat_corners(bm, made, hubs)
+    if flat_turns:
+        gone, extra, faces = bevel_miter.apply(bm, flat_turns, mitering, bseg, w, made)
+        for f in faces:
+            f[mlay] = 1
+        made = [v for v in made if v.is_valid and v not in gone] + extra
     near = set(made)
     for v in made:
         near.update(e.other_vert(v) for e in v.link_edges)
@@ -367,12 +380,19 @@ def _soft(bm):
 
 
 BEVEL = extrude.add_spec(extrude.Spec(
-    'BEVEL', "polyBevel", ("fraction", "offset_as_fraction", "offset", "segments", "depth", "chamfer"),
+    'BEVEL', "polyBevel", ("fraction", "offset_as_fraction", "offset", "segments", "depth", "mitering", "miter_along",
+                           "chamfer"),
     {"fraction": "Fraction", "offset_as_fraction": "Offset As Fraction", "offset": "Offset", "segments": "Segments",
-     "depth": "Depth", "chamfer": "Chamfer"},
-    {"fraction": 0.5, "offset_as_fraction": True, "offset": 0.2, "segments": 1, "depth": 1.0, "chamfer": True,
-     "world_space": True, "smoothing_angle": SMOOTHING_ANGLE},
+     "depth": "Depth", "mitering": i18n.mark("Mitering"), "miter_along": i18n.mark("Miter Along"),
+     "chamfer": "Chamfer"},
+    {"fraction": 0.5, "offset_as_fraction": True, "offset": 0.2, "segments": 1, "depth": 1.0, "mitering": 0,
+     "miter_along": 0, "chamfer": True, "world_space": True, "smoothing_angle": SMOOTHING_ANGLE},
     {"fraction": "NONE", "offset_as_fraction": "BOOL", "offset": "NONE", "segments": "INT", "depth": "NONE",
-     "chamfer": "BOOL"},
+     "mitering": "ENUM", "miter_along": "ENUM", "chamfer": "BOOL"},
     None, "bevel_edit", _build, node_type="polyBevel3", hidden=("world_space", "smoothing_angle"), with_object=True,
-    view_fields=("fraction", "segments", "depth", "chamfer")))     # Maya's box rows (Offset: Channel Box INPUTS)
+    view_fields=("fraction", "segments", "depth", "mitering", "miter_along", "chamfer"),   # Maya's box rows
+    choices={"mitering": (bevel_miter.MITERING, tuple(range(len(bevel_miter.MITERING)))),
+             "miter_along": (bevel_miter.MITER_ALONG, tuple(range(len(bevel_miter.MITER_ALONG))))},
+    # Miter Along stays Auto: its other choices aren't computed (greyed, like Maya's rows the kit can't follow)
+    enabled=lambda params, field: field != "miter_along",
+    grey=lambda params, field: field == "miter_along"))

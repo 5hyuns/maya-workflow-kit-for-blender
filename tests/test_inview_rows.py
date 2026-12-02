@@ -84,7 +84,8 @@ def test_default_rows_per_node_type():
                                       "bridge_offset", "curve_type")
     assert [in_view.row_label(type("R", (), {"spec": pan.BRIDGE})(), f) for f in pan.BRIDGE.view_fields] == [
         "Divisions", "Taper", "Twist", "Direction (Source)", "Direction (Target)", "Bridge Offset", "Curve Type"]
-    assert _mod(".operators.bevel_maya").BEVEL.view_fields == ("fraction", "segments", "depth", "chamfer")
+    assert _mod(".operators.bevel_maya").BEVEL.view_fields == ("fraction", "segments", "depth", "mitering",
+                                                               "miter_along", "chamfer")
     assert _mod(".operators.poly_attribute_nodes").SUBDIVIDE.view_fields == ("divisions",)      # no smoothness
     rows = target.creation_rows
     assert rows("polyCylinder") == ("radius", "height", "subdivisionsAxis", "subdivisionsHeight", "subdivisionsCaps")
@@ -336,6 +337,8 @@ def test_row_drag_rates_and_limits():
     bevel = Rec(_mod(".operators.bevel_maya").BEVEL)
     assert in_view.drag_value(bevel, "fraction", 0.5, 10) == 1.0 and in_view.drag_value(bevel, "segments", 1, 600) == 12
     assert in_view.drag_value(bevel, "depth", 1.0, -600) == -1.0
+    assert in_view.drag_value(bevel, "mitering", 0, 100) == 1 and in_view.drag_value(bevel, "mitering", 0, 300) == 3
+    assert in_view.drag_value(bevel, "mitering", 0, 900) == 4 and in_view.drag_value(bevel, "mitering", 2, -600) == 0
     mirror = Rec(_mod(".operators.poly_mirror").MIRROR)
     assert in_view.drag_value(mirror, "merge_threshold", 4.0, 10) == 1.0     # even from above the slider end
     assert in_view.drag_value(mirror, "smoothing_angle", 30.0, 10) == 31.0   # a plain number in Maya
