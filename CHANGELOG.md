@@ -6,6 +6,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Add Divisions with Divisions 2 or more** (#657): Divisions is the number of levels, like Maya's: each level cuts
+  every face into quads at its edges' middles and its middle (the centre of its outline), so Divisions 2 makes a quad
+  a 4 x 4 grid, and a triangle or a five-sided face becomes quads too; before, Divisions 2 made a 3 x 3 grid, a
+  triangle four triangles and a five-sided face kept its shape.
 - **Local Translate X / Y inside a curved extrusion** (#656): on a curved region of faces (a band round a sphere, a
   cylinder's side) the vertices inside the extruded region move along their own surface, like Maya's; before, they
   took the mean of their faces' directions and the region tore (some vertices hardly moved).
@@ -147,6 +151,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   blue-grey field, and the box widens to fit its names and values.
 
 ### Added
+- **Add Divisions: Divisions U / V, Mode, Subd Method; Size on edges** (#655): polySubdFace keeps Mode (Quads or
+  Triangles: a fan from each face's middle) and Subd Method (Linear: a quad cut into Divisions U x Divisions V, a
+  triangle's edges into Divisions V pieces), polySubdEdge keeps Size (each edge cut into whole pieces at least that
+  long), in Channel Box INPUTS and as In-View rows.
 - **Smooth: Keep Hard Edge and Keep Selection Border; Circularize: Smoothing Angle** (#655): Keep Hard Edge keeps hard
   edges where they are (their middles and the vertices on them); Keep Selection Border off lets the vertices on the
   border of the smoothed faces slide along it, like Maya's (Method Linear and its rows show greyed out). Circularize
