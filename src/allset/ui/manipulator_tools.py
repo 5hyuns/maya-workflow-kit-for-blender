@@ -10,7 +10,7 @@ import bpy
 from .manipulator_frame import SLOT, pivot_edit
 
 GROUP = "ALLSET_GGT_xform"
-MODES = ('OBJECT', 'EDIT_MESH', 'EDIT_LATTICE', 'EDIT_CURVE', 'EDIT_SURFACE')
+MODES = ('OBJECT', 'EDIT_MESH', 'EDIT_LATTICE', 'EDIT_CURVE', 'EDIT_SURFACE', 'POSE', 'EDIT_ARMATURE')
 TOOLS = {"builtin.move": 'TRANSLATE', "builtin.rotate": 'ROTATE', "builtin.scale": 'RESIZE'}
 KINDS = {"builtin.move": 'TRANSLATE', "builtin.rotate": 'ROTATE', "builtin.scale": 'RESIZE'}
 

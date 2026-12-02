@@ -18,8 +18,8 @@ The same snapping comes from the Status Line snap buttons (the scene snapping), 
 in Blender's move; Shift slows the drag to a tenth (Blender's precision). A press with a snap kind or option only
 Blender's move has (faces, midpoints, aligned rotation, ...) runs Blender's transform at once, and any key other than
 these hands the drag on to Blender's interactive ``transform.translate`` from where the selection is. A release
-registers one ``transform.translate`` (one undo step, G repeats it). Outside object / mesh edit mode Blender's
-transform runs, as before.
+registers one ``transform.translate`` (one undo step, G repeats it). It runs in object mode and in the edit modes
+of meshes, curves, surfaces and lattices; elsewhere Blender's transform runs, as before.
 """
 
 import math
@@ -153,12 +153,18 @@ def snap_geometry(context, edges=False):
     """What snapping can land on, in world space: the vertices of the visible meshes as an (n, 3) array, or with
     ``edges`` the two ends of each edge of the visible meshes and curves ((m, 3) arrays a, b). What the drag moves is
     left out: the selected objects; in Edit Mode the selected vertices (and their edges) of the meshes being
-    edited."""
+    edited and the selected points of the curves and lattices being edited (their other points are snap targets)."""
     import numpy as np
     depsgraph = context.evaluated_depsgraph_get()
     edit = context.mode == 'EDIT_MESH'
     pts, ea, eb = [], [], []
     for ob in context.visible_objects:
+        if not edges and ob.mode == 'EDIT' and context.mode in manip_scale.POINT_MODES:
+            # the curve / lattice being edited: its points the drag doesn't move
+            own = own_points(ob)
+            if len(own):
+                pts.append(own)
+            continue
         if ob.type != 'MESH' and not (edges and ob.type == 'CURVE'):
             continue
         if edit and ob.mode == 'EDIT':
@@ -204,6 +210,24 @@ def snap_geometry(context, edges=False):
             pts.append(co_pts @ mw[:3, :3].T + mw[:3, 3])
     cat = (lambda parts: np.concatenate(parts) if parts else np.empty((0, 3)))
     return (cat(ea), cat(eb)) if edges else cat(pts)
+
+
+def own_points(ob):
+    """World positions of the unselected, shown points of a curve / surface / lattice in edit mode ((n, 3) array)."""
+    import numpy as np
+    out = []
+    if ob.type == 'LATTICE':
+        out = [p.co_deform for p in ob.data.points if not p.select and not getattr(p, "hide", False)]
+    elif ob.type in ('CURVE', 'SURFACE'):
+        for spline in ob.data.splines:
+            if spline.type == 'BEZIER':
+                out += [bp.co for bp in spline.bezier_points if not bp.hide and not bp.select_control_point]
+            else:
+                out += [p.co.xyz for p in spline.points if not p.hide and not p.select]
+    if not out:
+        return np.empty((0, 3))
+    mw = np.array(ob.matrix_world)
+    return np.array([tuple(v) for v in out], dtype=float) @ mw[:3, :3].T + mw[:3, 3]
 
 
 def nearest_edge(region, rv3d, a, b, mouse, radius):
@@ -542,13 +566,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
                           orient_matrix_type=self.orient_matrix_type or 'GLOBAL')
         else:
             kw["orient_type"] = 'GLOBAL'
-        if context.mode == 'EDIT_MESH':
-            ts = context.scene.tool_settings
-            kw.update(mirror=True, use_proportional_edit=ts.use_proportional_edit,
-                      proportional_edit_falloff=ts.proportional_edit_falloff,
-                      proportional_size=ts.proportional_size,
-                      use_proportional_connected=ts.use_proportional_connected,
-                      use_proportional_projected=ts.use_proportional_projected)
+        kw.update(manip_scale.edit_kwargs(context))
         if final:
             res = bpy.ops.transform.translate('EXEC_DEFAULT', True, **kw)
             ops = context.window_manager.operators

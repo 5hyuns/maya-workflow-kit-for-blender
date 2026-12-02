@@ -6,6 +6,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Curves, lattices and joints: only the manipulator during a drag**: Move, Rotate and Scale manipulator drags on
+  curve and surface CVs, lattice points and joints (joint Edit Mode and Pose Mode) draw only the manipulator, like on
+  objects and mesh components, and X / C / V / J pressed or let go during the drag snap at once. Joints now get the
+  Maya manipulator too, at the joint's pivot with its axes; a click on it still picks the joint under it. Before, a
+  long line ran across the view along the axis and the snap keys did nothing during the drag.
 - **No band on the last edge picked** (#637): in edge mode, edges picked around a face (or every edge selected and one
   clicked) all look the same, like Maya; before, the last one had a thick white band. The Wedge hinge mark now shows
   only for an edge picked on a face that was picked as a face (face mode, then edge mode and the edge, or the face and

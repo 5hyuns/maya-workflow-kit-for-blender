@@ -538,10 +538,15 @@ class ALLSET_OT_manip_click(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, _event):
-        if not from_xform_gizmo(context):
+        if not from_xform_gizmo(context) or context.mode in JOINT_CLICK_MODES:
             return {'PASS_THROUGH'}
         gz = next((g for g in context.gizmo_group.gizmos if g.is_highlight), None)
         return {'FINISHED'} if gz is not None else {'PASS_THROUGH'}
+
+
+# Joints: a click on the manipulator still picks the joint under it (the manipulator sits on the picked joint, and
+# a click there picks that joint alone out of a chain); only a drag on a handle transforms
+JOINT_CLICK_MODES = ('POSE', 'EDIT_ARMATURE')
 
 
 def _slider_takes_mmb(context):

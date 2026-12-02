@@ -13,7 +13,8 @@ Shift is held), applied with ``transform.rotate`` EXEC from the saved state (no 
 - a press with another snap kind on (points, edges, grid, ...) runs Blender's rotate from the start, and any other key
   or button during the drag hands the drag on to Blender's interactive rotate from where the selection is;
 - the release registers one ``transform.rotate`` (one undo step, the active handle and G repeat read it).
-Outside object / mesh edit mode Blender's rotate runs, as before.
+It runs in object mode and in the edit modes of meshes, curves, surfaces and lattices; elsewhere Blender's rotate
+runs, as before.
 """
 
 import math
@@ -176,13 +177,7 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
     def _apply(self, context, angle, final=False):
         kw = self._kwargs()
         kw.update(value=angle, snap=False)
-        if context.mode == 'EDIT_MESH':
-            ts = context.scene.tool_settings
-            kw.update(mirror=True, use_proportional_edit=ts.use_proportional_edit,
-                      proportional_edit_falloff=ts.proportional_edit_falloff,
-                      proportional_size=ts.proportional_size,
-                      use_proportional_connected=ts.use_proportional_connected,
-                      use_proportional_projected=ts.use_proportional_projected)
+        kw.update(manip_scale.edit_kwargs(context))
         if final:
             return bpy.ops.transform.rotate('EXEC_DEFAULT', True, **kw)
         with manip_scale._Quiet(context.scene.tool_settings):

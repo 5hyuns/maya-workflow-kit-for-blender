@@ -41,8 +41,8 @@ from .manipulator_shapes import (CENTER_HALF, CONE_LEN, CONE_R, CUBE_AT, CUBE_HA
                                  PLANE_AT, PLANE_HALF, RING_STEPS, _bar, _box, _cone, _disc, _ring, _square,
                                  _square_outline, front_arcs, shapes)
 from .manipulator_frame import (SLOT, _axis_rot, _edit_points, _has_selection, _object_points,  # noqa: F401
-                                _ring_rot, axes_of, center_of, follow_centre, gimbal_axes, pivot_axes, pivot_edit,
-                                pivot_frame, slot_type)
+                                _ring_rot, axes_of, center_of, follow_centre, gimbal_axes, gimbal_rings, pivot_axes,
+                                pivot_edit, pivot_frame, slot_type)
 from .manipulator_tools import (GROUP, KINDS, MODES, TOOLS, _ensure_timer, _find_item,  # noqa: F401
                                 _on_load_post, active_tool, draw_tool_settings, ensure_tools, patch_tools,
                                 refresh_pivot_tool, resetup, stale, tool_kind, unpatch_tools)
@@ -514,7 +514,7 @@ class ALLSET_GGT_xform(GizmoGroup):
         frame = axes_of(context, otype, rv3d)
         rings = frame
         if kind == 'ROTATE' and otype == 'GIMBAL' and context.view_layer.objects.active is not None:
-            rings = gimbal_axes(context.view_layer.objects.active)
+            rings = gimbal_rings(context)
         if pivot and context.active_object is not None:
             from ..operators import pivot as pivot_ops
             frame, otype = pivot_axes(context), pivot_ops.ORIENT_NAME
