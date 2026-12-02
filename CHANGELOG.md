@@ -158,7 +158,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Mitering shapes the corner where two bevelled edges turn in a flat surface: Auto and Uniform keep a sharp outer
   corner, Patch makes the corner a square of quads, Radial rounds its outside with an arc about the inner corner, None
   leaves out the outer corner (each edge stops on the next edge, an arc between them). Miter Along shows Auto greyed
-  out (its other choices keep that shape).
+  out (its other choices keep that shape). The Bevel Options window offers Mitering and Miter along too, after Depth,
+  and puts them on the node; Miter along is off while Mitering is None, like Maya's.
 - **Reduce and Remesh In-View Editors** (#651): Mesh > Reduce and Mesh > Remesh show Maya's rows (Reduction Method,
   Percentage, Vertex Count, Triangle Count; Max Edge Length, with Collapse Threshold and Smooth Strength greyed out) and
   set the Decimate / Remesh modifier from them.
