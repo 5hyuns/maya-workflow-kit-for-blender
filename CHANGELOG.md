@@ -6,6 +6,14 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **D / Insert pivot editing for curves, lattices and in the UV Editor** (#641): with the Move, Rotate or Scale tool, D
+  (held, or a short tap to toggle) and Insert edit the pivot of curve CVs, surface CVs and lattice points like mesh
+  components: the handles move and turn only the pivot and the points stay; the placed pivot then stays for Rotate
+  and Scale, goes along with a Move drag and is dropped by a new selection. A click on a mesh places it; a click on
+  the CVs or on empty space changes nothing, like Maya. In the UV Editor D / Insert edit the UV manipulator's pivot
+  the same way: the U and V arrows drag it along U or V, the centre freely, the UVs stay; Rotate and Scale then turn
+  and scale about it, a Move drag takes it along, a new UV selection drops it, and a click away from the manipulator
+  ends the edit. Before, D and Insert did nothing there.
 - **Undo of a component pivot edit**: in component mode (and in the UV Editor) each pivot edit is one undo step, like
   Maya's: Ctrl+Z puts a dragged, turned, picked or reset pivot back and Shift+Z brings it forward again, and Ctrl+Z
   after a Move drag that took a UV pivot along takes both back. Before, Ctrl+Z left the pivot where it was.

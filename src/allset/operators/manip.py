@@ -45,7 +45,7 @@ def component_pivot_edit(context):
     """D / Insert edit the component pivot: the Move / Rotate / Scale tool stays, and like Maya its drags move the
     pivot, never the components."""
     from . import hold
-    return context.mode == hold.EDIT_MODE and hold.COMPONENT.on
+    return hold.component_mode(context) and hold.COMPONENT.on
 
 
 def move_pivot(axes, button):

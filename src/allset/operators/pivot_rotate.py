@@ -29,10 +29,10 @@ class ALLSET_OT_pivot_rotate(bpy.types.Operator):
     def poll(cls, context):
         return ((pivot.pivot_mode(context) and context.active_object is not None
                  and bool(context.selected_objects))
-                or (context.mode == hold.EDIT_MODE and hold.COMPONENT.on))
+                or (hold.component_mode(context) and hold.COMPONENT.on))
 
     def _capture(self, context):
-        self._component = context.mode == hold.EDIT_MODE
+        self._component = hold.component_mode(context)
         self._step_held, self._baseline_step = hold.step_state(context.tool_settings, 'ROTATE')
         if self._component:
             cursor = context.scene.cursor

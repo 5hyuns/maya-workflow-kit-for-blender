@@ -39,6 +39,10 @@ def patch_mesh_components(kd):
     _add(kd, "Mesh", "allset.hold", make_event("D"), {"name": "component_pivot"})
     # Insert = the same pivot edit as a toggle
     _add(kd, "Mesh", "allset.pivot_toggle", make_event("INSERT"))
+    # #641: the same D / Insert pivot edit for curve and surface CVs and lattice points
+    for km in ("Curve", "Lattice"):
+        _add(kd, km, "allset.hold", make_event("D"), {"name": "component_pivot"})
+        _add(kd, km, "allset.pivot_toggle", make_event("INSERT"))
     # #160: D held / Insert on joints in Edit mode = Maya Preserve Children (move the joint only,
     # like Maya's `move -pcp`)
     kd.remove("Armature", "wm.tool_set_by_id", type="D")                   # annotate tool
@@ -298,6 +302,9 @@ def patch_key_batch_3(kd):
     for km in ("UV Editor", "Image"):
         for key in ("C", "D"):
             kd.remove(km, "wm.tool_set_by_id", type=key)
+    # #641: D (hold, or a short tap to toggle) and Insert (a toggle) edit the UV manipulator's pivot, like Maya
+    _add(kd, "UV Editor", "allset.hold", make_event("D"), {"name": "uv_pivot"})
+    _add(kd, "UV Editor", "allset.hold", make_event("INSERT"), {"name": "uv_pivot", "toggle": True})
     # #612: the same tool keys in curve edit mode, the paint modes and the other 3D modes (the Cursor / Annotate tool
     # there would select or paint no more); C then reaches the 3D View's snap-to-curves hold
     for km, keys in (("Curve", ("D",)), ("Metaball", ("D",)), ("Curves", ("D",)), ("Sculpt Curves", ("D",)),

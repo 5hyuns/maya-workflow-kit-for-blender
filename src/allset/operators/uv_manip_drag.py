@@ -20,6 +20,9 @@ The handle's axis keeps the move or scale on U or V; nothing but the manipulator
 steps only (grid and point snapping turn no rotation, as in the 3D View); a press with a snap option only Blender's
 transform has, or any other key during the drag, gives the drag to Blender's transform from where the UVs are. A
 release registers one transform (one undo step, its redo panel and repeat as Blender's).
+
+While D / Insert edit the pivot (operators/uv_pivot.py) the handles drag the pivot only (the 2D cursor): along U, V or
+freely, one undo step. A Move drag takes a placed pivot along.
 """
 
 import math
@@ -218,6 +221,7 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
     button: bpy.props.EnumProperty(items=(('LEFTMOUSE', "Left", ""), ('MIDDLEMOUSE', "Middle", "")),
                                    default='LEFTMOUSE', options={'SKIP_SAVE'})
     release_confirm: bpy.props.BoolProperty(default=True, options={'SKIP_SAVE'})
+    pivot: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -261,7 +265,46 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
 
     # --- start ---------------------------------------------------------------------------------------------------
 
+    def _pivot_invoke(self, context, event):
+        """D / Insert: the handle drags the UV pivot (the 2D cursor) only."""
+        space, region = context.space_data, context.region
+        if space is None or space.type != 'IMAGE_EDITOR' or region is None or region.type != 'WINDOW':
+            return {'CANCELLED'}
+        from .uv_transform import cursor_uv
+        self._pivot_drag = True
+        self._p_before = cursor_uv(space)
+        self._p_press = region.view2d.region_to_view(event.mouse_x - region.x, event.mouse_y - region.y)
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def _pivot_modal(self, context, event):
+        from .uv_transform import set_cursor_uv
+        space, region = context.space_data, context.region
+        if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            u, v = region.view2d.region_to_view(event.mouse_x - region.x, event.mouse_y - region.y)
+            d = self._constrain(Vector((u - self._p_press[0], v - self._p_press[1])))
+            set_cursor_uv(space, self._p_before[0] + d.x, self._p_before[1] + d.y)
+            context.area.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type == self.button and event.value == 'RELEASE':
+            from . import uv_pivot
+            from .uv_transform import cursor_uv
+            now = cursor_uv(space)
+            if abs(now[0] - self._p_before[0]) + abs(now[1] - self._p_before[1]) < 1e-12:
+                return {'CANCELLED'}
+            uv_pivot.pivot_step(context, self._p_before)
+            return {'FINISHED'}
+        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+            set_cursor_uv(space, *self._p_before)
+            context.area.tag_redraw()
+            return {'CANCELLED'}
+        if event.value == 'RELEASE':
+            return {'PASS_THROUGH'}          # D let go during the drag still ends its hold
+        return {'RUNNING_MODAL'}
+
     def invoke(self, context, event):
+        if self.pivot:
+            return self._pivot_invoke(context, event)
         ts = context.scene.tool_settings
         space, region = context.space_data, context.region
         self._ctrl = bool(event.ctrl)
@@ -347,7 +390,8 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
         """The transform centre (transform space) for the UV Editor's pivot point."""
         pts = [p for ps in self._picked_points() for p in ps]
         if space.pivot_point == 'CURSOR':
-            c = space.cursor_location
+            from .uv_transform import cursor_uv
+            c = cursor_uv(space)            # the 2D cursor in UVs (Blender gives it in image pixels)
             return Vector((c[0] * self._aspect.x, c[1] * self._aspect.y))
         if space.pivot_point == 'BOUNDING_BOX_CENTER':
             lo = Vector((min(p.x for p in pts), min(p.y for p in pts)))
@@ -536,6 +580,8 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
     # --- events --------------------------------------------------------------------------------------------------
 
     def modal(self, context, event):
+        if getattr(self, "_pivot_drag", False):
+            return self._pivot_modal(context, event)
         ts = context.scene.tool_settings
         if event.type in manip_move.MOVES or event.type.startswith('TIMER'):
             if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
@@ -564,6 +610,9 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
             except RuntimeError as ex:
                 print("allset: UV drag failed", ex)
                 return {'CANCELLED'}
+            if self.kind == 'TRANSLATE':
+                from . import uv_pivot          # a placed pivot goes along with the UVs (Maya)
+                uv_pivot.follow(context, self._value[0] / self._aspect.x, self._value[1] / self._aspect.y)
             return {'FINISHED'}
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             write_uvs(self._meshes, self._loops, self._saved, self._moved)

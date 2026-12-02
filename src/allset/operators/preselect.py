@@ -448,8 +448,7 @@ def _enabled(context):
             return False
     except KeyError:
         return False
-    from .pivot_menu import pivot_editing
-    if context.mode in {'OBJECT', 'EDIT_MESH'} and pivot_editing(context):
+    if pivot_picking(context):
         return True
     if context.mode not in MODES:
         return False
@@ -462,9 +461,14 @@ def _xray(space):
     return shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray
 
 
+PIVOT_MODES = {'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'}
+
+
 def pivot_picking(context):
+    """A pivot is edited where a click on a mesh component places it: object mode, or component mode on meshes, curve
+    and surface CVs or lattice points (#641: their own points don't place it, any visible mesh does, like Maya)."""
     from .pivot_menu import pivot_editing
-    return context.mode in {'OBJECT', 'EDIT_MESH'} and pivot_editing(context)
+    return context.mode in PIVOT_MODES and pivot_editing(context)
 
 
 def _handles_block(context, region, rv3d, mouse, cs):
@@ -473,11 +477,14 @@ def _handles_block(context, region, rv3d, mouse, cs):
     kind = manipulator.tool_kind(context) or TRANSFORM_TOOLS.get(tool_id(context))
     if kind is None:
         return False
-    sels = [c.selection() for _ob, c in cs]
-    pts = [p for s_ in sels for p in s_[0]]
+    if context.mode in ('EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'):
+        pts, act = manipulator._edit_points(context)       # the CVs / lattice points the manipulator sits on
+    else:
+        sels = [c.selection() for _ob, c in cs]
+        pts = [p for s_ in sels for p in s_[0]]
+        act = next((s_[1] for s_ in sels if s_[1] is not None), None)
     if not pts:
         return False
-    act = next((s_[1] for s_ in sels if s_[1] is not None), None)
     ts = context.scene.tool_settings
     center = manipulator.center_of(pts, act, ts.transform_pivot_point, context.scene.cursor.location)
     c2 = view3d_utils.location_3d_to_region_2d(region, rv3d, center)
@@ -504,7 +511,7 @@ def _handles_block(context, region, rv3d, mouse, cs):
     px_per_world = (p1 - c2).length if p1 is not None else 0.0
     tips = []
     if px_per_world > 1e-9:
-        frame = manipulator.axes_of(context, 'CURSOR' if context.mode == 'EDIT_MESH' and pivot_picking(context)
+        frame = manipulator.axes_of(context, 'CURSOR' if context.mode != 'OBJECT' and pivot_picking(context)
                                      else manipulator.slot_type(context.scene, kind), rv3d)
         if context.mode == 'OBJECT' and pivot_picking(context) and context.active_object is not None:
             from . import pivot

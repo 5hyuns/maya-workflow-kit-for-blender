@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Custom pivot component picking, in object mode and mesh component mode.
+"""Custom pivot component picking, in object mode and component mode.
 
 Maya 2026, Change the pivot point:
 https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Basics/files/GUID-150B390E-840B-4FE3-B8E9-8DEBCE7CEC97.htm
@@ -12,7 +12,9 @@ Press and drag: the pivot slides over the meshes under the mouse (vertices, the 
 point of an edge, the point on a face), taking each one's orientation.
 The picked frame is Maya's: X = the surface normal, Y = along an edge (an edge's own
 direction, a face's first edge, a vertex's first edge), Z = X x Y.
-In component mode a click on empty space resets the pivot (selection centre, World axes).
+In mesh component mode a click on empty space resets the pivot (selection centre, World axes).
+Curve and surface CVs and lattice points (#641): a click on a mesh places their pivot too; a click on the CVs, the
+curves or anything else leaves the pivot and the selection as they are.
 """
 
 import bpy
@@ -87,7 +89,7 @@ def slide_point(cache, kind, index, origin, direction, frame_point):
 
 
 def _current_frame(context):
-    if context.mode == 'EDIT_MESH':
+    if hold.component_mode(context):
         return context.scene.cursor.location.copy(), context.scene.cursor.matrix.to_3x3()
     ob = context.active_object
     return ob.matrix_world.translation.copy(), pivot_axes(context, ob)
@@ -114,7 +116,7 @@ def apply_component(context, point, axes, shift=False, ctrl=False):
         axes = current.col[axis].rotation_difference(direction.normalized()).to_matrix() @ current
         position, orientation = False, True
 
-    if context.mode == 'EDIT_MESH':
+    if hold.component_mode(context):
         cursor = context.scene.cursor
         location = Vector(point) if position else cursor.location.copy()
         rotation = axes if orientation else cursor.matrix.to_3x3()
@@ -190,6 +192,11 @@ class ALLSET_OT_pivot_pick(bpy.types.Operator):
                 from . import pivot_follow
                 pivot_follow.record_step(self, context, before)
                 return {'FINISHED'}
+            if hold.component_mode(context) and hold.COMPONENT.on:
+                # Maya, CVs and lattice points: the click changes neither the pivot nor the selection
+                self._target = None
+                context.window_manager.modal_handler_add(self)
+                return {'RUNNING_MODAL'}
             return {'CANCELLED'}
         self._shift, self._ctrl = event.shift, event.ctrl
         self._before = context.scene.cursor.matrix.copy()
@@ -210,6 +217,11 @@ class ALLSET_OT_pivot_pick(bpy.types.Operator):
         return {'FINISHED'}
 
     def modal(self, context, event):
+        if getattr(self, "_target", None) is None:          # a click that places nothing: swallow it
+            if (event.type == 'LEFTMOUSE' and event.value == 'RELEASE') or (
+                    event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS'):
+                return {'CANCELLED'}
+            return {'RUNNING_MODAL'} if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'} else {'PASS_THROUGH'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             return self._end(context)
         if event.type == 'RIGHTMOUSE':

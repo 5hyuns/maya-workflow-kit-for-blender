@@ -51,7 +51,7 @@ def active(context):
     from . import hold
     from .pivot_menu import option
     try:
-        return (context.mode == hold.EDIT_MODE and hold.COMPONENT.custom and not hold.COMPONENT.on
+        return (hold.component_mode(context) and hold.COMPONENT.custom and not hold.COMPONENT.on
                 and context.scene.tool_settings.transform_pivot_point == 'CURSOR' and not option("PIN", context))
     except (AttributeError, ReferenceError):
         return False
@@ -81,20 +81,44 @@ def _running(context):
     return None
 
 
-def _edit_meshes(context):
+def _edit_objects(context):
     obs = getattr(context, "objects_in_mode_unique_data", None)
     if obs is None:
         layer = getattr(context, "view_layer", None)
         obs = [ob for ob in layer.objects if ob.mode == 'EDIT'] if layer is not None else []
-    return [ob for ob in obs if ob.type == 'MESH' and ob.data.is_editmode]
+    return [ob for ob in obs if (ob.type == 'MESH' and ob.data.is_editmode) or ob.type in POINT_TYPES]
+
+
+POINT_TYPES = ('CURVE', 'SURFACE', 'LATTICE')
+
+
+def _points(ob):
+    """(selected, object-space position) of each point of an edited curve / surface (Bezier keys, their handles, CVs)
+    or lattice, in a fixed order."""
+    if ob.type == 'LATTICE':
+        return [(p.select and not getattr(p, "hide", False), p.co_deform) for p in ob.data.points]
+    out = []
+    for spline in ob.data.splines:
+        if spline.type == 'BEZIER':
+            for bp in spline.bezier_points:
+                out += [(bp.select_control_point and not bp.hide, bp.co),
+                        (bp.select_left_handle and not bp.hide, bp.handle_left),
+                        (bp.select_right_handle and not bp.hide, bp.handle_right)]
+        else:
+            out += [(p.select and not p.hide, p.co.xyz) for p in spline.points]
+    return out
 
 
 def _sample(context):
-    """Up to SAMPLES selected, visible vertices of the meshes in edit mode: (object name, index, world position)."""
+    """Up to SAMPLES selected, visible vertices (or CVs, lattice points) of the objects in edit mode: (object name,
+    index, world position)."""
     import bmesh
     found = []
-    for ob in _edit_meshes(context):
+    for ob in _edit_objects(context):
         mw = ob.matrix_world
+        if ob.type in POINT_TYPES:
+            found += [(ob.name, i, mw @ co) for i, (on, co) in enumerate(_points(ob)) if on]
+            continue
         found += [(ob.name, i, mw @ v.co) for i, v in enumerate(bmesh.from_edit_mesh(ob.data).verts)
                   if v.select and not v.hide]
     step = max(1, len(found) // SAMPLES)
@@ -110,18 +134,26 @@ def _read(ids, selected=False):
         got = meshes.get(name)
         if got is None:
             ob = bpy.data.objects.get(name)
-            if ob is None or ob.type != 'MESH' or not ob.data.is_editmode:
+            if ob is None:
                 return None
-            verts = bmesh.from_edit_mesh(ob.data).verts
-            verts.ensure_lookup_table()
-            got = meshes[name] = (verts, ob.matrix_world.copy())
-        verts, mw = got
-        if index >= len(verts):
+            if ob.type in POINT_TYPES:
+                got = meshes[name] = ([(on, co.copy()) for on, co in _points(ob)], ob.matrix_world.copy())
+            elif ob.type == 'MESH' and ob.data.is_editmode:
+                verts = bmesh.from_edit_mesh(ob.data).verts
+                verts.ensure_lookup_table()
+                got = meshes[name] = (verts, ob.matrix_world.copy())
+            else:
+                return None
+        points, mw = got
+        if index >= len(points):
             return None
-        vert = verts[index]
-        if selected and not vert.select:
+        if isinstance(points, list):
+            on, co = points[index]
+        else:                                   # a mesh's BMesh vertices: read only the sampled ones
+            on, co = points[index].select, points[index].co
+        if selected and not on:
             return None
-        out.append(mw @ vert.co)
+        out.append(mw @ co)
     return out
 
 
@@ -290,7 +322,7 @@ def record_step(op, context, before):
     """A component pivot edit ``op`` (an UNDO operator, finishing now) moved the pivot from ``before`` (the cursor's
     4x4): its undo step takes the pivot back, its redo brings it forward again."""
     from . import hold
-    if context.mode != hold.EDIT_MODE:
+    if not hold.component_mode(context):
         return
     after = context.scene.cursor.matrix.copy()
     if all(abs(before[i][j] - after[i][j]) < 1e-9 for i in range(4) for j in range(4)):
@@ -303,7 +335,7 @@ def record_step(op, context, before):
 
 def _set_cursor(context, matrix):
     from . import hold
-    if context.mode == hold.EDIT_MODE:
+    if hold.component_mode(context):
         context.scene.cursor.matrix = matrix
         hold._redraw()
 
@@ -365,8 +397,9 @@ def _on_depsgraph(_scene, depsgraph):
 @persistent
 def _on_load_pre(*_args):
     """File > Open / New / Revert: the pivot edit and the placed pivot stay with the file they were made in."""
-    from . import hold
+    from . import hold, uv_pivot
     hold.forget_component()
+    uv_pivot.forget()
     if bpy.app.timers.is_registered(_apply_now):
         bpy.app.timers.unregister(_apply_now)
     clear()

@@ -22,10 +22,10 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         return ((pivot.pivot_mode(context) and context.active_object is not None)
-                or (context.mode == 'EDIT_MESH' and hold.COMPONENT.on))
+                or (hold.component_mode(context) and hold.COMPONENT.on))
 
     def _capture(self, context):
-        self._component = context.mode == 'EDIT_MESH'
+        self._component = hold.component_mode(context)
         self._before = context.scene.cursor.matrix.copy()
         self._frame = context.scene.cursor.matrix.to_3x3() if self._component else pivot.axes_for(context.active_object)
         self._origin = (context.scene.cursor.location.copy() if self._component
@@ -88,11 +88,12 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
         # Keep Blender's geometry snapping for X/C/V and persistent surface snaps.
         # J-only gestures use our frame so snap can change during the modal drag.
         if snap_align.other_snaps_on(context.tool_settings):
-            frame = context.scene.cursor.matrix.to_3x3() if context.mode == 'EDIT_MESH' else pivot.axes_for(context.active_object)
+            component = hold.component_mode(context)
+            frame = context.scene.cursor.matrix.to_3x3() if component else pivot.axes_for(context.active_object)
             pivot.origins_for_groups(context)
             bpy.ops.transform.translate('INVOKE_DEFAULT', constraint_axis=self.constraint_axis,
                     orient_type='GLOBAL', orient_matrix_type='GLOBAL', orient_matrix=frame,
-                    cursor_transform=context.mode == 'EDIT_MESH', release_confirm=True)
+                    cursor_transform=component, release_confirm=True)
             return {'FINISHED'}
         self._capture(context)
         self._start = self._point(context, event)

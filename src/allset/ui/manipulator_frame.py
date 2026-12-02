@@ -169,7 +169,8 @@ def pivot_frame(context, kind):
 def follow_centre(context, center):
     """``center`` plus the offset of a Move drag a placed component pivot has not followed yet (it moves with the
     components, operators/pivot_follow.py): the manipulator goes along with them during the drag."""
-    if center is None or context.mode != 'EDIT_MESH':
+    from ..operators import hold
+    if center is None or not hold.component_mode(context):
         return center
     from ..operators import pivot_follow
     offset = pivot_follow.pending(context)
@@ -178,7 +179,8 @@ def follow_centre(context, center):
 
 def pivot_axes(context):
     """World axes of the pivot being edited: the lead object's pivot, or the component pivot (the 3D cursor)."""
-    if context.mode == 'EDIT_MESH':
+    from ..operators import hold
+    if hold.component_mode(context):
         return context.scene.cursor.matrix.to_3x3().normalized()
     from ..operators import pivot
     return pivot.axes_for(context.active_object)
@@ -354,8 +356,8 @@ def pivot_edit(context):
     """A pivot is being edited (D / Insert): the object pivot (Affect Only Origins) or the component pivot."""
     if context.mode == 'OBJECT':
         return context.scene.tool_settings.use_transform_data_origin
-    if context.mode == 'EDIT_MESH':
-        from ..operators import hold
+    from ..operators import hold
+    if hold.component_mode(context):
         return hold.COMPONENT.on
     return False
 

@@ -1,7 +1,7 @@
 # Custom pivot editing
 
-With a mesh selected in Object Mode or mesh Edit Mode, tap **D** or **Insert**
-to enter custom pivot editing. Tap either key again to finish. Holding **D**
+With a mesh selected in Object Mode or mesh Edit Mode (or curve / surface CVs or
+lattice points in Edit Mode), tap **D** or **Insert** to enter custom pivot editing. Tap either key again to finish. Holding **D**
 and using the mouse keeps the existing temporary workflow: releasing **D** exits.
 A tap is an unused press shorter than 0.3 seconds.
 Choosing a transform tool (**Q / W / E / R**) also finishes a tapped pivot edit.
@@ -45,6 +45,37 @@ handles so the rotation rings do not intercept component picks. Finishing pivot
 editing restores the normal Rotate rings at the picked pivot, using its new axes.
 In mesh Edit Mode, Rotate and Scale also show the pivot move/orientation handles
 while editing, and the tool stays when editing ends.
+
+## Curve and surface CVs, lattice points
+
+**D / Insert** edit the pivot of selected curve CVs, surface CVs and lattice points
+the same way as mesh components: the Move / Rotate / Scale tool stays, its handles
+move and turn the pivot, and the points stay where they are. Afterwards Rotate and
+Scale turn and scale the points about the placed pivot, a Move drag takes it
+along, and a new selection drops it. A click on a vertex, edge or face of a visible
+mesh places the pivot there; a click on the CVs, the curves, the lattice or empty
+space changes neither the pivot nor the selection, like Maya.
+
+## Undo
+
+Each component pivot edit is one undo step, like Maya's: a drag of the pivot
+handles, a component pick (or slide) and Reset Pivot. **Ctrl+Z** puts the pivot
+back where it was and **Shift+Z** brings it forward again.
+
+## UV Editor
+
+With the UV Editor's Move, Rotate or Scale tool, hold **D** (or tap it, or press
+**Insert**, to toggle) to edit the UV manipulator's pivot. The Move handles show at
+the pivot whichever tool is active: the U and V arrows drag it along U or V, the
+centre square drags it freely, and the UVs stay. Tap **D** / **Insert** again, or
+click away from the manipulator, to finish; that click selects as usual.
+
+The placed pivot is the UV Editor's 2D cursor with the Pivot Point set to the 2D
+cursor. The manipulator sits on it, Rotate and Scale turn and scale the UVs about
+it, a Move drag of the UVs takes it along, and a new UV selection drops it (the
+manipulator goes back to the selection's centre). Each pivot drag is one undo
+step, and Ctrl+Z after a Move drag takes the UVs and the pivot back together. With
+the Select tool **D** and **Insert** do nothing.
 
 ## The component pivot follows the components
 
