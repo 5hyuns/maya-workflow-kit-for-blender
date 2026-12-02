@@ -291,12 +291,12 @@ def merge_groups(verts, made_set, dist):
     return out
 
 
-def chamfer_vertices(bm, verts):
-    """Maya Chamfer Vertex (Ctrl+B in vertex mode): a face where each vertex was, 0.25 of each edge in."""
+def chamfer_vertices(bm, verts, width=CHAMFER / 100.0):
+    """Maya Chamfer Vertex (Ctrl+B in vertex mode): a face where each vertex was, ``width`` (0.25) of each edge in."""
     verts = [v for v in verts if v.is_valid]
     if not verts:
         return []
-    ret = bmesh.ops.bevel(bm, geom=verts, offset=CHAMFER, offset_type='PERCENT', segments=1, profile=0.5,
+    ret = bmesh.ops.bevel(bm, geom=verts, offset=width * 100.0, offset_type='PERCENT', segments=1, profile=0.5,
                           affect='VERTICES', clamp_overlap=False)
     extrude.deselect_all(bm)      # Maya selects only the polyChamfer node
     bm.select_flush_mode()

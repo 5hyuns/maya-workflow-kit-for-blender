@@ -12,8 +12,9 @@ world scale, rotate and translate. A vertex the joined copies share takes the me
 
 Duplicate Options: Separate duplicated faces (on by default, like Maya) splits the mesh into one object per piece
 afterwards (Mesh > Separate: the pieces become ``polySurfaceN`` under a group with the mesh's name); the copies are
-then selected with the Move Tool, so the manipulator moves them. Off: the copies stay in the mesh with the node's
-manipulator. Offset is the window's second value.
+then selected, each keeps the polyChipOff node (poly_nodes.show_pieces) and its manipulator and In-View Editor show
+on the active one in object mode, like Maya. Off: the copies stay in the mesh with the node's manipulator. Offset is
+the window's second value.
 """
 
 import bmesh
@@ -214,8 +215,8 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
             bm = bmesh.from_edit_mesh(ob.data)
             if not any(f.select and not f.hide for f in bm.faces):
                 continue
-            if self.separate:
-                _build(bm, params, unit, ob)
+            if self.separate:      # copied in place; the node then places them on the separated pieces
+                _build(bm, dict(DEFAULTS), unit, ob)
                 mark = bm.faces.layers.int.get(COPY) or bm.faces.layers.int.new(COPY)
                 for f in bm.faces:
                     f[mark] = int(f.select)
@@ -227,7 +228,8 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
             self.report({'WARNING'}, NOTHING)
             return {'CANCELLED'}
         if self.separate:
-            _separate_copies(context, done)
+            from . import poly_nodes
+            poly_nodes.show_pieces(context, _separate_copies(context, done), params)
         return {'FINISHED'}
 
 

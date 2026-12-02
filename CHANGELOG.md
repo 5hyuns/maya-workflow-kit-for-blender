@@ -133,6 +133,20 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   other rows: a click on the value types it). Rows that don't apply are grey and take no edit, locked values have a
   blue-grey field, and the box widens to fit its names and values.
 
+### Added
+- **Merge, Wedge, Edit Edge Flow, Circularize, Chamfer Vertices and Extract keep their values editable** (#651): each
+  leaves its Maya node (polyMergeVert, polyWedgeFace, polyEditEdgeFlow, polyCircularize, polyChamfer, polyChipOff) with
+  Maya's In-View Editor rows and Channel Box INPUTS: Merge's Distance Threshold, Wedge Angle and Divisions, Edge Flow
+  and Adjust Edge Flow, Circularize's Normal Offset, Radial Offset, Twist, Relax Interior, Evenly Distribute and Add
+  Divisions (Normal Orientation, Alignment and Supporting Edges show greyed out), the chamfer's Width (Length and
+  Divisions locked), and Extract's Offset, Local Translate Z and Keep Faces Together with its manipulator. Merge to
+  Center and Chamfer Vertices show their box after T (Show Manipulator Tool), like Maya. Extract with Separate extracted
+  faces on makes the faces an object of their own and shows the node there, still in object mode; so does Duplicate with
+  Separate duplicated faces on (before, it ended with the Move Tool and no box).
+- **Reduce and Remesh In-View Editors** (#651): Mesh > Reduce and Mesh > Remesh show Maya's rows (Reduction Method,
+  Percentage, Vertex Count, Triangle Count; Max Edge Length, with Collapse Threshold and Smooth Strength greyed out) and
+  set the Decimate / Remesh modifier from them.
+
 ## [0.27.1] — 2026-12-01
 
 **UV Editor, Hypergraph and hidden skeletons, from your reports:** UV Editor drag selection, snap keys and framing,

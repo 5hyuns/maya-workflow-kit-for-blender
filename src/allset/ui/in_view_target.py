@@ -113,9 +113,12 @@ def object_node(ob):
     """Object mode: the input node T shows for ``ob`` - the one picked in Channel Box INPUTS when the kit can show
     it, else the newest: the last kit operation (``extrude_record.object_record``), else the creation node. None when
     there is none."""
-    from . import channel_box
+    from . import channel_box, in_view_modifiers
     picked = channel_box.picked_node(ob)
     nodes = []
+    modifier = in_view_modifiers.node_of(ob, picked)      # Reduce / Remesh: a modifier after the mesh's own nodes
+    if modifier is not None:
+        nodes.append(modifier)
     rec = extrude.object_record(ob)
     if rec is not None and rec.spec.in_view:
         nodes.append(rec)

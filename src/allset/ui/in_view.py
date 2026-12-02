@@ -52,7 +52,7 @@ from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
-from . import cb_entry, creation_inputs, in_view_settings
+from . import cb_entry, creation_inputs, in_view_modifiers, in_view_settings
 from .. import undo_steps
 from ..operators import bevel_maya, extrude, prim_history, prim_shapes, units   # bevel_maya: registers polyBevel
 from ..operators import uv_tools  # noqa: F401  registers the polyAutoProj spec
@@ -853,7 +853,7 @@ classes = (ALLSET_OT_model_channel_entry, ALLSET_PG_history, ALLSET_GT_in_view_r
            ALLSET_GGT_in_view, ALLSET_GT_extrude_handle, ALLSET_GT_tc_space, ALLSET_GGT_extrude,
            ALLSET_OT_inview_drag, ALLSET_OT_inview_fan, ALLSET_OT_inview_move, ALLSET_OT_inview_type,
            ALLSET_OT_inview_choice,
-           ALLSET_OT_extrude_drag, ALLSET_OT_tc_space)
+           ALLSET_OT_extrude_drag, ALLSET_OT_tc_space, *in_view_modifiers.classes)
 
 
 def register():

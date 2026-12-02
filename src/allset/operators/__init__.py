@@ -16,6 +16,7 @@ from . import edge_loops  # Insert / Offset Edge Loop, Slide Edge (#31)
 from . import connect_tool  # Mesh Tools > Connect tool (#322)
 from . import move_component  # Edit Mesh > Transform (Transform Component)
 from . import duplicate_face  # Edit Mesh > Duplicate (polyChipOff)
+from . import poly_nodes  # Merge / Wedge / Edit Edge Flow / Circularize / Chamfer / Extract history nodes
 from . import window_toggle  # Hotkey Editor: Custom Scripts > Windows toggles (#541)
 from . import extrude_curve  # Edit Mesh > Extrude of faces along a selected curve
 from . import ik_rp  # #162: Maya ikRPsolver pole vector / twist
@@ -56,7 +57,7 @@ classes = (*display.classes, *group.classes, *hold.classes, *taphold.classes,
            *key_batch3.classes, *bookmarks.classes, *curve_tools.classes, *curves_maya.classes,
            *poly_maya.classes, *rig_maya.classes, *loop_pick.classes,
            *select_convert.classes, *poly_draw.classes, *quad_draw.classes,
-           *edge_loops.classes, *connect_tool.classes, *move_component.classes, *duplicate_face.classes, *window_toggle.classes,
+           *edge_loops.classes, *connect_tool.classes, *move_component.classes, *duplicate_face.classes, *poly_nodes.classes, *window_toggle.classes,
            *extrude_curve.classes, *transfer_attributes.classes)
 
 from . import deformers  # noqa: E402  Maya Deform menu deformers + Paint Weights (#34)

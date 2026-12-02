@@ -6131,6 +6131,7 @@
    "World": "World"
   },
   "Labels/operators/duplicate_face": {
+   "Copied faces that share a vertex stay joined": "Copied faces that share a vertex stay joined",
    "Duplicate": "Duplicate",
    "Make each copied piece an object of its own": "Make each copied piece an object of its own",
    "Move the edges of each copy inward (negative: outward), in Maya units": "Move the edges of each copy inward (negative: outward), in Maya units",
@@ -7373,7 +7374,10 @@
    "Bridge Faces": "Bridge Faces",
    "Bridge Offset": "Bridge Offset",
    "Bridge Type": "Bridge Type",
+   "Curve Type": "Curve Type",
    "Direction": "Direction",
+   "Direction (Source)": "Direction (Source)",
+   "Direction (Target)": "Direction (Target)",
    "Divisions": "Divisions",
    "Legacy Bridge Offset": "Legacy Bridge Offset",
    "Path Curve": "Path Curve",
@@ -7507,6 +7511,37 @@
    "Offset": "Offset",
    "Smoothing Angle": "Smoothing Angle",
    "polyMirror": "polyMirror"
+  },
+  "Labels/operators/poly_nodes": {
+   "Add Divisions": "Add Divisions",
+   "Adjust Edge Flow": "Adjust Edge Flow",
+   "Alignment": "Alignment",
+   "Always Merge Two Vertices": "Always Merge Two Vertices",
+   "Automatic": "Automatic",
+   "Both sides": "Both sides",
+   "Chamfer Vertices": "Chamfer Vertices",
+   "Distance Threshold": "Distance Threshold",
+   "Edge Flow": "Edge Flow",
+   "Edge Loop": "Edge Loop",
+   "Evenly Distribute": "Evenly Distribute",
+   "Exterior": "Exterior",
+   "Extract": "Extract",
+   "Face Average": "Face Average",
+   "Interior": "Interior",
+   "Make the extracted faces an object of their own": "Make the extracted faces an object of their own",
+   "Merge to Center": "Merge to Center",
+   "Move the edges of the extracted faces inward (negative: outward)": "Move the edges of the extracted faces inward (negative: outward)",
+   "Normal Offset": "Normal Offset",
+   "Normal Orientation": "Normal Orientation",
+   "Off": "Off",
+   "Offset": "Offset",
+   "Radial Offset": "Radial Offset",
+   "Relax Interior": "Relax Interior",
+   "Separate extracted faces": "Separate extracted faces",
+   "Supporting Edges": "Supporting Edges",
+   "Surface (average)": "Surface (average)",
+   "Surface (per-vertex)": "Surface (per-vertex)",
+   "Wedge Angle": "Wedge Angle"
   },
   "Labels/operators/poly_smooth": {
    "Division levels": "Division levels",
@@ -9579,6 +9614,17 @@
    "Maya In-View Editor": "Maya In-View Editor",
    "Move In-View Editor": "Move In-View Editor",
    "Value": "Value"
+  },
+  "Labels/ui/in_view_modifiers": {
+   "Collapse Threshold": "Collapse Threshold",
+   "Max Edge Length": "Max Edge Length",
+   "Percentage": "Percentage",
+   "Reduce": "Reduce",
+   "Reduction Method": "Reduction Method",
+   "Remesh": "Remesh",
+   "Smooth Strength": "Smooth Strength",
+   "Triangle Count": "Triangle Count",
+   "Vertex Count": "Vertex Count"
   },
   "Labels/ui/input_line": {
    "Construction History": "Construction History",
@@ -13048,6 +13094,11 @@
   "Tooltips/operators/poly_mirror": {
    "Change the last Mirror (Maya: edit the polyMirror node)": "Change the last Mirror (Maya: edit the polyMirror node)"
   },
+  "Tooltips/operators/poly_nodes": {
+   "Cut each selected vertex off with a face a quarter of each edge in (Maya Edit Mesh > Chamfer Vertices): T\nshows its Width in the In-View Editor (polyChamfer)": "Cut each selected vertex off with a face a quarter of each edge in (Maya Edit Mesh > Chamfer Vertices): T\nshows its Width in the In-View Editor (polyChamfer)",
+   "Cut the selected faces out of the mesh (Maya Edit Mesh > Extract): with Separate extracted faces on, they\nbecome an object of their own; move them with the polyChipOff manipulator and In-View Editor": "Cut the selected faces out of the mesh (Maya Edit Mesh > Extract): with Separate extracted faces on, they\nbecome an object of their own; move them with the polyChipOff manipulator and In-View Editor",
+   "Merge the selected components into one vertex at their centre (Maya Edit Mesh > Merge to Center): T shows\nits Distance Threshold in the In-View Editor (polyMergeVert)": "Merge the selected components into one vertex at their centre (Maya Edit Mesh > Merge to Center): T shows\nits Distance Threshold in the In-View Editor (polyMergeVert)"
+  },
   "Tooltips/operators/poly_smooth": {
    "Change the last Smooth (Maya: edit the polySmoothFace node). Blender keeps no history, so only the last one\ncan be changed": "Change the last Smooth (Maya: edit the polySmoothFace node). Blender keeps no history, so only the last one\ncan be changed",
    "Smooth the selected faces (component mode) or the selected meshes with real Catmull-Clark geometry\n(Maya Mesh > Smooth): change its Divisions in Channel Box INPUTS (polySmoothFace)": "Smooth the selected faces (component mode) or the selected meshes with real Catmull-Clark geometry\n(Maya Mesh > Smooth): change its Divisions in Channel Box INPUTS (polySmoothFace)"
@@ -13681,6 +13732,10 @@
    "The In-View Editor's drag-speed pie: picking only, drawn by ``draw_box``": "The In-View Editor's drag-speed pie: picking only, drawn by ``draw_box``",
    "The In-View Editor's title bar (off its pie): picking only, drawn by ``draw_box``": "The In-View Editor's title bar (off its pie): picking only, drawn by ``draw_box``",
    "Type a value of the last extrusion (In-View Editor)": "Type a value of the last extrusion (In-View Editor)"
+  },
+  "Tooltips/ui/in_view_modifiers": {
+   "Rebuild the selected mesh with even faces (Maya Mesh > Remesh): a Remesh modifier, its Max Edge Length in the\nIn-View Editor (polyRemesh)": "Rebuild the selected mesh with even faces (Maya Mesh > Remesh): a Remesh modifier, its Max Edge Length in the\nIn-View Editor (polyRemesh)",
+   "Reduce the number of faces of the selected mesh (Maya Mesh > Reduce): a Decimate modifier, its Percentage in\nthe In-View Editor (polyReduce)": "Reduce the number of faces of the selected mesh (Maya Mesh > Reduce): a Decimate modifier, its Percentage in\nthe In-View Editor (polyReduce)"
   },
   "Tooltips/ui/input_line": {
    "Toggle construction history on / off (Maya Status Line): off = new primitives, extrusions and bevels keep no\nhistory node": "Toggle construction history on / off (Maya Status Line): off = new primitives, extrusions and bevels keep no\nhistory node"

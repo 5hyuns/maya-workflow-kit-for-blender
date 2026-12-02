@@ -367,8 +367,8 @@ MAP = {
                          ("Split Edges", 'SPLIT_EDGES'))},
     "Mesh/Unsmooth": ("v3d", "mesh.unsubdivide", {}),        # UnsmoothPolygon -> Blender Un-Subdivide
     "Mesh/Fill Hole": "allset.fill_hole",     # every selected border loop, any number of edges (#337)
-    "Mesh/Reduce": _mod('DECIMATE'),
-    "Mesh/Remesh": _mod('REMESH'),
+    "Mesh/Reduce": "allset.reduce",         # a Decimate modifier with Maya's polyReduce In-View Editor
+    "Mesh/Remesh": "allset.remesh",         # a Remesh modifier with Maya's polyRemesh In-View Editor
     "Mesh/Smooth": "allset.smooth",            # real polySmoothFace geometry
     "Mesh/Triangulate": _mod('TRIANGULATE'),
     "Mesh/Quadrangulate": "mesh.tris_convert_to_quads",
@@ -385,16 +385,16 @@ MAP = {
     "Edit Mesh/Extrude": ("v3d", "allset.extrude", {}),       # polyExtrudeFace
     "Edit Mesh/Smart Extrude": ("v3d", "allset.smart_extrude", {}),
     "Edit Mesh/Merge": "allset.merge",          # always merges two vertices
-    "Edit Mesh/Merge to Center": ("mesh.merge", {"type": 'CENTER'}),
+    "Edit Mesh/Merge to Center": "allset.merge_to_center",     # polyMergeVert, its box after T
     "Edit Mesh/Symmetrize": "allset.symmetrize",   # pick the seam edge first
     "Edit Mesh/Average Vertices": "allset.average_vertices",    # polyAverageVertex, Iterations editable
-    "Edit Mesh/Chamfer Vertices": ("v3d", "mesh.bevel", {"affect": 'VERTICES'}),
+    "Edit Mesh/Chamfer Vertices": "allset.chamfer_vertices",     # polyChamfer, its box after T
     "Edit Mesh/Delete Edge/Vertex": "allset.delete_edge_vertex",
     "Edit Mesh/Flip Triangle Edge": "mesh.edge_rotate",
     "Edit Mesh/Spin Edge Backward": ("mesh.edge_rotate", {"use_ccw": True}),
     "Edit Mesh/Spin Edge Forward": ("mesh.edge_rotate", {"use_ccw": False}),
     "Edit Mesh/Duplicate": ("v3d", "allset.duplicate_face", {}),     # polyChipOff, Duplicate on
-    "Edit Mesh/Extract": ("mesh.separate", {"type": 'SELECTED'}),
+    "Edit Mesh/Extract": "allset.extract",      # polyChipOff, Duplicate off
     "Edit Mesh/Poke": "mesh.poke",
     # --- Mesh Tools ---
     "Mesh Tools/Hide Modeling Toolkit": ("allset.editor_toggle", {"editor": 'MODELING_TOOLKIT'}),

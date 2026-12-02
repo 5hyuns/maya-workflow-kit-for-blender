@@ -107,10 +107,9 @@ class ALLSET_OT_bevel(_BevelProps, bpy.types.Operator):
             if ob.type != 'MESH':
                 continue
             bm = bmesh.from_edit_mesh(ob.data)
-            if chamfer:
-                if bevel_maya.chamfer_vertices(bm, [v for v in bm.verts if v.select]):
-                    bmesh.update_edit_mesh(ob.data)
-                    done += 1
+            if chamfer:      # an editable polyChamfer node (its Width in the In-View Editor after T)
+                from . import poly_nodes
+                done += bool(poly_nodes.record(context, poly_nodes.CHAMFER, dict(poly_nodes.CHAMFER.defaults), [ob]))
                 continue
             if not any(e.select for e in bm.edges):
                 continue

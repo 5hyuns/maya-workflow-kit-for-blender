@@ -687,7 +687,7 @@ SHIFT_FACE = MarkingMenu(
         ("Bridge Faces", _item("Edit Mesh/Bridge")),
         DIVIDER,
         ("Mirror", "allset.mirror"),
-        ("Extract Faces", ("mesh.separate", {"type": 'SELECTED'})),
+        ("Extract Faces", _item("Edit Mesh/Extract")),
         ("Duplicate Face", ("item", "Edit Mesh/Duplicate")),
         ("Transform Component", TRANSFORM_COMPONENT),
         ("Connect Tool", CONNECT_TOOL),
