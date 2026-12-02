@@ -5,6 +5,14 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.27.2] — 2026-12-03
+
+**Pivots, snap keys, edge selection and the In-View Editor, from your reports:** D / Insert pivot editing snaps to
+any mesh and works for curves, lattices and in the UV Editor; snap keys work at any moment of a drag, with no axis line
+across the view; Shift+double-click on edge rings and borders; a thinner component wire and no grey last face in the
+UV Editor; joints with driven keys and editable driven-key curves in the Graph Editor; and In-View Editor boxes with
+Maya's rows, row drag and configure menu.
+
 ### Fixed
 - **Add Divisions with Divisions 2 or more** (#657): Divisions is the number of levels, like Maya's: each level cuts
   every face into quads at its edges' middles and its middle (the centre of its outline), so Divisions 2 makes a quad
