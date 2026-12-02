@@ -151,6 +151,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   blue-grey field, and the box widens to fit its names and values.
 
 ### Added
+- **Bevel: Subdivide Ngons and Merge Vertices** (#655): Subdivide Ngons off leaves each corner where three or more
+  bevelled edges meet one polygon; Merge Vertices off keeps the vertices the bevel makes on top of each other apart
+  (Fraction 1), on merges them within Merge Vertex Tolerance, like Maya's. Force Parallel shows greyed out.
 - **Add Divisions: Divisions U / V, Mode, Subd Method; Size on edges** (#655): polySubdFace keeps Mode (Quads or
   Triangles: a fan from each face's middle) and Subd Method (Linear: a quad cut into Divisions U x Divisions V, a
   triangle's edges into Divisions V pieces), polySubdEdge keeps Size (each edge cut into whole pieces at least that

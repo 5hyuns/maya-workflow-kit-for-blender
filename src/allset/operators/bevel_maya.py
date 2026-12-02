@@ -68,13 +68,16 @@ CHAMFER = 25.0        # Chamfer Vertex: 0.25 of each edge (unit cube and 4 x 1 x
 
 def bevel_edges(bm, edges, fraction=0.5, offset_as_fraction=True, offset=0.2, segments=1, depth=1.0, unit=1.0,
                 edge_ids=None, chamfer=True, smoothing_angle=SMOOTHING_ANGLE, corner_polygons=False, mitering=0,
-                miter_along=0, **_unused):
+                miter_along=0, subdivide_ngons=True, merge_vertices=True, merge_vertex_tolerance=MERGE, **_unused):
     """polyBevel3 on ``edges`` (bmesh). Returns the vertices the bevel made (empty: nothing done). ``edge_ids``
     ({BMEdge: Maya edge id}) replaces ``maya_edge_ids`` for a mesh whose Maya edge numbering the caller knows.
     ``smoothing_angle`` (degrees) decides which new edges are hard (``set_hardness``). ``corner_polygons``: a corner
     where three or more bevelled edges meet is one polygon (Smart Bevel) instead of a patch of quads (Bevel).
     ``mitering``: 0 Auto, 1 Uniform, 2 Patch, 3 Radial, 4 None (``bevel_miter``); ``miter_along`` is kept on the node
-    (the shapes here are Auto's)."""
+    (the shapes here are Auto's). Like Maya's: ``subdivide_ngons`` off leaves a corner where three or more bevelled
+    edges meet one polygon (no patch of quads); ``merge_vertices`` off keeps the vertices the bevel makes on top of
+    each other apart, on merges them within ``merge_vertex_tolerance`` (Maya lengths)."""
+    corner_polygons = corner_polygons or not subdivide_ngons
     edges = [e for e in edges if e.is_valid and len(e.link_faces) == 2]      # like Maya: border edges stay
     ids = edge_ids if edge_ids is not None else maya_edge_ids(bm)
     pairs2 = corner_pairs(edges, ids) if chamfer and offset_as_fraction else {}
@@ -244,7 +247,8 @@ def bevel_edges(bm, edges, fraction=0.5, offset_as_fraction=True, offset=0.2, se
     # 0.49995 between 0.5 and 0.4999; four inner corners 0.0001 apart meet in the middle). The tolerance is a Maya
     # length: in a centimetre scene 0.0001 cm, not 0.0001 m (#321: small bevels lost their edges)
     made_set = set(made)
-    pairs = merge_groups(list(near), made_set, MERGE * unit * 1.001)
+    pairs = (merge_groups(list(near), made_set, max(0.0, merge_vertex_tolerance) * unit * 1.001)
+             if merge_vertices else {})
     if pairs:
         bmesh.ops.weld_verts(bm, targetmap=pairs)
     for v in near:
@@ -379,16 +383,20 @@ def _soft(bm):
     return any(e.smooth and len(e.link_faces) == 2 and all(f.smooth for f in e.link_faces) for e in bm.edges)
 
 
+# Force Parallel isn't computed (its row shows greyed out)
 BEVEL = extrude.add_spec(extrude.Spec(
     'BEVEL', "polyBevel", ("fraction", "offset_as_fraction", "offset", "segments", "depth", "mitering", "miter_along",
-                           "chamfer"),
+                           "chamfer", "subdivide_ngons", "merge_vertices", "merge_vertex_tolerance"),
     {"fraction": "Fraction", "offset_as_fraction": "Offset As Fraction", "offset": "Offset", "segments": "Segments",
      "depth": "Depth", "mitering": i18n.mark("Mitering"), "miter_along": i18n.mark("Miter Along"),
-     "chamfer": "Chamfer"},
+     "chamfer": "Chamfer", "subdivide_ngons": "Subdivide Ngons", "merge_vertices": "Merge Vertices",
+     "merge_vertex_tolerance": "Merge Vertex Tolerance"},
     {"fraction": 0.5, "offset_as_fraction": True, "offset": 0.2, "segments": 1, "depth": 1.0, "mitering": 0,
-     "miter_along": 0, "chamfer": True, "world_space": True, "smoothing_angle": SMOOTHING_ANGLE},
+     "miter_along": 0, "chamfer": True, "world_space": True, "smoothing_angle": SMOOTHING_ANGLE,
+     "subdivide_ngons": True, "merge_vertices": True, "merge_vertex_tolerance": MERGE},
     {"fraction": "NONE", "offset_as_fraction": "BOOL", "offset": "NONE", "segments": "INT", "depth": "NONE",
-     "mitering": "ENUM", "miter_along": "ENUM", "chamfer": "BOOL"},
+     "mitering": "ENUM", "miter_along": "ENUM", "chamfer": "BOOL", "subdivide_ngons": "BOOL", "merge_vertices": "BOOL",
+     "merge_vertex_tolerance": "NONE"},
     None, "bevel_edit", _build, node_type="polyBevel3", hidden=("world_space", "smoothing_angle"), with_object=True,
     view_fields=("fraction", "segments", "depth", "mitering", "miter_along", "chamfer"),   # Maya's box rows
     choices={"mitering": (bevel_miter.MITERING, tuple(range(len(bevel_miter.MITERING)))),

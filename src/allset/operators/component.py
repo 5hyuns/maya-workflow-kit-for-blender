@@ -72,6 +72,14 @@ def _bevel_props():
                                          options={'SKIP_SAVE'},
                                          description="New edges whose faces meet at more than this angle (degrees) "
                                                      "are hard, the others soft"),
+        "subdivide_ngons": BoolProperty(name="Subdivide Ngons", default=True, options={'SKIP_SAVE'},
+                                        description="A corner where three or more bevelled edges meet becomes quads "
+                                                    "(off: one polygon)"),
+        "merge_vertices": BoolProperty(name="Merge Vertices", default=True, options={'SKIP_SAVE'},
+                                       description="Merge the vertices the bevel makes on top of each other"),
+        "merge_vertex_tolerance": FloatProperty(name="Merge Vertex Tolerance", default=0.0001, min=0.0,
+                                                options={'SKIP_SAVE'},
+                                                description="How close vertices merge (Maya units)"),
     }
 
 
