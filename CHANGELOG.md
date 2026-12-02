@@ -6,6 +6,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **UV Toolkit Pivot with Rotate and Scale**: after the UV Toolkit's Pivot buttons, the UV Editor's Rotate and Scale
+  turn and scale the UVs about the picked point, with Pixel Coordinates on or off. Before, with Pixel Coordinates off
+  (the default) they turned them about a point far outside the UV range.
 - **Curves, lattices and joints: only the manipulator during a drag** (#646): Move, Rotate and Scale manipulator drags on
   curve and surface CVs, lattice points and joints (joint Edit Mode and Pose Mode) draw only the manipulator, like on
   objects and mesh components, and X / C / V / J pressed or let go during the drag snap at once. Joints now get the
