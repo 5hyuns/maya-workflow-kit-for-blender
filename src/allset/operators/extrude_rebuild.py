@@ -252,6 +252,7 @@ def _record_bm(context, ob, bm, spec, params, unit):
     if old is not None:
         old.free()
     rec = Record(name or next_name(context.scene, spec), pre, params, spec)
+    rec.dismissed = not spec.show_on_create      # Maya shows some nodes' In-View Editor only after T
     rec.history_id, rec.input_snapshot, rec.input_hash = node_id, snapshot, input_hash
     rec.mesh_uid = ob.data.session_uid
     _store_generic(rec, bm, tracked, params)

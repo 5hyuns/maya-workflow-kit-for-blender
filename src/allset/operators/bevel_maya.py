@@ -374,4 +374,5 @@ BEVEL = extrude.add_spec(extrude.Spec(
      "world_space": True, "smoothing_angle": SMOOTHING_ANGLE},
     {"fraction": "NONE", "offset_as_fraction": "BOOL", "offset": "NONE", "segments": "INT", "depth": "NONE",
      "chamfer": "BOOL"},
-    None, "bevel_edit", _build, node_type="polyBevel3", hidden=("world_space", "smoothing_angle"), with_object=True))
+    None, "bevel_edit", _build, node_type="polyBevel3", hidden=("world_space", "smoothing_angle"), with_object=True,
+    view_fields=("fraction", "segments", "depth", "chamfer")))     # Maya's box rows (Offset: Channel Box INPUTS)

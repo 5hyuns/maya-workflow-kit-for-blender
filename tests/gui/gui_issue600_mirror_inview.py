@@ -124,7 +124,7 @@ def s_shown():
           len(ob().data.vertices) == 26 and xs() == [-0.5, 0.0, 0.5])
 
 
-drag_row("offset", -20)
+drag_row("offset", -5)        # 0.1 per px
 
 
 @step

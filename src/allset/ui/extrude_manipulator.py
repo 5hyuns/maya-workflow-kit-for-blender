@@ -666,8 +666,10 @@ class ALLSET_OT_extrude_drag(bpy.types.Operator):
             self._moved = self._moved or (mouse - self._mouse0).length > CLICK_PX * (_scale() or 1.0)
             params = dict(self._rec.params, **self.values(context, event))
             extrude.preview(self._ob, self._rec, params, self._unit)
-            if self._fields[0] in self._rec.spec.view_fields:
-                _state["hot"] = self._rec.spec.view_fields.index(self._fields[0])
+            from .in_view import rows
+            shown = rows(self._rec)
+            if self._fields[0] in shown:
+                _state["hot"] = shown.index(self._fields[0])
             _redraw(context)
             return {'RUNNING_MODAL'}
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':

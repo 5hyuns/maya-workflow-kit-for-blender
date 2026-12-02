@@ -25,10 +25,12 @@ from .. import undo_steps
 from . import extrude, move_component, units
 
 AXES = move_component.AXES
-FIELDS = move_component.WORLD + move_component.LOCAL_T + move_component.LOCAL_RS + ("offset",)
-LABELS = dict(move_component.LABELS, offset="Offset")
-DEFAULTS = {f: (1.0 if "scale" in f else 0.0) for f in FIELDS}
-IN_VIEW = ("offset",) + move_component.LOCAL_T
+NUMBERS = move_component.WORLD + move_component.LOCAL_T + move_component.LOCAL_RS + ("offset",)
+FIELDS = NUMBERS + ("keep_faces_together",)
+LABELS = dict(move_component.LABELS, offset="Offset", keep_faces_together="Keep Faces Together")
+DEFAULTS = dict({f: (1.0 if "scale" in f else 0.0) for f in NUMBERS}, keep_faces_together=True)
+IN_VIEW = ("offset", "local_translate_z", "keep_faces_together")     # Maya's rows, in its order
+KINDS = dict({f: "NONE" for f in NUMBERS}, keep_faces_together="BOOL")
 NOTHING = "polyChipOff works only on polygonal faces."
 
 
@@ -115,11 +117,12 @@ def duplicate(bm, params, unit=1.0, matrix=None, direction=extrude.WORLD_X, fall
 
 def _build(bm, params, unit, ob=None):
     axes = extrude.mesh_axes(ob) if ob is not None else {}
-    return duplicate(bm, params, unit, ob.matrix_world if ob is not None else None, **axes)
+    return duplicate(bm, params, unit, ob.matrix_world if ob is not None else None, **axes,
+                     keep_faces_together=bool(params.get("keep_faces_together", True)))
 
 
 SPEC = extrude.add_spec(extrude.Spec(
-    'CHIP_OFF', "polyChipOff", FIELDS, {f: LABELS[f] for f in FIELDS}, dict(DEFAULTS), {f: "NONE" for f in FIELDS},
+    'CHIP_OFF', "polyChipOff", FIELDS, {f: LABELS[f] for f in FIELDS}, dict(DEFAULTS), KINDS,
     "local_translate_z", "duplicate_face_edit", _build, with_object=True, view_fields=IN_VIEW, component='FACE',
     full_manip=True))
 
@@ -229,9 +232,13 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
 
 
 def _edit_props():
-    return {f: FloatProperty(name=LABELS[f], default=DEFAULTS[f], options={'SKIP_SAVE'},
-                             description=LABELS[f] + (" (degrees)" if "rotate" in f else ""))
-            for f in FIELDS}
+    props = {f: FloatProperty(name=LABELS[f], default=DEFAULTS[f], options={'SKIP_SAVE'},
+                              description=LABELS[f] + (" (degrees)" if "rotate" in f else ""))
+             for f in NUMBERS}
+    props["keep_faces_together"] = BoolProperty(name=LABELS["keep_faces_together"], default=True,
+                                                options={'SKIP_SAVE'},
+                                                description="Copied faces that share a vertex stay joined")
+    return props
 
 
 class _EditProps:
@@ -261,7 +268,7 @@ class ALLSET_OT_duplicate_face_edit(_EditProps, bpy.types.Operator):
         done = 0
         for ob in context.objects_in_mode_unique_data:
             rec = extrude.RECORDS.get(ob.name)
-            if rec is not None and rec.spec is SPEC and rec.pre is not None and (
+            if rec is not None and rec.spec.edit_op == "duplicate_face_edit" and rec.pre is not None and (
                     rec.live or extrude.current(ob) is not None):
                 done += bool(extrude.run(ob, rec, self._params(rec.spec), unit))
         if not done:

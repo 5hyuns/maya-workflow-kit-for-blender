@@ -115,6 +115,23 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   paste options' Time Range Clipboard, where it was copied), Merge replaces only keys at the same place, values are
   the ones shown (degrees for rotations), and the pasted keys are selected. They go onto the driven-key curves with
   selected keys, else back onto the curves they came from. Before, nothing was copied.
+- **In-View Editor rows** (#650): each node shows Maya's rows in Maya's order. Bevel: Fraction, Segments, Depth and
+  Chamfer (Offset stays in Channel Box INPUTS); Add Divisions: Divisions only; Duplicate: Offset, Local Translate Z and
+  Keep Faces Together, now a working switch (off: every copied face is a piece of its own); extrude along a curve: the
+  plain extrusion's five rows (Twist and Taper stay in Channel Box INPUTS); Bridge: Divisions, Taper, Twist, Direction
+  (Source), Direction (Target), Bridge Offset and Curve Type; Cylinder, Cone, Torus, Pipe and Helix lose the extra rows
+  and Pyramid gets Number Of Sides. Before, these boxes showed other rows. The Soccer Ball's Radius and Side Length
+  change together, like Maya.
+- **In-View Editor boxes** (#651, #652): Smooth, Add Divisions (polySubdFace on faces, polySubdEdge on edges, Divisions
+  down to 0) and Bridge show their box after the command (Smooth in object mode too), like Maya; Edit Mesh > Transform,
+  Disc, Platonic Solids, Gear, Super Shape and the NURBS primitives show none (Transform keeps its manipulator).
+- **In-View Editor row drag** (#653): a row drag changes a value like Maya's: a number 0.1 per pixel (Ctrl finer, Shift
+  coarser, both together finest), a whole number one per 10 pixels, an angle (Bridge Twist, Wedge Angle) about one
+  degree per pixel, and it stops at the value's limits (Fraction 0 to 1, Segments 1 to 12, extrude Divisions 1 to 25,
+  Bridge and Add Divisions down to 0, Merge Threshold 0 to 1, a value outside the range comes back into it ...). An On /
+  Off row doesn't drag: a click on its value toggles it, a click on its name only selects the row (the same for the
+  other rows: a click on the value types it). Rows that don't apply are grey and take no edit, locked values have a
+  blue-grey field, and the box widens to fit its names and values.
 
 ## [0.27.1] — 2026-12-01
 

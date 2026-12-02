@@ -354,6 +354,13 @@ def rebuild(context, ob, changes):
     for name, v in changes.items():
         if name in values:
             values[name] = prim_shapes.clamp(ntype, name, v)
+    if ntype == "polyPrimitiveMisc":      # Soccer Ball: like Maya, Radius and Side Length change together
+        from .prim_shapes_more import SOCCER_SIDE
+        if "radius" in changes:
+            values["sideLength"] = values["radius"] * SOCCER_SIDE
+        elif "sideLength" in changes:
+            values["radius"] = prim_shapes.clamp(ntype, "radius", values["sideLength"] / SOCCER_SIDE)
+            values["sideLength"] = values["radius"] * SOCCER_SIDE
     from . import model_history
     data = model_history.read(ob)
     if data is not None and data.get('creation') is not None:

@@ -110,7 +110,7 @@ def smooth_targets(bm):
 # polySmoothFace history node (#204): Maya's Mesh > Smooth leaves polySmoothFace1 in Channel Box INPUTS with its
 # Divisions editable. Like the kit's extrude / bevel nodes it is the last kit operation on the mesh (operators/extrude_record.py
 # records), editable while the mesh is still its result, in component and object mode. The kit's Catmull-Clark has no
-# Method / Continuity switch, so Divisions is its only row.
+# Method / Continuity switch, so Divisions is its only row; like Maya's, the In-View Editor shows it after the command.
 
 def _build_smooth(bm, params, unit):
     targets = smooth_targets(bm)
@@ -125,7 +125,7 @@ def _smooth_spec():
     from . import extrude
     return extrude.add_spec(extrude.Spec(
         'SMOOTH', "polySmoothFace", ("divisions",), {"divisions": "Divisions"}, {"divisions": 1},
-        {"divisions": "INT"}, None, "smooth_edit", _build_smooth, in_view=False))
+        {"divisions": "INT"}, None, "smooth_edit", _build_smooth))
 
 
 SMOOTH = _smooth_spec()
@@ -158,12 +158,19 @@ class ALLSET_OT_smooth(bpy.types.Operator):
                 if extrude.record_new(context, ob, bm, SMOOTH, params, unit) is None:
                     bmesh.update_edit_mesh(ob.data)
             return {'FINISHED'}
-        done = set()
+        done, made = set(), []
         for ob in context.selected_objects:
             if ob.type != 'MESH' or ob.data in done:
                 continue
             done.add(ob.data)
-            extrude.record_object(context, ob, SMOOTH, params, unit)
+            if extrude.record_object(context, ob, SMOOTH, params, unit) is not None:
+                made.append(ob)
+        if made:      # like Maya: the new node's In-View Editor shows at once, still in object mode
+            view_layer = context.view_layer
+            if view_layer.objects.active not in made:
+                view_layer.objects.active = made[-1]
+            extrude.SHOWN.clear()
+            extrude.SHOWN["ob"] = view_layer.objects.active.name
         return {'FINISHED'}
 
 

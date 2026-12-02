@@ -73,18 +73,42 @@ WIDTH = 180
 GAP = (150, -6)     # box top-left from the manipulator centre on screen: right of the X / Y handles (
                     # Maya: past the manipulator, 250 px from its centre at a 100 px rotate ring)
 OBJECT_GAP = (80, 12)   # object mode: box left past the object's right edge on screen, box top above its middle
-FLOAT_STEP = 0.01   # Maya units per px of a sideways drag
-ANGLE_STEP = 1.0    # degrees per px (creation node angles)
-DIV_PX = 20         # px per division
+FLOAT_STEP = 0.1    # Maya: a number changes by 0.1 per px of a sideways drag (Ctrl x 0.1, Shift x 10)
+ANGLE_STEP = math.degrees(0.02)   # Maya: an angle value turns 0.02 radians (about 1.146 degrees) per px
+DIV_PX = 10         # Maya: a whole number changes by one per 10 px
 CHOICE_PX = 100     # px per entry of a choice row (Maya: the next entry half way, at 50 px)
 KINDS = {"thickness": "NONE", "local_translate_z": "NONE", "offset": "NONE", "divisions": "INT",
          "keep_faces_together": "BOOL"}
 
 
-MAX_ROWS = max(max(len(spec.view_fields) for spec in extrude.SPECS.values()),
+MAX_ROWS = max(12, max(len(spec.view_fields) for spec in extrude.SPECS.values()),
                max(len(creation_rows(t)) for t in prim_shapes.NODES))
 BOOL_FIELDS = {f for spec in extrude.SPECS.values() for f, k in spec.kinds.items() if k == "BOOL"}
 INT_FIELDS = {f for spec in extrude.SPECS.values() for f, k in spec.kinds.items() if k == "INT"}
+# Where a row drag stops, per node type (Maya: the attribute's hard limit, else its slider limit; None = open).
+# A whole number not listed stops at 1.
+DRAG_LIMITS = {
+    "polyExtrudeFace": {"divisions": (1, 25)},
+    "polyExtrudeEdge": {"divisions": (1, 25)},
+    "polyExtrudeVertex": {"width": (0.0, 1.0), "length": (-10.0, 10.0), "divisions": (1, 25)},
+    "polyBevel": {"fraction": (0.0, 1.0), "segments": (1, 12), "depth": (-1.0, 1.0)},
+    "polyBridgeEdge": {"divisions": (0, None), "taper": (0.0, 15.0), "twist_angle": (-180.0, 180.0),
+                       "bridge_offset": (0, None)},
+    "polySubdFace": {"divisions": (0, 4)},
+    "polySubdEdge": {"divisions": (0, 4)},
+    "polySmoothFace": {"divisions": (0, 4)},
+    "polyAverageVertex": {"iterations": (0, None)},
+    "polyMirror": {"merge_threshold": (0.0, 1.0), "smoothing_angle": (0.0, None)},
+    "polyMergeVert": {"distance": (0.0, 1.0)},
+    "polyWedgeFace": {"wedge_angle": (None, None), "divisions": (1, None)},
+    "polyEditEdgeFlow": {"adjust_edge_flow": (0.0, 1.0)},
+    "polyCircularize": {"twist": (-180.0, 180.0), "relax_interior": (0.0, 1.0), "divisions": (0, None)},
+    "polyChamfer": {"width": (0.0, 1.0)},
+}
+# rows that are Maya angle values (dragged by ANGLE_STEP); other degree rows are plain numbers in Maya
+ANGLE_ROWS = {("polyBridgeEdge", "twist_angle"), ("polyWedgeFace", "wedge_angle")}
+GREY = (0.50, 0.50, 0.50, 1.0)          # a row that doesn't apply
+LOCKED_BG = (0.36, 0.42, 0.50, 1.0)     # the blue-grey field of a locked value
 RANGES = {"random": (0.0, 1.0), "fraction": (0.0, 1.0), "depth": (-1.0, 1.0), "planes": (3, 12), "optimize": (0.0, 1.0),
           "percentage_space": (0.0, 5.0), "width": (0.0, None), "merge_threshold": (0.0, None),
           "smoothing_angle": (0.0, 180.0)}
@@ -102,9 +126,9 @@ FAN_FILL = (0.45, 0.72, 1.0, 1.0)
 FAN_TRACK = (0.45, 0.72, 1.0, 0.45)
 
 
-def layout(region, anchor, scale, fields=extrude.FIELDS, gap=GAP):
-    """Box geometry in region pixels: {"box", "title", "rows": [(field, x0, y0, x1, y1)]}."""
-    w, h = WIDTH * scale, ROW_H * scale
+def layout(region, anchor, scale, fields=extrude.FIELDS, gap=GAP, width=WIDTH):
+    """Box geometry in region pixels: {"box", "title", "rows": [(field, x0, y0, x1, y1)]}; ``width`` at UI scale 1."""
+    w, h = width * scale, ROW_H * scale
     n = len(fields) + 1
     x0 = anchor[0] + gap[0] * scale
     top = anchor[1] + gap[1] * scale
@@ -137,9 +161,53 @@ def object_anchor(context, ob):
     return max(p.x for p in pts), (min(ys) + max(ys)) / 2
 
 
+def rows(rec):
+    """The fields of node ``rec`` the In-View Editor shows, in order: its node type's default rows."""
+    return rec.spec.view_fields
+
+
+def row_label(rec, field):
+    """The name a row shows (some differ from the Channel Box name, like Maya's Direction (Source))."""
+    return getattr(rec.spec, "view_labels", {}).get(field) or rec.spec.labels[field]
+
+
+def greyed(rec, field):
+    """The row doesn't apply to the node's current values (drawn grey, takes no edit), or its value is locked."""
+    if field in getattr(rec.spec, "locked", ()):
+        return True
+    grey = getattr(rec.spec, "grey", None)
+    return bool(grey is not None and grey(rec.params, field))
+
+
+def value_width(rec):
+    """Width of the value fields at UI scale 1: Maya fits them to the longest value (at least ``VALUE_W``)."""
+    longest = 0.0
+    blf.size(0, 11)
+    for field in rows(rec):
+        texts = [value_text(rec, field)]
+        if field_kind(rec, field) == "ENUM":
+            texts += list(rec.spec.choices[field][0])
+        longest = max([longest] + [blf.dimensions(0, t)[0] for t in texts])
+    return max(VALUE_W, longest + 8.0)
+
+
+def box_width(rec):
+    """Box width at UI scale 1: ``WIDTH``, wider when a name and its value need it (Maya fits the box to them)."""
+    blf.size(0, 11)
+    names = max([0.0] + [blf.dimensions(0, row_label(rec, f))[0] for f in rows(rec)])
+    return max(WIDTH, names + value_width(rec) + 24.0)
+
+
+def value_rect(row, scale, vw=VALUE_W):
+    """(x0, x1) of the value field of layout row ``row`` (region pixels)."""
+    _f, x0, y0, x1, y1 = row
+    vx1 = x1 - 5 * scale
+    return vx1 - vw * scale, vx1 + 3 * scale
+
+
 def first_number_row(rec):
     """Index of the first row that is not On / Off (a node of only switches: 0)."""
-    for i, field in enumerate(rec.spec.view_fields):
+    for i, field in enumerate(rows(rec)):
         if field_kind(rec, field) != "BOOL":
             return i
     return 0
@@ -158,6 +226,8 @@ def current_layout(context):
     ob, rec = record(context)
     if rec is None or context.region is None or context.region.type != 'WINDOW' or context.region_data is None:
         return None, None
+    if not getattr(rec.spec, "box", True):      # Maya shows only the manipulator of this node
+        return None, None
     from .. import preferences
     if not preferences.get(context).inview_editors:   # Display > Heads Up Display > In-View Editors
         return None, None
@@ -169,7 +239,7 @@ def current_layout(context):
         return None, None
     _sync_node(ob, rec)
     dx, dy = in_view_settings.get_offset()
-    return rec, layout(context.region, a, _scale(), rec.spec.view_fields, (gap[0] + dx, gap[1] + dy))
+    return rec, layout(context.region, a, _scale(), rows(rec), (gap[0] + dx, gap[1] + dy), box_width(rec))
 
 
 def fan_circle(lay, scale):
@@ -241,12 +311,53 @@ def mmb_drag(context, event):
 
 
 def field_kind(rec, field):
-    """"BOOL", "INT", "ENUM", "ROTATION" or a number kind of row ``field`` of ``rec``."""
+    """"BOOL", "INT", "ENUM", "ROTATION" (a Maya angle value) or a number kind of row ``field`` of ``rec``."""
     if is_creation(rec):
         return rec.spec.kinds[field]
     if field in (getattr(rec.spec, "choices", None) or {}):
         return "ENUM"
-    return "BOOL" if field in BOOL_FIELDS else "INT" if field in INT_FIELDS else "NONE"
+    if (getattr(rec.spec, "node", None), field) in ANGLE_ROWS:
+        return "ROTATION"
+    kinds = getattr(rec.spec, "kinds", None)
+    if kinds is not None:
+        kind = kinds.get(field)
+    else:
+        kind = "BOOL" if field in BOOL_FIELDS else "INT" if field in INT_FIELDS else None
+    return kind if kind in {"BOOL", "INT"} else "NONE"
+
+
+def drag_limits(rec, field):
+    """(low, high) a drag of row ``field`` of ``rec`` stops at (None: open)."""
+    limits = DRAG_LIMITS.get(getattr(rec.spec, "node", None), {})
+    if field in limits:
+        return limits[field]
+    if field_kind(rec, field) == "INT":
+        return 1, None
+    return RANGES.get(field, (None, None))
+
+
+def drag_value(rec, field, start, dx, ctrl=False, shift=False):
+    """The value of row ``field`` (starting at ``start``) after a sideways drag of ``dx`` px at UI scale 1, Maya's
+    way: 0.1 per px (Ctrl x 0.1, Shift x 10, both x 0.01), an angle 0.02 radians per px, a whole number one per
+    10 px, a choice one entry per 100 px; it stops at the row's limits."""
+    kind = field_kind(rec, field)
+    if kind == "ENUM":
+        return enum_step(rec, field, start, int(round(dx / CHOICE_PX)))
+    if kind == "INT":
+        value = int(start + round(dx / DIV_PX))
+        if is_creation(rec):
+            return rec.clamp(field, value)
+    else:
+        scale = 0.01 if ctrl and shift else 0.1 if ctrl else 10.0 if shift else 1.0
+        value = round(start + dx * (ANGLE_STEP if kind == "ROTATION" else FLOAT_STEP) * scale, 4)
+        if is_creation(rec):
+            return rec.clamp(field, value)
+    lo, hi = drag_limits(rec, field)
+    if lo is not None:
+        value = max(lo, value)
+    if hi is not None:
+        value = min(hi, value)
+    return value
 
 
 def enum_step(rec, field, value, steps):
@@ -257,6 +368,8 @@ def enum_step(rec, field, value, steps):
 
 
 def value_text(rec, field):
+    if getattr(rec, "format", None) is not None:      # a node that formats its own values (a modifier's box)
+        return rec.format(field)
     if is_creation(rec):
         if rec.spec.kinds[field] == "BOOL":
             return "On" if rec.params[field] else "Off"
@@ -265,9 +378,10 @@ def value_text(rec, field):
     if field in rec.spec.choices:
         labels, values = rec.spec.choices[field]
         return labels[values.index(v)] if v in values else str(v)
-    if field in BOOL_FIELDS:
+    kind = rec.spec.kinds.get(field)
+    if kind == "BOOL":
         return "On" if v else "Off"
-    if field in INT_FIELDS:
+    if kind == "INT":
         return str(int(v))
     return cb_entry.fmt_number(v)
 
@@ -327,15 +441,20 @@ def draw_box():
     _text((x0 + x1 - tw) / 2, y0 + 4 * s, rec.name, TEXT, size)
     if in_view_settings.pie_shown():
         _draw_fan(*fan_circle(lay, s), in_view_settings.get_sensitivity())
-    for i, (field, rx0, ry0, rx1, ry1) in enumerate(lay["rows"]):
-        hot = i == _state["hot"]
-        _text(rx0 + pad, ry0 + 4 * s, rec.spec.labels[field], HOT if hot else LIT if i == _state["hover"] else TEXT,
-              size)
+    vw = value_width(rec)
+    for i, row in enumerate(lay["rows"]):
+        field, rx0, ry0, rx1, ry1 = row
+        grey = greyed(rec, field)
+        hot = i == _state["hot"] and not grey
+        colour = GREY if grey else HOT if hot else LIT if i == _state["hover"] else TEXT
+        _text(rx0 + pad, ry0 + 4 * s, row_label(rec, field), colour, size)
         v = value_text(rec, field)
         blf.size(0, size)
-        vx1 = rx1 - pad
-        _rect(vx1 - VALUE_W * s, ry0 + 2 * s, vx1 + 3 * s, ry1 - 1 * s, VALUE_BG)
-        _text(vx1 - blf.dimensions(0, v)[0], ry0 + 4 * s, v, HOT if hot else TEXT, size)
+        fx0, fx1 = value_rect(row, s, vw)
+        locked = field in getattr(rec.spec, "locked", ())
+        _rect(fx0, ry0 + 2 * s, fx1, ry1 - 1 * s, LOCKED_BG if locked else VALUE_BG)
+        _text(fx1 - 3 * s - blf.dimensions(0, v)[0], ry0 + 4 * s, v, GREY if grey and not locked else
+              HOT if hot else TEXT, size)
     gpu.state.blend_set('NONE')
 
 
@@ -358,6 +477,8 @@ class ALLSET_GT_in_view_row(bpy.types.Gizmo):
             return -1
         _f, x0, y0, x1, y1 = lay["rows"][self.row]
         if x0 <= location[0] <= x1 and y0 <= location[1] <= y1:
+            if greyed(_rec, _f):          # a row that doesn't apply takes no click, like Maya's
+                return 0
             if _state["hot"] != self.row or _state["hover"] != self.row:
                 # like Maya: the row under the pointer is the yellow one, and stays it after the pointer leaves
                 # (a middle drag in the view then changes it)
@@ -483,18 +604,23 @@ class ALLSET_OT_inview_drag(bpy.types.Operator):
             under = row_at(lay, event.mouse_region_x, event.mouse_region_y)
             self.row = under if under >= 0 else _state["hot"]
         ob, rec = target(context)
-        if rec is None or self.row >= len(rec.spec.view_fields):
+        if rec is None or self.row >= len(rows(rec)):
             return {'CANCELLED'}
-        field = rec.spec.view_fields[self.row]
+        field = rows(rec)[self.row]
+        if greyed(rec, field):
+            return {'CANCELLED'} if not middle else {'PASS_THROUGH'}
         _state["hot"] = self.row
         if field_kind(rec, field) == "BOOL" and middle:
             _redraw(context)
             return {'FINISHED'}
-        if field_kind(rec, field) == "BOOL":
-            commit(context, rec, {field: not rec.params[field]})
-            _redraw(context)
-            return {'FINISHED'}
         self._ob, self._rec, self._field = ob, rec, field
+        # like Maya: a click on a value types it (an On / Off value toggles, a choice opens its list), a click on
+        # the name only selects the row
+        _r, lay = current_layout(context)
+        self._on_value = False
+        if lay is not None and self.row < len(lay["rows"]):
+            fx0, fx1 = value_rect(lay["rows"][self.row], _scale(), value_width(rec))
+            self._on_value = fx0 <= event.mouse_region_x <= fx1
         self._start = dict(rec.params)
         self._x0, self._moved = event.mouse_x, False
         self._button = 'MIDDLEMOUSE' if middle else event.type if event.type in {'LEFTMOUSE', 'MIDDLEMOUSE'} \
@@ -508,19 +634,9 @@ class ALLSET_OT_inview_drag(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def _value(self, event):
-        s = _scale()
+        s = _scale() or 1.0
         dx = (event.mouse_x - self._x0) / s * in_view_settings.speed()
-        start = self._start[self._field]
-        kind = field_kind(self._rec, self._field)
-        if kind == "ENUM":
-            return enum_step(self._rec, self._field, start, int(round(dx / CHOICE_PX)))
-        if kind == "INT":
-            value = int(start + round(dx / DIV_PX))
-            return self._rec.clamp(self._field, value) if is_creation(self._rec) else max(1, value)
-        step = (ANGLE_STEP if kind == "ROTATION" else FLOAT_STEP) * (0.1 if event.ctrl else 10.0 if event.shift
-                                                                     else 1.0)
-        value = round(start + dx * step, 4)
-        return self._rec.clamp(self._field, value) if is_creation(self._rec) else clamp(self._field, value)
+        return drag_value(self._rec, self._field, self._start[self._field], dx, event.ctrl, event.shift)
 
     def _end(self, context):
         if self._cursor:
@@ -535,7 +651,7 @@ class ALLSET_OT_inview_drag(bpy.types.Operator):
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
             if abs(event.mouse_x - self._x0) > 3 * _scale():
                 self._moved = True
-            if self._moved:
+            if self._moved and field_kind(self._rec, self._field) != "BOOL":   # Maya: an On / Off row doesn't drag
                 params = dict(self._start, **{self._field: self._value(event)})
                 preview(context, self._ob, self._rec, params, self._unit)
                 _redraw(context)
@@ -548,9 +664,12 @@ class ALLSET_OT_inview_drag(bpy.types.Operator):
             return {'CANCELLED'}
         if event.type == self._button and event.value == 'RELEASE':
             self._end(context)
-            if self._moved:
+            boolean = field_kind(self._rec, self._field) == "BOOL"
+            if self._moved and not boolean:
                 commit(context, self._rec, {self._field: self._value(event)})
-            elif self._button == 'LEFTMOUSE':      # an MMB click only selects the row
+            elif self._button == 'LEFTMOUSE' and self._on_value and boolean and not self._moved:
+                commit(context, self._rec, {self._field: not self._rec.params[self._field]})
+            elif self._button == 'LEFTMOUSE' and self._on_value and not self._moved:   # a name click only selects
                 bpy.ops.allset.inview_type('INVOKE_DEFAULT', row=self.row)
             _redraw(context)
             return {'FINISHED'}
@@ -651,9 +770,9 @@ class ALLSET_OT_inview_type(bpy.types.Operator):
 
     def _field(self, context):
         _ob, rec = target(context)
-        if rec is None or self.row >= len(rec.spec.view_fields):
+        if rec is None or self.row >= len(rows(rec)):
             return rec, None
-        return rec, rec.spec.view_fields[self.row]
+        return rec, rows(rec)[self.row]
 
     @staticmethod
     def _prop(rec, field):
@@ -692,7 +811,8 @@ class ALLSET_OT_inview_type(bpy.types.Operator):
         if field is None:
             return {'CANCELLED'}
         value = getattr(self, self._prop(rec, field))
-        value = rec.clamp(field, value) if is_creation(rec) else value if field in INT_FIELDS else clamp(field, value)
+        value = rec.clamp(field, value) if is_creation(rec) else value if field_kind(rec, field) == "INT" \
+            else clamp(field, value)
         res = commit(context, rec, {field: value})
         _redraw(context)
         return res
@@ -713,9 +833,9 @@ class ALLSET_OT_inview_choice(bpy.types.Operator):
 
     def execute(self, context):
         _ob, rec = target(context)
-        if rec is None or self.row >= len(rec.spec.view_fields):
+        if rec is None or self.row >= len(rows(rec)):
             return {'CANCELLED'}
-        res = commit(context, rec, {rec.spec.view_fields[self.row]: self.value})
+        res = commit(context, rec, {rows(rec)[self.row]: self.value})
         _redraw(context)
         return res
 

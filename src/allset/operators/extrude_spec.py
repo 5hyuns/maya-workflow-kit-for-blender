@@ -46,7 +46,11 @@ class Spec:
                  manip=(), in_view=True, object_check=None, pre_uv=False, hidden=(), with_object=False,
                  view_fields=None, component=None, full_manip=False,
                  choices=None, enabled=None, atomic=False, preview=None, prepare=None, cleanup=None,
-                 object_note=None, frame=None):
+                 object_note=None, frame=None, view_labels=None, grey=None, box=True, show_on_create=True):
+        self.view_labels = dict(view_labels or {})   # In-View Editor row names where they differ from ``labels``
+        self.grey = grey                       # (params, field) -> True: the In-View row is greyed out (no edit)
+        self.box = box                         # the In-View Editor box shows (else only its manipulator)
+        self.show_on_create = show_on_create   # the box shows right after the command (else after T only)
         self.frame = frame                     # (ob, rec) -> (world centre, unit arrow direction, world length of
         #                                        one arrow unit): where its manipulator sits, when not on its faces
         self.rings = None                      # (ob, rec) -> (world centre, 3x3 world ring axes, arrow direction):

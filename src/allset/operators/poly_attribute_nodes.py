@@ -8,6 +8,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty, StringProperty
 from mathutils import Vector
 
+from .. import i18n
 from . import bridge_curve, extrude, units
 
 
@@ -302,6 +303,8 @@ def subdivide(bm, params, unit):
     edges = [edge for edge in bm.edges if edge.select]
     if not edges:
         return []
+    if int(params['divisions']) <= 0:       # Divisions 0 (Maya allows it): the mesh stays as it was
+        return list({vertex for edge in edges for vertex in edge.verts})
     old_vertices = set(bm.verts)
     result = bmesh.ops.subdivide_edges(bm, edges=edges, cuts=int(params['divisions']),
                                       smooth=float(params['smoothness']), use_grid_fill=True)
@@ -337,12 +340,22 @@ BRIDGE = extrude.add_spec(extrude.Spec(
     enabled=lambda params, name: ((name not in {'twist_angle', 'taper'} or bool(params.get('curve_type', 0)))
                                   and (name not in {'source_direction', 'target_direction'}
                                        or bool(params.get('direction', 0)))),
-    atomic=True, preview=_preview_bridge, with_object=True, in_view=False,
+    atomic=True, preview=_preview_bridge, with_object=True,
+    # the In-View Editor's rows and names, in Maya's order
+    view_fields=('divisions', 'taper', 'twist_angle', 'source_direction', 'target_direction', 'bridge_offset',
+                 'curve_type'),
+    view_labels={'source_direction': i18n.mark('Direction (Source)'),
+                 'target_direction': i18n.mark('Direction (Target)'), 'curve_type': i18n.mark('Curve Type')},
     prepare=bridge_curve.prepare, cleanup=bridge_curve.cleanup))
+# Add Divisions: polySubdFace on faces, polySubdEdge on edges (Maya names the node by what is selected)
 SUBDIVIDE = extrude.add_spec(extrude.Spec(
     'SUBDIVIDE', 'polySubdFace', ('divisions', 'smoothness'),
     {'divisions': 'Divisions', 'smoothness': 'Smoothness'}, {'divisions': 1, 'smoothness': 0.0},
-    {'divisions': 'INT', 'smoothness': 'NONE'}, None, 'subdivide_edit', subdivide, in_view=False))
+    {'divisions': 'INT', 'smoothness': 'NONE'}, None, 'subdivide_edit', subdivide, view_fields=('divisions',)))
+SUBDIVIDE_EDGE = extrude.add_spec(extrude.Spec(
+    'SUBDIVIDE_EDGE', 'polySubdEdge', ('divisions', 'smoothness'),
+    {'divisions': 'Divisions', 'smoothness': 'Smoothness'}, {'divisions': 1, 'smoothness': 0.0},
+    {'divisions': 'INT', 'smoothness': 'NONE'}, None, 'subdivide_edit', subdivide, view_fields=('divisions',)))
 
 
 class _BridgeProperties:
@@ -364,7 +377,7 @@ class _BridgeProperties:
 
 
 class _SubdivideProperties:
-    divisions: IntProperty(name='Divisions', default=1, min=1, soft_max=10, max=100)
+    divisions: IntProperty(name='Divisions', default=1, min=0, soft_max=10, max=100)
     smoothness: FloatProperty(name='Smoothness', default=0, min=0, max=1)
 
 
@@ -456,7 +469,8 @@ class ALLSET_OT_subdivide(_SubdivideProperties, bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
-        return create(context, SUBDIVIDE, {field: getattr(self, field) for field in SUBDIVIDE.fields})
+        spec = SUBDIVIDE if context.tool_settings.mesh_select_mode[2] else SUBDIVIDE_EDGE
+        return create(context, spec, {field: getattr(self, field) for field in spec.fields})
 
 
 class ALLSET_OT_bridge_edit(_BridgeProperties, extrude._ExtrudeEdit, bpy.types.Operator):
