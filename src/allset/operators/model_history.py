@@ -203,7 +203,7 @@ def _build(bm, spec, params, unit, ob, node_id=None):
     if spec is extrude.FACE:
         caps, moved = extrude.extrude(bm, [f for f in bm.faces if f.select], unit=unit,
                                       history_id=node_id, matrix=ob.matrix_world.copy(), **params,
-                                      **extrude.mesh_axes(ob))
+                                      **extrude.mesh_axes(ob, params))
         return caps, moved
     values = {key: params[key] for key in spec.fields+spec.hidden if key in params}
     values['_history_id'] = node_id

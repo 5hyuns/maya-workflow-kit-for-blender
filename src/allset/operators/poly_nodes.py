@@ -291,19 +291,30 @@ class ALLSET_OT_chamfer_vertices(bpy.types.Operator):
 def _build_extract(bm, params, unit, ob=None):
     """The selected faces cut out of the mesh as pieces of their own (the Duplicate copies without the faces they
     were copied from), placed by the node's values."""
-    originals = [f for f in bm.faces if f.select and not f.hide]
-    moved = duplicate_face._build(bm, params, unit, ob)
-    if not moved:
-        return []
-    bmesh.ops.delete(bm, geom=originals, context='FACES')
-    bm.normal_update()
-    return [v for v in moved if v.is_valid]
+    return duplicate_face.chip(bm, dict(params, duplicate=False), unit, ob.matrix_world if ob is not None else None)
 
 
+def _piece_grey(_params, field):
+    return field == "duplicate"
+
+
+def _piece_enabled(_params, field):
+    return field != "duplicate"
+
+
+# Extract with Separate off: the faces leave the mesh (the node's Duplicate switches it to a copy, like Maya's)
 EXTRACT = extrude.add_spec(extrude.Spec(
-    'EXTRACT', "polyChipOff", duplicate_face.FIELDS, dict(duplicate_face.SPEC.labels), dict(duplicate_face.DEFAULTS),
+    'EXTRACT', "polyChipOff", duplicate_face.FIELDS, dict(duplicate_face.SPEC.labels),
+    dict(duplicate_face.DEFAULTS, duplicate=False), dict(duplicate_face.KINDS), "local_translate_z",
+    "duplicate_face_edit", duplicate_face._build, with_object=True, view_fields=duplicate_face.IN_VIEW,
+    component='FACE', full_manip=True, start=duplicate_face.start_pivot))
+# a separated piece of Duplicate / Extract (an object of its own): its node takes the piece's faces out of the piece
+# and places them; the faces it was copied from are in another object, so Duplicate shows greyed out
+PIECE = extrude.add_spec(extrude.Spec(
+    'CHIP_PIECE', "polyChipOff", duplicate_face.FIELDS, dict(duplicate_face.SPEC.labels), dict(duplicate_face.DEFAULTS),
     dict(duplicate_face.KINDS), "local_translate_z", "duplicate_face_edit", _build_extract, with_object=True,
-    view_fields=duplicate_face.IN_VIEW, component='FACE', full_manip=True))
+    view_fields=duplicate_face.IN_VIEW, component='FACE', full_manip=True, start=duplicate_face.start_pivot,
+    grey=_piece_grey, enabled=_piece_enabled))
 
 
 class ALLSET_OT_extract(bpy.types.Operator):
@@ -328,7 +339,7 @@ class ALLSET_OT_extract(bpy.types.Operator):
         if not obs:
             self.report({'WARNING'}, duplicate_face.NOTHING)
             return {'CANCELLED'}
-        params = dict(duplicate_face.DEFAULTS, offset=self.offset)
+        params = dict(duplicate_face.DEFAULTS, offset=self.offset, duplicate=False)
         if not self.separate:
             record(context, EXTRACT, params, obs)
             return {'FINISHED'}
@@ -348,7 +359,7 @@ def show_pieces(context, pieces, params):
     """Separated Extract / Duplicate pieces: each keeps a polyChipOff node placing its faces by ``params`` (object
     mode), and like Maya the node's manipulator and In-View Editor show on the active piece."""
     unit = units.maya_unit(context.scene)
-    made = [p for p in pieces if extrude.record_object(context, p, EXTRACT, params, unit) is not None]
+    made = [p for p in pieces if extrude.record_object(context, p, PIECE, params, unit) is not None]
     if made:
         view_layer = context.view_layer
         if view_layer.objects.active not in made:

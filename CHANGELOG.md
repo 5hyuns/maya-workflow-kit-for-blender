@@ -147,6 +147,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   blue-grey field, and the box widens to fit its names and values.
 
 ### Added
+- **Extrude and Duplicate: Pivot, Local Direction, Smoothing Angle, the edge extrusion's handles** (#655): the
+  polyExtrudeFace, polyExtrudeEdge and polyChipOff (Duplicate, Extract) nodes keep Pivot (what Rotate and Scale turn
+  and scale about; it starts at the centre of the picked components) and Local Direction (what the local X axis
+  follows; along a face's normal it takes world Z, then world Y, like Maya's), in Channel Box INPUTS and as editable
+  In-View Editor rows. Extrusions keep Smoothing Angle: the edges they make are hard where their faces meet at that
+  angle or more (30 at the start), soft otherwise, like Maya's; before, every side edge was hard. The edge extrusion
+  now has Translate, Rotate, Scale, Local Translate X / Y, Local Rotate and Local Scale too (each edge turns and
+  scales about its middle), and polyChipOff's Duplicate switches between keeping the faces the copies come from and
+  taking them out (Extract).
 - **Merge, Wedge, Edit Edge Flow, Circularize, Chamfer Vertices and Extract keep their values editable** (#651): each
   leaves its Maya node (polyMergeVert, polyWedgeFace, polyEditEdgeFlow, polyCircularize, polyChamfer, polyChipOff) with
   Maya's In-View Editor rows and Channel Box INPUTS: Merge's Distance Threshold, Wedge Angle and Divisions, Edge Flow

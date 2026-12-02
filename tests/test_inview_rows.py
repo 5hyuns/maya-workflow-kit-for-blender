@@ -275,7 +275,7 @@ def test_extract_separates_and_shows_its_poly_chip_off():
     assert bpy.context.mode == 'OBJECT'
     piece = bpy.context.active_object
     rec = extrude.object_record(piece)
-    assert rec is not None and rec.spec is nodes.EXTRACT and rec.name.startswith("polyChipOff")
+    assert rec is not None and rec.spec is nodes.PIECE and rec.name.startswith("polyChipOff")
     assert extrude.SHOWN.get("ob") == piece.name and len(piece.data.polygons) == 1
     z = max(v.co.z for v in piece.data.vertices)
     assert extrude.set_params(bpy.context, local_translate_z=1.0) == {'FINISHED'}

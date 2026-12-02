@@ -114,7 +114,8 @@ ANGLE_ROWS = {("polyBridgeEdge", "twist_angle"), ("polyWedgeFace", "wedge_angle"
               *((node, f"{kind}_{a}") for node in ("polyExtrudeFace", "polyExtrudeEdge", "polyChipOff")
                 for kind in ("rotate", "local_rotate") for a in "xyz"),
               *(("polyMirror", f"plane_rotate_{a}") for a in "xyz"), ("polyExtrudeFace", "twist"),
-              ("polyExtrudeEdge", "twist")}
+              ("polyExtrudeEdge", "twist"), ("polyExtrudeFace", "smoothing_angle"),
+              ("polyExtrudeEdge", "smoothing_angle")}
 GREY = (0.50, 0.50, 0.50, 1.0)          # a row that doesn't apply
 LOCKED_BG = (0.36, 0.42, 0.50, 1.0)     # the blue-grey field of a locked value
 RANGES = {"random": (0.0, 1.0), "fraction": (0.0, 1.0), "depth": (-1.0, 1.0), "planes": (3, 12), "optimize": (0.0, 1.0),

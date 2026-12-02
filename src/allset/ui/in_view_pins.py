@@ -158,8 +158,8 @@ CREATION = {
                   "subdivisionsCaps", "createUVs", "roundCap"),
     "polyPrimitiveMisc": ("heightBaseline", "radius", "sideLength", "createUVs"),
 }
-# start values that differ per kit node (the Extract node: Duplicate off)
-START = {("EXTRACT", "duplicate"): False}
+# start values of attributes the kit doesn't compute that differ per kit node
+START = {}
 
 
 class Extra:
@@ -233,6 +233,9 @@ def start_value(rec, field):
     if _creation(rec):
         from ..operators import prim_shapes
         return prim_shapes.defaults(node_type(rec)).get(field)
+    start = getattr(rec, "start_values", None) or {}
+    if field in start:
+        return start[field]
     defaults = getattr(rec.spec, "defaults", None) or {}
     if field in defaults:
         return defaults[field]

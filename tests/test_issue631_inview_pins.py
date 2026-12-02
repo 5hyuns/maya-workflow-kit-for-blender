@@ -220,12 +220,16 @@ def test_attributes_the_kit_does_not_compute_show_greyed():
     _fresh()
     ob = _cube()
     rec = _extrude_top(ob)
-    for field, text in (("pivot_x", "0"), ("random", "0"), ("local_direction_x", "1"), ("local_center", "Middle"),
-                        ("reverse_all_faces", "On"), ("smoothing_angle", "30")):
+    for field, text in (("random", "0"), ("local_center", "Middle"), ("reverse_all_faces", "On")):
         bpy.ops.allset.inview_pin(field=field)
         assert in_view.greyed(rec, field) and in_view.value_text(rec, field) == text, (field,
                                                                                       in_view.value_text(rec, field))
         assert bpy.ops.allset.inview_row(field=field, action='RESET') == {'CANCELLED'}
+    # the node keeps these and they edit (tests/test_issue655_extrude_attrs.py)
+    for field, text in (("local_direction_x", "1"), ("smoothing_angle", "30")):
+        bpy.ops.allset.inview_pin(field=field)
+        assert not in_view.greyed(rec, field) and in_view.value_text(rec, field) == text, (field,
+                                                                                          in_view.value_text(rec, field))
     assert in_view.row_label(rec, "pivot_x") == "Pivot X"
     # a row that computes: bevel Smoothing Angle and Offset As Fraction
     bpy.ops.mesh.select_mode(type='EDGE')
