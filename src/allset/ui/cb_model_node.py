@@ -18,6 +18,7 @@ from ..operators import smart_bevel  # noqa: F401  registers polySmartBevel
 from ..operators import poly_attribute_nodes  # noqa: F401  registers polyBridgeEdge / polySubdFace
 from ..operators import poly_average  # noqa: F401  registers polyAverageVertex
 from ..operators import poly_nodes  # noqa: F401  registers Merge / Wedge / Edit Edge Flow / Circularize / Chamfer
+from ..operators import poly_smooth  # noqa: F401  registers polySmoothFace
 
 
 # --- Channel Box INPUTS ------------------------------------------------------------------------------

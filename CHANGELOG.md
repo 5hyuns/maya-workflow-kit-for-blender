@@ -147,6 +147,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   blue-grey field, and the box widens to fit its names and values.
 
 ### Added
+- **Smooth: Keep Hard Edge and Keep Selection Border; Circularize: Smoothing Angle** (#655): Keep Hard Edge keeps hard
+  edges where they are (their middles and the vertices on them); Keep Selection Border off lets the vertices on the
+  border of the smoothed faces slide along it, like Maya's (Method Linear and its rows show greyed out). Circularize
+  sets the edges at the vertices it moves hard where their faces meet at Smoothing Angle or more, soft otherwise.
 - **Extrude and Duplicate: Pivot, Local Direction, Smoothing Angle, the edge extrusion's handles** (#655): the
   polyExtrudeFace, polyExtrudeEdge and polyChipOff (Duplicate, Extract) nodes keep Pivot (what Rotate and Scale turn
   and scale about; it starts at the centre of the picked components) and Local Direction (what the local X axis

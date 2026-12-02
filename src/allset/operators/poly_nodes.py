@@ -225,22 +225,28 @@ def _build_circularize(bm, params, unit):
     if not count:
         return []
     bm.normal_update()
+    # like Maya: every edge at a moved or new vertex is hard where its faces meet at Smoothing Angle or more
+    moved = {v for v in bm.verts if v not in before or (v.co - before[v]).length_squared > 1e-18}
+    extrude.apply_smoothing({e for v in moved for e in v.link_edges},
+                            float(params.get("smoothing_angle", extrude.SMOOTHING_ANGLE)))
     return [v for v in bm.verts if v.select or v not in before]
 
 
 CIRCULARIZE = extrude.add_spec(extrude.Spec(
     'CIRCULARIZE', "polyCircularize",
-    ("normal_offset", "radial_offset", "twist", "relax_interior", "evenly_distribute", "divisions"),
+    ("normal_offset", "radial_offset", "twist", "relax_interior", "evenly_distribute", "divisions",
+     "smoothing_angle"),
     {"normal_offset": i18n.mark("Normal Offset"), "radial_offset": i18n.mark("Radial Offset"),
      "normal_orientation": i18n.mark("Normal Orientation"), "twist": "Twist",
      "relax_interior": i18n.mark("Relax Interior"), "alignment": i18n.mark("Alignment"),
      "evenly_distribute": i18n.mark("Evenly Distribute"), "divisions": "Divisions",
-     "supporting_edges": i18n.mark("Supporting Edges"), "mode": "Mode"},
+     "supporting_edges": i18n.mark("Supporting Edges"), "mode": "Mode", "smoothing_angle": "Smoothing Angle"},
     {"normal_offset": 0.0, "radial_offset": 0.0, "normal_orientation": 0, "twist": 0.0, "relax_interior": 1.0,
-     "alignment": 0, "evenly_distribute": True, "divisions": 0, "supporting_edges": 0, "mode": "EDGE"},
+     "alignment": 0, "evenly_distribute": True, "divisions": 0, "supporting_edges": 0, "mode": "EDGE",
+     "smoothing_angle": 30.0},
     {"normal_offset": "NONE", "radial_offset": "NONE", "normal_orientation": "ENUM", "twist": "NONE",
      "relax_interior": "NONE", "alignment": "ENUM", "evenly_distribute": "BOOL", "divisions": "INT",
-     "supporting_edges": "ENUM", "mode": "STRING"},
+     "supporting_edges": "ENUM", "mode": "STRING", "smoothing_angle": "NONE"},
     None, "circularize_edit", _build_circularize, hidden=("mode",), manip=CIRC_FIXED + ("mode",),
     view_fields=CIRC_VIEW, view_labels={"divisions": i18n.mark("Add Divisions")},
     choices={"normal_orientation": ((i18n.mark("Automatic"), i18n.mark("Face Average"), i18n.mark("Edge Loop")),
