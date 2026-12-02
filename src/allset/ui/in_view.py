@@ -52,7 +52,7 @@ from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
-from . import cb_entry, creation_inputs, in_view_modifiers, in_view_settings
+from . import cb_entry, creation_inputs, in_view_modifiers, in_view_pins, in_view_settings
 from .. import undo_steps
 from ..operators import bevel_maya, extrude, prim_history, prim_shapes, units   # bevel_maya: registers polyBevel
 from ..operators import uv_tools  # noqa: F401  registers the polyAutoProj spec
@@ -82,7 +82,8 @@ KINDS = {"thickness": "NONE", "local_translate_z": "NONE", "offset": "NONE", "di
 
 
 MAX_ROWS = max(12, max(len(spec.view_fields) for spec in extrude.SPECS.values()),
-               max(len(creation_rows(t)) for t in prim_shapes.NODES))
+               max(len(creation_rows(t)) for t in prim_shapes.NODES),
+               max(len(t) for t in in_view_pins.TABLE.values()) + 8)   # rows picked in the configure menu
 BOOL_FIELDS = {f for spec in extrude.SPECS.values() for f, k in spec.kinds.items() if k == "BOOL"}
 INT_FIELDS = {f for spec in extrude.SPECS.values() for f, k in spec.kinds.items() if k == "INT"}
 # Where a row drag stops, per node type (Maya: the attribute's hard limit, else its slider limit; None = open).
@@ -104,9 +105,16 @@ DRAG_LIMITS = {
     "polyEditEdgeFlow": {"adjust_edge_flow": (0.0, 1.0)},
     "polyCircularize": {"twist": (-180.0, 180.0), "relax_interior": (0.0, 1.0), "divisions": (0, None)},
     "polyChamfer": {"width": (0.0, 1.0)},
+    "polySmoothFace": {"divisions": (0, 4), "continuity": (0.0, 1.0)},
 }
+DRAG_LIMITS["polyBevel"].update(offset=(0.0, 5.0), smoothing_angle=(0.0, 180.0))
+DRAG_LIMITS["polyExtrudeFace"].update(divisions=(1, 25), twist=(-180.0, 180.0), taper=(0.0, 15.0))
 # rows that are Maya angle values (dragged by ANGLE_STEP); other degree rows are plain numbers in Maya
-ANGLE_ROWS = {("polyBridgeEdge", "twist_angle"), ("polyWedgeFace", "wedge_angle")}
+ANGLE_ROWS = {("polyBridgeEdge", "twist_angle"), ("polyWedgeFace", "wedge_angle"),
+              *((node, f"{kind}_{a}") for node in ("polyExtrudeFace", "polyExtrudeEdge", "polyChipOff")
+                for kind in ("rotate", "local_rotate") for a in "xyz"),
+              *(("polyMirror", f"plane_rotate_{a}") for a in "xyz"), ("polyExtrudeFace", "twist"),
+              ("polyExtrudeEdge", "twist")}
 GREY = (0.50, 0.50, 0.50, 1.0)          # a row that doesn't apply
 LOCKED_BG = (0.36, 0.42, 0.50, 1.0)     # the blue-grey field of a locked value
 RANGES = {"random": (0.0, 1.0), "fraction": (0.0, 1.0), "depth": (-1.0, 1.0), "planes": (3, 12), "optimize": (0.0, 1.0),
@@ -121,16 +129,18 @@ LIT = (1.0, 1.0, 1.0, 1.0)         # the row under the pointer
 VALUE_BG = (0.10, 0.10, 0.10, 1.0)  # the dark field behind a value
 VALUE_W = 56.0       # value field width, px at UI scale 1
 FAN_R = 8.0          # drag-speed pie radius, px at UI scale 1
+MENU_W = 12.0        # the configure menu's icon (≡) at the title's right end, px at UI scale 1
 FAN_START = math.radians(210)   # an empty pie starts at eight o'clock and fills clockwise
 FAN_FILL = (0.45, 0.72, 1.0, 1.0)
 FAN_TRACK = (0.45, 0.72, 1.0, 0.45)
 
 
-def layout(region, anchor, scale, fields=extrude.FIELDS, gap=GAP, width=WIDTH):
-    """Box geometry in region pixels: {"box", "title", "rows": [(field, x0, y0, x1, y1)]}; ``width`` at UI scale 1."""
-    w, h = width * scale, ROW_H * scale
+def layout(region, anchor, scale, fields=extrude.FIELDS, gap=GAP, width=WIDTH, grow=1.0):
+    """Box geometry in region pixels: {"box", "title", "rows": [(field, x0, y0, x1, y1)]}; ``width`` at UI scale 1.
+    ``grow`` = the configure menu's Size (1, 1.5, 4): the box grows to the left from its right edge."""
+    w, h = width * scale * grow, ROW_H * scale * grow
     n = len(fields) + 1
-    x0 = anchor[0] + gap[0] * scale
+    x0 = anchor[0] + gap[0] * scale - width * scale * (grow - 1.0)
     top = anchor[1] + gap[1] * scale
     x0 = max(4 * scale, min(x0, region.width - w - 4 * scale))
     top = max(n * h + 4 * scale, min(top, region.height - 4 * scale))
@@ -162,18 +172,21 @@ def object_anchor(context, ob):
 
 
 def rows(rec):
-    """The fields of node ``rec`` the In-View Editor shows, in order: its node type's default rows."""
-    return rec.spec.view_fields
+    """The fields of node ``rec`` the In-View Editor shows, in order: the rows chosen for its node type in the
+    configure menu (in_view_pins), else its node type's default rows."""
+    return in_view_pins.rows(rec)
 
 
 def row_label(rec, field):
     """The name a row shows (some differ from the Channel Box name, like Maya's Direction (Source))."""
-    return getattr(rec.spec, "view_labels", {}).get(field) or rec.spec.labels[field]
+    return (getattr(rec.spec, "view_labels", {}).get(field) or rec.spec.labels.get(field)
+            or in_view_pins.label(rec, field))
 
 
 def greyed(rec, field):
-    """The row doesn't apply to the node's current values (drawn grey, takes no edit), or its value is locked."""
-    if field in getattr(rec.spec, "locked", ()):
+    """The row doesn't apply to the node's current values (drawn grey, takes no edit), or its value is locked, or
+    the kit doesn't compute it (a row picked in the configure menu)."""
+    if field in getattr(rec.spec, "locked", ()) or in_view_pins.extra(rec, field) is not None:
         return True
     grey = getattr(rec.spec, "grey", None)
     return bool(grey is not None and grey(rec.params, field))
@@ -186,7 +199,7 @@ def value_width(rec):
     for field in rows(rec):
         texts = [value_text(rec, field)]
         if field_kind(rec, field) == "ENUM":
-            texts += list(rec.spec.choices[field][0])
+            texts += list(_choices(rec, field)[0])
         longest = max([longest] + [blf.dimensions(0, t)[0] for t in texts])
     return max(VALUE_W, longest + 8.0)
 
@@ -239,13 +252,30 @@ def current_layout(context):
         return None, None
     _sync_node(ob, rec)
     dx, dy = in_view_settings.get_offset()
-    return rec, layout(context.region, a, _scale(), rows(rec), (gap[0] + dx, gap[1] + dy), box_width(rec))
+    return rec, layout(context.region, a, _scale(), rows(rec), (gap[0] + dx, gap[1] + dy), box_width(rec),
+                       in_view_pins.size_scale())
+
+
+def box_scale():
+    """Pixels per box unit: the UI scale times the configure menu's Size."""
+    return _scale() * in_view_pins.size_scale()
+
+
+def menu_rect(lay, scale):
+    """(x0, y0, x1, y1) of the configure menu's icon (≡) at the right end of the title of layout ``lay``."""
+    x0, y0, x1, y1 = lay["title"]
+    return x1 - (MENU_W + 4.0) * scale, y0, x1 - 2.0 * scale, y1
+
+
+def on_menu(lay, scale, x, y):
+    x0, y0, x1, y1 = menu_rect(lay, scale)
+    return x0 <= x <= x1 and y0 <= y <= y1
 
 
 def fan_circle(lay, scale):
-    """(x, y, r) of the drag-speed pie at the right end of the title of layout ``lay``."""
+    """(x, y, r) of the drag-speed pie in the title of layout ``lay``, left of the configure menu's icon."""
     x0, y0, x1, y1 = lay["title"]
-    return x1 - (FAN_R + 5.0) * scale, (y0 + y1) / 2, FAN_R * scale
+    return x1 - (FAN_R + 5.0 + MENU_W + 4.0) * scale, (y0 + y1) / 2, FAN_R * scale
 
 
 def fan_fraction(cx, cy, x, y):
@@ -262,9 +292,11 @@ def on_fan(lay, scale, x, y):
 
 
 def on_title(lay, scale, x, y):
-    """On the title bar, off the pie while it is shown: the handle that moves the box."""
+    """On the title bar, off the pie while it is shown and off the configure menu's icon: the handle that moves
+    the box."""
     x0, y0, x1, y1 = lay["title"]
-    return x0 <= x <= x1 and y0 <= y <= y1 and not (in_view_settings.pie_shown() and on_fan(lay, scale, x, y))
+    return (x0 <= x <= x1 and y0 <= y <= y1 and not on_menu(lay, scale, x, y)
+            and not (in_view_settings.pie_shown() and on_fan(lay, scale, x, y)))
 
 
 def row_at(lay, x, y):
@@ -310,8 +342,19 @@ def mmb_drag(context, event):
     return bool({'RUNNING_MODAL', 'FINISHED'} & bpy.ops.allset.inview_drag('INVOKE_DEFAULT', row=-1))
 
 
+def _choices(rec, field):
+    """(labels, values) of a choice row."""
+    more = in_view_pins.extra(rec, field)
+    if more is not None:
+        return more.choices or ((), ())
+    return rec.spec.choices[field]
+
+
 def field_kind(rec, field):
     """"BOOL", "INT", "ENUM", "ROTATION" (a Maya angle value) or a number kind of row ``field`` of ``rec``."""
+    more = in_view_pins.extra(rec, field)
+    if more is not None:
+        return "ENUM" if more.choices else more.kind
     if is_creation(rec):
         return rec.spec.kinds[field]
     if field in (getattr(rec.spec, "choices", None) or {}):
@@ -368,6 +411,14 @@ def enum_step(rec, field, value, steps):
 
 
 def value_text(rec, field):
+    more = in_view_pins.extra(rec, field)
+    if more is not None:                              # an attribute the kit doesn't compute: Maya's start value
+        if more.choices:
+            labels, values = more.choices
+            return labels[values.index(more.value)] if more.value in values else str(more.value)
+        if more.kind == "BOOL":
+            return "On" if more.value else "Off"
+        return str(int(more.value)) if more.kind == "INT" else cb_entry.fmt_number(more.value)
     if getattr(rec, "format", None) is not None:      # a node that formats its own values (a modifier's box)
         return rec.format(field)
     if is_creation(rec):
@@ -420,6 +471,16 @@ def _draw_fan(cx, cy, r, fraction):
     batch.draw(shader)
 
 
+def _draw_menu_icon(rect, s):
+    """The configure menu's icon: three short lines (≡)."""
+    x0, y0, x1, y1 = rect
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    half, gap, thick = 4.5 * s, 3.0 * s, max(1.0, 1.0 * s)
+    for k in (-1, 0, 1):
+        y = cy + k * gap
+        _rect(cx - half, y - thick / 2, cx + half, y + thick / 2, TEXT)
+
+
 def draw_box():
     """POST_PIXEL of 3D View WINDOW regions: the In-View Editor next to the extrude manipulator."""
     context = bpy.context
@@ -429,7 +490,7 @@ def draw_box():
     from ..marking import draw as marking_draw
     if marking_draw.menu_up():   # Maya's hotbox / marking menus cover the In-View Editor
         return
-    s = _scale()
+    s = box_scale()
     size = 11 * s
     pad = 5 * s
     gpu.state.blend_set('ALPHA')
@@ -441,6 +502,7 @@ def draw_box():
     _text((x0 + x1 - tw) / 2, y0 + 4 * s, rec.name, TEXT, size)
     if in_view_settings.pie_shown():
         _draw_fan(*fan_circle(lay, s), in_view_settings.get_sensitivity())
+    _draw_menu_icon(menu_rect(lay, s), s)
     vw = value_width(rec)
     for i, row in enumerate(lay["rows"]):
         field, rx0, ry0, rx1, ry1 = row
@@ -503,7 +565,7 @@ class ALLSET_GT_in_view_title(bpy.types.Gizmo):
         if not in_view_settings.title_moves():
             return -1
         _rec, lay = current_layout(context)
-        return 0 if lay is not None and on_title(lay, _scale(), *location) else -1
+        return 0 if lay is not None and on_title(lay, box_scale(), *location) else -1
 
 
 class ALLSET_GT_in_view_fan(bpy.types.Gizmo):
@@ -517,7 +579,19 @@ class ALLSET_GT_in_view_fan(bpy.types.Gizmo):
         if not in_view_settings.pie_shown():
             return -1
         _rec, lay = current_layout(context)
-        return 0 if lay is not None and on_fan(lay, _scale(), *location) else -1
+        return 0 if lay is not None and on_fan(lay, box_scale(), *location) else -1
+
+
+class ALLSET_GT_in_view_menu(bpy.types.Gizmo):
+    """The In-View Editor's configure menu icon (≡): picking only, drawn by ``draw_box``"""
+    bl_idname = "ALLSET_GT_in_view_menu"
+
+    def draw(self, context):
+        pass
+
+    def test_select(self, context, location):
+        _rec, lay = current_layout(context)
+        return 0 if lay is not None and on_menu(lay, box_scale(), *location) else -1
 
 
 class ALLSET_GGT_in_view(bpy.types.GizmoGroup):
@@ -538,6 +612,7 @@ class ALLSET_GGT_in_view(bpy.types.GizmoGroup):
             gz.target_set_operator(ALLSET_OT_inview_drag.bl_idname).row = i
         self.gizmos.new(ALLSET_GT_in_view_title.bl_idname).target_set_operator(ALLSET_OT_inview_move.bl_idname)
         self.gizmos.new(ALLSET_GT_in_view_fan.bl_idname).target_set_operator(ALLSET_OT_inview_fan.bl_idname)
+        self.gizmos.new(ALLSET_GT_in_view_menu.bl_idname).target_set_operator(in_view_pins.ALLSET_OT_inview_menu.bl_idname)
 
 
 # --- operators ---------------------------------------------------------------------------------------
@@ -619,7 +694,7 @@ class ALLSET_OT_inview_drag(bpy.types.Operator):
         _r, lay = current_layout(context)
         self._on_value = False
         if lay is not None and self.row < len(lay["rows"]):
-            fx0, fx1 = value_rect(lay["rows"][self.row], _scale(), value_width(rec))
+            fx0, fx1 = value_rect(lay["rows"][self.row], box_scale(), value_width(rec))
             self._on_value = fx0 <= event.mouse_region_x <= fx1
         self._start = dict(rec.params)
         self._x0, self._moved = event.mouse_x, False
@@ -690,7 +765,7 @@ class ALLSET_OT_inview_fan(bpy.types.Operator):
         _rec, lay = current_layout(context)
         if lay is None:
             return {'CANCELLED'}
-        self._cx, self._cy, _r = fan_circle(lay, _scale())
+        self._cx, self._cy, _r = fan_circle(lay, box_scale())
         self._start = in_view_settings.get_sensitivity()
         self._set(context, event)
         context.window_manager.modal_handler_add(self)
@@ -799,12 +874,12 @@ class ALLSET_OT_inview_type(bpy.types.Operator):
             return {'FINISHED'}
         prop = self._prop(rec, field)
         setattr(self, prop, (int if prop != "number" else float)(rec.params[field]))
-        return context.window_manager.invoke_props_dialog(self, title=f"{rec.name}: {rec.spec.labels[field]}")
+        return context.window_manager.invoke_props_dialog(self, title=f"{rec.name}: {row_label(rec, field)}")
 
     def draw(self, context):
         rec, field = self._field(context)
         if field is not None:
-            self.layout.prop(self, self._prop(rec, field), text=rec.spec.labels[field])
+            self.layout.prop(self, self._prop(rec, field), text=row_label(rec, field))
 
     def execute(self, context):
         rec, field = self._field(context)
@@ -849,7 +924,8 @@ def clamp(field, value):
     return value
 
 
-classes = (ALLSET_OT_model_channel_entry, ALLSET_PG_history, ALLSET_GT_in_view_row, ALLSET_GT_in_view_title, ALLSET_GT_in_view_fan,
+classes = (ALLSET_OT_model_channel_entry, ALLSET_PG_history, ALLSET_GT_in_view_row, ALLSET_GT_in_view_title,
+           ALLSET_GT_in_view_fan, ALLSET_GT_in_view_menu, *in_view_pins.classes,
            ALLSET_GGT_in_view, ALLSET_GT_extrude_handle, ALLSET_GT_tc_space, ALLSET_GGT_extrude,
            ALLSET_OT_inview_drag, ALLSET_OT_inview_fan, ALLSET_OT_inview_move, ALLSET_OT_inview_type,
            ALLSET_OT_inview_choice,

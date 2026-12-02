@@ -18,7 +18,9 @@ from .. import undo_steps
 # smoothed faces get the Catmull-Clark edge point, other edges their midpoint. Unsmoothed neighbours keep the new
 # midpoints as extra vertices (Maya's n-gons).
 
-def _smooth_once(bm, faces):
+def _smooth_once(bm, faces, continuity=1.0):
+    """One level on ``faces``. ``continuity`` (Maya's Continuity, 0..1) blends each moved point between its place
+    on the plain split (corners stay, edge points at the middle) and its Catmull-Clark place; 1 = Catmull-Clark."""
     from mathutils import Vector
     S = set(faces)
     fp = {f: f.calc_center_median() for f in S}
@@ -28,7 +30,7 @@ def _smooth_once(bm, faces):
         a, b = e.verts[0].co, e.verts[1].co
         lf = e.link_faces
         if len(lf) == 2 and lf[0] in S and lf[1] in S:
-            ep[e] = (a + b + fp[lf[0]] + fp[lf[1]]) / 4.0
+            ep[e] = (a + b) / 2.0 * (1.0 - continuity) + (a + b + fp[lf[0]] + fp[lf[1]]) / 4.0 * continuity
         else:
             ep[e] = (a + b) / 2.0
     vp = {}
@@ -40,12 +42,12 @@ def _smooth_once(bm, faces):
             border = [e for e in v.link_edges if e.is_boundary]
             if len(border) == 2 and len(lf) > 1:
                 o = [e.other_vert(v).co for e in border]
-                vp[v] = v.co * 0.75 + (o[0] + o[1]) * 0.125
+                vp[v] = v.co.lerp(v.co * 0.75 + (o[0] + o[1]) * 0.125, continuity)
             continue
         n = len(v.link_edges)
         q = sum((fp[f] for f in lf), Vector()) / len(lf)
         r = sum(((e.verts[0].co + e.verts[1].co) / 2.0 for e in v.link_edges), Vector()) / n
-        vp[v] = (q + 2.0 * r + (n - 3) * v.co) / n
+        vp[v] = v.co.lerp((q + 2.0 * r + (n - 3) * v.co) / n, continuity)
     uv_layers = list(bm.loops.layers.uv)
     plan = []
     for f in S:
@@ -81,13 +83,14 @@ def _smooth_once(bm, faces):
     return new_faces
 
 
-def smooth(bm, faces, divisions=1):
-    """Maya Smooth on ``faces`` (``divisions`` levels). Returns the new faces (selected)."""
+def smooth(bm, faces, divisions=1, continuity=1.0):
+    """Maya Smooth on ``faces`` (``divisions`` levels, Maya's Continuity). Returns the new faces (selected)."""
     faces = list(faces)
+    continuity = max(0.0, min(1.0, float(continuity)))
     for _ in range(max(0, divisions)):
         if not faces:
             break
-        faces = _smooth_once(bm, faces)
+        faces = _smooth_once(bm, faces, continuity)
     bm.normal_update()
     return faces
 
@@ -109,14 +112,14 @@ def smooth_targets(bm):
 
 # polySmoothFace history node (#204): Maya's Mesh > Smooth leaves polySmoothFace1 in Channel Box INPUTS with its
 # Divisions editable. Like the kit's extrude / bevel nodes it is the last kit operation on the mesh (operators/extrude_record.py
-# records), editable while the mesh is still its result, in component and object mode. The kit's Catmull-Clark has no
-# Method / Continuity switch, so Divisions is its only row; like Maya's, the In-View Editor shows it after the command.
+# records), editable while the mesh is still its result, in component and object mode: Continuity and Divisions
+# (the kit has no Linear method); like Maya's, the In-View Editor shows Divisions after the command.
 
 def _build_smooth(bm, params, unit):
     targets = smooth_targets(bm)
     for el in (*bm.verts, *bm.edges, *bm.faces):
         el.select = False
-    faces = smooth(bm, targets, int(params["divisions"]))
+    faces = smooth(bm, targets, int(params["divisions"]), params.get("continuity", 1.0))
     bm.select_flush_mode()
     return list({v for f in faces if f.is_valid for v in f.verts})
 
@@ -124,8 +127,9 @@ def _build_smooth(bm, params, unit):
 def _smooth_spec():
     from . import extrude
     return extrude.add_spec(extrude.Spec(
-        'SMOOTH', "polySmoothFace", ("divisions",), {"divisions": "Divisions"}, {"divisions": 1},
-        {"divisions": "INT"}, None, "smooth_edit", _build_smooth))
+        'SMOOTH', "polySmoothFace", ("continuity", "divisions"), {"continuity": "Continuity", "divisions": "Divisions"},
+        {"continuity": 1.0, "divisions": 1}, {"continuity": "NONE", "divisions": "INT"}, None, "smooth_edit",
+        _build_smooth, view_fields=("divisions",)))
 
 
 SMOOTH = _smooth_spec()
@@ -149,7 +153,7 @@ class ALLSET_OT_smooth(bpy.types.Operator):
     def execute(self, context):
         from . import extrude, units
         unit = units.maya_unit(context.scene)
-        params = {"divisions": self.divisions}
+        params = {"continuity": 1.0, "divisions": self.divisions}
         if context.mode == 'EDIT_MESH':
             for ob in context.objects_in_mode_unique_data:
                 if ob.type != 'MESH':
@@ -182,6 +186,9 @@ class ALLSET_OT_smooth_edit(bpy.types.Operator):
     bl_label = "polySmoothFace"
     bl_options = {'REGISTER', 'UNDO'}
 
+    continuity: bpy.props.FloatProperty(name="Continuity", default=1.0, min=0.0, max=1.0, options={'SKIP_SAVE'},
+                                        description="How smooth the result is: 0 only splits the faces, 1 smooths "
+                                                    "them fully")
     divisions: bpy.props.IntProperty(name="Divisions", default=1, min=0, max=6, options={'SKIP_SAVE'})
 
     @classmethod
@@ -190,7 +197,7 @@ class ALLSET_OT_smooth_edit(bpy.types.Operator):
 
     def execute(self, context):
         from . import extrude, units
-        params = {"divisions": self.divisions}
+        params = {"continuity": self.continuity, "divisions": self.divisions}
         if context.mode == 'OBJECT':
             ok = extrude.edit_from_object_mode(context, "smooth_edit", lambda _spec: params)
             return {'FINISHED'} if ok else {'CANCELLED'}

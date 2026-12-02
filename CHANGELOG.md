@@ -163,6 +163,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Reduce and Remesh In-View Editors** (#651): Mesh > Reduce and Mesh > Remesh show Maya's rows (Reduction Method,
   Percentage, Vertex Count, Triangle Count; Max Edge Length, with Collapse Threshold and Smooth Strength greyed out) and
   set the Decimate / Remesh modifier from them.
+- **In-View Editor configure menu** (#631): every In-View Editor box has Maya's ≡ icon at the right end of its title.
+  It opens Copy Attributes / Paste Attributes (the values of one node onto another node of the same type, one undo
+  step; another node type keeps its values), Layout: Size (Small, Medium, Large: the box at 1x, 1.5x or 4x, growing to
+  the left) and Reset (the node type's default rows), and the node's attributes in Maya's order: a checked one is a
+  row of the box, a newly checked one is added at the bottom. A right click on a row opens Move to Top, Move Up, Move
+  Down, Remove Attribute and Reset Attribute (the value back to the node's start value, one undo step). The rows and
+  the size are kept per node type, for every node of that type, in a new scene and after a restart. Attributes the
+  kit doesn't compute yet are listed too and show the node's start value greyed out. Smooth's Continuity now works
+  (from a plain split at 0 to the full smoothing at 1), in Channel Box INPUTS and as a row.
 
 ## [0.27.1] — 2026-12-01
 

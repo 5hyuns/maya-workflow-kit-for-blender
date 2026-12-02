@@ -454,6 +454,10 @@ class ALLSET_OT_marking_menu(bpy.types.Operator):
     def invoke(self, context, event):
         if context.mode == 'SCULPT' and sculpt_stencil(context):
             return {'PASS_THROUGH'}     # Blender's stencil drag (brush.stencil_control) keeps RMB there
+        if self.trigger == "RMB" and context.mode in {'OBJECT', 'EDIT_MESH'}:
+            from ..ui import in_view_pins          # Maya: a right click on an In-View Editor row = its row menu
+            if in_view_pins.row_menu(context, event):
+                return {'FINISHED'}
         picked, joint = None, ""
         space = getattr(context, "space_data", None)
         if space is not None and space.type == 'NODE_EDITOR':
