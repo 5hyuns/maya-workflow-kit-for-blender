@@ -8,6 +8,10 @@ What Blender computes: Decimate (Collapse) keeps a ratio of the triangles, so Pe
 Vertex Count / Triangle Count sets the ratio from the mesh's own counts; Remesh (Voxel) builds faces about one voxel
 across, so Max Edge Length = the voxel size in Maya units. Remesh has no collapse threshold or smoothing strength of
 its own: those rows show Maya's start values greyed out.
+
+Like Maya: Mesh > Reduce starts at Percentage 50; switching Reduction Method to Vertex Count / Triangle Count fills
+that count with the current result's, so the shape stays; Mesh > Remesh starts with Max Edge Length = the mesh's
+average edge length.
 """
 
 import bpy
@@ -53,10 +57,27 @@ SPECS = {'DECIMATE': REDUCE, 'REMESH': REMESH}
 REMESH_FIXED = {"collapse_threshold": 20.0, "smooth_strength": 0.0}
 
 
+REDUCE_START = 50.0            # Mesh > Reduce: Percentage
+
+
 def _counts(ob):
     """(vertices, triangles) of the mesh the modifier gets."""
     me = ob.data
     return len(me.vertices), sum(len(p.vertices) - 2 for p in me.polygons)
+
+
+def _result_counts(ob):
+    """(vertices, triangles) of the object's current result (its modifiers applied)."""
+    me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    return len(me.vertices), sum(len(p.vertices) - 2 for p in me.polygons)
+
+
+def mean_edge_length(me):
+    """The average length of the mesh's edges (0 without edges)."""
+    if not me.edges:
+        return 0.0
+    vs = me.vertices
+    return sum((vs[e.vertices[0]].co - vs[e.vertices[1]].co).length for e in me.edges) / len(me.edges)
 
 
 class ModifierNode:
@@ -109,6 +130,9 @@ class ModifierNode:
             return max(0.0, min(100.0, float(value)))
         return max(0, int(value))
 
+    def drag_clamp(self, field, value):
+        return self.clamp(field, value)
+
     def format(self, field):
         value = self.params[field]
         if field in self.spec.choices:
@@ -131,6 +155,13 @@ class ModifierNode:
         values = dict(self.params, **{k: self.clamp(k, v) for k, v in changes.items()})
         verts, tris = _counts(self.ob)
         method = values["termination"]
+        if "termination" in changes and method != self.params["termination"]:
+            # like Maya: the new method's count starts at the current result's, so the shape stays
+            now_v, now_t = _result_counts(self.ob)
+            if method == 1 and "vertex_count" not in changes:
+                values["vertex_count"] = now_v
+            elif method == 2 and "triangle_count" not in changes:
+                values["triangle_count"] = now_t
         if "percentage" in changes or (method == 0 and "termination" in changes):
             md.ratio = 1.0 - values["percentage"] / 100.0
         elif method == 1 and verts:
@@ -168,6 +199,13 @@ def _add(op, context, kind):
     if 'FINISHED' not in res:
         return res
     ob = context.active_object
+    md = ob.modifiers[-1] if ob is not None and ob.modifiers else None
+    if md is not None and md.type == 'DECIMATE':
+        md.ratio = 1.0 - REDUCE_START / 100.0
+    elif md is not None and md.type == 'REMESH':
+        length = mean_edge_length(ob.data)
+        if length > 0.0:
+            md.voxel_size = length
     from ..operators import extrude
     extrude.SHOWN.clear()      # like Maya: the new node's In-View Editor shows at once
     extrude.SHOWN["ob"] = ob.name

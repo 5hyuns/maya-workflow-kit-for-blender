@@ -46,6 +46,24 @@ CREATION_ROWS = {
     "polyPrimitiveMisc": ("radius", "sideLength"),
 }
 NO_BOX = {"polyDisc", "polyPlatonic", "polyGear", "polySuperShape"}
+# Where a row drag stops, like Maya: the attribute's minimum and its slider maximum (a typed value may go past the
+# slider end). Lengths 0.01 .. 100, subdivisions their minimum .. 50, besides these:
+CREATION_DRAG = {("polyHelix", "coils"): (0.5, 20.0), ("polyHelix", "radius"): (0.01, 20.0),
+                 ("polyHelix", "subdivisionsAxis"): (3, 100), ("polyHelix", "subdivisionsCoil"): (2, 1000),
+                 ("polySphere", "subdivisionsHeight"): (3, 50), ("polyPipe", "subdivisionsCaps"): (1, 50),
+                 ("polyPrism", "numberOfSides"): (3, 10), ("polyTorus", "twist"): (0.0, 360.0)}
+
+
+def creation_drag_limits(node_type, name):
+    """(low, high) a row drag of creation attribute ``name`` stops at (None: open)."""
+    if (node_type, name) in CREATION_DRAG:
+        return CREATION_DRAG[node_type, name]
+    a = prim_shapes.spec(node_type, name)
+    if a[3] == "length":
+        return 0.01, 100.0
+    if a[3] == "int" and name.startswith("subdivisions"):
+        return a[4], 50
+    return None, None
 
 
 def creation_rows(node_type):
@@ -94,6 +112,16 @@ class CreationNode:
 
     def clamp(self, field, value):
         return prim_shapes.clamp(self.node["type"], field, value)
+
+    def drag_clamp(self, field, value):
+        """``value`` of a row drag: within the attribute's limits and stopped at Maya's drag range (a value already
+        outside it jumps in)."""
+        lo, hi = creation_drag_limits(self.node["type"], field)
+        if lo is not None:
+            value = max(lo, value)
+        if hi is not None:
+            value = min(hi, value)
+        return self.clamp(field, value)
 
     def apply(self, context, changes):
         """Rebuild the shape with ``changes`` (no undo step); True when the node was still there."""

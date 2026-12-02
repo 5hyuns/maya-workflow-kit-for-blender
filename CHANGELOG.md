@@ -128,6 +128,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **In-View Editor boxes** (#651, #652): Smooth, Add Divisions (polySubdFace on faces, polySubdEdge on edges, Divisions
   down to 0) and Bridge show their box after the command (Smooth in object mode too), like Maya; Edit Mesh > Transform,
   Disc, Platonic Solids, Gear, Super Shape and the NURBS primitives show none (Transform keeps its manipulator).
+- **Reduce and Remesh start values** (#651): Mesh > Reduce starts at Percentage 50, and switching Reduction Method to
+  Vertex Count or Triangle Count starts that count at the current result's, so the shape stays; Mesh > Remesh starts
+  with Max Edge Length = the mesh's average edge length, like Maya. Before, Reduce started at 0 % and Remesh at
+  Blender's voxel size.
+- **Primitive rows stop at the slider end** (#653): a row drag on a primitive's In-View Editor stops where Maya's does:
+  sizes at 0.01 and 100, subdivisions at their minimum and 50 (Helix, Prism Number Of Sides and Torus Twist at their
+  own ends); a typed value can still go past. Before, a drag went on past them.
 - **In-View Editor row drag** (#653): a row drag changes a value like Maya's: a number 0.1 per pixel (Ctrl finer, Shift
   coarser, both together finest), a whole number one per 10 pixels, an angle (Bridge Twist, Wedge Angle) about one
   degree per pixel, and it stops at the value's limits (Fraction 0 to 1, Segments 1 to 12, extrude Divisions 1 to 25,

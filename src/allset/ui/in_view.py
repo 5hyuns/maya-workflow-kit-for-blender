@@ -346,12 +346,12 @@ def drag_value(rec, field, start, dx, ctrl=False, shift=False):
     if kind == "INT":
         value = int(start + round(dx / DIV_PX))
         if is_creation(rec):
-            return rec.clamp(field, value)
+            return rec.drag_clamp(field, value)
     else:
         scale = 0.01 if ctrl and shift else 0.1 if ctrl else 10.0 if shift else 1.0
         value = round(start + dx * (ANGLE_STEP if kind == "ROTATION" else FLOAT_STEP) * scale, 4)
         if is_creation(rec):
-            return rec.clamp(field, value)
+            return rec.drag_clamp(field, value)
     lo, hi = drag_limits(rec, field)
     if lo is not None:
         value = max(lo, value)

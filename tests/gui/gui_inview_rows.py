@@ -3,7 +3,8 @@ dragging Divisions 30 px adds 3; a click on Keep Faces Together's name selects t
 a drag on it changes nothing, a click on its value toggles it. Add Divisions on an edge shows polySubdEdge1 with
 Divisions, which a drag far left stops at 0. Transform Component shows its manipulator but no box. Circularize
 shows its nine rows with Normal Orientation greyed out: a drag on it changes nothing. Merge to Center shows no box
-until T. Smooth in object mode shows polySmoothFace1 at once."""
+until T. Smooth in object mode shows polySmoothFace1 at once. With T, a new cube's Width drags 0.1 per px and stops at the
+slider end 100."""
 
 import os
 import sys
@@ -299,6 +300,48 @@ def s_smooth():
           f"{lay and [r[0] for r in lay['rows']]}, {bpy.context.mode})",
           rec is not None and rec.name.startswith("polySmoothFace") and lay is not None
           and [r[0] for r in lay["rows"]] == ["divisions"] and bpy.context.mode == 'OBJECT')
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    mod(".operators.extrude").clear()
+    with ctx():
+        C["res"] = bpy.ops.allset.create('EXEC_DEFAULT', kind='CUBE')
+    redraw()
+
+
+@step
+def s_cube_t():
+    area, region = view3d()
+    x, y = region.x + region.width // 2, region.y + region.height // 2
+    ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+    ev('T', 'PRESS', x=x, y=y)
+    ev('T', 'RELEASE', x=x, y=y)
+
+
+@step
+def s_cube():
+    rec, lay = layout()
+    check(f"T on a new cube shows polyCube1's rows ({C['res']}, {rec and rec.name}, {lay and [r[0] for r in lay['rows']]})",
+          lay is not None and [r[0] for r in lay["rows"]][:1] == ["width"])
+
+
+drag("width", 600)
+
+
+@step
+def s_width_61():
+    r = node()
+    w = r and r.params["width"]
+    check(f"a 600 px drag on Width adds 60 ({w})", w is not None and abs(w - 61.0) < 1.5)
+
+
+drag("width", 600)
+
+
+@step
+def s_width_100():
+    r = node()
+    w = r and r.params["width"]
+    check(f"the next 600 px stop at the slider end ({w})", w is not None and abs(w - 100.0) < 1e-6)
 
 
 run()

@@ -308,6 +308,12 @@ def test_reduce_and_remesh_boxes_drive_the_modifier():
     assert node is not None and node.name == "polyReduce1" and extrude.SHOWN.get("ob") == ob.name
     assert node.spec.view_fields == ("termination", "percentage", "vertex_count", "triangle_count")
     assert in_view.greyed(node, "vertex_count") and not in_view.greyed(node, "percentage")
+    assert node.params["percentage"] == 50.0, "Mesh > Reduce starts at Percentage 50"
+    result = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    now = len(result.vertices)
+    assert node.apply(bpy.context, {"termination": 1})
+    assert node.params["vertex_count"] == now, ("Vertex Count starts at the current result's", now, node.params)
+    assert node.apply(bpy.context, {"termination": 0})
     assert node.apply(bpy.context, {"percentage": 40.0})
     assert abs(ob.modifiers[-1].ratio - 0.6) < 1e-6 and node.params["percentage"] == 40.0
     assert in_view.drag_value(node, "percentage", 40.0, 10) == 41.0
@@ -316,6 +322,9 @@ def test_reduce_and_remesh_boxes_drive_the_modifier():
     assert bpy.ops.allset.remesh() == {'FINISHED'}
     node = target.object_node(ob)
     assert node.name == "polyRemesh1" and in_view.greyed(node, "smooth_strength")
+    me = ob.data
+    mean = sum((me.vertices[e.vertices[0]].co - me.vertices[e.vertices[1]].co).length for e in me.edges) / len(me.edges)
+    assert abs(ob.modifiers[-1].voxel_size - mean) < 1e-5, "Mesh > Remesh starts at the mean edge length"
     assert node.apply(bpy.context, {"max_edge_length": 0.2})
     assert abs(ob.modifiers[-1].voxel_size - 0.2) < 1e-6
 
@@ -341,6 +350,12 @@ def test_row_drag_rates_and_limits():
     assert in_view.drag_value(bevel, "mitering", 0, 900) == 4 and in_view.drag_value(bevel, "mitering", 2, -600) == 0
     mirror = Rec(_mod(".operators.poly_mirror").MIRROR)
     assert in_view.drag_value(mirror, "merge_threshold", 4.0, 10) == 1.0     # even from above the slider end
+    cube = target.CreationNode.__new__(target.CreationNode)
+    cube.node, cube.spec = {"type": "polyCube"}, target._CreationSpec("polyCube")
+    assert in_view.drag_value(cube, "width", 1.0, 600) == 61.0 and in_view.drag_value(cube, "width", 61.0, 600) == 100
+    assert in_view.drag_value(cube, "width", 1.0, -600) == 0.01                     # the attribute's minimum
+    assert in_view.drag_value(cube, "subdivisionsWidth", 1, 6000) == 50             # the slider end
+    assert in_view.drag_value(cube, "width", 150.0, 10) == 100                      # outside: jumps in
     assert in_view.drag_value(mirror, "smoothing_angle", 30.0, 10) == 31.0   # a plain number in Maya
     bridge = Rec(_mod(".operators.poly_attribute_nodes").BRIDGE)
     assert abs(in_view.drag_value(bridge, "twist_angle", 0.0, 10) - math.degrees(0.2)) < 1e-3   # an angle
