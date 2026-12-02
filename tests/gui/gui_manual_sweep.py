@@ -3551,6 +3551,22 @@ def iv_rows():
     return {f: Vector((region.x + (x0 + x1) / 2, region.y + (y0 + y1) / 2)) for f, x0, y0, x1, y1 in lay["rows"]}
 
 
+def iv_values():
+    """Window point in the middle of each row's value field (a click there types / toggles; on the name it only
+    selects the row)."""
+    _a, region = view3d()
+    with v3d_ctx():
+        rec, lay = iv().current_layout(bpy.context)
+    if lay is None:
+        return {}
+    s = iv().box_scale()
+    out = {}
+    for row in lay["rows"]:
+        fx0, fx1 = iv().value_rect(row, s, iv().value_width(rec))
+        out[row[0]] = Vector((region.x + (fx0 + fx1) / 2, region.y + (row[2] + row[4]) / 2))
+    return out
+
+
 def fresh(name, n_faces=1):
     """Steps: a new cube in edit mode with its top face (and a side face) selected, then Ctrl+E."""
     @named(f"{name}_fresh")
@@ -3730,20 +3746,18 @@ row_drag("m65_3_plain", "thickness", 20)
 
 @named("m65_3_plain_check")
 def _m65_3_plain_check():
+    # the box follows the extruded faces (Thickness moves them), so the dragged row is checked by name, not by
+    # the mouse position after the drag
     C["t_plain"] = xrec().params["thickness"]
     C["hot"] = iv()._state["hot"]
-    _a, region = view3d()
     with v3d_ctx():
         _r, lay = iv().current_layout(bpy.context)
-    import sim as _sim
-    mx, my = _sim._pos
-    C["under"] = next((i for i, (_f, x0, y0, x1, y1) in enumerate(lay["rows"])
-                       if region.x + x0 <= mx <= region.x + x1 and region.y + y0 <= my <= region.y + y1), None)
+    C["dragged"] = next((i for i, row in enumerate(lay["rows"]) if row[0] == "thickness"), None)
     with v3d_ctx():
         bpy.ops.allset.extrude_edit('EXEC_DEFAULT', True, thickness=0.0)
     check(f"[M65-3] dragging the Thickness row sideways changes it ({C['t_plain']:.3f}); the row is the hot (yellow) one "
-          f"({C['hot']} = row under the mouse {C['under']})",
-          C["t_plain"] > 0.05 and C["hot"] == C["under"])
+          f"({C['hot']} = the Thickness row {C['dragged']})",
+          C["t_plain"] > 0.05 and C["hot"] == C["dragged"])
 
 
 row_drag("m65_3_ctrl", "thickness", 20, mods={"ctrl": True})
@@ -3775,13 +3789,13 @@ def _m65_3_shift_check():
         C["typed"].append(op.row)
         return C["type_invoke"](op, context, event)
     cls.invoke = invoke
-    p = iv_rows()["divisions"]
+    p = iv_values()["divisions"]
     move_to(p)
 
 
 @named("m65_3_click")
 def _m65_3_click():
-    p = iv_rows()["divisions"]
+    p = iv_values()["divisions"]
     ev('LEFTMOUSE', 'PRESS', x=int(p.x), y=int(p.y))
     ev('LEFTMOUSE', 'RELEASE', x=int(p.x), y=int(p.y))
 
@@ -3802,13 +3816,13 @@ def _m65_3_keep_drag():
     with v3d_ctx():
         bpy.ops.allset.extrude_edit('EXEC_DEFAULT', True, local_translate_z=0.5)
     C["together"] = ecounts()
-    p = iv_rows()["keep_faces_together"]
+    p = iv_values()["keep_faces_together"]
     move_to(p)
 
 
 @named("m65_3_keep_click")
 def _m65_3_keep_click():
-    p = iv_rows()["keep_faces_together"]
+    p = iv_values()["keep_faces_together"]
     ev('LEFTMOUSE', 'PRESS', x=int(p.x), y=int(p.y))
     ev('LEFTMOUSE', 'RELEASE', x=int(p.x), y=int(p.y))
 
