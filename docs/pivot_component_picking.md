@@ -67,7 +67,9 @@ back where it was and **Shift+Z** brings it forward again.
 With the UV Editor's Move, Rotate or Scale tool, hold **D** (or tap it, or press
 **Insert**, to toggle) to edit the UV manipulator's pivot. The Move handles show at
 the pivot whichever tool is active: the U and V arrows drag it along U or V, the
-centre square drags it freely, and the UVs stay. Tap **D** / **Insert** again, or
+centre square drags it freely, and the UVs stay. Hold **X** (before or during the
+drag) to put the pivot on the UV grid point nearest the mouse; **V** and **J** don't
+change a pivot drag, like Maya. Tap **D** / **Insert** again, or
 click away from the manipulator, to finish; that click selects as usual.
 
 The placed pivot is the UV Editor's 2D cursor with the Pivot Point set to the 2D

@@ -13,7 +13,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the CVs or on empty space changes nothing, like Maya. In the UV Editor D / Insert edit the UV manipulator's pivot
   the same way: the U and V arrows drag it along U or V, the centre freely, the UVs stay; Rotate and Scale then turn
   and scale about it, a Move drag takes it along, a new UV selection drops it, and a click away from the manipulator
-  ends the edit. Before, D and Insert did nothing there.
+  ends the edit; X held or pressed during a pivot drag puts the pivot on the UV grid point nearest the mouse. Before,
+  D and Insert did nothing there.
 - **Undo of a component pivot edit** (#648): in component mode (and in the UV Editor) each pivot edit is one undo step, like
   Maya's: Ctrl+Z puts a dragged, turned, picked or reset pivot back and Shift+Z brings it forward again, and Ctrl+Z
   after a Move drag that took a UV pivot along takes both back. A pivot drag with X / C / V snapping is one step too

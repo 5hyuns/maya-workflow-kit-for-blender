@@ -22,7 +22,8 @@ transform has, or any other key during the drag, gives the drag to Blender's tra
 release registers one transform (one undo step, its redo panel and repeat as Blender's).
 
 While D / Insert edit the pivot (operators/uv_pivot.py) the handles drag the pivot only (the 2D cursor): along U, V or
-freely, one undo step. A Move drag takes a placed pivot along.
+freely, one undo step. X (held before or pressed during the drag) puts it on the UV grid point nearest the mouse; V and
+J don't move it, like Maya. A Move drag takes a placed pivot along.
 """
 
 import math
@@ -273,18 +274,44 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
         from .uv_transform import cursor_uv
         self._pivot_drag = True
         self._p_before = cursor_uv(space)
-        self._p_press = region.view2d.region_to_view(event.mouse_x - region.x, event.mouse_y - region.y)
+        px, py = event.mouse_x, event.mouse_y
+        if event.value == 'CLICK_DRAG':         # a handle drag starts past the drag threshold: count from the press
+            px = getattr(event, "mouse_prev_press_x", px)
+            py = getattr(event, "mouse_prev_press_y", py)
+        self._p_press = region.view2d.region_to_view(px - region.x, py - region.y)
+        self._holds = hold_items(context)
+        self._ctrl = bool(event.ctrl)
+        self._p_mouse = (event.mouse_x, event.mouse_y)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
+
+    def _pivot_at(self, context, x, y):
+        """Where the pivot drag puts the pivot (UVs): the drag along the handle, or with grid snapping (X) the UV grid
+        point nearest the mouse on the handle's axis, like Maya (point and step snapping don't move the pivot)."""
+        space, region = context.space_data, context.region
+        u, v = region.view2d.region_to_view(x - region.x, y - region.y)
+        if "grid" in snap_kinds(context.scene.tool_settings, 'TRANSLATE', self._ctrl):
+            su, sv = grid_step(space, region)
+            gu, gv = round_to(u, su), round_to(v, sv)
+            if self.handle == 'U':
+                return gu, self._p_before[1]
+            if self.handle == 'V':
+                return self._p_before[0], gv
+            return gu, gv
+        d = self._constrain(Vector((u - self._p_press[0], v - self._p_press[1])))
+        return self._p_before[0] + d.x, self._p_before[1] + d.y
+
+    def _pivot_update(self, context):
+        from .uv_transform import set_cursor_uv
+        set_cursor_uv(context.space_data, *self._pivot_at(context, *self._p_mouse))
+        context.area.tag_redraw()
 
     def _pivot_modal(self, context, event):
         from .uv_transform import set_cursor_uv
         space, region = context.space_data, context.region
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
-            u, v = region.view2d.region_to_view(event.mouse_x - region.x, event.mouse_y - region.y)
-            d = self._constrain(Vector((u - self._p_press[0], v - self._p_press[1])))
-            set_cursor_uv(space, self._p_before[0] + d.x, self._p_before[1] + d.y)
-            context.area.tag_redraw()
+            self._p_mouse = (event.mouse_x, event.mouse_y)
+            self._pivot_update(context)
             return {'RUNNING_MODAL'}
         if event.type == self.button and event.value == 'RELEASE':
             from . import uv_pivot
@@ -298,8 +325,25 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
             set_cursor_uv(space, *self._p_before)
             context.area.tag_redraw()
             return {'CANCELLED'}
+        if event.type in manip_move.CTRL_KEYS and event.value in {'PRESS', 'RELEASE'}:
+            self._ctrl = event.value == 'PRESS'
+            self._pivot_update(context)
+            return {'RUNNING_MODAL'}
         if event.value == 'RELEASE':
+            name = manip_move.hold_for(self._holds, event, release=True)
+            if name is not None:             # a snap key let go during the drag: it stops snapping at once
+                from . import hold
+                hold.end(context.scene.tool_settings, name)
+                self._pivot_update(context)
             return {'PASS_THROUGH'}          # D let go during the drag still ends its hold
+        if event.value == 'PRESS' and not event.is_repeat:
+            name = manip_move.hold_for(self._holds, event)
+            if name is not None:             # X pressed during the drag snaps the pivot to the grid at once
+                try:
+                    bpy.ops.allset.hold('INVOKE_DEFAULT', name=name)
+                except RuntimeError:
+                    pass
+                self._pivot_update(context)
         return {'RUNNING_MODAL'}
 
     def invoke(self, context, event):

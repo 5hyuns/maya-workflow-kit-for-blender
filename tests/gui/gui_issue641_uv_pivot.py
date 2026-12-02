@@ -3,7 +3,8 @@
 With the Move tool and D held the U arrow drags the pivot along U and the centre drags it freely; the UVs stay. After D
 the manipulator sits on the placed pivot; Ctrl+Z / Shift+Z take each pivot drag back and forward; the Rotate ring
 turns the UVs about the pivot; a Move drag takes the pivot along (and Ctrl+Z takes both back); a new UV selection
-drops the pivot. Insert and a short D tap toggle the edit, a click away from the manipulator ends it, and with the
+drops the pivot. X held, or pressed during a pivot drag, puts the pivot on the UV grid point nearest the mouse; J leaves
+the drag as it is. Insert and a short D tap toggle the edit, a click away from the manipulator ends it, and with the
 Select tool D does nothing."""
 
 import math
@@ -423,6 +424,91 @@ def s_select_tool_d():
 @step
 def s_back():
     tool_set("builtin.move")
+    pick_face(5)
+    hover_uv()
+
+
+def grid_steps():
+    _w, a, r = uv_window()
+    return mod(".operators.uv_manip_drag").grid_step(a.spaces.active, r)
+
+
+def uv_at(p):
+    _w, _a, r = uv_window()
+    return Vector(r.view2d.region_to_view(p[0] - r.x, p[1] - r.y))
+
+
+def on_grid(x, step):
+    k = x / step
+    return abs(k - round(k)) < 1e-4
+
+
+def snap_case(tag, key, when):
+    """A U-arrow pivot drag with ``key`` held from before the press ('before') or pressed at mid drag ('during')."""
+    @step
+    def s_d():
+        ev('D', 'PRESS')
+
+    @step
+    def s_key():
+        C[tag + "_p0"] = pivot()
+        if when == 'before':
+            ev(key, 'PRESS')
+
+    def s_aim():
+        p = manip_point('U')
+        C[tag] = (p, (p[0] + 77, p[1] - 6))
+        ev('MOUSEMOVE', 'NOTHING', x=int(p[0]), y=int(p[1]))
+        ev('MOUSEMOVE', 'NOTHING', x=int(p[0]) + 1, y=int(p[1]))
+
+    def s_press():
+        p, _q = C[tag]
+        ev('LEFTMOUSE', 'PRESS', x=int(p[0]), y=int(p[1]))
+
+    def mover(i):
+        def mv():
+            p, q = C[tag]
+            if i == STEPS // 2 and when == 'during':
+                ev(key, 'PRESS', x=int(p[0] + (q[0] - p[0]) * i / STEPS), y=int(p[1]))
+            ev('MOUSEMOVE', 'NOTHING', x=int(p[0] + (q[0] - p[0]) * i / STEPS), y=int(p[1] + (q[1] - p[1]) * i / STEPS))
+        return mv
+
+    def s_look():
+        C[tag + "_mid"] = pivot()
+
+    def s_release():
+        _p, q = C[tag]
+        ev('LEFTMOUSE', 'RELEASE', x=int(q[0]), y=int(q[1]))
+        ev(key, 'RELEASE', x=int(q[0]), y=int(q[1]))
+        ev('D', 'RELEASE', x=int(q[0]), y=int(q[1]))
+
+    for fn in (s_aim, s_press, *[mover(i) for i in range(1, STEPS + 1)], s_look, s_release):
+        step(fn)
+
+    @step
+    def s_check():
+        p0, now = C[tag + "_p0"], pivot()
+        su, _sv = grid_steps()
+        p, q = C[tag]
+        if key == 'X':
+            want = uv_at(q).x
+            check(f"{tag}: X puts the pivot on the U grid point nearest the mouse ({now.x:.5f}, step {su:.5f}, mouse "
+                  f"{want:.5f})", on_grid(now.x, su) and abs(now.x - want) <= su / 2 + 1e-6)
+        else:
+            want = p0.x + (uv_at(q) - uv_at(p)).x
+            check(f"{tag}: {key} leaves the pivot drag as it is ({now.x:.5f} vs {want:.5f})", abs(now.x - want) < 1e-3)
+        check(f"{tag}: along U only", abs(now.y - p0.y) < 1e-6)
+        check(f"{tag}: snapping off after the keys", not bpy.context.scene.tool_settings.use_snap_uv)
+        undo()
+
+    @step
+    def s_undone():
+        check(f"{tag}: Ctrl+Z takes the drag back", (pivot() - C[tag + "_p0"]).length < 1e-6)
+
+
+snap_case("x_before", 'X', 'before')
+snap_case("x_during", 'X', 'during')
+snap_case("j_before", 'J', 'before')
 
 
 run()
