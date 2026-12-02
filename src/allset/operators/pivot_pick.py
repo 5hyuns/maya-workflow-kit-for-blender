@@ -185,10 +185,14 @@ class ALLSET_OT_pivot_pick(bpy.types.Operator):
             if (context.mode == 'EDIT_MESH' and hold.COMPONENT.on
                     and not preselect._extrude_block(context, region, rv3d, mouse)):
                 # Maya: a click on empty space puts the component pivot back on the selection (World axes)
+                before = context.scene.cursor.matrix.copy()
                 hold.COMPONENT.reset(context)
+                from . import pivot_follow
+                pivot_follow.record_step(self, context, before)
                 return {'FINISHED'}
             return {'CANCELLED'}
         self._shift, self._ctrl = event.shift, event.ctrl
+        self._before = context.scene.cursor.matrix.copy()
         if not self._apply(context, target, mouse, False):
             return {'CANCELLED'}
         # Maya: keep the button down and drag, and the pivot slides over the meshes under the mouse
@@ -201,6 +205,8 @@ class ALLSET_OT_pivot_pick(bpy.types.Operator):
     def _end(self, context):
         preselect.freeze_caches(False)
         hold._redraw()
+        from . import pivot_follow
+        pivot_follow.record_step(self, context, self._before)      # component mode: Ctrl+Z takes the pivot back
         return {'FINISHED'}
 
     def modal(self, context, event):

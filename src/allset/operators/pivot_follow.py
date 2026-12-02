@@ -18,6 +18,11 @@ ends and its undo never restores the cursor, so:
 - each followed move is kept with the sample positions before and after it: an Undo that lands on the positions before
   it takes the cursor back, a Redo that lands on the positions after it brings it forward again. Anything else leaves
   the cursor where it is.
+
+A pivot edit step of its own (a drag of the pivot handles, a component pick, Reset Pivot) goes back and forward with
+Ctrl+Z / Shift+Z like Maya's: Blender's component-mode undo holds only the edited data, so each such step keeps the
+pivot (the cursor) from before and after it, found by the step's place in the undo order the command line keeps
+(command_line/undo_text.py).
 """
 
 import bpy
@@ -269,9 +274,67 @@ def _step(context, undo):
         snapshot(context)
 
 
+_pivot_steps = {}     # undo step serial number -> (setter(context, value), pivot before the step, after it)
+PIVOT_STEPS = 256
+
+
+def _undo_order():
+    try:
+        from ..command_line import undo_text
+    except ImportError:
+        return None
+    return undo_text
+
+
+def record_step(op, context, before):
+    """A component pivot edit ``op`` (an UNDO operator, finishing now) moved the pivot from ``before`` (the cursor's
+    4x4): its undo step takes the pivot back, its redo brings it forward again."""
+    from . import hold
+    if context.mode != hold.EDIT_MODE:
+        return
+    after = context.scene.cursor.matrix.copy()
+    if all(abs(before[i][j] - after[i][j]) < 1e-9 for i in range(4) for j in range(4)):
+        return
+    order = _undo_order()
+    sid = order.operator_step(op) if order is not None else None
+    if sid is not None:
+        remember_step(sid, _set_cursor, before.copy(), after)
+
+
+def _set_cursor(context, matrix):
+    from . import hold
+    if context.mode == hold.EDIT_MODE:
+        context.scene.cursor.matrix = matrix
+        hold._redraw()
+
+
+def remember_step(sid, setter, before, after):
+    """Undo step ``sid`` (command_line/undo_text.py's serial number) moved a pivot from ``before`` to ``after``:
+    ``setter(context, value)`` puts it back on undo and forward again on redo."""
+    _pivot_steps[sid] = (setter, before, after)
+    while len(_pivot_steps) > PIVOT_STEPS:
+        del _pivot_steps[min(_pivot_steps)]
+
+
+def _pivot_step(context, undo):
+    order = _undo_order()
+    if order is None or not _pivot_steps:
+        return
+    from . import undo_pairs
+    if undo_pairs.extra_running():
+        return
+    sid = order.undone_step() if undo else order.redone_step()
+    entry = _pivot_steps.get(sid)
+    if entry is None:
+        return
+    setter, before, after = entry
+    setter(context, before if undo else after)
+
+
 @persistent
 def _on_undo_post(*_args):
     try:
+        _pivot_step(bpy.context, True)
         _step(bpy.context, True)
     except (AttributeError, ReferenceError, RuntimeError):
         pass
@@ -280,6 +343,7 @@ def _on_undo_post(*_args):
 @persistent
 def _on_redo_post(*_args):
     try:
+        _pivot_step(bpy.context, False)
         _step(bpy.context, False)
     except (AttributeError, ReferenceError, RuntimeError):
         pass
@@ -311,6 +375,7 @@ def _on_load_pre(*_args):
 @persistent
 def _on_load(*_args):
     clear()
+    _pivot_steps.clear()
 
 
 def _apply_now():

@@ -26,6 +26,7 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
 
     def _capture(self, context):
         self._component = context.mode == 'EDIT_MESH'
+        self._before = context.scene.cursor.matrix.copy()
         self._frame = context.scene.cursor.matrix.to_3x3() if self._component else pivot.axes_for(context.active_object)
         self._origin = (context.scene.cursor.location.copy() if self._component
                         else context.active_object.matrix_world.translation.copy())
@@ -100,14 +101,19 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
+    def _done(self, context):
+        if self._component:            # Ctrl+Z takes the component pivot back (operators/pivot_follow.py)
+            from . import pivot_follow
+            pivot_follow.record_step(self, context, self._before)
+        return {'FINISHED'}
+
     def modal(self, context, event):
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             self._apply(context, Vector())
             return {'CANCELLED'}
-        if event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
-            return {'FINISHED'}
-        if event.type == self.button and event.value == 'RELEASE':
-            return {'FINISHED'}
+        if (event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS') or (
+                event.type == self.button and event.value == 'RELEASE'):
+            return self._done(context)
         if event.type == 'D':
             return {'RUNNING_MODAL'}
         if event.type == 'J' and event.value in {'PRESS', 'RELEASE'}:

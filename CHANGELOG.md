@@ -6,6 +6,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Undo of a component pivot edit**: in component mode (and in the UV Editor) each pivot edit is one undo step, like
+  Maya's: Ctrl+Z puts a dragged, turned, picked or reset pivot back and Shift+Z brings it forward again, and Ctrl+Z
+  after a Move drag that took a UV pivot along takes both back. Before, Ctrl+Z left the pivot where it was.
 - **UV Toolkit Pivot with Rotate and Scale**: after the UV Toolkit's Pivot buttons, the UV Editor's Rotate and Scale
   turn and scale the UVs about the picked point, with Pixel Coordinates on or off. Before, with Pixel Coordinates off
   (the default) they turned them about a point far outside the UV range.

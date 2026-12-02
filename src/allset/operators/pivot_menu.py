@@ -78,7 +78,10 @@ class ALLSET_OT_pivot_reset(bpy.types.Operator):
     def execute(self, context):
         from . import hold
         if context.mode == hold.EDIT_MODE:
+            before = context.scene.cursor.matrix.copy()
             hold.COMPONENT.reset(context, self.position, self.orientation)
+            from . import pivot_follow
+            pivot_follow.record_step(self, context, before)
             return {'FINISHED'}
         if not bpy.ops.allset.reset_pivot.poll():      # no selected object in Object Mode: no pivot to put back
             return {'CANCELLED'}

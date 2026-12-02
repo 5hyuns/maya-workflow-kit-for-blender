@@ -125,9 +125,11 @@ class ALLSET_OT_pivot_rotate(bpy.types.Operator):
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             self._restore(context)
             return {'CANCELLED'}
-        if event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
-            return {'FINISHED'}
-        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+        if (event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS') or (
+                event.type == 'LEFTMOUSE' and event.value == 'RELEASE'):
+            if self._component:        # Ctrl+Z takes the component pivot back (operators/pivot_follow.py)
+                from . import pivot_follow
+                pivot_follow.record_step(self, context, self._cursor)
             return {'FINISHED'}
         if event.type == 'D':
             # Like a native transform, consume D until the gesture ends. The
