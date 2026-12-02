@@ -91,10 +91,14 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
             component = hold.component_mode(context)
             frame = context.scene.cursor.matrix.to_3x3() if component else pivot.axes_for(context.active_object)
             pivot.origins_for_groups(context)
+            if component:          # Ctrl+Z takes the snapped drag back (operators/pivot_follow.py)
+                from . import pivot_follow
+                pivot_follow.watch_transform(context)
             bpy.ops.transform.translate('INVOKE_DEFAULT', constraint_axis=self.constraint_axis,
                     orient_type='GLOBAL', orient_matrix_type='GLOBAL', orient_matrix=frame,
                     cursor_transform=component, release_confirm=True)
-            return {'FINISHED'}
+            # the translate pushes the drag's one undo step when it ends: this call pushes none of its own
+            return {'CANCELLED'}
         self._capture(context)
         self._start = self._point(context, event)
         self._raw_delta = Vector()

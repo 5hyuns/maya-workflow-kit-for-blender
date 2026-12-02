@@ -1,5 +1,7 @@
 """Component pivot edits are undo steps, like Maya's: in mesh component mode a drag of the pivot handles (D held) and
-a pivot pick on a vertex each go back with Ctrl+Z and forward again with Shift+Z; the components stay."""
+a pivot pick on a vertex each go back with Ctrl+Z and forward again with Shift+Z; the components stay. A pivot drag
+with snapping on (Blender's translate moves the pivot) is one undo step too, in component and in object mode: one
+Ctrl+Z takes the pivot back and the change before it stays."""
 
 import os
 import sys
@@ -62,9 +64,10 @@ def same(a, b, eps=1e-6):
 
 def x_arrow():
     mf = mod("ui.manipulator_frame")
-    c = C["c"] = in_3d(lambda: mf.pivot_frame(bpy.context, 'TRANSLATE')[0])
+    c, axes, _otype = in_3d(lambda: mf.pivot_frame(bpy.context, 'TRANSLATE'))
+    C["c"] = c
     length = mod("ui.manipulator").ARROW_PX * bpy.context.preferences.view.gizmo_size / 75.0 * scale()
-    return screen(c + Vector((1, 0, 0)) * length * 0.6 * px_world(c))
+    return screen(c + axes.col[0].normalized() * length * 0.6 * px_world(c))
 
 
 def undo():
@@ -150,7 +153,10 @@ def drag(name, aim, to):
         q = to(C[name])
         ev('LEFTMOUSE', 'RELEASE', x=int(q.x), y=int(q.y))
 
-    for fn in (s_aim, s_press, *[mover(i) for i in range(1, STEPS + 1)], s_release):
+    def s_look():
+        C[name + "_ops"] = [op.bl_idname for op in win().modal_operators if op is not None]
+
+    for fn in (s_aim, s_press, *[mover(i) for i in range(1, STEPS + 1)], s_look, s_release):
         step(fn)
 
 
@@ -234,9 +240,119 @@ def s_redone2():
           and not mod("operators.hold").turned(cursor().matrix.to_3x3(), C["p2"].to_3x3()))
 
 
+# --- a snapped pivot drag (snapping on: Blender's translate) is one undo step ---------------------------------------
+
+def marker_vertex():
+    for v in ob().data.vertices:
+        return v
+
+
 @step
-def s_back():
+def s_snap_setup():
+    bm = bmesh.from_edit_mesh(ob().data)
+    bm.verts.ensure_lookup_table()
+    bm.verts[0].co.x -= 0.25                        # a change before the pivot drag
+    bmesh.update_edit_mesh(ob().data)
+    in_3d(lambda: bpy.ops.ed.undo_push(message="marker"))
+    C["marker"] = verts()
+    ts = bpy.context.scene.tool_settings
+    ts.use_snap = True
+    ts.snap_elements = {'VERTEX'}
+    ts.use_snap_translate = True
+    C["sp0"] = cursor().location.copy()
+    ev('D', 'PRESS')
+
+
+@step
+def s_wait_snapx():
+    pass
+
+
+@step
+def s_wait2_snapx():
+    pass
+
+
+drag("snapx", x_arrow, lambda p: p + Vector((70, 0)))
+
+
+@step
+def s_snapped():
+    ev('D', 'RELEASE')
+    C["sp1"] = cursor().location.copy()
+    check(f"a snapped pivot drag runs Blender's translate ({C['snapx_ops']})", "TRANSFORM_OT_translate" in C["snapx_ops"])
+    check(f"a snapped pivot drag moves the pivot ({r3(C['sp0'])} -> {r3(C['sp1'])})",
+          (C["sp1"] - C["sp0"]).length > 0.05)
+    check("... the components stay (snapped drag)", same(verts(), C["marker"]))
+
+
+@step
+def s_snap_undo():
+    undo()
+
+
+@step
+def s_snap_undone():
+    check(f"one Ctrl+Z takes the snapped drag back ({r3(cursor().location)} vs {r3(C['sp0'])})",
+          (cursor().location - C["sp0"]).length < 1e-5)
+    check("... and only it: the change before stays", same(verts(), C["marker"]))
+    redo()
+
+
+@step
+def s_snap_redone():
+    check(f"Shift+Z brings the snapped drag forward ({r3(cursor().location)} vs {r3(C['sp1'])})",
+          (cursor().location - C["sp1"]).length < 1e-5)
+
+
+@step
+def s_object_mode():
     in_3d(lambda: bpy.ops.object.mode_set(mode='OBJECT'))
+    ob().location.x += 0.5                           # a change before the pivot drag
+    in_3d(lambda: bpy.ops.ed.undo_push(message="object marker"))
+    C["loc"] = ob().location.copy()
+    C["origin0"] = ob().matrix_world.translation.copy()
+
+
+@step
+def s_object_d():
+    ev('D', 'PRESS')
+
+
+@step
+def s_wait_osnapx():
+    pass
+
+@step
+def s_wait2_osnapx():
+    pass
+
+
+drag("osnapx", x_arrow, lambda p: p + Vector((70, 0)))
+
+
+@step
+def s_object_snapped():
+    ev('D', 'RELEASE')
+    C["origin1"] = ob().matrix_world.translation.copy()
+    check(f"object mode: Blender's translate runs ({C['osnapx_ops']})", "TRANSFORM_OT_translate" in C["osnapx_ops"])
+    check(f"object mode: a snapped pivot drag moves the pivot ({r3(C['origin0'])} -> {r3(C['origin1'])})",
+          (C["origin1"] - C["origin0"]).length > 0.05)
+
+
+@step
+def s_object_undo():
+    undo()
+
+
+@step
+def s_object_undone():
+    origin = ob().matrix_world.translation
+    check(f"object mode: one Ctrl+Z takes the pivot back ({r3(origin)} vs {r3(C['origin0'])})",
+          (origin - C["origin0"]).length < 1e-5)
+    check(f"... and only it: the move before stays ({r3(ob().location)})", (ob().location - C["loc"]).length < 1e-5)
+    ts = bpy.context.scene.tool_settings
+    ts.use_snap = False
 
 
 run()

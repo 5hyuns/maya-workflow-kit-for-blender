@@ -348,6 +348,50 @@ def remember_step(sid, setter, before, after):
         del _pivot_steps[min(_pivot_steps)]
 
 
+_watch = {}            # a Blender translate moving the component pivot (snapping on): its window, start, last op
+
+
+def watch_transform(context):
+    """A Blender translate is about to move the component pivot (the 3D cursor, X / C / V snapping on): once it
+    ends, its undo step takes the pivot back too."""
+    ops = context.window_manager.operators
+    _watch.update(window=context.window.as_pointer(), before=context.scene.cursor.matrix.copy(),
+                  last=ops[-1].as_pointer() if len(ops) else 0, ticks=0)
+    if not bpy.app.timers.is_registered(_watch_tick):
+        bpy.app.timers.register(_watch_tick, first_interval=0.05)
+
+
+def _watch_tick():
+    if not _watch:
+        return None
+    context = bpy.context
+    try:
+        window = live_refs.window(_watch["window"])
+        if window is None:
+            _watch.clear()
+            return None
+        _watch["ticks"] += 1
+        from .manip_scale import TRANSFORM_MODALS
+        if any(op.bl_idname.startswith(TRANSFORM_MODALS) for op in live_refs.running_modals(window)):
+            return 0.05                     # the drag runs
+        if _watch["ticks"] < 3:
+            return 0.05                     # not started yet
+        ops = context.window_manager.operators
+        op = ops[-1] if len(ops) else None
+        if (op is not None and op.as_pointer() != _watch["last"] and op.bl_idname == "TRANSFORM_OT_translate"
+                and op.properties.cursor_transform):
+            before, after = _watch["before"], context.scene.cursor.matrix.copy()
+            moved = any(abs(before[i][j] - after[i][j]) > 1e-9 for i in range(4) for j in range(4))
+            order = _undo_order()
+            sid = order.step_of(op.as_pointer()) if order is not None and moved else None
+            if sid is not None:
+                remember_step(sid, _set_cursor, before, after)
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
+    _watch.clear()
+    return None
+
+
 def _pivot_step(context, undo):
     order = _undo_order()
     if order is None or not _pivot_steps:
