@@ -47,7 +47,10 @@ hilite wire, ``EDGE_SEL_BIAS`` 0.003 for selected edges, drawn last so they stay
 
 UV mode (the kit's F12 UV component, UV Sync Selection off): like Maya, the 3D View shows the UV selection, not the
 mesh selection (the kit selects every face so the UV Editor shows all UVs). Every vertex is drawn as a point,
-vertices with a selected UV in the selected-vertex colour; no selected edges or face stipple.
+vertices with a selected UV in the selected-vertex colour; no selected edges or face stipple. Every edge is then
+selected for Blender, which draws it in its selected-edge orange; on some slants that antialiased line reaches one pixel
+past the kit's one-pixel wire and showed as an orange sliver beside it, so in UV mode the wire is ``UV_WIRE`` times
+wider and covers it.
 
 Vertices are drawn with Blender's point shader: the plain uniform-colour shader ignores the point size on Vulkan and
 Metal (every vertex became a single dark pixel there and the theme's Vertex Size did nothing).
@@ -70,6 +73,7 @@ VERT_PX = 3.0               # pixel sizes at UI scale 1.0 when the theme vertex 
 VERT_SEL_PX = 4.0           # selected = theme vertex size + 1 (Blender's factory 3 gives Maya's 3 / 4)
 LINE_PX = 1.0               # hilite wire, x the width of Blender's edit edge (``line_width``): one thin line
 EDGE_SEL_PX = 1.0           # selected edges the same width, drawn over the hilite wire
+UV_WIRE = 2.0               # UV mode: the wire covers Blender's selected (orange) edit edge under it
 BMESH_LIMIT = 50000         # cage read from the BMesh (modifiers shown in edit mode) only up to this many vertices
 DEPTH_BIAS = 0.002          # relative pull toward the camera: 0.0005 lost the line's far side on silhouettes
 EDGE_SEL_BIAS = 0.003       # selected edges in front of the hilite wire
@@ -720,7 +724,7 @@ def _draw():
                         gpu.state.point_size_set(max(1.0, round(vert_px[size] * scale)))
                     elif kind in ('LINES', 'LINES_SEL'):
                         sh.uniform_float("viewportSize", (region.width, region.height))
-                        sh.uniform_float("lineWidth", size * line_px)
+                        sh.uniform_float("lineWidth", size * line_px * (UV_WIRE if uv and kind == 'LINES' else 1.0))
                         sh.uniform_bool("lineSmooth", smooth)
                         if smooth:
                             gpu.state.blend_set('ALPHA')

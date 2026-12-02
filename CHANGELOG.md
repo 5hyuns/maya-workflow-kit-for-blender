@@ -51,7 +51,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   pivot editing on, so D + click selects as usual, like Maya and like component mode.
 - **Thin component-mode wire** (#624): the blue wire of a mesh in component mode and its orange selected edges are
   one pixel wide, like the green object-mode wire (two pixels at UI scale 2, the width of Blender's own edit edges).
-  Before, they were drawn about twice as thick. **Shading > Smooth Wireframe** in the view's menu bar now works (#636): it
+  Before, they were drawn about twice as thick. In UV mode (F12) the wire stays two pixels, so no orange line of the
+  selected mesh edges shows beside it. **Shading > Smooth Wireframe** in the view's menu bar now works (#636): it
   antialiases the Maya selection and component wires of that view, like the panel toolbar's anti-aliasing button.
 - **Snap keys at any moment of a Move drag** (#622): X / C / V / J held before the drag and let go during it stop
   snapping at once, and can be pressed and let go again as often as you like, like the keys pressed during the drag.
