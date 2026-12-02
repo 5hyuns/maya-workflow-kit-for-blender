@@ -1,6 +1,6 @@
 """UV Editor Scale manipulator: the factor follows the drag length, like Maya and the 3D View's Scale drag: 1 plus
-the horizontal drag (the drag along V for the V box) over a fixed screen length (113.5 px at UI scale 1 and the
-default manipulator size), wherever the handle was grabbed; a middle drag up or down changes nothing, a middle drag
+the horizontal drag (the drag along V for the V box) over a fixed screen length (SCALE_PX at UI scale 1
+and the default manipulator size), wherever the handle was grabbed; a middle drag up or down changes nothing, a middle drag
 to the left shrinks."""
 
 import os
