@@ -1455,6 +1455,12 @@ def _m59_9_click2():
     ev('LEFTMOUSE', 'RELEASE', x=int(p.x), y=int(p.y))
 
 
+@named("m59_9_enter")
+def _m59_9_enter():
+    check("[M59-9] Snap Together: the two clicks move nothing before Enter", C["a"].matrix_world == C["a_mw0"])
+    tap('RET')
+
+
 @named("m59_9_together_check")
 def _m59_9_together_check():
     a = C["a"]

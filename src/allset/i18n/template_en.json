@@ -7192,7 +7192,8 @@
    "Visibility": "Visibility"
   },
   "Labels/operators/option_windows_modify": {
-   "Keep original": "Keep original"
+   "Keep original": "Keep original",
+   "Snap to polygon face": "Snap to polygon face"
   },
   "Labels/operators/option_windows_prims": {
    "Round cap": "Round cap"
@@ -7943,9 +7944,7 @@
    "Scale": "Scale",
    "Scale so the bounding box gets the size of the last selected object's": "Scale so the bounding box gets the size of the last selected object's",
    "Scaling": "Scaling",
-   "Set Orientation": "Set Orientation",
    "Snap Points": "Snap Points",
-   "Snap Together Tool": "Snap Together Tool",
    "Status Line magnet: while something is live, turn Make Live off": "Status Line magnet: while something is live, turn Make Live off",
    "Step Snap": "Step Snap",
    "Toggle": "Toggle",
@@ -7954,6 +7953,17 @@
    "World X": "World X",
    "World Y": "World Y",
    "World Z": "World Z"
+  },
+  "Labels/operators/snap_together": {
+   "Mode": "Mode",
+   "Move and rotate object(s)": "Move and rotate object(s)",
+   "Move object(s) only": "Move object(s) only",
+   "Snap Together Tool": "Snap Together Tool",
+   "Snap Together Tool: click a point on the object to move": "Snap Together Tool: click a point on the object to move",
+   "Snap Together Tool: click a point on the object to snap to": "Snap Together Tool: click a point on the object to snap to",
+   "Snap Together Tool: press Enter to snap, or click to pick either point again": "Snap Together Tool: press Enter to snap, or click to pick either point again",
+   "Snap to polygon face": "Snap to polygon face",
+   "Use the centre and normal of the clicked face": "Use the centre and normal of the clicked face"
   },
   "Labels/operators/soft_select": {
    "Maya soft selection (one setting for object and component mode; B)": "Maya soft selection (one setting for object and component mode; B)",
@@ -11727,11 +11737,15 @@
    "Convert": "Convert",
    "Convert Geometry to Bounding Box Options": "Convert Geometry to Bounding Box Options",
    "Keep original": "Keep original",
+   "Move and rotate object(s)": "Move and rotate object(s)",
+   "Move object(s) only": "Move object(s) only",
    "Name": "Name",
    "Name suffix": "Name suffix",
    "One bounding box": "One bounding box",
    "One bounding box per shape": "One bounding box per shape",
-   "Represent hierarchy as": "Represent hierarchy as"
+   "Represent hierarchy as": "Represent hierarchy as",
+   "Snap Together Tool": "Snap Together Tool",
+   "Snap to polygon face": "Snap to polygon face"
   },
   "Option windows/option_windows_prims": {
    "1 Linear": "1 Linear",
@@ -13362,13 +13376,15 @@
    "Smart Extrude: grow, carve and stitch intersecting faces in the same mesh": "Smart Extrude: grow, carve and stitch intersecting faces in the same mesh"
   },
   "Tooltips/operators/snap_align": {
-   "Click a point on the object to move, then a point on the target: the object moves\nthere and turns so the surfaces face each other (Maya Modify > Snap Together Tool)": "Click a point on the object to move, then a point on the target: the object moves\nthere and turns so the surfaces face each other (Maya Modify > Snap Together Tool)",
    "Line the selected objects up along world X at the middle of their bounding boxes\n(Maya Modify > Snap Align Objects > Align Objects, default options)": "Line the selected objects up along world X at the middle of their bounding boxes\n(Maya Modify > Snap Align Objects > Align Objects, default options)",
    "Make the selected surface live: moves snap onto it. With nothing selected the live\nsurface is cleared (Maya Modify > Make Live)": "Make the selected surface live: moves snap onto it. With nothing selected the live\nsurface is cleared (Maya Modify > Make Live)",
    "Match the transforms of the selected objects, joints and controls to the last selected one\n(Maya Modify > Match Transformations)": "Match the transforms of the selected objects, joints and controls to the last selected one\n(Maya Modify > Match Transformations)",
    "Maya Step Snap of the Move / Rotate / Scale tool: off, relative to the start, or to\nabsolute steps (Discrete Move / Rotate / Snap Scale)": "Maya Step Snap of the Move / Rotate / Scale tool: off, relative to the start, or to\nabsolute steps (Discrete Move / Rotate / Snap Scale)",
    "Move (and turn) the first selected object so its points land on the last selected\nobject's points (Maya Modify > Snap Align Objects > Point to Point / 2 / 3 Points)": "Move (and turn) the first selected object so its points land on the last selected\nobject's points (Maya Modify > Snap Align Objects > Point to Point / 2 / 3 Points)",
    "Step Snap of the UV Editor's Move / Rotate / Scale tool: move, turn or scale UVs in fixed increments": "Step Snap of the UV Editor's Move / Rotate / Scale tool: move, turn or scale UVs in fixed increments"
+  },
+  "Tooltips/operators/snap_together": {
+   "Click a point on the object to move, then a point on the target, then press Enter: the object moves\nthere and turns so the surfaces face each other (Maya Modify > Snap Together Tool)": "Click a point on the object to move, then a point on the target, then press Enter: the object moves\nthere and turns so the surfaces face each other (Maya Modify > Snap Together Tool)"
   },
   "Tooltips/operators/soften_harden_edges": {
    "Soften edges whose faces meet at less than the angle, harden the rest: the selected edges in\ncomponent mode, every edge of the selected meshes in object mode (Maya Mesh Display > Soften/Harden)": "Soften edges whose faces meet at less than the angle, harden the rest: the selected edges in\ncomponent mode, every edge of the selected meshes in object mode (Maya Mesh Display > Soften/Harden)"
