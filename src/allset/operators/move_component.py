@@ -9,8 +9,8 @@ Translate / Rotate / Scale act in world space about the pivot; Local Translate X
 Local Translate Z moves every vertex along its own normal (a vertex shared by several selected faces moves by the
 mean of their normals); Local Rotate / Local Scale act in the local frame about the pivot (faces and edges only,
 like Maya's polyMoveVertex). On a scaled object the node works on the world shape (world lengths, directions from
-the scaled mesh; operators/world_shape.py). Random scales each vertex's move by a random amount. The menu item leaves the mesh as it
-is and shows the manipulator (Local Translate / Local Scale handles; faces and edges also a rotate ring and a world /
+the scaled mesh; operators/world_shape.py). Random scales each vertex's move by a random amount. The menu item
+leaves the mesh as it is and shows the manipulator (Local Translate / Local Scale handles; faces and edges also a rotate ring and a world /
 local switch, ui/extrude_manipulator.py) and the node in Channel Box INPUTS (no In-View Editor, like Maya). Order:
 local scale, local rotate,
 local translate, then world scale, rotate and translate.

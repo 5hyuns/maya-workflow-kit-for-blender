@@ -1,7 +1,8 @@
 """Modeling nodes on a scaled object take their lengths in world units, like Maya: Extrude (faces, edges), Duplicate
-Face, Extract, Circularize, Transform Component and Extrude along a curve on an object scaled 2 (or 2 / 0.5 / 1.5 per axis, also mirrored) and turned give the same
-mesh as on the same object with its transform applied. A drag's quick preview gives the same points as the rebuild, and the
-manipulator's arrow stands on the world-shape normal with one value unit = one world unit."""
+Face, Extract, Circularize, Transform Component and Extrude along a curve on an object scaled 2 (or 2 / 0.5 / 1.5 per
+axis, also mirrored) and turned give the same mesh as on the same object with its transform applied. A drag's quick
+preview gives the same points as the rebuild, and the manipulator's arrow stands on the world-shape normal with one
+value unit = one world unit."""
 
 from importlib import import_module
 
