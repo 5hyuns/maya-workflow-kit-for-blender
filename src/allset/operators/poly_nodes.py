@@ -210,7 +210,7 @@ EDGE_FLOW = extrude.add_spec(extrude.Spec(
 
 CIRC_VIEW = ("normal_offset", "radial_offset", "normal_orientation", "twist", "relax_interior", "alignment",
              "evenly_distribute", "divisions", "supporting_edges")
-CIRC_FIXED = ("normal_orientation", "alignment", "supporting_edges")
+CIRC_FIXED = ("supporting_edges",)
 
 
 def _build_circularize(bm, params, unit):
@@ -221,7 +221,8 @@ def _build_circularize(bm, params, unit):
     count = poly_maya.circularize_loops(
         bm, mode, float(params["normal_offset"]) * unit, float(params["radial_offset"]) * unit,
         math.radians(float(params["twist"])), bool(params["evenly_distribute"]), int(params["divisions"]),
-        relax=float(params.get("relax_interior", 1.0)))
+        relax=float(params.get("relax_interior", 1.0)), orientation=int(params.get("normal_orientation", 0)),
+        alignment=int(params.get("alignment", 0)))
     if not count:
         return []
     bm.normal_update()
@@ -247,7 +248,8 @@ CIRCULARIZE = extrude.add_spec(extrude.Spec(
     {"normal_offset": "NONE", "radial_offset": "NONE", "normal_orientation": "ENUM", "twist": "NONE",
      "relax_interior": "NONE", "alignment": "ENUM", "evenly_distribute": "BOOL", "divisions": "INT",
      "supporting_edges": "ENUM", "mode": "STRING", "smoothing_angle": "NONE"},
-    None, "circularize_edit", _build_circularize, hidden=("mode",), manip=CIRC_FIXED + ("mode",),
+    None, "circularize_edit", _build_circularize, hidden=("mode", "normal_orientation", "alignment"),
+    manip=("normal_orientation", "alignment") + CIRC_FIXED + ("mode",),
     view_fields=CIRC_VIEW, view_labels={"divisions": i18n.mark("Add Divisions")},
     choices={"normal_orientation": ((i18n.mark("Automatic"), i18n.mark("Face Average"), i18n.mark("Edge Loop")),
                                     (0, 1, 2)),

@@ -6812,7 +6812,6 @@ STRINGS = {
     'Add Wire Options': '添加線選項',
     'Adjustment': '調整',
     'Aim Constraint Options': '目標約束選項',
-    'Alignment: Automatic / Surface': '對齊: 自動 / 曲面',
     'All Keyframes': '所有關鍵格',
     'All Render-Enabled Layers': '所有啟用算圖的圖層',
     'All curve segments': '所有曲線段',

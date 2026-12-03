@@ -6811,7 +6811,6 @@ STRINGS = {
     'Add Wire Options': 'ワイヤーの追加オプション',
     'Adjustment': '調整',
     'Aim Constraint Options': 'エイムコンストレイントオプション',
-    'Alignment: Automatic / Surface': '位置合わせ: 自動 / サーフェス',
     'All Keyframes': 'すべてのキーフレーム',
     'All Render-Enabled Layers': 'レンダリング可能なすべてのレイヤ',
     'All curve segments': 'すべてのカーブセグメント',
