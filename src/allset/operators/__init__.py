@@ -211,6 +211,8 @@ from . import edge_rotate  # noqa: E402  #429: Ctrl+Shift Rotate drag kept on th
 classes += edge_rotate.classes
 from . import edge_marquee  # noqa: E402  #438: an edge marquee picks every edge it touches
 classes += edge_marquee.classes
+from . import face_marquee  # noqa: E402  #661: a face marquee by Whole face / Center, centre dots
+classes += face_marquee.classes
 classes += universal_manip.classes
 from . import dome_light  # noqa: E402  #201: Create > Lights > Dome Light = the World environment
 classes += dome_light.classes
@@ -294,6 +296,7 @@ def register():
     wire_color.register_props()
     constrain_multi.register_props()
     constrain_interp.register_handlers()
+    face_marquee.register_draw()
     blend_shapes_227.register_props()
     pose_space_227.register_props()
     motion_path_228.register_props()
@@ -389,6 +392,7 @@ def register():
 
 
 def unregister():
+    face_marquee.unregister_draw()
     bookmarks.unregister_props()
     connect_tool.unregister_handlers()
     graph_sculpt.unregister()

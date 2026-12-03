@@ -6272,6 +6272,11 @@
    "Local Rotate Y": "Local Rotate Y",
    "Local Rotate Z": "Local Rotate Z"
   },
+  "Labels/operators/face_marquee": {
+   "3D View": "3D View",
+   "Box Select": "Box Select",
+   "UV Editor": "UV Editor"
+  },
   "Labels/operators/file_io": {
    "Animation": "Animation",
    "Convert to / from a Maya scene: centimetres and Y up": "Convert to / from a Maya scene: centimetres and Y up",
@@ -8679,6 +8684,7 @@
    "Blender's selectable arrow at the right of the Maya Outliner rows": "Blender's selectable arrow at the right of the Maya Outliner rows",
    "Camera / Projection Buttons": "Camera / Projection Buttons",
    "Camera Names": "Camera Names",
+   "Center": "Center",
    "Center Zone Only": "Center Zone Only",
    "Clamped": "Clamped",
    "Clicking or dragging in the Graph Editor can pick curves": "Clicking or dragging in the Graph Editor can pick curves",
@@ -8731,6 +8737,8 @@
    "Hotbox Style": "Hotbox Style",
    "Hotbox shows the menus of every menu set, not only the current one (on by default, like Maya)": "Hotbox shows the menus of every menu set, not only the current one (on by default, like Maya)",
    "How Maya marking menus are shown": "How Maya marking menus are shown",
+   "How a marquee picks faces in the 3D View: every face it touches, or the faces whose centre lies inside it (face centres then show as dots)": "How a marquee picks faces in the 3D View: every face it touches, or the faces whose centre lies inside it (face centres then show as dots)",
+   "How a marquee picks faces in the UV Editor (Maya's UV Editor always takes whole faces)": "How a marquee picks faces in the UV Editor (Maya's UV Editor always takes whole faces)",
    "How many Blue Pencil frames after the current one are ghosted": "How many Blue Pencil frames after the current one are ghosted",
    "How many Blue Pencil frames before the current one are ghosted": "How many Blue Pencil frames before the current one are ghosted",
    "How many autosaves of each scene are kept when Limit Autosaves is on": "How many autosaves of each scene are kept when Limit Autosaves is on",
@@ -8848,6 +8856,8 @@
    "Scene Concepts": "Scene Concepts",
    "Scene Timecode": "Scene Timecode",
    "Scene unit scale 0.01 with centimetres and Maya camera clipping (0.1 - 10000) for this file and new files. Physics, light falloff and importers assume 1 BU = 1 m. Turning it off restores the previous values": "Scene unit scale 0.01 with centimetres and Maya camera clipping (0.1 - 10000) for this file and new files. Physics, light falloff and importers assume 1 BU = 1 m. Turning it off restores the previous values",
+   "Select UV faces with": "Select UV faces with",
+   "Select faces with": "Select faces with",
    "Selected objects show their wireframe over shading, like Maya (lead light green, others white); in wireframe shading unselected objects are Maya's dark blue": "Selected objects show their wireframe over shading, like Maya (lead light green, others white); in wireframe shading unselected objects are Maya's dark blue",
    "Selecting channels in the Channel Box selects their curves, and S keys only the selected channels": "Selecting channels in the Channel Box selects their curves, and S keys only the selected channels",
    "Selecting keys in the Graph Editor moves the current time to the earliest selected key": "Selecting keys in the Graph Editor moves the current time to the earliest selected key",
@@ -8929,6 +8939,7 @@
    "When the selection changes, the Graph Editor refits its value axis to the curves it shows (Maya View > Auto Frame)": "When the selection changes, the Graph Editor refits its value axis to the curves it shows (Maya View > Auto Frame)",
    "Where autosaves go": "Where autosaves go",
    "While some curves have selected keys or tangents, Graph Editor clicks and marquees pick the keys of those curves first": "While some curves have selected keys or tangents, Graph Editor clicks and marquees pick the keys of those curves first",
+   "Whole face": "Whole face",
    "With the Scale Keys tool (r) the Graph Editor draws a box around the selected keys: drag a side to scale them in time or value, a corner for both": "With the Scale Keys tool (r) the Graph Editor draws a box around the selected keys: drag a side to scale them in time or value, a corner for both",
    "Write each curve's Maya name (pCube1.translateX) beside its last key in the Graph Editor": "Write each curve's Maya name (pCube1.translateX) beside its last key in the Graph Editor",
    "Write every command run from a menu, shelf or marking menu into the Script Editor history (as the Python call the kit runs)": "Write every command run from a menu, shelf or marking menu into the Script Editor history (as the Python call the kit runs)",
@@ -12777,6 +12788,9 @@
   },
   "Tooltips/operators/extrude_curve": {
    "Change the last extrusion along a curve (Maya: edit the polyExtrudeFace node). Blender keeps no edit-mode\nhistory, so only the last one can be changed": "Change the last extrusion along a curve (Maya: edit the polyExtrudeFace node). Blender keeps no edit-mode\nhistory, so only the last one can be changed"
+  },
+  "Tooltips/operators/face_marquee": {
+   "Marquee on faces: Maya's Whole face / Center rule (Shift toggles, Ctrl removes, Ctrl+Shift adds)": "Marquee on faces: Maya's Whole face / Center rule (Shift toggles, Ctrl removes, Ctrl+Shift adds)"
   },
   "Tooltips/operators/file_io": {
    "Export the selected objects in the chosen format (Maya File > Export Selection)": "Export the selected objects in the chosen format (Maya File > Export Selection)",
