@@ -257,7 +257,7 @@ CIRCULARIZE = extrude.add_spec(extrude.Spec(
                             i18n.mark("Surface (average)")), (0, 1, 2)),
              "supporting_edges": ((i18n.mark("Off"), i18n.mark("Exterior"), i18n.mark("Interior"),
                                    i18n.mark("Both sides")), (0, 1, 2, 3))},
-    grey=lambda params, field: field in CIRC_FIXED))
+    grey=lambda params, field: field in CIRC_FIXED, world_shape=True))
 
 
 # --- Chamfer Vertices (polyChamfer) -------------------------------------------------------------------------------
@@ -315,14 +315,14 @@ EXTRACT = extrude.add_spec(extrude.Spec(
     'EXTRACT', "polyChipOff", duplicate_face.FIELDS, dict(duplicate_face.SPEC.labels),
     dict(duplicate_face.DEFAULTS, duplicate=False), dict(duplicate_face.KINDS), "local_translate_z",
     "duplicate_face_edit", duplicate_face._build, with_object=True, view_fields=duplicate_face.IN_VIEW,
-    component='FACE', full_manip=True, start=duplicate_face.start_pivot))
+    component='FACE', full_manip=True, start=duplicate_face.start_pivot, world_shape=True))
 # a separated piece of Duplicate / Extract (an object of its own): its node takes the piece's faces out of the piece
 # and places them; the faces it was copied from are in another object, so Duplicate shows greyed out
 PIECE = extrude.add_spec(extrude.Spec(
     'CHIP_PIECE', "polyChipOff", duplicate_face.FIELDS, dict(duplicate_face.SPEC.labels), dict(duplicate_face.DEFAULTS),
     dict(duplicate_face.KINDS), "local_translate_z", "duplicate_face_edit", _build_extract, with_object=True,
     view_fields=duplicate_face.IN_VIEW, component='FACE', full_manip=True, start=duplicate_face.start_pivot,
-    grey=_piece_grey, enabled=_piece_enabled))
+    grey=_piece_grey, enabled=_piece_enabled, world_shape=True))
 
 
 class ALLSET_OT_extract(bpy.types.Operator):
