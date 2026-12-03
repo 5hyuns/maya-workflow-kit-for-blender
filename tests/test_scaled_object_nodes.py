@@ -170,3 +170,40 @@ def test_extrude_along_curve_world_shape():
                 b = _world(_along(scale, True, values, edges))
                 assert len(a) == len(b) and _gap(a, b) < 1e-4, (scale, edges, values, _gap(a, b))
     bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def test_insert_edge_loop_equal_distance_world():
+    """Insert Edge Loop with Equal distance on an object scaled per axis cuts where it cuts the same object with its
+    scale applied (world lengths, like Maya); Relative distance is the same either way."""
+    el = import_module(kit.MODULE + ".operators.edge_loops")
+
+    def cut(scale, apply, position):
+        if bpy.context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        for ob in list(bpy.data.objects):
+            bpy.data.objects.remove(ob)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6)
+        ob = bpy.context.active_object
+        ob.scale, ob.rotation_euler = scale, ROT
+        if apply:
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bm = bmesh.from_edit_mesh(ob.data)
+        bm.edges.ensure_lookup_table()
+        # a meridian edge next to the equator: its ring runs round the sphere, its edges all point differently
+        new = el.insert_loops(bm, bm.edges[key], 0.3, position, matrix=None if apply else ob.matrix_world.to_3x3())
+        assert new
+        bmesh.update_edit_mesh(ob.data)
+        return _world(ob)
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(bpy.context.active_object.data)
+    bm.edges.ensure_lookup_table()
+    key = next(e.index for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 0.2
+               and min(abs(e.verts[0].co.z), abs(e.verts[1].co.z)) < 0.2)
+    for scale in ((2, 0.5, 1.5), (1, 3, 0.5)):
+        for position in ('EQUAL', 'RELATIVE'):
+            a, b = cut(scale, False, position), cut(scale, True, position)
+            assert len(a) == len(b) and _gap(a, b) < 1e-4, (scale, position, _gap(a, b))
+    bpy.ops.object.mode_set(mode='OBJECT')
