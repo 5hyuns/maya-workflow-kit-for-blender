@@ -195,7 +195,7 @@ def _new_group(name, inputs):
 
 def _frame(b, geo):
     """(n, t, n × t) per vertex as fields of ``geo``'s point domain (use inside ``b.sample(geo, ...)`` or on geo
-    itself): n = normalised Σ over the vertex's corners of cross(next − p, prev − p) (the vertex normal used here),
+    itself): n = normalised Σ over the vertex's corners of cross(next − p, prev − p) (Maya's vertex normal here),
     t = the edge to the next corner of the vertex's first corner (lowest face), Gram-Schmidt against n."""
     pos = b.position()
     ci = b.index()                                        # in the corner context of the domain evaluation below
@@ -349,7 +349,7 @@ def build_jiggle():
     F = b.vmath('SCALE', F, scale=fac)                                                # noqa: N806
     sw = b.math('MULTIPLY', b.math('MULTIPLY', I["Jiggle Weight"], I["Envelope"]), I["Weight"])
     x_on = b.lerp(g, b.vmath('ADD', b.vmath('ADD', x, v), F), sw)                     # Enable
-    # Enable Only After Object Stops
+    # Enable Only After Object Stops (Maya scales it by about 0.69)
     moving = b.math('GREATER_THAN', b.vmath('DISTANCE', g, gp, out="Value"), 1e-9)
     F2 = b.vmath('SUBTRACT', b.vmath('SCALE', s, scale=kd), b.vmath('SCALE', v, scale=dmp))   # noqa: N806
     x_still = b.vmath('ADD', b.vmath('ADD', x, v), F2)

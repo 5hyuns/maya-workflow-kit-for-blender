@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Maya camera Overscan (#313): how much room a view that looks through the camera shows around its frame.
 
-Overscan 1.0 (a new camera's value) fits the camera's frame to the view; 1.3 makes the frame 1 / 1.3 of the
+Maya: Overscan 1.0 (a new camera's value) fits the camera's frame to the view; 1.3 makes the frame 1 / 1.3 of the
 view, 2.0 half of it. Blender keeps a per-view camera zoom instead (``RegionView3D.view_camera_zoom``), so the kit
 keeps the value on the camera (``Camera.allset_overscan``) and sets the zoom of the views that look through it:
 when a kit Look Through starts looking through it and when the value changes. Blender's Frame Camera Bounds fits

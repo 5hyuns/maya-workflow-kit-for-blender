@@ -1,5 +1,5 @@
 """In a real UI: the Maya menu items Edit Mesh > Connect / Merge / Symmetrize and Mesh > Smooth run in
-component mode through allset.menu_item (the kit menus' own operator) give these counts;
+component mode through allset.menu_item (the kit menus' own operator) give Maya's counts;
 Symmetrize waits for an edge click (Esc leaves the mesh alone, a click on the
 seam edge mirrors the selected side)."""
 
@@ -97,7 +97,7 @@ def s_connect():
         return [es[0], es[2]]
     edit('EDGE', pick)
     menu("Edit Mesh/Connect")
-    check(f"Edit Mesh > Connect, two opposite edges: 10/15/7 ({counts()})", counts() == (10, 15, 7))
+    check(f"Edit Mesh > Connect, two opposite edges: Maya 10/15/7 ({counts()})", counts() == (10, 15, 7))
 
 
 @step
@@ -110,7 +110,7 @@ def s_merge():
         return [v, v.link_edges[0].other_vert(v)]
     edit('VERT', pick)
     menu("Edit Mesh/Merge")
-    check(f"Edit Mesh > Merge, two neighbour vertices (always merge two): 7/11/6 ({counts()})",
+    check(f"Edit Mesh > Merge, two neighbour vertices (always merge two): Maya 7/11/6 ({counts()})",
           counts() == (7, 11, 6))
 
 
@@ -119,14 +119,14 @@ def s_smooth_faces():
     fresh()
     edit('FACE', lambda bm: [top_face(bm)])
     menu("Mesh/Smooth")
-    check(f"Mesh > Smooth, one face: 13/20/9 ({counts()})", counts() == (13, 20, 9))
+    check(f"Mesh > Smooth, one face: Maya 13/20/9 ({counts()})", counts() == (13, 20, 9))
 
 
 @step
 def s_smooth_object():
     fresh()
     menu("Mesh/Smooth")
-    check(f"Mesh > Smooth, object mode: 26/48/24, no modifier ({counts()}, {[m.type for m in ob().modifiers]})",
+    check(f"Mesh > Smooth, object mode: Maya 26/48/24, no modifier ({counts()}, {[m.type for m in ob().modifiers]})",
           counts() == (26, 48, 24) and not ob().modifiers)
 
 

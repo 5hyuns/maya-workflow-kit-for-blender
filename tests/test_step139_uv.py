@@ -61,7 +61,7 @@ def test_planes_option_and_window():
     res = ow.run(w, bpy.context, {"planes": "4", "spacing": 0.2})
     assert res == {'FINISHED'}, res
     n, _g, _c, _b = _info(ob)
-    assert 2 <= n <= 6, n                 # planes on a cube: 2 to 6 shells
+    assert 2 <= n <= 6, n                 # Maya 4 planes on a cube: 4 shells; kit: tetrahedron planes
     for planes in ("3", "5", "8", "12"):
         _make('SPHERE')
         assert bpy.ops.allset.uv_automatic(planes=planes) == {'FINISHED'}

@@ -24,7 +24,7 @@ def _unit_or(vec, fallback):
 
 
 def edge_frame(e):
-    """The local frame of an extruded edge: X along the edge, Z = mean of the adjacent face normals (Local
+    """Maya's local frame of an extruded edge: X along the edge, Z = mean of the adjacent face normals (Local
     Translate Z / Thickness), Y = Z x X. A border edge (one face) runs against its face's winding, so Y points out
     of the face (Offset); an edge between faces runs a -> b (its vertex order)."""
     a, b = _edge_ends(e)

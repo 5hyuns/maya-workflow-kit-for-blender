@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The surface normal and curve tangent at the closest point, in double precision, for the Normal / Tangent
+"""Maya's surface normal and curve tangent at the closest point, in double precision, for the Normal / Tangent
 constraints: ``SurfaceData`` holds a mesh's world triangles with corner normals weighted by corner angle x face area
-and the quad split (``quad_split``); ``CurveData`` finds the closest curve parameter (``closest_param``) and its
+and Maya's quad split (``quad_split``); ``CurveData`` finds the closest curve parameter (``closest_param``) and its
 tangent. constrain_199.py moves the helper empties with them.
 """
 
@@ -9,7 +9,7 @@ import math
 
 from mathutils import Vector
 
-QUAD_SPLIT = 0.999                   # a quad splits 0-2 only when d02^2 < 0.999 d13^2
+QUAD_SPLIT = 0.999                   # Maya splits a quad 0-2 only when d02^2 < 0.999 d13^2
 
 
 # --- small vector maths (double precision) ------------------------------------------------------------
@@ -67,7 +67,7 @@ def quad_split(q):
 # --- Maya surface normal on a Blender mesh ------------------------------------------------------------
 
 class SurfaceData:
-    """World-space triangles of a mesh with corner normals (face normals weighted by corner angle x face
+    """World-space triangles of a mesh with Maya's corner normals (face normals weighted by corner angle x face
     area over each smooth fan; hard edges / flat faces split the fans)."""
 
     def __init__(self, mesh, matrix):
@@ -126,7 +126,7 @@ class SurfaceData:
                     a, b = find((v, faces[0])), find((v, f))
                     if a != b:
                         parent[a] = b
-        # "Angle and Area Weighted" vertex normals: corner angle x face area
+        # Maya's mesh vertexNormalMethod default "Angle and Area Weighted": corner angle x face area
         fan = {}
         for f, (s, t) in enumerate(zip(starts, totals)):
             for k in range(t):
@@ -143,7 +143,7 @@ class SurfaceData:
         for acc in fan.values():
             ln = math.sqrt(_dot(acc, acc)) or 1.0
             acc[:] = [c / ln for c in acc]
-        # quads split by QUAD_SPLIT; n-gons use Blender's triangles
+        # Maya triangulation; n-gons use Blender's triangles (Maya's n-gon rule is unknown)
         tris, tri_normals, tri_faces = [], [], []
         ngon_tris = {}
         if any(t > 4 for t in totals):
@@ -166,7 +166,7 @@ class SurfaceData:
         self.bvh = BVHTree.FromPolygons(self.co, tris, all_triangles=True) if tris else None
 
     def normal(self, p):
-        """The interpolated normal at the closest point of the surface to world point ``p`` (None without faces)."""
+        """Maya's interpolated normal at the closest point of the surface to world point ``p`` (None without faces)."""
         if self.bvh is None:
             return None
         hit = self.bvh.find_nearest(Vector(p))

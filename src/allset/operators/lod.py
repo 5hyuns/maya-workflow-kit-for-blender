@@ -21,7 +21,7 @@ from .. import results
 from . import naming
 
 GROUP, LEVEL = "allset_lod_group", "allset_lod_level"
-REDUCE = 100.0 / 3.0          # first generated level: 33.3% of the vertices removed
+REDUCE = 100.0 / 3.0          # Maya's first generated level: 33.3% of the vertices removed
 
 
 def _empty(context, name, parent=None):

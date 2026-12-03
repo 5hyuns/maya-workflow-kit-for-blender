@@ -36,7 +36,7 @@ The kit (one Blender constraint reads one target):
   target with the offset as its own channels). The helpers live in the hidden collection ``.AllsetConstraintHelpers``
   (no scene: not in the Outliner, not exported, still evaluated as constraint targets) and go when their
   constraint goes (``cleanup``, from a depsgraph handler through a timer).
-- Scale: the multi-target scale is the weighted geometric mean: member i = Copy Scale with
+- Scale: Maya's multi-target scale is the weighted geometric mean: member i = Copy Scale with
   ``power = w_i / Σw`` (0 when Σw = 0), the first replaces (influence ``1.0 if Σw > 0 else 0.0``), the others
   multiply (``use_offset``) — exact; every weight 0 = the own scale.
 - Rotation: Maya's interpType (orient / parent) — #168, operators/constrain_interp.py: Shortest is the

@@ -111,7 +111,7 @@ def _newell(pts):
 
 
 def _index_order_normal(verts):
-    """The circle normal for an edge loop: the vertices in index order (not loop order, no wrap-around); each
+    """Maya's circle normal for an edge loop: the vertices in index order (not loop order, no wrap-around); each
     neighbouring pair adds cross(a - c, b - c) about the centroid ``c``, except a term pointing 90 degrees or more
     away from the sum so far."""
     from mathutils import Vector

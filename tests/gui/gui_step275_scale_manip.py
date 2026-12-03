@@ -181,7 +181,7 @@ def s_centre_check():
     dx = int(end.x) - region.x - press[0]          # the px the events moved, from the press the drag saw
     C["wpp"] = px_world(C["c"])                    # now: the layout may have refitted the view since s_sizes
     want = mod("operators.manip_scale").uniform_factor(dx, C["wpp"], C["r"])
-    check(f"centre drag {dx:.1f} px left: scale {s.x:.5f} {s.y:.5f} {s.z:.5f} = 1 + dx wpp / R "
+    check(f"centre drag {dx:.1f} px left: scale {s.x:.5f} {s.y:.5f} {s.z:.5f} = Maya 1 + dx wpp / R "
           f"{want:.5f} (press at {last.get('press')}, factor shown {last.get('factor', 0):.5f}, op wpp "
           f"{last.get('wpp', 0):.6g} R {last.get('radius', 0):.6f}, test wpp {C['wpp']:.6g} R {C['r']:.6f})",
           all(abs(v - want) < 1e-3 for v in s))

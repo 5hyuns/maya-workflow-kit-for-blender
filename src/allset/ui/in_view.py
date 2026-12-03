@@ -71,12 +71,12 @@ from .cb_model_node import (ALLSET_OT_model_channel_entry, ALLSET_PG_history, HI
 ROW_H = 16          # px at UI scale 1 (Maya In-View rows)
 WIDTH = 180
 GAP = (150, -6)     # box top-left from the manipulator centre on screen: right of the X / Y handles (
-                    # past the manipulator, 250 px from its centre at a 100 px rotate ring)
+                    # Maya: past the manipulator, 250 px from its centre at a 100 px rotate ring)
 OBJECT_GAP = (80, 12)   # object mode: box left past the object's right edge on screen, box top above its middle
 FLOAT_STEP = 0.1    # a number changes by 0.1 per px of a sideways drag (Ctrl x 0.1, Shift x 10)
 ANGLE_STEP = math.degrees(0.02)   # an angle value turns 0.02 radians (about 1.146 degrees) per px
 DIV_PX = 10         # a whole number changes by one per 10 px
-CHOICE_PX = 100     # px per entry of a choice row (the next entry half way, at 50 px)
+CHOICE_PX = 100     # px per entry of a choice row (Maya: the next entry half way, at 50 px)
 KINDS = {"thickness": "NONE", "local_translate_z": "NONE", "offset": "NONE", "divisions": "INT",
          "keep_faces_together": "BOOL"}
 

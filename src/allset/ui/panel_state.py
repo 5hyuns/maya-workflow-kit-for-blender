@@ -479,7 +479,7 @@ def apply(context, key):
             on = not state(context, key)
             data.show_sensor = on and key == "FILM_GATE"
             data[RES_GATE] = on and key == "RES_GATE"
-            data.allset_overscan = GATE_OVERSCAN if on else 1.0     # Overscan 1.3 while a gate shows
+            data.allset_overscan = GATE_OVERSCAN if on else 1.0     # Maya: Overscan 1.3 while a gate shows
         elif key == "FIELD_CHART":
             ob.data[FIELD_CHART] = not ob.data.get(FIELD_CHART)
             for a in context.screen.areas if context.screen else ():

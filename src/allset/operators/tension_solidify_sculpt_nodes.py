@@ -156,7 +156,7 @@ def _new_group(name, inputs):
 
 
 def _maya_normal(b):
-    """The vertex normal (tension_model.normals): normalised sum over the vertex's corners of
+    """Maya's vertex normal (tension_model.normals): normalised sum over the vertex's corners of
     cross(P[f[k+h]] - p, P[f[k-h]] - p), h = max(1, m // 2 - 1) for an m-gon; a point field of the current geometry."""
     corner = b.index()
     foc = b.node("GeometryNodeFaceOfCorner")
@@ -200,7 +200,7 @@ def _slot(b, I, k):
 
 
 def build_tension():
-    """Tension: ``Smoothing Iterations`` Jacobi passes on the input, then
+    """Maya tension: ``Smoothing Iterations`` Jacobi passes on the input, then
     out = input + envelope · weight · (P - input)."""
     ng, b, I, gout = _new_group(GROUPS["tension"], TENSION_INPUTS)
     g0 = I["Geometry"]

@@ -2,11 +2,11 @@
 """Constrain > Normal / Tangent / Remove Target / Set Rest Position / Modify Constrained Axis.
 
 - Normal / Tangent (Maya Normal / Tangent Constraint Options, default: weight 1, aim (1, 0, 0),
-  up (0, 1, 0), world up type Vector (0, 1, 0)): the constraint only turns the object — its aim vector = the
-  target's normal at the closest surface point / the curve's tangent at the closest curve point, its up vector
-  towards the world up. No Blender constraint computes this normal: Blender's Shrinkwrap uses Blender's
-  corner-angle normals on Blender's triangulation, the kit interpolates face-vertex normals weighted by corner angle x
-  face area ("Angle and Area Weighted") on its own triangulation (a quad is split along the
+  up (0, 1, 0), world up type Vector (0, 1, 0)): Maya only turns the object — its aim vector = the target's normal at
+  the closest surface point (MFnMesh.getClosestPointAndNormal) / the curve's tangent at the closest curve point, its up
+  vector towards the world up. No Blender constraint computes Maya's normal: Blender's Shrinkwrap uses Blender's
+  corner-angle normals on Blender's triangulation, Maya interpolates face-vertex normals weighted by corner angle x
+  face area (mesh vertexNormalMethod "Angle and Area Weighted") on its own triangulation (a quad is split along the
   shorter diagonal only when d02^2 < 0.999 d13^2, else 1-3). So the kit setup is: a Track To on
   the object (Maya's aim / up, rig_tools.aim) towards a hidden helper empty that a depsgraph / frame handler keeps at
   P + L * direction  (P = the object's world position, direction computed the Maya way in double precision:

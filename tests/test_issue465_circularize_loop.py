@@ -1,6 +1,6 @@
 """Issue #465: Circularize on an edge loop or a vertex loop.
 
-The circle's centre is the loop's mean point and its radius the mean distance in the circle's plane;
+Like Maya: the circle's centre is the loop's mean point and its radius the mean distance in the circle's plane;
 spread evenly, the loop's lowest-index vertex keeps its angle. On a vertex loop the plane's normal is the summed
 area normal of every face touching the loop, so a ring on a flat plane stays flat even when one ring vertex was
 lifted. On an edge loop the vertices are taken in index order (not loop order): each neighbouring pair adds the

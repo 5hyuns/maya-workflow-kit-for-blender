@@ -2102,7 +2102,7 @@ Discussions.
   dragging that arrow of the Move manipulator, so up / down drags count too. Selected Rotate channels turn
   0.36 degrees per pixel (right or down turns up). Other channels stay a sideways slider.
 - **Custom attributes drag faster in the Channel Box**: a middle-mouse drag on a selected custom attribute (an
-  attribute added with Add Attribute) changes it by 0.1 per pixel at Medium speed (it was 0.01). Ctrl /
+  attribute added with Add Attribute) changes it by 0.1 per pixel at Medium speed, like Maya (it was 0.01). Ctrl /
   Shift and the Slow / Fast speeds scale it as before.
 - **Transform Constraint from the Move handles** (#280): with Surface set, dragging an arrow or plane handle of
   the Move manipulator keeps the move to that axis or plane while each point stays on the mesh surface (before,
@@ -2153,8 +2153,8 @@ Discussions.
   a bevelled cap rim edge is closed with one polygon through the profile and the fan's spoke point, like Maya
   (it was split into triangles). The points the bevel makes in the old faces get each face's own UVs at their
   place, and the bevel's strip shares the UVs of the two faces next to the edge, so Segments 1 bevels keep
-  Maya's UVs. A bevel that leaves soft edges gives the object smooth normals that weight each face by its
-  area and its corner angle (Blender weights by the corner angle only): a "Maya Normals" Weighted Normal
+  Maya's UVs. A bevel that leaves soft edges gives the object Maya's smooth normals (each face weighted by its
+  area and its corner angle; Blender weights by the corner angle only): a "Maya Normals" Weighted Normal
   modifier that is display only like Smooth Mesh Preview (Delete History keeps it, the Channel Box INPUTS don't
   list it). Still different from Maya: the UVs of the profile points inside a rounded bevel (Segments 2 or
   more) and of the polygon closing a corner, corners where two

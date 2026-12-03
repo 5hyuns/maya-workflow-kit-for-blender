@@ -50,7 +50,7 @@ def _num(x):
 
 
 def breakpoints(weights):
-    """Sorted breakpoints p1 < ... < pn = 1 of a target with in-betweens at ``weights``."""
+    """Sorted breakpoints p1 < ... < pn = 1 of a target with in-betweens at ``weights`` (Maya L15)."""
     return sorted({round(float(w), 3) for w in weights if 0.0 < float(w) < 1.0}) + [1.0]
 
 

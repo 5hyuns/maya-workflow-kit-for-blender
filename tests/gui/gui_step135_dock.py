@@ -141,7 +141,7 @@ def s_collapsed():
           le is not None and region.y < le[1] < top)
     if le is not None:
         share = (top - le[1]) / region.height
-        check(f"Layer Editor tabs about half way down the dock (from the dock top: {share:.2f} of {region.height} px)",
+        check(f"Layer Editor tabs at Maya's split (from the dock top: {share:.2f} of {region.height} px; Maya 0.48)",
               0.40 <= share <= 0.65)
     check(f"INPUTS polyCube1 node row present ({C.get('node')})", C.get("node") is not None)
     check("polyCube1 starts collapsed (Maya cb135/d01_cube.png)", not cb().is_open(ob, node_key()))

@@ -48,7 +48,7 @@ KINDS = {
                               ("Dropoff", 0.0, None), ("Dropoff Position", 0.0, None), ("Min Radius", 0.0, None),
                               ("Max Radius", 1.0, None))),
 }
-# limits of the attributes: (low, high), None = open
+# Maya's limits of the attributes: (low, high), None = open
 LIMITS = {"Envelope": (-2.0, 2.0), "Low Bound": (None, 0.0), "High Bound": (0.0, None), "Expand": (0.0, None),
           "Max Expand Pos": (0.01, 0.99), "Start Smoothness": (0.0, 1.0),
           "End Smoothness": (0.0, 1.0), "Dropoff": (-1.0, 1.0), "Dropoff Position": (0.0, 1.0),
@@ -229,7 +229,7 @@ def handle_of(md):
 
 
 def limited(kind, name, value):
-    """``value`` held to the limits of attribute ``name``."""
+    """``value`` held to Maya's limits of attribute ``name``."""
     v = float(value)
     lo, hi = LIMITS.get(name, (None, None))
     if name == "Wavelength":

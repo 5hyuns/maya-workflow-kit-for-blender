@@ -146,7 +146,7 @@ def evaluated_local(ob):
 
 
 def maya_euler(m3, order='XYZ'):
-    """Euler angles of a rotation with the middle axis within +-90 degrees (aim (0 1 0) / up (1 0 0) ->
+    """Maya's Euler angles of a rotation: the middle axis within +-90 degrees (Maya: aim (0 1 0) / up (1 0 0) ->
     -180 0 135, where Blender's ``to_euler`` gives -0 180 -45, the smaller angle sum)."""
     e = list(m3.to_euler(order))
     mid = "XYZ".index(order[1])

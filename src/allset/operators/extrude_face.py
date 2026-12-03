@@ -76,7 +76,7 @@ def _face_parts(f, v, direction, fallback):
 
 
 def _translate_dir(v, faces, normals, perps):
-    """Local Translate Z of vertex ``v`` per unit: on the border of the extruded region the mean of its faces'
+    """Local Translate Z of vertex ``v`` per unit (Maya): on the border of the extruded region the mean of its faces'
     normals; inside it (no border edge) the unit normal with each face weighted by its corner angle at ``v``."""
     if perps:
         return sum(normals, Vector()) / len(normals)

@@ -971,7 +971,8 @@ def test_substitute_geometry_matches_maya():
     for v, p in zip(old.data.vertices, SUB_NEW_P):
         assert (v.co - Vector(p)).length < 1e-6
     got = _rows(old, SUB_NAMES)
-    # closest-point weights, bilinear at the closest point (outer quad columns within 1e-3, the rest within 5e-5)
+    # Maya's closest-point weights: bilinear at the closest point; Maya's points are float32 (1.5e-5) and in the
+    # outer quad columns Maya's closest point differs slightly (up to 9e-4)
     worst = max(abs(a - b) for ra, rb in zip(got, SUB_RES_W1) for a, b in zip(ra, rb))
     assert worst < 1e-3, worst
     inner = [i for i, p in enumerate(SUB_NEW_P) if abs(p[0]) < 3.0]
