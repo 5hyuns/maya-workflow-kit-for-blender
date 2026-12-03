@@ -173,7 +173,7 @@ def _cap(verts, faces, uvs, rim, centre_y, sc, r, top, uv_c, uv_r, dome=0.0, cen
     """A cylinder / cone / pyramid / prism cap on ring ``rim`` (vertex ids): an n-gon (sc 0) or ``sc`` rings with a
     centre fan. ``dome`` > 0: Maya Round Cap (rings on a hemisphere of radius ``dome``). UVs: a circle of
     radius ``uv_r`` around ``uv_c`` (u = x, v = z on the bottom cap and -z on the top one, menu Create UVs = Normalize
-    and Preserve Aspect Ratio); Maya puts the centre vertex ``centre_dv`` lower."""
+    and Preserve Aspect Ratio); the centre vertex ``centre_dv`` below the circle's centre."""
     n = len(rim)
     sign = 1 if top else -1
     rim_r = math.hypot(verts[rim[0]][0], verts[rim[0]][2]) or 1.0
@@ -218,9 +218,9 @@ def _cap(verts, faces, uvs, rim, centre_y, sc, r, top, uv_c, uv_r, dome=0.0, cen
 
 
 # Menu UV layout (Create UVs = Normalize and Preserve Aspect Ratio): sides in u 0.375..0.625,
-# v 0.3125..0.68844; caps circles of radius 0.15625 around v 0.15625 / 0.84375
-SIDE_U, SIDE_V = (0.375, 0.625), (0.3125, 0.68844)
-CAP_R, CAP_V, CAP_DV = 0.15625, (0.15625, 0.84375), 0.00625
+# v 0.3125..0.6875; caps circles of radius 0.15625 around v 0.15625 / 0.84375 (centre vertex on the centre)
+SIDE_U, SIDE_V = (0.375, 0.625), (0.3125, 0.6875)
+CAP_R, CAP_V, CAP_DV = 0.15625, (0.15625, 0.84375), 0.0
 
 
 def cylinder_heights(a):

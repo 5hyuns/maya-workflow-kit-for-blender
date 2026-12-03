@@ -18,7 +18,7 @@ radius width / 2 - radius, rising from -height / 2 to +height / 2, turning from 
 Maya's "Counterclockwise" seen from +Y) or towards +Z (0, "Clockwise"; the section is mirrored to stay outward).
 Caps: flat or round rings along the horizontal tangent, the bottom cap's rings first (tip -> rim), the top cap's
 after the body, then the two cap centres; ``subdivisionsCaps`` 0 = one n-gon each. UVs = Maya's cylinder layout
-(body u 0.375..0.625, v 0.3125..0.68844; cap circles r 0.15625). Hard: the lengthwise body edges when a section side
+(body u 0.375..0.625, v 0.3125..0.6875; cap circles r 0.15625). Hard: the lengthwise body edges when a section side
 spans >= 30 degrees, the cap rims unless Round Cap.
 
 polyGear (modelingToolkit): an n-gon of radius ``radius`` whose corners are cut, one six-point tooth on every side
@@ -61,7 +61,7 @@ NODES = {
                   _a("subdivisionsAxis", "Subdivisions Axis", 8, "int", 3, 1001),
                   _a("subdivisionsCoil", "Subdivisions Coil", 50, "int", 2, 10001),
                   _a("subdivisionsCaps", "Subdivisions Caps", 0, "int", 0, 1001),
-                  _a("createUVs", "Create UVs", 2, ("enum", ps.CREATE_UVS)),
+                  _a("createUVs", "Create UVs", 3, ("enum", ps.CREATE_UVS)),
                   _a("roundCap", "Round Cap", False, "bool"),
                   _a("direction", "Direction", 1, ("enum", ("Clockwise", "Counterclockwise")))],
     "polyGear": [_a("sides", "Sides", 16, "int", 3), _a("radius", "Radius", 1.0, "length", 0.001),
@@ -74,9 +74,10 @@ NODES = {
                  _a("twist", "Twist", 0.0, "angle"), _a("taper", "Taper", 1.0, "float", 0.001)],
     "polyPrimitiveMisc": [*AXIS, ps.BASELINE, _a("radius", "Radius", 1.0, "length", 0.01),
                           _a("sideLength", "Side Length", 0.4036, "length", 0.01),
-                          _a("createUVs", "Create UVs", 3, ("enum", SOCCER_UVS))],
+                          _a("createUVs", "Create UVs", 4, ("enum", SOCCER_UVS))],
 }
-# Soccer Ball: Create UVs leaves the shape's UVs as they are (a value the node keeps, like Maya's)
+# Soccer Ball: the UVs are laid out once, by the Create menu's value; changing Create UVs later leaves them as they
+# are (a value the node keeps, like Maya's)
 # Soccer Ball: Maya keeps Side Length = Radius * 0.4036 (both ways: radius 2 -> side 0.8072, side 1 -> radius 2.4777);
 # the shape follows the radius.
 SOCCER_SIDE = 0.4036
@@ -184,8 +185,8 @@ PIPE_FACET = 29.9
 
 # --- polyHelix ------------------------------------------------------------------------------------------------
 
-HELIX_SIDE_U, HELIX_SIDE_V = (0.375, 0.625), (0.3125, 0.688440)
-HELIX_CAP_R, HELIX_CAP_V, HELIX_CAP_DV = 0.15625, (0.15625, 0.84375), 0.00625
+HELIX_SIDE_U, HELIX_SIDE_V = (0.375, 0.625), (0.3125, 0.6875)
+HELIX_CAP_R, HELIX_CAP_V, HELIX_CAP_DV = 0.15625, (0.15625, 0.84375), 0.0
 
 
 def helix_steps(coils, per_coil):
