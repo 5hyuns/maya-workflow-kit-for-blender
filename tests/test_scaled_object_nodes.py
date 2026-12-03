@@ -207,3 +207,24 @@ def test_insert_edge_loop_equal_distance_world():
             a, b = cut(scale, False, position), cut(scale, True, position)
             assert len(a) == len(b) and _gap(a, b) < 1e-4, (scale, position, _gap(a, b))
     bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def test_transform_component_manipulator_world_units():
+    """Transform Component on an object scaled per axis: its arrow stands on the picked faces in the world and one
+    value unit is one world unit."""
+    ob = _node("MOVE_F", 'FACE', {"local_translate_z": 0.3}, (2, 0.5, 1.5), False)
+    _ob, rec = extrude.active(bpy.context)
+    frame = manip.manip_frame(ob, rec)
+    assert frame is not None
+    _centre, axes, k = frame
+    assert all(abs(x - 1.0) < 1e-6 for x in k), k
+    bm = bmesh.from_edit_mesh(ob.data)
+    mw = ob.matrix_world
+    z = axes.col[2]
+    picked = [f for f in bm.faces if f.select]
+    assert picked
+    for f in picked:
+        for e in f.edges:
+            d = (mw @ e.verts[1].co - mw @ e.verts[0].co).normalized()
+            assert abs(d.dot(z)) < 1e-4, d.dot(z)
+    bpy.ops.object.mode_set(mode='OBJECT')
