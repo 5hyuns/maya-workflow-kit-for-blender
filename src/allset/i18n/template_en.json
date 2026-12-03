@@ -6275,6 +6275,8 @@
   "Labels/operators/face_marquee": {
    "3D View": "3D View",
    "Box Select": "Box Select",
+   "Edges": "Edges",
+   "Lasso Select": "Lasso Select",
    "UV Editor": "UV Editor"
   },
   "Labels/operators/file_io": {
@@ -8737,8 +8739,8 @@
    "Hotbox Style": "Hotbox Style",
    "Hotbox shows the menus of every menu set, not only the current one (on by default, like Maya)": "Hotbox shows the menus of every menu set, not only the current one (on by default, like Maya)",
    "How Maya marking menus are shown": "How Maya marking menus are shown",
-   "How a marquee picks faces in the 3D View: every face it touches, or the faces whose centre lies inside it (face centres then show as dots)": "How a marquee picks faces in the 3D View: every face it touches, or the faces whose centre lies inside it (face centres then show as dots)",
-   "How a marquee picks faces in the UV Editor (Maya's UV Editor always takes whole faces)": "How a marquee picks faces in the UV Editor (Maya's UV Editor always takes whole faces)",
+   "How a marquee or lasso picks faces in the 3D View: every face it touches, or the faces whose centre lies inside it (face centres then show as dots)": "How a marquee or lasso picks faces in the 3D View: every face it touches, or the faces whose centre lies inside it (face centres then show as dots)",
+   "How a marquee or lasso picks faces in the UV Editor (Maya's UV Editor always takes whole faces)": "How a marquee or lasso picks faces in the UV Editor (Maya's UV Editor always takes whole faces)",
    "How many Blue Pencil frames after the current one are ghosted": "How many Blue Pencil frames after the current one are ghosted",
    "How many Blue Pencil frames before the current one are ghosted": "How many Blue Pencil frames before the current one are ghosted",
    "How many autosaves of each scene are kept when Limit Autosaves is on": "How many autosaves of each scene are kept when Limit Autosaves is on",
@@ -12790,6 +12792,7 @@
    "Change the last extrusion along a curve (Maya: edit the polyExtrudeFace node). Blender keeps no edit-mode\nhistory, so only the last one can be changed": "Change the last extrusion along a curve (Maya: edit the polyExtrudeFace node). Blender keeps no edit-mode\nhistory, so only the last one can be changed"
   },
   "Tooltips/operators/face_marquee": {
+   "Lasso on faces (Maya's Whole face / Center rule) or edges (every edge it touches)": "Lasso on faces (Maya's Whole face / Center rule) or edges (every edge it touches)",
    "Marquee on faces: Maya's Whole face / Center rule (Shift toggles, Ctrl removes, Ctrl+Shift adds)": "Marquee on faces: Maya's Whole face / Center rule (Shift toggles, Ctrl removes, Ctrl+Shift adds)"
   },
   "Tooltips/operators/file_io": {

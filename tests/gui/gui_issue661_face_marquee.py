@@ -3,7 +3,9 @@ value) takes every face the box touches, also a box inside one face; Center only
 The 3D View: selecting through and not (Blender's own drag then, without X-ray); Shift toggles, Ctrl removes. The UV
 Editor: Whole face by default with UV Sync Selection on and off, Center by its own preference. With Preselection
 Highlight off the UV Editor shows no pre-selection either. In Center mode the face centres show as blue dots (3D View
-and UV Editor), in Whole face mode not."""
+and UV Editor), in Whole face mode not. The Lasso follows the same rule: Center takes only a face whose centre is
+inside the outline, Whole face also a face the outline only touches (the kit's lasso while selecting through, Blender's
+own lasso without it)."""
 import os
 import sys
 from importlib import import_module
@@ -246,6 +248,94 @@ def s_check_no_dots():
     prefs().select_through = False
 
 
+def lasso_drag(prefix, corners, shift=False):
+    """A Lasso drag round the world rectangle ``corners`` ((x0, y0), (x1, y1)) on the grid."""
+    def start():
+        (x0, y0), (x1, y1) = corners
+        loop = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        pts = []
+        for a, b in zip(loop, loop[1:] + loop[:1]):
+            for k in range(6):
+                pts.append(screen(Vector((a[0] + (b[0] - a[0]) * k / 6, a[1] + (b[1] - a[1]) * k / 6, 0))))
+        C[prefix] = [(int(p.x), int(p.y)) for p in pts]
+        x, y = C[prefix][0]
+        ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+        ev('LEFTMOUSE', 'PRESS', x=x, y=y)
+
+    def move():
+        for x, y in C[prefix][1:]:
+            ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+
+    def release():
+        x, y = C[prefix][0]
+        ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+        C[prefix + '_running'] = any(op.bl_idname == 'ALLSET_OT_component_lasso' for op in win().modal_operators)
+        ev('LEFTMOUSE', 'RELEASE', x=x, y=y)
+
+    for f in (start, move, release):
+        f.__name__ = f"s_{prefix}_{f.__name__}"
+        step(f)
+
+
+CORNER_ONLY = ((0.1, 0.1), (0.35, 0.35))       # inside the face from (0, 0) to (1, 1), away from its centre
+ROUND_CENTRE = ((0.4, 0.4), (0.6, 0.6))
+
+
+@step
+def s_lasso_setup():
+    with override():
+        bpy.ops.wm.tool_set_by_id(name='builtin.select_lasso')
+    deselect()
+    prefs().select_faces_with = 'CENTER'
+    prefs().select_through = True
+
+
+lasso_drag('lasso_c_corner', CORNER_ONLY)
+
+
+@step
+def s_check_lasso_c_corner():
+    check(f"Lasso, Center: the kit's lasso ({C.get('lasso_c_corner_running')}) takes no face whose centre is outside "
+          f"({sorted(selected())})", C.get('lasso_c_corner_running') and not selected())
+
+
+lasso_drag('lasso_c_centre', ROUND_CENTRE)
+
+
+@step
+def s_check_lasso_c_centre():
+    check(f"Lasso, Center: round a centre takes that face ({sorted(selected())})",
+          selected() == faces_at([(0.5, 0.5)]))
+    deselect()
+    prefs().select_faces_with = 'WHOLE'
+
+
+lasso_drag('lasso_w_through', CORNER_ONLY)
+
+
+@step
+def s_check_lasso_w_through():
+    check(f"Lasso, Whole face, selecting through: the kit's lasso ({C.get('lasso_w_through_running')}) takes the "
+          f"face it only touches ({sorted(selected())})",
+          C.get('lasso_w_through_running') and selected() == faces_at([(0.5, 0.5)]))
+    deselect()
+    prefs().select_through = False
+
+
+lasso_drag('lasso_w_own', CORNER_ONLY)
+
+
+@step
+def s_check_lasso_w_own():
+    check(f"Lasso, Whole face, not through: Blender's own lasso ({C.get('lasso_w_own_running')}) takes the face it "
+          f"only touches ({sorted(selected())})",
+          not C.get('lasso_w_own_running') and selected() == faces_at([(0.5, 0.5)]))
+    check("and turns no X-ray on", not view3d()[0].spaces.active.shading.show_xray)
+    deselect()
+    with override():
+        bpy.ops.wm.tool_set_by_id(name='builtin.select_box')
+
+
 drag('own', strip)
 
 
@@ -279,6 +369,49 @@ def uv_strip():     # across the two middle rows of UV cells (each 0.25), holdin
 
 def uv_touched():
     return {i for i, c in C['uv_of'].items() if 0.0 < c.x < 1.0 and 0.25 < c.y < 0.75 and abs(c.y - 0.5) < 0.2}
+
+
+def uv_point(u, v):
+    _area, region = uv_region()
+    x, y = region.view2d.view_to_region(u, v, clip=False)
+    return region.x + x, region.y + y
+
+
+@step
+def s_uv_lasso_setup():
+    area, region = uv_region()
+    with bpy.context.temp_override(window=win(), area=area, region=region):
+        bpy.ops.wm.tool_set_by_id(name='builtin.select_lasso', space_type='IMAGE_EDITOR')
+    loop = [(0.2, 0.45), (0.8, 0.45), (0.8, 0.55), (0.2, 0.55)]
+    C['uv_lasso'] = [uv_point(a[0] + (b[0] - a[0]) * k / 6, a[1] + (b[1] - a[1]) * k / 6)
+                     for a, b in zip(loop, loop[1:] + loop[:1]) for k in range(6)]
+    x, y = C['uv_lasso'][0]
+    ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+    ev('LEFTMOUSE', 'PRESS', x=x, y=y)
+
+
+@step
+def s_uv_lasso_move():
+    for x, y in C['uv_lasso'][1:] + C['uv_lasso'][:1]:
+        ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+
+
+@step
+def s_uv_lasso_release():
+    C['uv_lasso_running'] = any(op.bl_idname == 'ALLSET_OT_component_lasso' for op in win().modal_operators)
+    x, y = C['uv_lasso'][0]
+    ev('LEFTMOUSE', 'RELEASE', x=x, y=y)
+
+
+@step
+def s_check_uv_lasso():
+    got = selected()
+    check(f"UV Editor Lasso, Whole face: the kit's lasso ({C.get('uv_lasso_running')}) picks every face it touches "
+          f"({len(got)}: {sorted(got)})", C.get('uv_lasso_running') and got == uv_touched() and len(got) == 8)
+    deselect()
+    area, region = uv_region()
+    with bpy.context.temp_override(window=win(), area=area, region=region):
+        bpy.ops.wm.tool_set_by_id(name='builtin.select_box', space_type='IMAGE_EDITOR')
 
 
 drag('uv_whole', uv_strip)

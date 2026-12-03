@@ -12,7 +12,8 @@ Tweak tools, not the Lasso) the kit draws the rectangle itself and applies Maya'
 (``ALLSET_OT_face_box``): plain replaces, Shift toggles, Ctrl removes, Ctrl+Shift adds; one undo step. A face behind
 the surface counts only while the marquee selects through (the preference, or X-ray); with Whole face and no
 selecting through Blender's own drag already takes every face that shows inside the rectangle, so the kit leaves that
-drag to it.
+drag to it. The Lasso follows the same rule with its own outline (``ALLSET_OT_component_lasso``, also the lasso on edges): Whole face takes
+every face the outline touches or encloses, Center the faces whose centre lies inside it.
 """
 
 import bmesh
@@ -93,6 +94,84 @@ def polygon_hits(xy, corner_vert, corner_next_vert, corner_face, n, rect, whole,
     return good & (hit | inside)
 
 
+_CHUNK = 2048
+
+
+def in_lasso(points, poly):
+    """Which screen ``points`` (P x 2) lie inside the closed outline ``poly`` (L x 2), by crossing number."""
+    pts = np.asarray(points, np.float64).reshape(-1, 2)
+    poly = np.asarray(poly, np.float64).reshape(-1, 2)
+    out = np.zeros(len(pts), bool)
+    if len(poly) < 3 or not len(pts):
+        return out
+    lo, hi = poly.min(0), poly.max(0)
+    cand = np.flatnonzero((pts[:, 0] >= lo[0]) & (pts[:, 0] <= hi[0]) & (pts[:, 1] >= lo[1]) & (pts[:, 1] <= hi[1]))
+    a, b = poly, np.roll(poly, -1, 0)
+    for s in range(0, len(cand), _CHUNK):
+        idx = cand[s:s + _CHUNK]
+        x, y = pts[idx, 0:1], pts[idx, 1:2]
+        up = (a[None, :, 1] <= y) != (b[None, :, 1] <= y)
+        dy = np.where(up, b[None, :, 1] - a[None, :, 1], 1.0)
+        cross_x = a[None, :, 0] + (y - a[None, :, 1]) * (b[None, :, 0] - a[None, :, 0]) / dy
+        out[idx] = (np.count_nonzero(up & (x < cross_x), axis=1) % 2) == 1
+    return out
+
+
+def sides_cross(a, b, poly):
+    """Which screen segments a[i]-b[i] cross a side of the closed outline ``poly``."""
+    a, b = np.asarray(a, np.float64).reshape(-1, 2), np.asarray(b, np.float64).reshape(-1, 2)
+    poly = np.asarray(poly, np.float64).reshape(-1, 2)
+    out = np.zeros(len(a), bool)
+    if len(poly) < 2 or not len(a):
+        return out
+    lo, hi = poly.min(0), poly.max(0)
+    smin, smax = np.minimum(a, b), np.maximum(a, b)
+    cand = np.flatnonzero((smax[:, 0] >= lo[0]) & (smin[:, 0] <= hi[0]) & (smax[:, 1] >= lo[1])
+                          & (smin[:, 1] <= hi[1]))
+    c, d = poly[None], np.roll(poly, -1, 0)[None]
+
+    def cross(u, v):
+        return u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
+
+    for s in range(0, len(cand), _CHUNK // 4):
+        idx = cand[s:s + _CHUNK // 4]
+        p, q = a[idx][:, None], b[idx][:, None]
+        d1, d2 = cross(q - p, c - p), cross(q - p, d - p)
+        d3, d4 = cross(d - c, p - c), cross(d - c, q - c)
+        hit = (d1 * d2 <= 0.0) & (d3 * d4 <= 0.0) & ~((d1 == 0.0) & (d2 == 0.0))
+        out[idx] = hit.any(1)
+    return out
+
+
+def lasso_hits(xy, corner_vert, corner_next_vert, corner_face, n, poly, whole, ok_vert=None):
+    """``polygon_hits`` for a lasso outline ``poly`` (L x 2 screen points): ``whole`` = the polygon touches the
+    outline or lies inside it, or the outline lies inside the polygon; else its centre lies inside the outline."""
+    xy = np.asarray(xy, np.float64).reshape(-1, 2)
+    poly = np.asarray(poly, np.float64).reshape(-1, 2)
+    a, b = xy[corner_vert], xy[corner_next_vert]
+    good = np.ones(n, bool)
+    if ok_vert is not None:
+        np.logical_and.at(good, corner_face, ok_vert[corner_vert])
+    if len(poly) < 3:
+        return np.zeros(n, bool)
+    count = np.bincount(corner_face, minlength=n).astype(np.float64)
+    if not whole:
+        cx = np.bincount(corner_face, weights=a[:, 0], minlength=n) / np.maximum(count, 1)
+        cy = np.bincount(corner_face, weights=a[:, 1], minlength=n) / np.maximum(count, 1)
+        return good & (count > 0) & in_lasso(np.stack([cx, cy], 1), poly)
+    hit = np.zeros(n, bool)
+    np.logical_or.at(hit, corner_face, in_lasso(xy, poly)[corner_vert])
+    np.logical_or.at(hit, corner_face, sides_cross(a, b, poly))
+    inside = point_in_polygons(tuple(poly[0]), a, b, corner_face, n)
+    return good & (count > 0) & (hit | inside)
+
+
+def area_hits(xy, corner_vert, corner_next_vert, corner_face, n, area, whole, ok_vert=None):
+    """``polygon_hits`` for a marquee rectangle (a tuple), ``lasso_hits`` for a lasso outline (an array)."""
+    hits = lasso_hits if isinstance(area, np.ndarray) else polygon_hits
+    return hits(xy, corner_vert, corner_next_vert, corner_face, n, area, whole, ok_vert)
+
+
 # --- 3D View ---------------------------------------------------------------------------------------------------------
 
 def _tool(context, space):
@@ -117,6 +196,18 @@ def box_takes(context):
         return False
     from . import uv_shell_select
     if uv_shell_select.active(context) or not _not_lasso(context, 'VIEW_3D'):
+        return False
+    return not whole_3d() or _through(context)
+
+
+def lasso_takes(context):
+    """The kit draws this 3D View lasso on faces itself: face selection only, no UV Shell mask, and Center mode or a
+    lasso that selects through (Whole face without it is Blender's own lasso: it takes the faces that show)."""
+    from .edge_marquee import _through, _view
+    if _view(context) is None or tuple(context.tool_settings.mesh_select_mode) != (False, False, True):
+        return False
+    from . import uv_shell_select
+    if uv_shell_select.active(context):
         return False
     return not whole_3d() or _through(context)
 
@@ -162,7 +253,8 @@ def _centre_seen(cs, region, rv3d, ob_cache, face, centre):
 
 
 def apply_rect(context, rect, mode):
-    """Apply the face marquee ``rect`` (region px) to the meshes in edit mode. Returns True when a selection changed."""
+    """Apply the face marquee ``rect`` (region px; a lasso: its outline as an array) to the meshes in edit mode.
+    Returns True when a selection changed."""
     from .edge_marquee import _through, _view
     from .preselect import caches, project
     view = _view(context)
@@ -181,7 +273,7 @@ def apply_rect(context, rect, mode):
         xy, front = project(c.co, persp, region.width, region.height)
         cv, cn, cf = _mesh_corners(bm)
         n = len(bm.faces)
-        hits = polygon_hits(xy, cv, cn, cf, n, rect, whole, front)
+        hits = area_hits(xy, cv, cn, cf, n, rect, whole, front)
         hits &= np.fromiter((not f.hide for f in bm.faces), bool, n)
         if not through:
             count = np.bincount(cf, minlength=n).astype(np.float64)
@@ -241,6 +333,16 @@ def uv_box_takes(context):
     return True
 
 
+def uv_lasso_takes(context):
+    """The kit draws this UV Editor lasso on faces itself: UV faces picked, no UV Shell mask."""
+    space, region = context.space_data, context.region
+    if (context.mode != 'EDIT_MESH' or space is None or space.type != 'IMAGE_EDITOR'
+            or getattr(space, "mode", 'UV') != 'UV' or region is None or region.type != 'WINDOW'):
+        return False
+    from . import uv_shell_select
+    return not uv_shell_select.flag(context) and _uv_face_mode(context)
+
+
 def _uv_affine(region):
     """UV -> region px as (scale x, scale y, offset x, offset y)."""
     v2d = region.view2d
@@ -271,7 +373,8 @@ def _uv_polygons(a, shown):
 
 
 def uv_apply_rect(context, rect, mode):
-    """Apply the UV face marquee ``rect`` (region px) to the meshes in edit mode. True when a selection changed."""
+    """Apply the UV face marquee ``rect`` (region px; a lasso: its outline as an array) to the meshes in edit mode.
+    True when a selection changed."""
     from .edge_marquee import combine
     region = context.region
     sx, sy, ox, oy = _uv_affine(region)
@@ -288,7 +391,7 @@ def uv_apply_rect(context, rect, mode):
         xy = np.empty((len(a.uv), 2))
         xy[:, 0] = a.uv[:, 0] * sx + ox
         xy[:, 1] = a.uv[:, 1] * sy + oy
-        hits = polygon_hits(xy, loops, nxt, faces, len(a.loop_start), rect, whole) & shown
+        hits = area_hits(xy, loops, nxt, faces, len(a.loop_start), rect, whole) & shown
         bm.faces.ensure_lookup_table()
         if synced:
             old = [f.select for f in bm.faces]
@@ -398,6 +501,87 @@ class ALLSET_OT_face_box(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
 
+def start_lasso(context, event, editor):
+    """Start ``allset.component_lasso`` from the drag that ``event`` (a LMB CLICK_DRAG) began: ``editor`` 'VIEW_3D' /
+    'UV' (faces) or 'EDGES' (3D View edges)."""
+    x = getattr(event, "mouse_prev_press_x", event.mouse_x) - context.region.x
+    y = getattr(event, "mouse_prev_press_y", event.mouse_y) - context.region.y
+    bpy.ops.allset.component_lasso('INVOKE_DEFAULT', x=x, y=y, shift=event.shift, ctrl=event.ctrl, editor=editor)
+
+
+class ALLSET_OT_component_lasso(bpy.types.Operator):
+    """Lasso on faces (Maya's Whole face / Center rule) or edges (every edge it touches)"""
+    bl_idname = "allset.component_lasso"
+    bl_label = "Lasso Select"
+    bl_options = {'INTERNAL'}
+
+    x: IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    y: IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    shift: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    ctrl: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    editor: EnumProperty(items=(('VIEW_3D', "3D View", ""), ('UV', "UV Editor", ""), ('EDGES', "Edges", "")),
+                         options={'HIDDEN', 'SKIP_SAVE'})
+
+    MIN_STEP = 2.0              # px between two outline points
+
+    def invoke(self, context, event):
+        if context.region is None or context.region.type != 'WINDOW':
+            return {'CANCELLED'}
+        self._path = [(self.x, self.y)]
+        self._add(event)
+        self._region = context.region
+        self._handle = context.space_data.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
+        context.window_manager.modal_handler_add(self)
+        self._region.tag_redraw()
+        return {'RUNNING_MODAL'}
+
+    def _add(self, event):
+        p = (event.mouse_region_x, event.mouse_region_y)
+        q = self._path[-1]
+        if abs(p[0] - q[0]) + abs(p[1] - q[1]) >= self.MIN_STEP:
+            self._path.append(p)
+
+    def _draw(self):
+        if bpy.context.region != self._region or len(self._path) < 2:
+            return
+        shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+        gpu.state.blend_set('ALPHA')
+        for width, color in ((3.0, (0.0, 0.0, 0.0, 0.6)), (1.0, (1.0, 1.0, 1.0, 0.9))):
+            gpu.state.line_width_set(width)
+            shader.uniform_float("color", color)
+            compat.closed_line_batch(shader, self._path).draw(shader)
+        gpu.state.line_width_set(1.0)
+        gpu.state.blend_set('NONE')
+
+    def _stop(self, context):
+        context.space_data.draw_handler_remove(self._handle, 'WINDOW')
+        self._region.tag_redraw()
+
+    def modal(self, context, event):
+        if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            self._add(event)
+            self._region.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+            self._stop(context)
+            return {'CANCELLED'}
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            from .edge_marquee import click_mode
+            self._add(event)
+            self._stop(context)
+            if len(self._path) < 3:
+                return {'CANCELLED'}
+            from . import edge_marquee
+            apply = {'UV': uv_apply_rect, 'EDGES': edge_marquee.apply_rect}.get(self.editor, apply_rect)
+            with context.temp_override(region=self._region):
+                if apply(context, np.array(self._path, np.float64), click_mode(self.shift, self.ctrl)):
+                    bpy.ops.ed.undo_push(message="Lasso Select")
+            for area in context.screen.areas if context.screen else ():
+                area.tag_redraw()
+            return {'FINISHED'}
+        return {'RUNNING_MODAL'}
+
+
 # --- centre dots (Center mode) ---------------------------------------------------------------------------------------
 
 _handles = []
@@ -496,4 +680,4 @@ def unregister_draw():
         space.draw_handler_remove(h, 'WINDOW')
 
 
-classes = (ALLSET_OT_face_box,)
+classes = (ALLSET_OT_face_box, ALLSET_OT_component_lasso)

@@ -18,6 +18,7 @@ first takes the objects the view hides out of the selection (``drop_hidden_selec
 """
 
 import bpy
+from bpy.props import BoolProperty
 
 from .. import live_refs
 
@@ -136,13 +137,22 @@ class ALLSET_OT_select_through(bpy.types.Operator):
     bl_label = "Marquee Selects Hidden Components"
     bl_options = {'INTERNAL'}
 
+    lasso: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})      # the item of a Lasso keymap (the tool or a fallback)
+
     def invoke(self, context, event):
         from . import edge_marquee         # #438: an edge marquee picks every edge it touches
-        if edge_marquee.box_takes(context):
+        from . import face_marquee         # #661: faces by Maya's Whole face / Center rule (marquee and lasso)
+        if self.lasso:
+            if edge_marquee.lasso_takes(context):
+                face_marquee.start_lasso(context, event, 'EDGES')
+                return {'FINISHED'}
+            if face_marquee.lasso_takes(context):
+                face_marquee.start_lasso(context, event, 'VIEW_3D')
+                return {'FINISHED'}
+        elif edge_marquee.box_takes(context):
             edge_marquee.start_box(context, event)
             return {'FINISHED'}
-        from . import face_marquee         # #661: a face marquee by Maya's Whole face / Center rule
-        if face_marquee.box_takes(context):
+        elif face_marquee.box_takes(context):
             face_marquee.start_box(context, event, 'VIEW_3D')
             return {'FINISHED'}
         from . import symmetry_select      # #445: with Symmetry on the partners of what the drag picks too
