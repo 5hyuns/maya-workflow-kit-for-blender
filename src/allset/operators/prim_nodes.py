@@ -147,7 +147,7 @@ def spec(node_type, name):
 
 
 def clamp(node_type, name, value):
-    """``value`` for attribute ``name`` within Maya's limits (ints / bools / enums coerced)."""
+    """``value`` for attribute ``name`` within its limits (ints / bools / enums coerced)."""
     _n, _l, default, kind, lo, hi = spec(node_type, name)
     if kind == "bool":
         return bool(value)

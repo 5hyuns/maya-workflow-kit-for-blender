@@ -155,7 +155,8 @@ class ALLSET_OT_cluster(bpy.types.Operator):
 
 
 def cosine_falloff(curve_mapping, steps=10):
-    """Hook falloff curve = Maya softMod's smooth curve: weight = (1 + cos(pi d / r)) / 2, input x = 1 - d / r."""
+    """Hook falloff curve for a smooth soft-modification falloff: weight = (1 + cos(pi d / r)) / 2,
+    input x = 1 - d / r."""
     curve = curve_mapping.curves[0]
     while len(curve.points) > 2:
         curve.points.remove(curve.points[1])

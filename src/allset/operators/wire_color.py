@@ -325,7 +325,7 @@ def _annotations():
         "cell": EnumProperty(name="User Color", items=[(str(i), str(i), f"User colour {i}")
                                                        for i in range(1, USER_COUNT + 1)], default='1'),
         "rgb": FloatVectorProperty(name="Color", subtype='COLOR_GAMMA', size=3, min=0.0, max=1.0,
-                                   default=(0.0, 0.0, 0.0)),        # Maya's slider starts black (-rgb 0 0 0)
+                                   default=(0.0, 0.0, 0.0)),        # the slider starts black
         "action": EnumProperty(items=(('APPLY', "Apply", ""), ('DEFAULT', "Default", ""), ('CLOSE', "Close", "")),
                                default='APPLY', options={'HIDDEN', 'SKIP_SAVE'}),
         "apply_now": BoolProperty(name="Apply", options={'SKIP_SAVE'}, update=_apply_update,

@@ -50,7 +50,7 @@ MAYA_Y = Vector((0.0, 0.0, 1.0))
 
 
 def face_axes(normal, direction=WORLD_X, fallback=MAYA_Z):
-    """Maya's local X / Y of an extruded face (polyExtrudeFace ``localDirection``, world X by default; a zero
+    """The local X / Y of an extruded face (polyExtrudeFace ``localDirection``, world X by default; a zero
     direction counts as world X): the direction projected into the face plane; when the face looks along it, Maya
     world Z projected, then Maya world Y; Y = Z x X. ``fallback`` = Maya world Z, or (Maya Z, Maya Y), in the same
     space as ``direction``."""
@@ -76,7 +76,7 @@ def _face_parts(f, v, direction, fallback):
 
 
 def _translate_dir(v, faces, normals, perps):
-    """Local Translate Z of vertex ``v`` per unit (Maya): on the border of the extruded region the mean of its faces'
+    """Local Translate Z of vertex ``v`` per unit: on the border of the extruded region the mean of its faces'
     normals; inside it (no border edge) the unit normal with each face weighted by its corner angle at ``v``."""
     if perps:
         return sum(normals, Vector()) / len(normals)
@@ -322,7 +322,7 @@ def position(p0, vecs, params, world=None):
     return p
 
 
-SMOOTHING_ANGLE = 30.0       # Maya's start value (degrees)
+SMOOTHING_ANGLE = 30.0       # start value (degrees)
 
 
 def side_edges(bm, caps, verts):
@@ -335,7 +335,7 @@ def side_edges(bm, caps, verts):
 
 
 def edge_hard(e, limit_cos):
-    """Maya's Smoothing Angle rule for edge ``e``: hard when the angle between its two faces' normals is the angle
+    """Smoothing Angle for edge ``e``: hard when the angle between its two faces' normals is the angle
     or more (``limit_cos`` = its cosine; a face of no area counts as square to the other), or when it has not two
     faces."""
     faces = e.link_faces

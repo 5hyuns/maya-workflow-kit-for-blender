@@ -2776,7 +2776,7 @@ def _m63_2_bevel():
     b.location = (0.5 * k(), 0.5 * k(), 0)
     select_only(a)
     menu("Mesh/Smooth")
-    check(f"[M63-2] Smooth = real Catmull-Clark geometry, Maya 24 faces ({len(a.data.polygons)})",
+    check(f"[M63-2] Smooth = real Catmull-Clark geometry, 24 faces ({len(a.data.polygons)})",
           len(a.data.polygons) == 24)
     select_only(a, b)
     menu("Mesh/Booleans/Union")
@@ -4950,7 +4950,7 @@ def _m69_5_editor():
 #             timeline = the selection's keys at the current frame (the Time Slider range when there is one); Shift+S
 #             tap does nothing; Stepped Next = Stepped + a notice ------------------------------------------------------
 
-MM_D = 110      # px past the marking menu ring (Maya radius 55 x UI scale)
+MM_D = 110      # px past the marking menu ring (ring radius 55 x UI scale)
 VEC = {"N": (0, 1), "E": (1, 0), "S": (0, -1), "W": (-1, 0), "SW": (-0.7071, -0.7071)}
 
 

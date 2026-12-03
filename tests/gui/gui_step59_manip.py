@@ -174,7 +174,7 @@ def s_measure():
     blue = mod("ui.manipulator").axis_colours()['Z']     # Maya's Z blue (#76), not the theme's
     want = arrow_len_px()
     got = measure(TMP, o, blue, int(want * 1.6))
-    check(f"Move Z (Maya Y) arrow at the Maya size ({got:.0f} px drawn, {want:.0f} px = 108 x gizmo/75 x UI)",
+    check(f"Move Z (Maya Y) arrow at its size ({got:.0f} px drawn, {want:.0f} px = 108 x gizmo/75 x UI)",
           0.7 * want < got < 1.2 * want)
     C["p"] = handle_point(ob1(), (1, 0, 0), 0.6)
     C["start"] = ob1().location.copy()

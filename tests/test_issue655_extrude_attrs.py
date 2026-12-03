@@ -89,7 +89,7 @@ def test_rows_edit_and_are_channel_box_rows():
         assert field in rec.params and field in rec.spec.fields, field
         assert pins.extra(rec, field) is None and not in_view.greyed(rec, field), field
         assert field in cb_model_node.ALL_FIELDS, field
-    assert in_view.greyed(rec, "random"), "Random follows Maya's own random sequence: shown greyed"
+    assert in_view.greyed(rec, "random"), "Random isn't computed: shown greyed"
     # the command's Pivot = the centre of the picked faces (world space, Maya units)
     assert _close([rec.params[f] for f in extrude.PIVOT], Vector((0.0, 0.0, 1.0)) / _u())
     assert rec.start_values == {f: rec.params[f] for f in extrude.PIVOT}

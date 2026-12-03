@@ -153,7 +153,7 @@ def test_nurbs_primitives_match_maya_cvs():
             assert sp.order_u == 4, kind
         owner, node = prim_history.node_of(ob)
         assert node is not None and node["type"] == node_type and node["name"] == f"{node_type}1", (kind, node)
-    # the Maya circle: periodic cubic, CVs at 6 / (4 + 2 cos 45) = 1.108194 x radius, normal +Y (Blender +Z)
+    # the circle: periodic cubic, CVs at 6 / (4 + 2 cos 45) = 1.108194 x radius, normal +Y (Blender +Z)
     circle = bpy.data.objects["nurbsCircle1"]
     for p in circle.data.splines[0].points:
         assert abs(p.co.z) < 1e-6 and abs((p.co.x ** 2 + p.co.y ** 2) ** 0.5 - 1.108194) < 1e-5, tuple(p.co)

@@ -137,7 +137,7 @@ def s_press_thickness():
 @step
 def s_drag_thickness():
     x, y = C["rows"]["thickness"]
-    d = round(5 * bpy.context.preferences.system.ui_scale)      # 0.1 Maya unit per px at scale 1 -> 0.5
+    d = round(5 * bpy.context.preferences.system.ui_scale)      # 0.1 unit per px at scale 1 -> 0.5
     C["d"] = d
     for i in range(1, 9):
         ev('MOUSEMOVE', 'NOTHING', x=x + d * i // 8, y=y)

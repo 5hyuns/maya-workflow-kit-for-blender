@@ -83,7 +83,7 @@ def chain_points(arm, bones, preferred=True):
 
 
 def straight_fallback(d_local):
-    """Maya's straight-chain normal in the start joint's frame: the axis e_k of the smallest |component|
+    """The straight-chain normal in the start joint's frame: the axis e_k of the smallest |component|
     of d, made perpendicular to d."""
     ax, ay, az = (abs(c) for c in d_local)
     if az <= ay:
@@ -115,7 +115,7 @@ def default_pole_vector(points, length, start_frame=None):
     return v.normalized() * length
 
 
-# R4: Maya writes the middle joint's preferred angle (0, 90, 0) — 90° about its Maya Y = the bone's Z
+# The middle joint gets the preferred angle (0, 90, 0) — 90° about its Maya Y = the bone's Z
 # (joint_frames.JOINT_AXES), as pose Euler XYZ in bone axes like rig_maya.PREFERRED_PROP — when the 3-joint chain is
 # straight. Straightness: the kit takes 1e-3 of the chain length; jointOrient: 1e-6 rad (5.7e-5°).
 AUTO_PREFERRED = (0.0, 0.0, 90.0)

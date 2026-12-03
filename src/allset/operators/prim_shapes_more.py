@@ -133,7 +133,7 @@ def poly_pipe(a):
     ri = r - t
     mid, half = r - t / 2, t / 2
     prof = []   # (radius, y) of each ring along the loop
-    h = h / 2   # Maya's pipe is half its Height attribute tall (height 3 -> y +-0.75)
+    h = h / 2   # the pipe is half its Height attribute tall (height 3 -> y +-0.75)
     if rnd and a.get("roundCapHeightCompensation"):
         h = max(h - t, 0.0)     # the round caps stay inside the height: the walls get a cap's height shorter at each end
     for j in range(sh + 1):
@@ -213,7 +213,7 @@ def poly_helix(a):
         centre, radial, fwd = frame(j)
         out = []
         for k in range(n):
-            ang = -2 * math.pi * (k + 1) / n   # Maya's ring rule in the (radial, up) plane
+            ang = -2 * math.pi * (k + 1) / n   # ring points in the (radial, up) plane
             pr, pv = math.cos(ang) * r * scale, d * math.sin(ang) * r * scale
             out.append((centre[0] + pr * radial[0] + along * fwd[0], centre[1] + pv,
                         centre[2] + pr * radial[2] + along * fwd[2]))

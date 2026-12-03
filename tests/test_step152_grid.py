@@ -45,7 +45,7 @@ def test_window_is_maya_grid_options():
         ("", "bool", True, "Subdivision lines"),
     ], rows
     subdiv = next(f for f in w.fields if f.name == "divisions")
-    assert (subdiv.lo, subdiv.hi) == (1, 20)          # Maya's slider range
+    assert (subdiv.lo, subdiv.hi) == (1, 20)          # the slider range
     assert any("Perspective grid numbers" in m for m in w.missing)
     assert any("Orthographic grid numbers" in m for m in w.missing)
     assert menu_sets.option_kind("Display/Grid") == "window"

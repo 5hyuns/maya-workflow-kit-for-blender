@@ -227,7 +227,7 @@ def unfold(context, ob, fallback=True, iterations=1, no_flip=True, no_cross=True
             for l in held:
                 l[uv].pin_uv = True
     mark_shell_borders(bm, uv, faces, every, cuts)
-    # Maya Unfold keeps each shell's UV area and the mean of its UVs, and a shell whose UVs were laid out facing
+    # Unfold keeps each shell's UV area and the mean of its UVs, and a shell whose UVs were laid out facing
     # the right way keeps its direction; a mirrored or collapsed shell takes the direction the unfold gives it.
     # (A shell selected in part is held in place by its pinned UVs instead.)
     before, old_uvs, upright = [], [], []
@@ -268,7 +268,7 @@ def unfold(context, ob, fallback=True, iterations=1, no_flip=True, no_cross=True
         bm.faces.ensure_lookup_table()
         for fi, i, on in pinned:
             bm.faces[fi].loops[i][uv].pin_uv = on
-    # one factor for all unfolded shells: Maya's rule keeps the *total* area (one-shell cases), and a common
+    # one factor for all unfolded shells: the *total* area is kept (one-shell cases), and a common
     # factor keeps the even texel density Blender's unwrap gives the shells (sweep M66-3: Unfold then Layout)
     area = sum(a for _i, _m, a in before)
     after = [_shell_uvs([bm.faces[i] for i in idx], uv) for idx, _m, _a in before]

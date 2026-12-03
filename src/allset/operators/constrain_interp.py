@@ -98,7 +98,7 @@ def _angle(u, v):
 
 
 def slerp(a, b, t, long=False):
-    """Maya's slerp: the short way (dot < 0 flips b) or the long way (dot > 0 flips b)."""
+    """Slerp: the short way (dot < 0 flips b) or the long way (dot > 0 flips b)."""
     d = qdot(a, b)
     if (d < 0.0 and not long) or (d > 0.0 and long):
         b, d = qneg(b), -d

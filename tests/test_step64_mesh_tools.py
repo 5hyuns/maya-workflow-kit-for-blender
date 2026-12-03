@@ -81,12 +81,12 @@ def _corner(b, levels=2):
 
 
 def test_crease_mapping_matches_blender_sharpness():
-    """Blender OpenSubdiv sharpness = 10 * crease^2: Maya crease c (sharp for c levels) = sqrt(c/10)."""
+    """Blender OpenSubdiv sharpness = 10 * crease^2: crease c (sharp for c levels) = sqrt(c/10)."""
     if bpy.context.active_object is not None and bpy.context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
-    assert abs(_corner(mt.maya_to_blender_crease(2.0) + 1e-4) - 3.0) < 1e-5, "Maya 2 = sharp after 2 levels"
-    assert _corner(mt.maya_to_blender_crease(1.9)) < 3.0 - 1e-3, "Maya 1.9 is not"
-    assert abs(_corner(mt.maya_to_blender_crease(1.0) + 1e-4, levels=1) - 3.0) < 1e-5, "Maya 1 = sharp after 1 level"
+    assert abs(_corner(mt.maya_to_blender_crease(2.0) + 1e-4) - 3.0) < 1e-5, "crease 2 = sharp after 2 levels"
+    assert _corner(mt.maya_to_blender_crease(1.9)) < 3.0 - 1e-3, "crease 1.9 is not"
+    assert abs(_corner(mt.maya_to_blender_crease(1.0) + 1e-4, levels=1) - 3.0) < 1e-5, "crease 1 = sharp after 1 level"
     assert mt.maya_to_blender_crease(10) == 1.0 and mt.maya_to_blender_crease(25) == 1.0
     assert mt.maya_to_blender_crease(0) == 0.0
     assert abs(mt.blender_to_maya_crease(mt.maya_to_blender_crease(2.5)) - 2.5) < 1e-9
@@ -109,7 +109,7 @@ def test_crease_drag_exec_absolute_relative_and_vertices():
     assert bpy.ops.allset.crease_drag(value=1.0, mode='RELATIVE') == {'FINISHED'}
     bm = _bm(ob)
     layer = bm.edges.layers.float.get("crease_edge")
-    assert abs(mt.blender_to_maya_crease(bm.edges[0][layer]) - 3.0) < 1e-6, "relative adds to Maya 2"
+    assert abs(mt.blender_to_maya_crease(bm.edges[0][layer]) - 3.0) < 1e-6, "relative adds to crease 2"
     # vertex mode creases vertices
     _select_mode(True, False, False)
     _deselect(bm)

@@ -4,7 +4,7 @@ Bridge: Divisions ... Curve Type; primitives: only Maya's rows, Pyramid with Num
 Divisions (faces: polySubdFace, edges: polySubdEdge) and Bridge show a box, Transform, Disc, Platonic Solids,
 Gear, Super Shape and NURBS primitives don't,
 new nodes (Merge, Merge to Center, Wedge, Edit Edge Flow, Circularize, Chamfer Vertices, Extract, Reduce, Remesh)
-keep their values editable, and a row drag changes a value Maya's way (0.1 per px, a whole number per 10 px, an
+keep their values editable, and a row drag changes a value 0.1 per px (and a whole number per 10 px, an
 angle 0.02 radians per px, stopping at the attribute's limits)."""
 
 import math
@@ -148,7 +148,7 @@ def test_smooth_add_divisions_and_bridge_show_a_box():
     rec = _node(ob)
     assert rec.name.startswith("polySubdEdge"), rec.name
     n = len(bmesh.from_edit_mesh(ob.data).verts)
-    assert extrude.set_params(bpy.context, divisions=0) == {'FINISHED'}       # Maya allows 0: no new vertex
+    assert extrude.set_params(bpy.context, divisions=0) == {'FINISHED'}       # 0 is allowed: no new vertex
     assert len(bmesh.from_edit_mesh(ob.data).verts) == n - 1
     # object mode Smooth shows its node at once (still object mode)
     _clear()
@@ -356,7 +356,7 @@ def test_row_drag_rates_and_limits():
     assert in_view.drag_value(cube, "width", 1.0, -600) == 0.01                     # the attribute's minimum
     assert in_view.drag_value(cube, "subdivisionsWidth", 1, 6000) == 50             # the slider end
     assert in_view.drag_value(cube, "width", 150.0, 10) == 100                      # outside: jumps in
-    assert in_view.drag_value(mirror, "smoothing_angle", 30.0, 10) == 31.0   # a plain number in Maya
+    assert in_view.drag_value(mirror, "smoothing_angle", 30.0, 10) == 31.0   # dragged as a plain number
     bridge = Rec(_mod(".operators.poly_attribute_nodes").BRIDGE)
     assert abs(in_view.drag_value(bridge, "twist_angle", 0.0, 10) - math.degrees(0.2)) < 1e-3   # an angle
     assert in_view.drag_value(bridge, "twist_angle", 0.0, 600) == 180.0

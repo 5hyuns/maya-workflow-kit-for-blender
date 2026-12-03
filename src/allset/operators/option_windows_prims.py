@@ -57,7 +57,7 @@ def _platonic_extra(v, over):
 
 
 def _pyramid_extra(v, over):
-    over["numberOfSides"] = int(v["number_of_sides"])     # Maya radio 3 / 4 / 5 (ornsval: -ns 3 / 4 / 5)
+    over["numberOfSides"] = int(v["number_of_sides"])     # radio 3 / 4 / 5 = Number Of Sides 3 / 4 / 5
 
 
 def _helix_extra(v, over):

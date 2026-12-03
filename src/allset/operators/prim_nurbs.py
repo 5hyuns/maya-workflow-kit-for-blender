@@ -49,7 +49,7 @@ def _bspline_row(n, t):
 
 
 def _open_fit(points, t0, t1):
-    """Open cubic CVs through ``points`` (n + 1, at the knots) with Maya's end rule: the second CV lies on the end
+    """Open cubic CVs through ``points`` (n + 1, at the knots) with this end rule: the second CV lies on the end
     tangent ``t0`` / ``t1`` (unit) at a third of the first / last chord."""
     n = len(points) - 1
     dim = len(points[0])

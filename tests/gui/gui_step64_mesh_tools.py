@@ -259,7 +259,7 @@ def s_crease_setup():
 
 @step
 def s_crease_drag():
-    d = round(100 * bpy.context.preferences.system.ui_scale)    # 100 px at UI scale 1 = Maya 2.0
+    d = round(100 * bpy.context.preferences.system.ui_scale)    # 100 px at UI scale 1 = crease 2.0
     C["d"] = d
     for i in range(1, 9):
         ev('MOUSEMOVE', 'NOTHING', x=C["x0"] + d * i // 8, y=C["y"])

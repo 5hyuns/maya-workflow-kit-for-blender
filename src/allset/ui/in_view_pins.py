@@ -41,7 +41,7 @@ def _xyz(prefix, label, default):
 
 
 # Maya's attribute order of each node type (the menu's list): (kit field, Maya name, start value, kind[, choices]).
-# A field the node's kit spec doesn't have is listed with Maya's start value and shows greyed out.
+# A field the node's kit spec doesn't have is listed with its start value and shows greyed out.
 _MOVE = (_xyz("translate", "Translate", 0.0) + _xyz("rotate", "Rotate", 0.0) + _xyz("scale", "Scale", 1.0)
          + _xyz("pivot", "Pivot", 0.0) + [("random", "Random", 0.0, N)]
          + _xyz("local_translate", "Local Translate", 0.0)
@@ -163,7 +163,7 @@ START = {}
 
 
 class Extra:
-    """An attribute the kit doesn't compute: listed and shown greyed out with Maya's start value."""
+    """An attribute the kit doesn't compute: listed and shown greyed out with its start value."""
     __slots__ = ("field", "label", "value", "kind", "choices")
 
     def __init__(self, field, label, value, kind, choices=None):

@@ -121,7 +121,7 @@ def s_beveled():
 @step
 def s_esc_keeps():
     r = rec()
-    check(f"Esc keeps the bevel (Maya; got {counts()}, {r and r.name})", counts() == (10, 15, 7) and r is not None)
+    check(f"Esc keeps the bevel (got {counts()}, {r and r.name})", counts() == (10, 15, 7) and r is not None)
     with v3d_ctx():
         check("the In-View Editor shows polyBevel1", mod(".ui.in_view").manip_visible(bpy.context))
     redraw()
@@ -224,7 +224,7 @@ def s_press_thickness():
 @step
 def s_drag_thickness():
     x, y = C["rows"]["thickness"]
-    d = round(5 * bpy.context.preferences.system.ui_scale)      # 0.1 Maya unit per px at scale 1 -> 0.5
+    d = round(5 * bpy.context.preferences.system.ui_scale)      # 0.1 unit per px at scale 1 -> 0.5
     C["d"] = d
     for i in range(1, 9):
         ev('MOUSEMOVE', 'NOTHING', x=x + d * i // 8, y=y)
@@ -265,7 +265,7 @@ def s_ctrl_e_vertex():
 def s_vertex_extruded():
     r = rec()
     nv, ne, nf = C["before_v"]
-    check(f"Ctrl+E on a vertex = polyExtrudeVertex1 at once, +3/+6/+3 like Maya 11/18/9 (got {r and r.name}, "
+    check(f"Ctrl+E on a vertex = polyExtrudeVertex1 at once, +3/+6/+3 = 11/18/9 (got {r and r.name}, "
           f"{C['before_v']} -> {counts()})",
           r is not None and r.name == "polyExtrudeVertex1" and counts() == (nv + 3, ne + 6, nf + 3))
     redraw()

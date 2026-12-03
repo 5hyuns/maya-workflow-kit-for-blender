@@ -68,8 +68,8 @@ class ALLSET_OT_display_mode(bpy.types.Operator):
 PREVIEW_MOD_NAME = "Maya Smooth Preview"
 PREVIEW_SHADE_NAME = "Maya Smooth Preview Shading"
 SHADE_GROUP_NAME = ".Allset Smooth Preview Shading"  # leading dot: hidden in node menus
-# Maya's smooth normals weight each face by its area times its corner angle (Blender's by the corner angle only):
-# a Weighted Normal modifier in that mode (weight 50 = no extra bias, sharp edges kept) gives Maya's normals. Display
+# The kit's smooth normals weight each face by its area times its corner angle (Blender's by the corner angle only):
+# a Weighted Normal modifier in that mode (weight 50 = no extra bias, sharp edges kept) gives them. Display
 # only like the preview modifiers, placed before them.
 NORMALS_MOD_NAME = "Maya Normals"
 PREVIEW_NAMES = (PREVIEW_MOD_NAME, PREVIEW_SHADE_NAME, NORMALS_MOD_NAME)

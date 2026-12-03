@@ -71,12 +71,12 @@ from .cb_model_node import (ALLSET_OT_model_channel_entry, ALLSET_PG_history, HI
 ROW_H = 16          # px at UI scale 1 (Maya In-View rows)
 WIDTH = 180
 GAP = (150, -6)     # box top-left from the manipulator centre on screen: right of the X / Y handles (
-                    # Maya: past the manipulator, 250 px from its centre at a 100 px rotate ring)
+                    # past the manipulator, 250 px from its centre at a 100 px rotate ring)
 OBJECT_GAP = (80, 12)   # object mode: box left past the object's right edge on screen, box top above its middle
-FLOAT_STEP = 0.1    # Maya: a number changes by 0.1 per px of a sideways drag (Ctrl x 0.1, Shift x 10)
-ANGLE_STEP = math.degrees(0.02)   # Maya: an angle value turns 0.02 radians (about 1.146 degrees) per px
-DIV_PX = 10         # Maya: a whole number changes by one per 10 px
-CHOICE_PX = 100     # px per entry of a choice row (Maya: the next entry half way, at 50 px)
+FLOAT_STEP = 0.1    # a number changes by 0.1 per px of a sideways drag (Ctrl x 0.1, Shift x 10)
+ANGLE_STEP = math.degrees(0.02)   # an angle value turns 0.02 radians (about 1.146 degrees) per px
+DIV_PX = 10         # a whole number changes by one per 10 px
+CHOICE_PX = 100     # px per entry of a choice row (the next entry half way, at 50 px)
 KINDS = {"thickness": "NONE", "local_translate_z": "NONE", "offset": "NONE", "divisions": "INT",
          "keep_faces_together": "BOOL"}
 
@@ -86,7 +86,7 @@ MAX_ROWS = max(12, max(len(spec.view_fields) for spec in extrude.SPECS.values())
                max(len(t) for t in in_view_pins.TABLE.values()) + 8)   # rows picked in the configure menu
 BOOL_FIELDS = {f for spec in extrude.SPECS.values() for f, k in spec.kinds.items() if k == "BOOL"}
 INT_FIELDS = {f for spec in extrude.SPECS.values() for f, k in spec.kinds.items() if k == "INT"}
-# Where a row drag stops, per node type (Maya: the attribute's hard limit, else its slider limit; None = open).
+# Where a row drag stops, per node type (the attribute's hard limit, else its slider limit; None = open).
 # A whole number not listed stops at 1.
 DRAG_LIMITS = {
     "polyExtrudeFace": {"divisions": (1, 25)},
@@ -109,7 +109,7 @@ DRAG_LIMITS = {
 }
 DRAG_LIMITS["polyBevel"].update(offset=(0.0, 5.0), smoothing_angle=(0.0, 180.0))
 DRAG_LIMITS["polyExtrudeFace"].update(divisions=(1, 25), twist=(-180.0, 180.0), taper=(0.0, 15.0))
-# rows that are Maya angle values (dragged by ANGLE_STEP); other degree rows are plain numbers in Maya
+# rows that are angle values (dragged by ANGLE_STEP); other degree rows drag as plain numbers
 ANGLE_ROWS = {("polyBridgeEdge", "twist_angle"), ("polyWedgeFace", "wedge_angle"),
               *((node, f"{kind}_{a}") for node in ("polyExtrudeFace", "polyExtrudeEdge", "polyChipOff")
                 for kind in ("rotate", "local_rotate") for a in "xyz"),
@@ -381,8 +381,8 @@ def drag_limits(rec, field):
 
 
 def drag_value(rec, field, start, dx, ctrl=False, shift=False):
-    """The value of row ``field`` (starting at ``start``) after a sideways drag of ``dx`` px at UI scale 1, Maya's
-    way: 0.1 per px (Ctrl x 0.1, Shift x 10, both x 0.01), an angle 0.02 radians per px, a whole number one per
+    """The value of row ``field`` (starting at ``start``) after a sideways drag of ``dx`` px at UI scale 1: 0.1
+    per px (Ctrl x 0.1, Shift x 10, both x 0.01), an angle 0.02 radians per px, a whole number one per
     10 px, a choice one entry per 100 px; it stops at the row's limits."""
     kind = field_kind(rec, field)
     if kind == "ENUM":
@@ -413,7 +413,7 @@ def enum_step(rec, field, value, steps):
 
 def value_text(rec, field):
     more = in_view_pins.extra(rec, field)
-    if more is not None:                              # an attribute the kit doesn't compute: Maya's start value
+    if more is not None:                              # an attribute the kit doesn't compute: its start value
         if more.choices:
             labels, values = more.choices
             return labels[values.index(more.value)] if more.value in values else str(more.value)

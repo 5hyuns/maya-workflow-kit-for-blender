@@ -30,7 +30,7 @@ def component_ids(c,comp):
 def soft_area(context,c,seeds):
     """Use the existing world-space Soft Selection radius/mode; relax strength is uniform inside it.
 
-    Maya's relax brush uses the falloff *area*, rather than weighting its smoothing
+    The relax brush uses the falloff *area*, rather than weighting its smoothing
     by the falloff curve. The curve remains useful for the influence preview.
     """
     n=len(c.co);selected=np.zeros(n,dtype=bool);selected[seeds]=True

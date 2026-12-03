@@ -19,7 +19,7 @@ from .. import undo_steps
 # midpoints as extra vertices (Maya's n-gons).
 
 def _smooth_once(bm, faces, continuity=1.0, keep_hard_edge=False, keep_selection_border=True, centre=None):
-    """One level on ``faces``. ``continuity`` (Maya's Continuity, 0..1) blends each moved point between its place
+    """One level on ``faces``. ``continuity`` (Continuity, 0..1) blends each moved point between its place
     on the plain split (corners stay, edge points at the middle) and its Catmull-Clark place; 1 = Catmull-Clark.
     Like Maya's: ``keep_hard_edge`` keeps hard edges where they are (their points at the middle, their vertices in
     place); ``keep_selection_border`` off lets a vertex on the border of the smoothed faces slide along it (the

@@ -151,7 +151,7 @@ drag("thickness", 10)
 def s_thickness():
     r = node()
     t = r and r.params["thickness"]
-    check(f"a 10 px drag on Thickness adds 1.0, Maya's 0.1 per px ({t})", t is not None and abs(t - 1.0) < 0.15)
+    check(f"a 10 px drag on Thickness adds 1.0, 0.1 per px ({t})", t is not None and abs(t - 1.0) < 0.15)
 
 
 drag("divisions", 30)
@@ -247,7 +247,7 @@ def s_transform():
 def s_circularize():
     rec, lay = layout()
     rows = lay and [r[0] for r in lay["rows"]]
-    check(f"Circularize shows polyCircularize1 with Maya's nine rows ({C['res']}, {rec and rec.name}, {rows})",
+    check(f"Circularize shows polyCircularize1 with its nine rows ({C['res']}, {rec and rec.name}, {rows})",
           rec is not None and rec.name == "polyCircularize1" and rows == list(mod(".operators.poly_nodes").CIRC_VIEW))
     C["params"] = dict(rec.params) if rec is not None else {}
 

@@ -111,7 +111,7 @@ def _newell(pts):
 
 
 def _index_order_normal(verts):
-    """Maya's circle normal for an edge loop: the vertices in index order (not loop order, no wrap-around); each
+    """The circle normal for an edge loop: the vertices in index order (not loop order, no wrap-around); each
     neighbouring pair adds cross(a - c, b - c) about the centroid ``c``, except a term pointing 90 degrees or more
     away from the sum so far."""
     from mathutils import Vector
@@ -195,10 +195,9 @@ def circularize_region(faces, loop, radial_offset=0.0, twist=0.0, even=True, ref
 
 
 def _relax_inner(inner, passes=2, relax=1.0):
-    """Maya's relax of the inner vertices of a circularized block (Relax Interior ``relax``, 1 by default): two
-    passes; in each, every inner vertex takes the mean of its edge neighbours, its pull D = mean - relax x where the
-    relax started - (1 - relax) x where the pass started, and then moves to mean - (1 - relax) x D + relax x the mean
-    of its neighbours' D (neighbours on the border or outside the block have none). Relax 0 leaves them."""
+    """Relax the inner vertices of a circularized block in ``passes`` rounds toward the mean of their edge
+    neighbours, together with their neighbours' pull (border vertices and vertices outside the block don't pull).
+    Relax Interior ``relax`` (1 by default) sets how far they go: 0 leaves them where they are."""
     from mathutils import Vector
     if not inner:
         return

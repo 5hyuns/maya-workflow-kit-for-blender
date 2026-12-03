@@ -150,7 +150,7 @@ Maya's rows, row drag and configure menu.
 - **Primitive rows stop at the slider end** (#653): a row drag on a primitive's In-View Editor stops where Maya's does:
   sizes at 0.01 and 100, subdivisions at their minimum and 50 (Helix, Prism Number Of Sides and Torus Twist at their
   own ends); a typed value can still go past. Before, a drag went on past them.
-- **In-View Editor row drag** (#653): a row drag changes a value like Maya's: a number 0.1 per pixel (Ctrl finer, Shift
+- **In-View Editor row drag** (#653): a row drag changes a value: a number 0.1 per pixel (Ctrl finer, Shift
   coarser, both together finest), a whole number one per 10 pixels, an angle (Bridge Twist, Wedge Angle) about one
   degree per pixel, and it stops at the value's limits (Fraction 0 to 1, Segments 1 to 12, extrude Divisions 1 to 25,
   Bridge and Add Divisions down to 0, Merge Threshold 0 to 1, a value outside the range comes back into it ...). An On /
@@ -2102,7 +2102,7 @@ Discussions.
   dragging that arrow of the Move manipulator, so up / down drags count too. Selected Rotate channels turn
   0.36 degrees per pixel (right or down turns up). Other channels stay a sideways slider.
 - **Custom attributes drag faster in the Channel Box**: a middle-mouse drag on a selected custom attribute (an
-  attribute added with Add Attribute) changes it by 0.1 per pixel at Medium speed, like Maya (it was 0.01). Ctrl /
+  attribute added with Add Attribute) changes it by 0.1 per pixel at Medium speed (it was 0.01). Ctrl /
   Shift and the Slow / Fast speeds scale it as before.
 - **Transform Constraint from the Move handles** (#280): with Surface set, dragging an arrow or plane handle of
   the Move manipulator keeps the move to that axis or plane while each point stays on the mesh surface (before,
@@ -2153,8 +2153,8 @@ Discussions.
   a bevelled cap rim edge is closed with one polygon through the profile and the fan's spoke point, like Maya
   (it was split into triangles). The points the bevel makes in the old faces get each face's own UVs at their
   place, and the bevel's strip shares the UVs of the two faces next to the edge, so Segments 1 bevels keep
-  Maya's UVs. A bevel that leaves soft edges gives the object Maya's smooth normals (each face weighted by its
-  area and its corner angle; Blender weights by the corner angle only): a "Maya Normals" Weighted Normal
+  Maya's UVs. A bevel that leaves soft edges gives the object smooth normals that weight each face by its
+  area and its corner angle (Blender weights by the corner angle only): a "Maya Normals" Weighted Normal
   modifier that is display only like Smooth Mesh Preview (Delete History keeps it, the Channel Box INPUTS don't
   list it). Still different from Maya: the UVs of the profile points inside a rounded bevel (Segments 2 or
   more) and of the polygon closing a corner, corners where two

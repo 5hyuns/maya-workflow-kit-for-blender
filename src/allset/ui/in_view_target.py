@@ -114,7 +114,7 @@ class CreationNode:
         return prim_shapes.clamp(self.node["type"], field, value)
 
     def drag_clamp(self, field, value):
-        """``value`` of a row drag: within the attribute's limits and stopped at Maya's drag range (a value already
+        """``value`` of a row drag: within the attribute's limits and stopped at the row's drag range (a value already
         outside it jumps in)."""
         lo, hi = creation_drag_limits(self.node["type"], field)
         if lo is not None:

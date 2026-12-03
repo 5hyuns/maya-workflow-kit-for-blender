@@ -50,7 +50,7 @@ def s_view():
     area, region = view3d()
     space = area.spaces.active
     fov = math.degrees(2 * math.atan(36.0 / space.lens))
-    check(f"persp view lens {space.lens:.0f} = Maya's horizontal angle ({fov:.1f} deg, Maya 54.4)", abs(fov - 54.4) < 0.1)
+    check(f"persp view lens {space.lens:.0f} = horizontal angle 54.4 deg ({fov:.1f} deg)", abs(fov - 54.4) < 0.1)
     ob = bpy.data.objects["pCube1"]
     pts = [location_3d_to_region_2d(region, region.data, ob.matrix_world @ Vector(c)) for c in ob.bound_box]
     ys = [p.y for p in pts if p is not None]

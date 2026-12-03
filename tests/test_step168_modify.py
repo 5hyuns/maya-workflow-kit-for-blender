@@ -226,7 +226,7 @@ def test_position_along_curve_uses_the_parameter_like_maya():
     obs[1].delta_location = (0.5, 0, 0)       # Maya pivot offset 0.5 (rotatePivot) -> translate 1.75
     _select(*obs, crv, active=crv)
     assert bpy.ops.allset.position_along_curve() == {'FINISHED'}
-    # Maya: translations 0 / 1.75 / 6, i.e. pivots at the 0 / 50 / 100 % parameter points
+    # translations 0 / 1.75 / 6, i.e. pivots at the 0 / 50 / 100 % parameter points
     assert [round(ob.location.x, 6) for ob in obs] == [0.0, 1.75, 6.0], [tuple(ob.location) for ob in obs]
     assert all(abs(ob.location.y) < 1e-9 for ob in obs)
     _select(obs[0], crv, active=crv)

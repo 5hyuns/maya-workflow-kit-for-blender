@@ -138,7 +138,7 @@ def s_setup():
 def s_rows():
     rec, lay = layout()
     rows = lay and [r[0] for r in lay["rows"]]
-    check(f"Bevel's box shows Maya's six rows ({C['res']}, {rec and rec.name}, {rows})",
+    check(f"Bevel's box shows its six rows ({C['res']}, {rec and rec.name}, {rows})",
           rows == ["fraction", "segments", "depth", "mitering", "miter_along", "chamfer"])
     with ctx():
         check("Miter Along is greyed, Mitering is not",

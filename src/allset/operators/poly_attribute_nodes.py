@@ -329,7 +329,7 @@ def subdivide(bm, params, unit):
 
 
 def _perimeter_centre(face):
-    """Maya's middle of a face for Add Divisions: the centre of its outline (edge middles weighted by length)."""
+    """The middle of a face for Add Divisions: the centre of its outline (edge middles weighted by length)."""
     total, acc = 0.0, None
     for lp in face.loops:
         a, b = lp.vert.co, lp.link_loop_next.vert.co

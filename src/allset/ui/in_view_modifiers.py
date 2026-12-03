@@ -7,7 +7,7 @@ shows right after the command (object mode) and again with T while the modifier 
 What Blender computes: Decimate (Collapse) keeps a ratio of the triangles, so Percentage = 100 x (1 - ratio) and a
 Vertex Count / Triangle Count sets the ratio from the mesh's own counts; Remesh (Voxel) builds faces about one voxel
 across, so Max Edge Length = the voxel size in Maya units. Remesh has no collapse threshold or smoothing strength of
-its own: those rows show Maya's start values greyed out.
+its own: those rows show their start values greyed out.
 
 Like Maya: Mesh > Reduce starts at Percentage 50; switching Reduction Method to Vertex Count / Triangle Count fills
 that count with the current result's, so the shape stays; Mesh > Remesh starts with Max Edge Length = the mesh's
@@ -53,7 +53,7 @@ REMESH = _ModSpec(
     {"max_edge_length": "NONE", "collapse_threshold": "NONE", "smooth_strength": "NONE"},
     grey=lambda params, field: field != "max_edge_length")
 SPECS = {'DECIMATE': REDUCE, 'REMESH': REMESH}
-# Maya's start values of the Remesh rows Blender has no setting for
+# start values of the Remesh rows Blender has no setting for
 REMESH_FIXED = {"collapse_threshold": 20.0, "smooth_strength": 0.0}
 
 
@@ -123,7 +123,7 @@ class ModifierNode:
 
     def clamp(self, field, value):
         if self.spec is REMESH:
-            return max(0.1, float(value)) if field == "max_edge_length" else float(value)     # Maya's slider min
+            return max(0.1, float(value)) if field == "max_edge_length" else float(value)     # the slider's low end
         if field == "termination":
             return max(0, min(2, int(value)))
         if field == "percentage":
