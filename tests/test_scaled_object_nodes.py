@@ -1,5 +1,5 @@
 """Modeling nodes on a scaled object take their lengths in world units, like Maya: Extrude (faces, edges), Duplicate
-Face, Extract, Circularize and Transform Component on an object scaled 2 (or 2 / 0.5 / 1.5 per axis, also mirrored) and turned give the same
+Face, Extract, Circularize, Transform Component and Extrude along a curve on an object scaled 2 (or 2 / 0.5 / 1.5 per axis, also mirrored) and turned give the same
 mesh as on the same object with its transform applied. A drag's quick preview gives the same points as the rebuild, and the
 manipulator's arrow stands on the world-shape normal with one value unit = one world unit."""
 
@@ -140,4 +140,32 @@ def test_manipulator_world_units():
     for e in f.edges:
         d = (mw @ e.verts[1].co - mw @ e.verts[0].co).normalized()
         assert abs(d.dot(z)) < 1e-4, d.dot(z)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def _along(scale, apply, values, edges=False):
+    ec = import_module(kit.MODULE + ".operators.extrude_curve")
+    cmaya = import_module(kit.MODULE + ".operators.curves_maya")
+    units = import_module(kit.MODULE + ".operators.units")
+    ob = _make(scale, apply, 'EDGE' if edges else 'FACE')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    curve = cmaya.make_cv_curve(bpy.context, [(0.3, 0.2, 1.5), (0.8, 0.6, 2.4), (1.4, 0.4, 3.0), (2.2, -0.2, 3.3)], 3)
+    curve.select_set(True)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(ob.data)
+    assert ec.run(bpy.context, ob, bm, curve, units.maya_unit(bpy.context.scene), edges=edges, **values)
+    return ob
+
+
+def test_extrude_along_curve_world_shape():
+    """Extrude along a curve on a scaled object = on the same object with its transform applied, like Maya."""
+    for scale in ((2, 2, 2), (2, 0.5, 1.5)):
+        for edges in (False, True):
+            for values in ({"divisions": 4}, {"divisions": 4, "taper": 0.5, "twist": 30.0},
+                           {"divisions": 4, "local_translate_z": 0.3, "thickness": 0.2}):
+                a = _world(_along(scale, False, values, edges))
+                b = _world(_along(scale, True, values, edges))
+                assert len(a) == len(b) and _gap(a, b) < 1e-4, (scale, edges, values, _gap(a, b))
     bpy.ops.object.mode_set(mode='OBJECT')
