@@ -104,3 +104,30 @@ def test_start_values():
     prefs = import_module(kit.MODULE + ".preferences").get()
     assert prefs.select_faces_with == 'WHOLE' and prefs.uv_select_faces_with == 'WHOLE'
     assert fm.whole_3d() and fm.whole_uv()
+
+
+def test_lasso_fast_paths_match_plain_tests():
+    """The banded inside test and the grid-filtered crossing test give the plain answers (random points and segments,
+    a wavy outline)."""
+    rng = np.random.default_rng(7)
+    t = np.linspace(0, 2 * np.pi, 300, endpoint=False)
+    poly = np.stack([200 + 120 * np.cos(t) * (1 + 0.3 * np.sin(7 * t)), 200 + 90 * np.sin(t)], 1)
+    pts = rng.uniform(0, 400, (5000, 2))
+    a = rng.uniform(0, 400, (4000, 2))
+    b = a + rng.normal(0, 6, (4000, 2))
+    c, d = poly, np.roll(poly, -1, 0)
+
+    def plain_inside(p):
+        up = (c[:, 1] <= p[1]) != (d[:, 1] <= p[1])
+        x = c[:, 0] + (p[1] - c[:, 1]) * (d[:, 0] - c[:, 0]) / np.where(up, d[:, 1] - c[:, 1], 1.0)
+        return np.count_nonzero(up & (p[0] < x)) % 2 == 1
+
+    def plain_cross(p, q):
+        def cr(u, v):
+            return u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
+        d1, d2 = cr(q - p, c - p), cr(q - p, d - p)
+        d3, d4 = cr(d - c, p - c), cr(d - c, q - c)
+        return bool(((d1 * d2 <= 0) & (d3 * d4 <= 0) & ~((d1 == 0) & (d2 == 0))).any())
+
+    assert fm.in_lasso(pts, poly).tolist() == [plain_inside(p) for p in pts]
+    assert fm.sides_cross(a, b, poly).tolist() == [plain_cross(p, q) for p, q in zip(a, b)]

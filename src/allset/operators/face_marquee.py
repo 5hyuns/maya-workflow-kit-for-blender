@@ -107,18 +107,64 @@ def in_lasso(points, poly):
     lo, hi = poly.min(0), poly.max(0)
     cand = np.flatnonzero((pts[:, 0] >= lo[0]) & (pts[:, 0] <= hi[0]) & (pts[:, 1] >= lo[1]) & (pts[:, 1] <= hi[1]))
     a, b = poly, np.roll(poly, -1, 0)
-    for s in range(0, len(cand), _CHUNK):
-        idx = cand[s:s + _CHUNK]
-        x, y = pts[idx, 0:1], pts[idx, 1:2]
-        up = (a[None, :, 1] <= y) != (b[None, :, 1] <= y)
-        dy = np.where(up, b[None, :, 1] - a[None, :, 1], 1.0)
-        cross_x = a[None, :, 0] + (y - a[None, :, 1]) * (b[None, :, 0] - a[None, :, 0]) / dy
-        out[idx] = (np.count_nonzero(up & (x < cross_x), axis=1) % 2) == 1
+    # horizontal bands: a point only meets the outline's sides that reach its band
+    bands = int(min(64, max(1, len(cand) // 256)))
+    edges_y = np.linspace(lo[1], hi[1], bands + 1)
+    band = np.clip(np.searchsorted(edges_y, pts[cand, 1], side='right') - 1, 0, bands - 1)
+    smin, smax = np.minimum(a[:, 1], b[:, 1]), np.maximum(a[:, 1], b[:, 1])
+    for k in range(bands):
+        in_band = cand[band == k]
+        if not len(in_band):
+            continue
+        sides = np.flatnonzero((smax >= edges_y[k]) & (smin <= edges_y[k + 1]))
+        sa, sb = a[sides], b[sides]
+        for s in range(0, len(in_band), _CHUNK):
+            idx = in_band[s:s + _CHUNK]
+            x, y = pts[idx, 0:1], pts[idx, 1:2]
+            up = (sa[None, :, 1] <= y) != (sb[None, :, 1] <= y)
+            dy = np.where(up, sb[None, :, 1] - sa[None, :, 1], 1.0)
+            cross_x = sa[None, :, 0] + (y - sa[None, :, 1]) * (sb[None, :, 0] - sa[None, :, 0]) / dy
+            out[idx] = (np.count_nonzero(up & (x < cross_x), axis=1) % 2) == 1
     return out
 
 
-def sides_cross(a, b, poly):
-    """Which screen segments a[i]-b[i] cross a side of the closed outline ``poly``."""
+_GRID_CELLS = 1 << 22
+
+
+def _near_outline(a, b, poly, cand):
+    """The candidates ``cand`` among segments a-b that lie in a grid cell the outline ``poly`` passes through (or next
+    to one): only those can cross it. The cell is at least as long as the longest candidate, so a segment's ends
+    name every cell it can reach."""
+    if len(cand) < 64:
+        return cand
+    lo, hi = poly.min(0), poly.max(0)
+    h = max(float(np.max(np.abs(b[cand] - a[cand]))), 1.0)
+    span = hi - lo
+    h = max(h, float(np.sqrt(max(span[0], 1.0) * max(span[1], 1.0) / _GRID_CELLS)))
+    nx, ny = int(span[0] / h) + 3, int(span[1] / h) + 3
+    base = lo - h
+    marked = np.zeros((nx, ny), bool)
+    c, d = poly, np.roll(poly, -1, 0)
+    steps = np.maximum(np.ceil(np.hypot(*(d - c).T) / (0.25 * h)).astype(np.int64), 1)
+    seg = np.repeat(np.arange(len(c)), steps)
+    t = (np.arange(len(seg)) - np.repeat(np.cumsum(steps) - steps, steps)) / np.repeat(steps, steps)
+    pts = c[seg] + (d[seg] - c[seg]) * t[:, None]
+    ij = np.clip(((pts - base) / h).astype(np.int64), 0, [nx - 1, ny - 1])
+    marked[ij[:, 0], ij[:, 1]] = True
+    grown = marked.copy()                     # one cell round every cell the outline passes
+    grown[1:] |= marked[:-1]
+    grown[:-1] |= marked[1:]
+    grown[:, 1:] |= grown[:, :-1].copy()
+    grown[:, :-1] |= grown[:, 1:].copy()
+
+    def cell(p):
+        return np.clip(((p - base) / h).astype(np.int64), 0, [nx - 1, ny - 1])
+    ia, ib = cell(a[cand]), cell(b[cand])
+    return cand[grown[ia[:, 0], ia[:, 1]] | grown[ib[:, 0], ib[:, 1]]]
+
+
+def sides_cross(a, b, poly, skip=None):
+    """Which screen segments a[i]-b[i] cross a side of the closed outline ``poly`` (``skip``: segments not to test)."""
     a, b = np.asarray(a, np.float64).reshape(-1, 2), np.asarray(b, np.float64).reshape(-1, 2)
     poly = np.asarray(poly, np.float64).reshape(-1, 2)
     out = np.zeros(len(a), bool)
@@ -126,8 +172,10 @@ def sides_cross(a, b, poly):
         return out
     lo, hi = poly.min(0), poly.max(0)
     smin, smax = np.minimum(a, b), np.maximum(a, b)
-    cand = np.flatnonzero((smax[:, 0] >= lo[0]) & (smin[:, 0] <= hi[0]) & (smax[:, 1] >= lo[1])
-                          & (smin[:, 1] <= hi[1]))
+    keep = (smax[:, 0] >= lo[0]) & (smin[:, 0] <= hi[0]) & (smax[:, 1] >= lo[1]) & (smin[:, 1] <= hi[1])
+    if skip is not None:
+        keep &= ~skip
+    cand = _near_outline(a, b, poly, np.flatnonzero(keep))
     c, d = poly[None], np.roll(poly, -1, 0)[None]
 
     def cross(u, v):
@@ -161,7 +209,8 @@ def lasso_hits(xy, corner_vert, corner_next_vert, corner_face, n, poly, whole, o
         return good & (count > 0) & in_lasso(np.stack([cx, cy], 1), poly)
     hit = np.zeros(n, bool)
     np.logical_or.at(hit, corner_face, in_lasso(xy, poly)[corner_vert])
-    np.logical_or.at(hit, corner_face, sides_cross(a, b, poly))
+    # a face with a corner inside is picked already: only the sides of the others can still cross the outline
+    np.logical_or.at(hit, corner_face, sides_cross(a, b, poly, skip=hit[corner_face]))
     inside = point_in_polygons(tuple(poly[0]), a, b, corner_face, n)
     return good & (count > 0) & (hit | inside)
 

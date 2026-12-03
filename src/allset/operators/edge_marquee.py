@@ -107,7 +107,8 @@ def lasso_touching(a, b, poly):
     """Which screen segments a[i]-b[i] touch the closed lasso outline ``poly``: an end inside it or a crossing."""
     from .face_marquee import in_lasso, sides_cross
     a, b = np.asarray(a, dtype=np.float64).reshape(-1, 2), np.asarray(b, dtype=np.float64).reshape(-1, 2)
-    return in_lasso(a, poly) | in_lasso(b, poly) | sides_cross(a, b, poly)
+    ends = in_lasso(a, poly) | in_lasso(b, poly)
+    return ends | sides_cross(a, b, poly, skip=ends)
 
 
 def lasso_params(a, b, poly):
