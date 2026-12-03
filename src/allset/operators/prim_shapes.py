@@ -45,7 +45,7 @@ def build(node_type, attrs):
     a = {**defaults(node_type), **attrs}
     a = {k: clamp(node_type, k, v) for k, v in a.items() if any(s[0] == k for s in NODES[node_type])}
     if node_type in POLY:
-        return prim_uvs.apply(node_type, a.get("createUVs"), POLY[node_type](a))
+        return prim_uvs.apply(node_type, a.get("createUVs"), POLY[node_type](a), a)
     return NURBS_BUILD[node_type](a)
 
 

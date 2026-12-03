@@ -10,6 +10,12 @@ cube's Normalize Collectively and Preserve Aspect Ratio). Every other choice is 
   to a quarter of their height, both moved 0.00188 to the right.
 - Pyramid: Normalization Off doubles the layout (sides v 0..1, base below them, v -1..0); Normalize keeps v and
   doubles u (the base's points moved 0.00188 to the right, all but its centre).
+- Cone: like the Pyramid (Normalization Off doubles the layout, Normalize doubles u only, the base's points but its
+  centre moved 0.00188 to the right).
+- Sphere: Pinched at pole puts every pole triangle's pole corner at u 0.5 (Sawtooth: under the middle of its
+  side).
+- Plane: Normalization Off fills 0..1 both ways; Normalize and Preserve Aspect Ratio fills 0..1 along the longer side
+  and the matching part of it along the shorter one.
 - Cube: Normalization Off = the cross 4 units tall, u -1..2; Normalize Each Face Separately = every side of the cube
   fills 0..1 on its own; Normalize Collectively = the cross stretched to u 0..1 (its three columns 0.33, 0.33333 and
   0.33667 wide).
@@ -20,7 +26,8 @@ Pure Python: ``apply`` returns the shape with its UVs for the chosen value.
 from .prim_nodes import Mesh
 
 # node type -> the createUVs value the shape builder lays out
-MENU = {"polyCylinder": 3, "polyPrism": 3, "polyHelix": 3, "polyPyramid": 3, "polyCube": 4}
+MENU = {"polyCylinder": 3, "polyPrism": 3, "polyHelix": 3, "polyPyramid": 3, "polyCone": 3, "polyCube": 4,
+        "polySphere": 2, "polyPlane": 2}
 
 # part -> (u scale, u offset, v scale, v offset)
 _TUBE = {1: {"low": (3.2, -1.1, 3.2, -1.0), "side": (4.0, -1.5, 8.0 / 3.0, -5.0 / 6.0),
@@ -69,14 +76,22 @@ def _each_face(face):
     return [((u - u0) / _CELL, (v - v0) / _CELL) for u, v in face]
 
 
-def _remap(node_type, value, face):
+def _remap(node_type, value, face, attrs):
+    if node_type == "polySphere":           # Pinched at pole
+        return [(0.5, v) if v < 1e-9 or v > 1.0 - 1e-9 else (u, v) for u, v in face]
+    if node_type == "polyPlane":            # Normalization Off: the menu layout stretched to 0..1 both ways
+        w, h = abs(float(attrs.get("width", 1.0))), abs(float(attrs.get("height", 1.0)))
+        longest = max(w, h)
+        su = longest / w if w > 0 else 1.0
+        sv = longest / h if h > 0 else 1.0
+        return [(u * su, v * sv) for u, v in face]
     if node_type == "polyCube":
         if value == 1:
             return _affine(face, _CUBE_OFF)
         if value == 2:
             return _each_face(face)
         return [(_columns(u), v) for u, v in face]
-    if node_type == "polyPyramid":
+    if node_type in ("polyPyramid", "polyCone"):
         part = _pyramid_part(face)
         out = _affine(face, _PYRAMID[value][part])
         if part == "cap" and value == 2:      # the base's centre point stays where the sides' rule puts it
@@ -86,11 +101,11 @@ def _remap(node_type, value, face):
     return _affine(face, _TUBE[value][_tube_part(face)])
 
 
-def apply(node_type, value, mesh):
+def apply(node_type, value, mesh, attrs=None):
     """``mesh`` (built with the ``MENU`` layout) with the UVs of Create UVs = ``value``; 0 (no UVs) and the menu's
-    own value leave it as it is."""
+    own value leave it as it is. ``attrs``: the node's values (the plane's width and height)."""
     menu = MENU.get(node_type)
     if menu is None or not mesh.uvs or value in (0, menu) or value is None:
         return mesh
     value = int(value)
-    return Mesh(mesh.verts, mesh.faces, [_remap(node_type, value, f) for f in mesh.uvs], mesh.hard, mesh.edges)
+    return Mesh(mesh.verts, mesh.faces, [_remap(node_type, value, f, attrs or {}) for f in mesh.uvs], mesh.hard, mesh.edges)

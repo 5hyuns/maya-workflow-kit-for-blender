@@ -1,4 +1,4 @@
-"""Create UVs choices of Cylinder / Prism / Helix / Pyramid / Cube lay the UVs out per choice (#658): Normalization
+"""Create UVs choices of Cylinder / Prism / Helix / Pyramid / Cone / Sphere / Plane / Cube lay the UVs out per choice (#658): Normalization
 Off, Normalize (Each Face Separately / Collectively for the cube) and the menu's Preserve Aspect Ratio; the Soccer
 Ball keeps the menu's net whatever the value; Pyramid / Prism / Helix / Soccer Ball start with the Create menu's value."""
 from importlib import import_module
@@ -135,3 +135,36 @@ def test_changing_the_value_rebuilds_the_object_uvs():
     ob = _fresh('CUBE')
     ph.rebuild(bpy.context, ob, {"createUVs": 2})
     assert _layer_box(ob) == (0.0, 0.0, 1.0, 1.0)
+
+
+def test_cone_choices():
+    """Cone: Normalization Off doubles the layout (sides v 0..1, base below them); Normalize doubles u only."""
+    menu = _box(_uvs("polyCone", 3))
+    off, norm = _box(_uvs("polyCone", 1)), _box(_uvs("polyCone", 2))
+    assert off == (round(2 * menu[0] - 0.5, 4), round(2 * menu[1] - 1, 4), round(2 * menu[2] - 0.5, 4),
+                   round(2 * menu[3] - 1, 4)), (menu, off)
+    assert norm[1] == menu[1] and norm[3] == menu[3], (menu, norm)
+    assert abs((norm[2] - norm[0]) - 2 * (menu[2] - menu[0])) < 0.005, (menu, norm)
+
+
+def test_sphere_pinched_at_pole():
+    """Pinched at pole: every pole corner at u 0.5; Sawtooth: each under the middle of its side."""
+    pinched, saw = _uvs("polySphere", 1), _uvs("polySphere", 2)
+    poles = [c for f in pinched for c in f if c[1] < 1e-9 or c[1] > 1 - 1e-9]
+    assert poles and all(abs(c[0] - 0.5) < 1e-9 for c in poles)
+    saw_poles = {round(c[0], 6) for f in saw for c in f if c[1] < 1e-9 or c[1] > 1 - 1e-9}
+    assert len(saw_poles) == ps.defaults("polySphere")["subdivisionsAxis"], saw_poles
+    for f, g in zip(pinched, saw):        # the rest stays
+        for a, b in zip(f, g):
+            if 1e-9 < b[1] < 1 - 1e-9:
+                assert a == b
+
+
+def test_plane_choices():
+    """Plane 3 x 1: Normalize and Preserve Aspect Ratio = u 0..1, v 0..1/3; Normalization Off = 0..1 both ways."""
+    kw = {"width": 3.0, "height": 1.0, "subdivisionsWidth": 3, "subdivisionsHeight": 2}
+    assert _box(_uvs("polyPlane", 2, **kw)) == (0.0, 0.0, 1.0, 0.3333)
+    assert _box(_uvs("polyPlane", 1, **kw)) == (0.0, 0.0, 1.0, 1.0)
+    kw = {"width": 1.0, "height": 4.0}
+    assert _box(_uvs("polyPlane", 2, **kw)) == (0.0, 0.0, 0.25, 1.0)
+    assert _box(_uvs("polyPlane", 1, **kw)) == (0.0, 0.0, 1.0, 1.0)
