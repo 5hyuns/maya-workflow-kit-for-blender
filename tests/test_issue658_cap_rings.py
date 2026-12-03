@@ -65,3 +65,14 @@ def test_height_compensation_keeps_a_side_and_shrinks_the_caps():
     assert heights(3.0, 1.0) == ([-1.5, -0.5, 0.5, 1.5], 1.0)
     assert heights(2.0, 1.0) == ([-1.0, -0.005, 0.005, 1.0], 0.995)
     assert heights(0.5, 2.0) == ([-0.25, -0.005, 0.005, 0.25], 0.245)
+
+
+def test_pipe_height_compensation_on_a_low_pipe():
+    """A pipe lower than its round caps: walls 0.005 tall, the pipe gets thinner (at least 0.01) so the caps fit."""
+    def shape(h, t):
+        m = _build("polyPipe", height=h, radius=1.0, thickness=t, subdivisionsCaps=2, subdivisionsAxis=4,
+                   roundCap=True, roundCapHeightCompensation=True)
+        return sorted({round(p[1], 4) for p in m.verts}), round(min(_radius(p) for p in m.verts), 4)
+    assert shape(2.0, 0.5) == ([-0.5, -0.25, 0.25, 0.5], 0.5)            # tall enough: as before
+    assert shape(0.4, 0.5) == ([-0.1, -0.005, 0.005, 0.1], 0.81)
+    assert shape(0.0, 0.5) == ([-0.0075, -0.0025, 0.0025, 0.0075], 0.99)

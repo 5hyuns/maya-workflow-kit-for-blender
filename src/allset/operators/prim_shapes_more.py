@@ -131,12 +131,15 @@ def poly_pipe(a):
     n, sh, sc = a["subdivisionsAxis"], a["subdivisionsHeight"], max(1, a["subdivisionsCaps"])
     rnd = bool(a.get("roundCap"))
     t = min(t, r - 1e-5)   # Maya keeps the inner wall at radius 1e-5 when Thickness >= Radius (pipe_sa6_t15)
+    h = h / 2   # Maya's pipe is half its Height attribute tall (height 3 -> y +-0.75)
+    if rnd and a.get("roundCapHeightCompensation"):
+        # the round caps stay inside the height: the walls get a cap's height shorter at each end; a pipe lower
+        # than that keeps walls 0.005 tall and gets thinner (at least 0.01) so its caps still fit
+        t = max(min(t, h - 0.01), 0.01)
+        h = max(h - t, 0.005)
     ri = r - t
     mid, half = r - t / 2, t / 2
     prof = []   # (radius, y) of each ring along the loop
-    h = h / 2   # Maya's pipe is half its Height attribute tall (height 3 -> y +-0.75)
-    if rnd and a.get("roundCapHeightCompensation"):
-        h = max(h - t, 0.0)     # the round caps stay inside the height: the walls get a cap's height shorter at each end
     for j in range(sh + 1):
         prof.append((ri, -h / 2 + h * j / sh))
     for c in range(1, sc):
