@@ -13,7 +13,13 @@
   (resolution 256), which keeps the object on the exact arc length.
 - Front / Up axis: Maya local X / Y / Z = Blender X / Z / -Y. Blender's Up is a positive axis
   only: a negative up axis (Maya Up Z, or Inverse up) is the positive one plus a 180 deg delta rotation about the
-  front axis (the owner's rotation is applied inside the path frame). World up: Blender keeps the up axis toward
+  front axis (the owner's rotation is applied inside the path frame).
+- A scaled path: Maya's object keeps square axes and its own scale on a path scaled differently per axis. Blender's
+  Follow Path turns the path frame by the curve's whole matrix, which skews the object (it keeps only the axis
+  lengths); a Copy Rotation with no axis copied, mixed by Add, follows it (``UPRIGHT``): it rebuilds square axes
+  with the same lengths, keeping the front axis and then the up axis (its Euler order: front, up, the third axis).
+  Blender's rotation split can't keep a mirrored matrix (an odd number of negative scales), so a mirrored object
+  gets no squaring and keeps Blender's own result. World up: Blender keeps the up axis toward
   world Z (Maya Scene up = Vector (0, 1, 0)); on a planar path that matches Maya, on a 3D path Blender's roll rule
   (vec_to_quat) differs from Maya's world-up projection. Bank, Object up / Object rotation
   up / Normal and other world up vectors have no Follow Path equivalent (option window ``missing``).
@@ -44,6 +50,7 @@ KNOTS_PROP = "allset_mp_maya_curve"  # curve data ID prop: Maya knots / CVs of a
 PATH_POINTS = 1024                   # evaluated points per path spline (module docstring)
 DENSE = 4096                         # arc-length table samples
 BASE = "motionPath"
+UPRIGHT = " square"                  # suffix of the Copy Rotation that squares the axes (module docstring)
 
 MSG_SELECT = "Select the objects to animate and one curve for the path."
 MSG_AXES = "The front and up axes must differ."
@@ -250,9 +257,38 @@ def bake_parametric(ob, c, lengths):
         fc.update()
 
 
+def upright(ob):
+    """The Copy Rotation that squares ``ob``'s axes on its motion path, or None."""
+    rec = ob.get(PROP)
+    if not rec:
+        return None
+    c = ob.constraints.get(rec.get("constraint", "") + UPRIGHT)
+    return c if c is not None and c.type == 'COPY_ROTATION' else None
+
+
+def is_upright(con):
+    """True for the kit's squaring Copy Rotation of a motion path (part of the motion path, not a constraint node)."""
+    ob = getattr(con, "id_data", None)
+    return con.type == 'COPY_ROTATION' and ob is not None and upright(ob) == con
+
+
+def _add_upright(ob, c, cob, forward_axis, up_axis):
+    u = ob.constraints.new('COPY_ROTATION')
+    u.name = c.name + UPRIGHT
+    u.target = cob
+    u.use_x = u.use_y = u.use_z = False
+    u.mix_mode = 'ADD'
+    order = forward_axis[-1] + up_axis[-1]
+    u.euler_order = order + next(a for a in "XYZ" if a not in order)
+    return u
+
+
 def remove(ob):
     """Drop ``ob``'s kit motion path (constraint, its keys, the record)."""
     c = find(ob)
+    u = upright(ob)
+    if u is not None:
+        ob.constraints.remove(u)
     if c is not None:
         _clear_keys(ob, c)
         ob.constraints.remove(c)
@@ -315,6 +351,8 @@ def attach(context, objects, cob, time_range='TIME_SLIDER', start=1.0, end=30.0,
         c.use_curve_follow = follow
         c.forward_axis = forward
         c.up_axis = up_axis
+        if ob.matrix_basis.determinant() > 0.0:
+            _add_upright(ob, c, cob, forward, up_axis)
         ob.location = (0.0, 0.0, 0.0)
         if follow:
             _zero_rotation(ob)
