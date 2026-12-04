@@ -311,7 +311,8 @@ def test_scaled_path_keeps_square_axes():
         if own[0] < 0:      # mirrored: Blender's own result, unchanged
             assert u is None and list(car.constraints) == [c], [x.name for x in car.constraints]
             continue
-        assert u is not None and list(car.constraints) == [c, u], [x.name for x in car.constraints]
+        extra = [] if follow else [mp.unturn(car)]
+        assert u is not None and list(car.constraints) == [c, u] + extra, [x.name for x in car.constraints]
         assert cb_inputs.constraints(car) == [c], "the squaring constraint is part of the motion path node"
         assert u.euler_order[:2] == front + up, u.euler_order
         for scale, rot in (((1, 1, 1), (0, 0, 0)), ((1.557, 1.557, 3.594), (0.3, -0.2, 0.5))):
@@ -340,6 +341,40 @@ def test_scaled_path_keeps_square_axes():
         sc.frame_set(1)
         mp.remove(car)
         assert len(car.constraints) == 0, [x.name for x in car.constraints]
+
+
+def test_follow_off_keeps_own_rotation():
+    """Maya, Follow off: the object keeps its own rotation and scale on a turned (and evenly scaled) path; only its
+    position follows the path. Removing the motion path takes the helper constraints away too."""
+    cb_inputs = import_module(kit.MODULE + ".ui.cb_inputs")
+    sc = bpy.context.scene
+    path, car = _scene(points=PATH_3D, car_rot=(10, 30, 20))
+    car.scale = (1, 2, 0.5)
+    own = (Euler(car.rotation_euler).to_matrix() @ Matrix.Diagonal(car.scale)).copy()
+    car, c = _attach(follow=False)
+    t = mp.unturn(car)
+    assert t is not None and t.type == 'TRANSFORM' and not c.use_curve_follow
+    assert cb_inputs.constraints(car) == [c], "the unturn constraint is part of the motion path node"
+    assert mp.unturn(car) is not None and mp.find(car) is not None
+    for scale, rot in (((1, 1, 1), (0, 0, 0)), ((1, 1, 1), (0.3, -0.2, 0.5)), ((2, 2, 2), (-1.2, 0.7, 2.6)),
+                       ((1, 1, 1), (0.0, 0.0, 3.0))):
+        path.scale, path.rotation_euler = scale, rot
+        for f in (1, 40, 90):
+            sc.frame_set(f)
+            m = car.matrix_world.to_3x3()
+            where = (scale, rot, f)
+            assert max(abs(m[i][j] - own[i][j]) for i in range(3) for j in range(3)) < 1e-5, (where, m, own)
+            loc = car.matrix_world.translation.copy()
+            t.mute = True
+            sc.frame_set(f)
+            assert (car.matrix_world.translation - loc).length < 1e-6, (where, "the position stays on the path")
+            turned = car.matrix_world.to_3x3()
+            t.mute = False
+            if rot != (0, 0, 0):
+                assert max(abs(turned[i][j] - own[i][j]) for i in range(3) for j in range(3)) > 1e-3,                     (where, "without the unturn constraint the curve turns the object")
+    sc.frame_set(1)
+    mp.remove(car)
+    assert len(car.constraints) == 0, [x.name for x in car.constraints]
 
 
 def test_time_ranges():

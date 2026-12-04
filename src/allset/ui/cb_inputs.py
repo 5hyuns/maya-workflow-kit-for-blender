@@ -227,11 +227,11 @@ def constraints(node):
     from ..operators import constrain_interp, ik_rp, motion_path_228, rig_tools, skin_follow
     # a group blend / Object up turn is part of its Maya node; the kit's 3+ bone RP solve belongs
     # to the IK handle; a skin's follow of its skeleton is part of the skin; a motion path's squaring
-    # Copy Rotation is part of the motion path
+    # Copy Rotation / unturn Transformation are part of the motion path
     return [c for c in getattr(node, "constraints", ()) if not c.type.startswith("LIMIT_")
             and not constrain_interp.is_blend(c) and not rig_tools.is_up_companion(c)
             and not ik_rp.is_solver_constraint(c) and not skin_follow.is_follow(c)
-            and not motion_path_228.is_upright(c)]
+            and not motion_path_228.is_part(c)]
 
 
 def constraint_enabled(con):
