@@ -412,87 +412,52 @@ def _source_name(id_):
     return ref.name if ref is not None else id_.name
 
 
-def _override_of(linked, before=frozenset()):
-    """The local library override of the linked ID ``linked`` not in ``before`` (the overrides an earlier reference
-    of the same file made), or None."""
-    for ob in bpy.data.objects:
-        ov = ob.override_library
-        if ob.library is None and ov is not None and ov.reference == linked and ob not in before:
-            return ob
-    return None
-
-
-def _uses(ob):
-    """The objects ``ob`` points at: its parent and its modifiers' and constraints' object targets."""
-    out = [ob.parent] if ob.parent is not None else []
-    for item in (*ob.modifiers, *ob.constraints):
-        for name in ("object", "target", "auxiliary_target", "pole_target", "offset_object", "mirror_object"):
-            t = getattr(item, name, None)
-            if isinstance(t, bpy.types.Object):
-                out.append(t)
+def _users_first(ids):
+    """``ids`` with each one before the IDs of ``ids`` it uses (``bpy.data.user_map``: collection contents, parents,
+    modifiers, constraints, drivers ...); IDs that use each other keep their order."""
+    users = bpy.data.user_map(subset=ids)
+    wanted = set(ids)
+    left = {i: {u for u in users.get(i, ()) if u in wanted and u is not i} for i in ids}
+    out, done = [], set()
+    while len(out) < len(ids):
+        ready = [i for i in ids if i not in done and left[i] <= done]
+        if not ready:                         # a loop: the first left goes next
+            ready = [next(i for i in ids if i not in done)]
+        for i in ready:
+            out.append(i)
+            done.add(i)
     return out
-
-
-def _depended_first(obs):
-    """``obs`` with the objects others point at first (a skeleton before the meshes bound to it): overriding those
-    first overrides their dependents with them, in one hierarchy."""
-    used = {t for ob in obs for t in _uses(ob)}
-    return [ob for ob in obs if ob in used] + [ob for ob in obs if ob not in used]
 
 
 def reference(path, ns, context, editable=True):
     """Bring the scene of ``path`` in as a reference under the collection ``ns``; returns that collection.
 
     Linked collections / objects of the source's first scene are put under ``ns``, then (editable) replaced by
-    library overrides (``override_hierarchy_create`` needs the linked data in the scene first) whose objects and
-    collections are renamed ``ns:name``."""
-    scene, view_layer = context.scene, context.view_layer
+    library overrides whose objects and collections are renamed ``ns:name``."""
+    scene = context.scene
     with bpy.data.libraries.load(path, link=True) as (src, dst):
         if not src.scenes:
             raise ValueError("no scene in the file")
         dst.scenes = [src.scenes[0]]
     linked = dst.scenes[0]
-    before = {ob for ob in bpy.data.objects if ob.override_library is not None}
     group = bpy.data.collections.new(ns)
     scene.collection.children.link(group)
     for coll in list(linked.collection.children):
         group.children.link(coll)
-        if editable:
-            ov = coll.override_hierarchy_create(scene, view_layer, do_fully_editable=True)
-            if ov is not None:
-                # the override takes the linked collection's place next to it: drop the original
-                if coll in list(group.children):
-                    group.children.unlink(coll)
-                if ov not in list(group.children):
-                    group.children.link(ov)
-    roots = _depended_first(list(linked.collection.objects))
-    for ob in roots:
+    for ob in linked.collection.objects:
         group.objects.link(ob)
     if editable:
-        for ob in roots:
-            # overriding one object overrides what it depends on and what depends on it (a skin's skeleton and every
-            # mesh bound to it): an object already overridden that way is not overridden again (one copy each)
-            ov = _override_of(ob, before)
-            if ov is None:
-                ov = ob.override_hierarchy_create(scene, view_layer, do_fully_editable=True)
-            if ov is not None:
-                if ob in list(group.objects):
-                    group.objects.unlink(ob)
-                if ov not in list(group.all_objects):
-                    group.objects.link(ov)
-        # an override Blender made for a dependency stands where its linked object stood: in ``group``, not in the
-        # scene's root or in the hidden collection Blender keeps such overrides in (a rig's controls stay visible and
-        # keep driving the skeleton)
-        for ob in roots:
-            ov = _override_of(ob, before)
-            if ov is None:
-                continue
-            for coll in list(ov.users_collection):
-                if coll is scene.collection or (coll is not group and coll.library is None
-                                                and coll.override_library is None):
-                    coll.objects.unlink(ov)
-            if not ov.users_collection:
-                group.objects.link(ov)
+        # one override per collection and per object, each standing on its own (no override made for another one's
+        # sake: nothing comes in twice, and nothing is dropped when the file is opened again)
+        ids = []
+        for id_ in (*linked.collection.children_recursive, *linked.collection.all_objects):
+            if id_ not in ids:
+                ids.append(id_)
+        # an override takes the place of its linked ID in every local ID made before it: made users first (a mesh
+        # before its skeleton, a collection before its objects), the overrides' collections, parents, skins,
+        # constraints and drivers point at the overrides
+        for id_ in _users_first(ids):
+            id_.override_create(remap_local_usages=True)
     if editable:
         # the source's names, not the ".001" Blender gave an override whose name was taken locally (Maya: prop:pCube1)
         for coll in list(group.children_recursive):

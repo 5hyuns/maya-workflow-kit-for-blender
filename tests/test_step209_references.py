@@ -330,8 +330,8 @@ def test_referenced_joints_keep_their_size_next_to_the_mesh():
 
 def test_rig_controls_stay_visible_and_drive_the_skeleton():
     """#667: a skeleton under a top group with an IK handle and pole beside it in the scene's root collection, its
-    bound mesh and a mesh parented to it in a collection of their own, comes in with every object shown under the reference (none left hidden)
-    and the same world positions, the skeleton posed by its IK as in the file."""
+    bound mesh and a mesh parented to it in a collection of their own, comes in with every object shown under the
+    reference (none left hidden) and the same world positions, the skeleton posed by its IK as in the file."""
     TMP.mkdir(parents=True, exist_ok=True)
     src = TMP / "rig_ik.blend"
     _rig_source(src, 1.0)
@@ -391,3 +391,58 @@ def test_rig_controls_stay_visible_and_drive_the_skeleton():
     assert [m.object.name for m in bpy.data.objects["rig1:pCylinder1"].modifiers if m.type == 'ARMATURE'] == \
         ["rig1:skeleton1"]
     assert sorted(o.name for o in bpy.data.collections["rig"].all_objects) == names
+
+
+def test_rig_with_controls_and_a_mesh_collection_survives_saving():
+    """#667: a skeleton in the scene's root collection driven by an IK handle with a locator under it, and its bound
+    mesh in a collection of its own (only the skin points at the skeleton): each comes in once, in its place, and
+    stays after the scene is saved and opened again and after a Reload."""
+    TMP.mkdir(parents=True, exist_ok=True)
+    src = TMP / "rig_loc.blend"
+    _rig_source(src, 1.0)
+    scene = bpy.context.scene
+    arm = bpy.data.objects["skeleton1"]
+    geo = bpy.data.collections.new("geo")
+    scene.collection.children.link(geo)
+    cyl = bpy.data.objects["pCylinder1"]
+    geo.objects.link(cyl)
+    scene.collection.objects.unlink(cyl)
+    handle = bpy.data.objects.new("ikHandle1", None)
+    scene.collection.objects.link(handle)
+    handle.location = (0.5, 0.0, 0.5)
+    loc = bpy.data.objects.new("locator1", None)
+    scene.collection.objects.link(loc)
+    loc.parent = handle
+    loc.location = (0.0, 0.2, 0.0)
+    ik = arm.pose.bones[-1].constraints.new('IK')
+    ik.target, ik.chain_count = handle, 2
+    bpy.context.view_layer.update()
+    want = {o.name: [round(v, 4) for row in o.matrix_world for v in row] for o in scene.objects}
+    bpy.ops.wm.save_as_mainfile(filepath=str(src))
+    bpy.ops.wm.read_homefile(use_empty=True)
+    ref_name = _reference(src, ns="rig").name
+    homes = {"rig:pCylinder1": "rig:geo"}
+
+    def check(when):
+        local = [o for o in bpy.data.objects if o.library is None]
+        assert sorted(o.name for o in local) == sorted(f"rig:{n}" for n in want), (when, sorted(o.name for o in local))
+        for ob in local:
+            assert [c.name for c in ob.users_collection] == [homes.get(ob.name, "rig")], (when, ob.name)
+            got = [round(v, 4) for row in ob.matrix_world for v in row]
+            assert got == want[ob.name.split(":", 1)[1]], (when, ob.name)
+        skin = [m.object for m in bpy.data.objects["rig:pCylinder1"].modifiers if m.type == 'ARMATURE']
+        assert skin == [bpy.data.objects["rig:skeleton1"]], when
+        pb = bpy.data.objects["rig:skeleton1"].pose.bones[-1]
+        assert [c.target for c in pb.constraints if c.type == 'IK'] == [bpy.data.objects["rig:ikHandle1"]], when
+        assert bpy.data.objects["rig:locator1"].parent == bpy.data.objects["rig:ikHandle1"], when
+
+    bpy.context.view_layer.update()
+    check("referenced")
+    path = TMP / "rig_loc_scene.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(path))
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    bpy.context.view_layer.update()
+    check("opened again")
+    _cmd("RELOAD", refs.find(ref_name))
+    bpy.context.view_layer.update()
+    check("reloaded")
