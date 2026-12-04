@@ -118,6 +118,10 @@ classes += trax_clips.classes
 
 from . import poly_attribute_nodes
 classes += poly_attribute_nodes.classes
+
+from . import light_link_select  # noqa: E402  Select Lights Illuminating / Shadowing Object
+
+classes += light_link_select.classes
 from . import poly_mirror
 classes += poly_mirror.classes
 

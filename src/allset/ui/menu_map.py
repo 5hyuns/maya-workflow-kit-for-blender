@@ -818,6 +818,11 @@ MAP.update({
     "Deform/Pose Space Deformation/Pose Editor": ("allset.pose_editor", {}),
     "Deform/Pose Space Deformation/Create Pose Interpolator": ("allset.pose_interpolator_create", {}),
     "Windows/Rendering Editors/Render Setup": _props('VIEW_LAYER'),   # Maya 2026
+    # Rendering Flags = each object's render visibility: Object Properties > Visibility
+    "Windows/Rendering Editors/Rendering Flags": ("allset.open_editor", {"ui_type": 'PROPERTIES', "tab": 'OBJECT',
+                                                                        "search": "Visibility"}),
+    # Render Pass Sets = the view layer's passes: View Layer Properties > Passes
+    "Windows/Relationship Editors/Render Pass Sets": _props('VIEW_LAYER'),
     # Maya's Light Linking editors: Blender's Light Linking panel (Object Properties > Shading, active light)
     "Windows/Relationship Editors/Light Linking/Light-Centric": _LIGHT_LINKS,
     "Windows/Relationship Editors/Light Linking/Object-Centric": _LIGHT_LINKS,
@@ -1019,6 +1024,8 @@ MAP.update({
     "Lighting/Shading/Make Shadow Links": ("object.light_linking_blockers_link", {"link_state": 'INCLUDE'}),
     "Lighting/Shading/Break Shadow Links": ("object.light_linking_blockers_link", {"link_state": 'EXCLUDE'}),
     "Lighting/Shading/Select Objects Shadowed by Light": "object.light_linking_blockers_select",
+    "Lighting/Shading/Select Lights Illuminating Object": ("allset.select_linking_lights", {"kind": 'RECEIVER'}),
+    "Lighting/Shading/Select Lights Shadowing Object": ("allset.select_linking_lights", {"kind": 'BLOCKER'}),
     "Toon/Assign Outline": ("v3d", "object.grease_pencil_add", {"type": 'LINEART_OBJECT'}),
     "Create/Cameras/Stereo Camera": "allset.stereo_camera",
     # Cache (Alembic / GPU cache = Alembic files; Geometry Cache = Alembic too, with a notice)

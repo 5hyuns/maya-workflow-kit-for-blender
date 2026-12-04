@@ -8006,6 +8006,9 @@ STRINGS = {
     "Show the kit's default rows for this node type again": 'このノード タイプのキットのデフォルトの行に戻す',
     "The In-View Editor's configure menu icon (≡): picking only, drawn by ``draw_box``": 'ビュー内エディタの設定メニュー アイコン (≡)',
     'The size of the In-View Editor (kept for every node type)': 'ビュー内エディタのサイズ (すべてのノード タイプで保持)',
+    'Render Settings Tabs': 'レンダー設定タブ',
+    'Select Lights': 'ライトを選択',
+    'Select the lights that light the selected objects (or whose shadows they cast)': '選択したオブジェクトを照らすライト (またはオブジェクトが影を落とすライト) を選択します',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

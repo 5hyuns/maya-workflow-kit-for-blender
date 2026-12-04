@@ -140,6 +140,11 @@ def draw_header(layout, context):
     slots = image.render_slots
     done = kept(image)
     row.label(text=f"{slots.active.name}{' (kept)' if slots.active_index in done else ''} · {len(done)} kept")
+    # the render's layer and pass (Maya's AOV choice in its render view toolbar), here too so a small render
+    # window still shows it; Blender draws the same choice again at the end of its own header
+    image_user = getattr(space, "image_user", None)
+    if image_user is not None:
+        layout.row(align=True).template_image_layers(image, image_user)
     layout.separator()
 
 

@@ -6760,6 +6760,10 @@
   "Labels/operators/lattice_pick": {
    "Box Select": "Box Select"
   },
+  "Labels/operators/light_link_select": {
+   "Links": "Links",
+   "Select Lights": "Select Lights"
+  },
   "Labels/operators/live": {
    "Add Selected": "Add Selected",
    "Live Surfaces": "Live Surfaces",
@@ -10220,7 +10224,8 @@
    "Tool": "Tool"
   },
   "Labels/ui/render_settings_panel": {
-   "Common": "Common"
+   "Common": "Common",
+   "Render Settings Tabs": "Render Settings Tabs"
   },
   "Labels/ui/render_view": {
    "Keep Image": "Keep Image",
@@ -13020,6 +13025,9 @@
   },
   "Tooltips/operators/lattice_pick": {
    "Marquee on lattice points where they are drawn (Shift toggles, Ctrl removes, Ctrl+Shift adds)": "Marquee on lattice points where they are drawn (Shift toggles, Ctrl removes, Ctrl+Shift adds)"
+  },
+  "Tooltips/operators/light_link_select": {
+   "Select the lights that light the selected objects (or whose shadows they cast)": "Select the lights that light the selected objects (or whose shadows they cast)"
   },
   "Tooltips/operators/live": {
    "Live surface history; middle-click to toggle the most recent live list": "Live surface history; middle-click to toggle the most recent live list",

@@ -221,6 +221,33 @@ def s_render_settings_open():
           len(bpy.context.window_manager.windows) == C["nwin_rs"] + 1 and a.type == 'PROPERTIES'
           and a.spaces.active.context == 'RENDER')
     shot("gui_step67_render_settings.png", w)
+    C["rs_win"] = w
+
+
+@step
+def s_render_settings_tabs():
+    """The Maya tab row: Common = Output tab, AOVs = View Layer tab (shots of both)."""
+    w = C["rs_win"]
+    space = w.screen.areas[0].spaces.active
+    space.context = 'OUTPUT'
+    w.screen.areas[0].tag_redraw()
+
+
+@step
+def s_render_settings_output():
+    w = C["rs_win"]
+    shot("render_settings_tab_common.png", w)
+    space = w.screen.areas[0].spaces.active
+    check(f"Render Settings tab row: Common = Blender's Output tab ({space.context})", space.context == 'OUTPUT')
+    space.context = 'VIEW_LAYER'
+    w.screen.areas[0].tag_redraw()
+
+
+@step
+def s_render_settings_aovs():
+    w = C["rs_win"]
+    shot("render_settings_tab_aovs.png", w)
+    w.screen.areas[0].spaces.active.context = 'RENDER'
 
 
 @step

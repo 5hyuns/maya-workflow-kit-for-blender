@@ -458,12 +458,6 @@ NOTICES.update({
         "Light linking operators", f"Blender links the selected objects to the active light: {verb} = "
         f"{'Include' if verb == 'Make' else 'Exclude'}. Once one object is included, the light reaches only the "
         "included objects.") for verb in ("Make", "Break") for kind in ("Light", "Shadow")},
-    "Lighting/Shading/Select Lights Illuminating Object": (
-        "Light Linking panel", "Blender selects linked objects from the light, not lights from an object: check "
-        "each light's Light Linking panel (Object Properties > Shading)."),
-    "Lighting/Shading/Select Lights Shadowing Object": (
-        "Shadow Linking panel", "Blender selects linked objects from the light, not lights from an object: check "
-        "each light's Shadow Linking panel (Object Properties > Shading)."),
     "Lighting/Shading/Transfer Maps...": (
         "Cycles Bake, Selected to Active", "Blender transfers maps with Cycles Bake (Render properties > Bake, "
         "Selected to Active): select the source meshes, then the target."),

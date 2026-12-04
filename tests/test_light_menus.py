@@ -67,9 +67,9 @@ def test_light_links_run_blender_light_linking():
     _select([light], light)
     bpy.ops.allset.menu_item(item="Lighting/Shading/Select Objects Illuminated by Light")
     assert {o.name for o in bpy.context.selected_objects} >= {"pCube1", "pCube2"}
-    for kind in ("Illuminating", "Shadowing"):
+    for kind in ("Illuminating", "Shadowing"):     # the kit's light pick (tests/test_render_workflow_links.py)
         path = f"Lighting/Shading/Select Lights {kind} Object"
-        assert path not in menu_map.MAP and notices.greyed_notice(path) is not None
+        assert menu_map.spec(path)[1] == "allset.select_linking_lights", path
     assert not hasattr(bpy.types.Object, "allset_illuminates_by_default")
 
 

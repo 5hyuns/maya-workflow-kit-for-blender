@@ -8007,6 +8007,9 @@ STRINGS = {
     "Show the kit's default rows for this node type again": '重新顯示此節點類型的套件預設列',
     "The In-View Editor's configure menu icon (≡): picking only, drawn by ``draw_box``": '視圖內編輯器的設定選單圖示 (≡)',
     'The size of the In-View Editor (kept for every node type)': '視圖內編輯器的大小 (對所有節點類型保留)',
+    'Render Settings Tabs': '渲染設定索引標籤',
+    'Select Lights': '選取燈光',
+    'Select the lights that light the selected objects (or whose shadows they cast)': '選取照亮所選物件的燈光 (或所選物件為其投射陰影的燈光)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
