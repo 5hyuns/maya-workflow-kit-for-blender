@@ -46,7 +46,12 @@ def test_renderer_section_rows():
         sec = _section(kind, "Renderer")
         assert sec is sections[-1] and not sec.open, kind       # last, closed until opened
         assert "Cycles" not in {s.name for _d, s in ae_layout.walk(sections)}, kind
-        assert _paths(sec) == COMMON | shape, (kind, sorted(_paths(sec) ^ (COMMON | shape)))
+        want = COMMON | shape
+        if kind == "AREA":      # an area light's Normalize sits in its Maya section after Decay, like Maya's
+            want = want - {"normalize"}
+            main = _section(kind, "Area Light Attributes")
+            assert main.rows[-1] == ("prop", "data", "normalize", "Normalize"), main.rows
+        assert _paths(sec) == want, (kind, sorted(_paths(sec) ^ want))
         assert [s.name for s in sec.subs] == list(SUBS), kind
         for sub in sec.subs:
             assert _paths(sub) == SUBS[sub.name], (kind, sub.name)
@@ -188,3 +193,10 @@ def test_emit_diffuse_off_darkens_both_engines():
     off = {e: _render(e) for e in ('BLENDER_EEVEE', 'CYCLES')}
     for e in on:
         assert off[e] < 0.5 * on[e], (e, on[e], off[e])
+
+
+def test_spot_light_radius_under_raytrace_like_point():
+    """A spot light's Light Radius sits under Shadows > Raytrace Shadow Attributes, like a point light's."""
+    for kind in ("POINT", "SPOT"):
+        sub = _section(kind, "Raytrace Shadow Attributes")
+        assert sub is not None and _paths(sub) == {"shadow_soft_size"}, kind

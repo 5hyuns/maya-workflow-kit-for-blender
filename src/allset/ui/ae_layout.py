@@ -163,16 +163,17 @@ def _only(engines, owner, attr, label):
     return ("engine", engines, ("prop", owner, attr, label))
 
 
-def _render_engine(*rows):
+def _render_engine(*rows, normalize=True):
     """The render engine's own light attributes, in a section of their own after the light's Maya sections, where
     Maya's renderer adds its section of a light: colour temperature, Exposure, Normalize, the light's shape extras
     ``rows``, the other ray visibility switches, EEVEE's Influence factors and the Cycles settings. Every row keeps
-    its place in both engines; one the current engine doesn't use is greyed with the engine's name."""
+    its place in both engines; one the current engine doesn't use is greyed with the engine's name. ``normalize``
+    False: the light's Maya section already has Normalize (area lights, like Maya's)."""
     return S("Renderer", False,
              ("prop", "data", "use_temperature", "Use Temperature"),
              ("prop", "data", "temperature", "Temperature"),
              ("prop", "data", "exposure", "Exposure"),
-             ("prop", "data", "normalize", "Normalize"), *rows,
+             *((("prop", "data", "normalize", "Normalize"),) if normalize else ()), *rows,
              subs=[
                  S("Ray Visibility", True,
                    ("prop", "ob", "visible_camera", "Camera"),
@@ -212,16 +213,18 @@ SPOT_LIGHT = [
     S("Spot Light Attributes", True, *_LIGHT_MAIN,
       ("prop", "data", "spot_size", "Cone Angle"),
       ("prop", "data", "spot_blend", "Penumbra"), _DECAY),
-    S("Shadows", False, ("prop", "data", "use_shadow", "Use Shadows"),
-      ("prop", "data", "shadow_soft_size", "Light Radius")),
+    S("Shadows", False, ("prop", "data", "use_shadow", "Use Shadows"), subs=[
+        S("Raytrace Shadow Attributes", True, ("prop", "data", "shadow_soft_size", "Light Radius")),
+    ]),
     _render_engine(_RADIUS, _SOFT_FALLOFF),
 ]
 AREA_LIGHT = [
     S("Area Light Attributes", True, *_LIGHT_MAIN,
       ("prop", "data", "shape", "Shape"),
-      ("prop", "data", "size", "Size"), _DECAY),
+      ("prop", "data", "size", "Size"), _DECAY, ("prop", "data", "normalize", "Normalize")),
     S("Shadows", False, ("prop", "data", "use_shadow", "Use Shadows")),
-    _render_engine(_only(_CYCLES, "data", "spread", "Spread"), _only(_CYCLES, "data", "cycles.is_portal", "Portal")),
+    _render_engine(_only(_CYCLES, "data", "spread", "Spread"), _only(_CYCLES, "data", "cycles.is_portal", "Portal"),
+                   normalize=False),
 ]
 
 # --- material: Blender's Principled BSDF, its inputs by Blender's names in the order of Blender's material panel --
