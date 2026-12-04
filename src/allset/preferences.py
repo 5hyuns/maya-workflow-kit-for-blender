@@ -72,7 +72,9 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         name="Keyboard",
         description="The keys Maya mode uses. The Maya / Blender switch shortcut (Ctrl+Alt+Shift+M) works with both",
         items=(('MAYA', "Maya", "The kit's Maya hotkeys, marking menus and hold keys"),
-               ('BLENDER', "Blender", "Your active Blender keymap, unchanged; the Maya layout, menus and tools stay")),
+               ('BLENDER', "Blender", "Your active Blender keymap, unchanged; the Maya layout, menus and tools stay. "
+                           "The Maya manipulator keys are off too: Ctrl+Shift+drag does not slide along edges and "
+                           "Ctrl+middle-drag does not move along normals")),
         default='MAYA', update=_update_keymap_set)
 
     @_quiet
