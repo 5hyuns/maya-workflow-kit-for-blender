@@ -412,11 +412,12 @@ def _source_name(id_):
     return ref.name if ref is not None else id_.name
 
 
-def _override_of(linked):
-    """The local library override of the linked ID ``linked``, or None."""
+def _override_of(linked, before=frozenset()):
+    """The local library override of the linked ID ``linked`` not in ``before`` (the overrides an earlier reference
+    of the same file made), or None."""
     for ob in bpy.data.objects:
         ov = ob.override_library
-        if ob.library is None and ov is not None and ov.reference == linked:
+        if ob.library is None and ov is not None and ov.reference == linked and ob not in before:
             return ob
     return None
 
@@ -451,6 +452,7 @@ def reference(path, ns, context, editable=True):
             raise ValueError("no scene in the file")
         dst.scenes = [src.scenes[0]]
     linked = dst.scenes[0]
+    before = {ob for ob in bpy.data.objects if ob.override_library is not None}
     group = bpy.data.collections.new(ns)
     scene.collection.children.link(group)
     for coll in list(linked.collection.children):
@@ -470,7 +472,7 @@ def reference(path, ns, context, editable=True):
         for ob in roots:
             # overriding one object overrides what it depends on and what depends on it (a skin's skeleton and every
             # mesh bound to it): an object already overridden that way is not overridden again (one copy each)
-            ov = _override_of(ob)
+            ov = _override_of(ob, before)
             if ov is None:
                 ov = ob.override_hierarchy_create(scene, view_layer, do_fully_editable=True)
             if ov is not None:
@@ -478,13 +480,16 @@ def reference(path, ns, context, editable=True):
                     group.objects.unlink(ob)
                 if ov not in list(group.all_objects):
                     group.objects.link(ov)
-        # an override Blender made for a dependency stands where its linked object stood: in ``group``, not elsewhere
+        # an override Blender made for a dependency stands where its linked object stood: in ``group``, not in the
+        # scene's root or in the hidden collection Blender keeps such overrides in (a rig's controls stay visible and
+        # keep driving the skeleton)
         for ob in roots:
-            ov = _override_of(ob)
+            ov = _override_of(ob, before)
             if ov is None:
                 continue
             for coll in list(ov.users_collection):
-                if coll is scene.collection:
+                if coll is scene.collection or (coll is not group and coll.library is None
+                                                and coll.override_library is None):
                     coll.objects.unlink(ov)
             if not ov.users_collection:
                 group.objects.link(ov)

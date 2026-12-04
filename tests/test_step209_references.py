@@ -326,3 +326,68 @@ def test_referenced_joints_keep_their_size_next_to_the_mesh():
         got = jt.joint_sphere_radius(arm, arm.data.bones[0]) / cyl.dimensions.z
         assert abs(got - want) < 1e-6 * max(1.0, want), (src_scale, here, got, want)
         assert (here == src_scale) == ("allset_source_cm" not in arm.keys()), (src_scale, here)
+
+
+def test_rig_controls_stay_visible_and_drive_the_skeleton():
+    """#667: a skeleton under a top group with an IK handle and pole beside it in the scene's root collection, its
+    bound mesh and a mesh parented to it in a collection of their own, comes in with every object shown under the reference (none left hidden)
+    and the same world positions, the skeleton posed by its IK as in the file."""
+    TMP.mkdir(parents=True, exist_ok=True)
+    src = TMP / "rig_ik.blend"
+    _rig_source(src, 1.0)
+    scene = bpy.context.scene
+    arm = bpy.data.objects["skeleton1"]
+    geo = bpy.data.collections.new("geo")
+    scene.collection.children.link(geo)
+    cyl = bpy.data.objects["pCylinder1"]
+    geo.objects.link(cyl)
+    scene.collection.objects.unlink(cyl)
+    prop = bpy.data.objects.new("pCube1", _mesh("pCube1"))
+    geo.objects.link(prop)
+    prop.parent = arm
+    top = bpy.data.objects.new("rigGroup", None)
+    scene.collection.objects.link(top)
+    arm.parent = top
+    handle = bpy.data.objects.new("ikHandle1", None)
+    scene.collection.objects.link(handle)
+    handle.parent = top
+    handle.location = (0.5, 0.0, 0.5)
+    pole = bpy.data.objects.new("poleTarget1", None)
+    scene.collection.objects.link(pole)
+    pole.parent, pole.parent_type, pole.parent_bone = arm, 'BONE', arm.data.bones[0].name
+    pole.location = (0.0, 0.0, -1.0)
+    ik = arm.pose.bones[-1].constraints.new('IK')
+    ik.target, ik.pole_target, ik.chain_count = handle, pole, 2
+    bpy.context.view_layer.update()
+
+    def state():
+        dg = bpy.context.evaluated_depsgraph_get()
+        out = {}
+        for ob in bpy.context.scene.objects:
+            ev = ob.evaluated_get(dg)
+            out[ob.name.split(":", 1)[-1]] = [round(v, 4) for row in ev.matrix_world for v in row]
+            if ob.type == 'ARMATURE':
+                for pb in ev.pose.bones:
+                    out[pb.name] = [round(v, 4) for v in ev.matrix_world @ pb.tail]
+        return out
+
+    want = state()
+    names = sorted(f"rig:{o.name}" for o in bpy.data.objects)
+    bpy.ops.wm.save_as_mainfile(filepath=str(src))
+    bpy.ops.wm.read_homefile(use_empty=True)
+    _reference(src, ns="rig")
+    local = [o for o in bpy.data.objects if o.library is None]
+    assert sorted(o.name for o in local) == names, sorted(o.name for o in local)
+    for ob in local:
+        assert ob.visible_get(), (ob.name, [c.name for c in ob.users_collection])
+        home = "rig:geo" if ob.name in ("rig:pCylinder1", "rig:pCube1") else "rig"
+        assert [c.name for c in ob.users_collection] == [home], (ob.name, [c.name for c in ob.users_collection])
+    got = state()
+    assert got == want, {k: (want[k], got.get(k)) for k in want if got.get(k) != want[k]}
+    # a second reference of the same file gets its own copy of each object, bound to its own skeleton
+    _reference(src, ns="rig")
+    second = sorted(o.name for o in bpy.data.objects if o.library is None and o.name.startswith("rig1:"))
+    assert second == [n.replace("rig:", "rig1:") for n in names], second
+    assert [m.object.name for m in bpy.data.objects["rig1:pCylinder1"].modifiers if m.type == 'ARMATURE'] == \
+        ["rig1:skeleton1"]
+    assert sorted(o.name for o in bpy.data.collections["rig"].all_objects) == names
