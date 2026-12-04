@@ -137,11 +137,11 @@ def test_rows_grey_by_engine():
     assert texts == ["Max Bounces", "Multiple Importance", "Shadow Caustics", "Light Group"] and not greyed, texts
 
 
-def test_color_row_says_temperature_multiplies_it():
+def test_color_row_keeps_its_label_with_temperature():
     ob = _light_ob()
     assert _draw(ob, [("draw", "light_color")])[0] == ["Color"]
     ob.data.use_temperature = True
-    assert _draw(ob, [("draw", "light_color")])[0] == ["Color (× Temperature)"]
+    assert _draw(ob, [("draw", "light_color")])[0] == ["Color"]
     assert tuple(ob.data.color) == (1.0, 1.0, 1.0), "drawing writes nothing"
 
 

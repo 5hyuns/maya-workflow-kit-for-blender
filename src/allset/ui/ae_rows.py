@@ -219,11 +219,9 @@ def draw_image_sequence(layout, context, ob):
 
 
 def draw_light_color(layout, context, ob):
-    """Maya's Color row; with Use Temperature on, Blender multiplies this colour by the temperature's colour, which
-    the label says."""
-    light = ob.data
-    text = "Color" if not light.use_temperature else "Color (× Temperature)"
-    layout.prop(light, "color", text=attr_label(context, text, "color"))
+    """Maya's Color row, labelled Color like Maya's; with Use Temperature on, Blender multiplies this colour by the
+    temperature's colour."""
+    layout.prop(ob.data, "color", text=attr_label(context, "Color", "color"))
 
 
 def draw_light_group(layout, context, ob):
