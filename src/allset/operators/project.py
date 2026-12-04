@@ -412,6 +412,33 @@ def _source_name(id_):
     return ref.name if ref is not None else id_.name
 
 
+def _override_of(linked):
+    """The local library override of the linked ID ``linked``, or None."""
+    for ob in bpy.data.objects:
+        ov = ob.override_library
+        if ob.library is None and ov is not None and ov.reference == linked:
+            return ob
+    return None
+
+
+def _uses(ob):
+    """The objects ``ob`` points at: its parent and its modifiers' and constraints' object targets."""
+    out = [ob.parent] if ob.parent is not None else []
+    for item in (*ob.modifiers, *ob.constraints):
+        for name in ("object", "target", "auxiliary_target", "pole_target", "offset_object", "mirror_object"):
+            t = getattr(item, name, None)
+            if isinstance(t, bpy.types.Object):
+                out.append(t)
+    return out
+
+
+def _depended_first(obs):
+    """``obs`` with the objects others point at first (a skeleton before the meshes bound to it): overriding those
+    first overrides their dependents with them, in one hierarchy."""
+    used = {t for ob in obs for t in _uses(ob)}
+    return [ob for ob in obs if ob in used] + [ob for ob in obs if ob not in used]
+
+
 def reference(path, ns, context, editable=True):
     """Bring the scene of ``path`` in as a reference under the collection ``ns``; returns that collection.
 
@@ -436,15 +463,31 @@ def reference(path, ns, context, editable=True):
                     group.children.unlink(coll)
                 if ov not in list(group.children):
                     group.children.link(ov)
-    for ob in list(linked.collection.objects):
+    roots = _depended_first(list(linked.collection.objects))
+    for ob in roots:
         group.objects.link(ob)
-        if editable:
-            ov = ob.override_hierarchy_create(scene, view_layer, do_fully_editable=True)
+    if editable:
+        for ob in roots:
+            # overriding one object overrides what it depends on and what depends on it (a skin's skeleton and every
+            # mesh bound to it): an object already overridden that way is not overridden again (one copy each)
+            ov = _override_of(ob)
+            if ov is None:
+                ov = ob.override_hierarchy_create(scene, view_layer, do_fully_editable=True)
             if ov is not None:
                 if ob in list(group.objects):
                     group.objects.unlink(ob)
-                if ov not in list(group.objects):
+                if ov not in list(group.all_objects):
                     group.objects.link(ov)
+        # an override Blender made for a dependency stands where its linked object stood: in ``group``, not elsewhere
+        for ob in roots:
+            ov = _override_of(ob)
+            if ov is None:
+                continue
+            for coll in list(ov.users_collection):
+                if coll is scene.collection:
+                    coll.objects.unlink(ov)
+            if not ov.users_collection:
+                group.objects.link(ov)
     if editable:
         # the source's names, not the ".001" Blender gave an override whose name was taken locally (Maya: prop:pCube1)
         for coll in list(group.children_recursive):
@@ -453,6 +496,15 @@ def reference(path, ns, context, editable=True):
         for ob in group.all_objects:
             if ob.library is None and not ob.name.startswith(f"{ns}:"):
                 ob.name = f"{ns}:{_source_name(ob)}"
+    if editable:
+        # a Radius is centimetres of the file the skeleton comes from: its joints keep their size next to its meshes
+        # when that file has other units than this scene (Maya converts the referenced file to the scene's units)
+        from . import joint_display, units
+        src_cm = units.cm_unit(linked)
+        for ob in group.all_objects:
+            if ob.type == 'ARMATURE' and ob.library is None and ob.override_library is not None:
+                if abs(src_cm - units.cm_unit(scene)) > 1e-12 * max(src_cm, 1.0):
+                    ob[joint_display.SOURCE_CM] = src_cm
     group["allset_reference"] = path
     return group
 

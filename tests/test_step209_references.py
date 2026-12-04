@@ -248,3 +248,81 @@ def test_import_leaves_a_second_reference_alone():
     assert all(o.data.library is not None for o in b.all_objects), "the other reference keeps its linked meshes"
     assert all(o.data.library is None for o in bpy.data.objects if o.name.startswith("prop:"))
     assert bpy.data.libraries, "still used by prop1"
+
+
+def _rig_source(path, scale_length, controls=0):
+    """A kit rig saved to ``path``: a cylinder bound to a 3-joint skeleton (Bind Skin: an Armature modifier, no
+    parent) and ``controls`` empties under the skeleton plus cubes bound with their own Armature modifier, all in
+    the scene's root collection (like a rig imported or built without collections)."""
+    import json as _json
+    create = import_module(kit.MODULE + ".operators.create")
+    units = import_module(kit.MODULE + ".operators.units")
+    bpy.ops.wm.read_homefile(use_empty=True)
+    us = bpy.context.scene.unit_settings
+    us.system, us.length_unit, us.scale_length = 'METRIC', 'CENTIMETERS', scale_length
+    cyl = create.create(bpy.context, 'CYLINDER')
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    k = units.maya_unit()
+    assert bpy.ops.allset.joint_tool(points=_json.dumps([(0, 0, z * k) for z in (-1.0, 0.0, 1.0)])) == {'FINISHED'}
+    arm = bpy.context.active_object
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for ob in bpy.context.selected_objects:
+        ob.select_set(False)
+    arm.select_set(True)
+    cyl.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    assert bpy.ops.allset.bind_skin() == {'FINISHED'}
+    for i in range(controls):
+        e = bpy.data.objects.new(f"ctrl{i}", None)
+        bpy.context.scene.collection.objects.link(e)
+        e.parent = arm
+        m = create.create(bpy.context, 'CUBE')
+        if bpy.context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        m.modifiers.new("Armature", 'ARMATURE').object = arm
+    bpy.ops.wm.save_as_mainfile(filepath=str(path))
+    return sorted(o.name for o in bpy.data.objects)
+
+
+def test_rig_comes_in_once():
+    """#667: a rig whose meshes, controls and skeleton sit in the scene's root collection comes in once: one
+    editable copy of each object, the meshes bound to the referenced skeleton; also after saving and opening."""
+    TMP.mkdir(parents=True, exist_ok=True)
+    src = TMP / "rig.blend"
+    names = _rig_source(src, 1.0, controls=4)
+    bpy.ops.wm.read_homefile(use_empty=True)
+    _reference(src, ns="rig")
+    local = sorted(o.name for o in bpy.data.objects if o.library is None)
+    assert local == [f"rig:{n}" for n in names], local
+    arm = bpy.data.objects["rig:skeleton1"]
+    for ob in bpy.data.objects:
+        if ob.library is None and ob.type == 'MESH':
+            assert [m.object for m in ob.modifiers if m.type == 'ARMATURE'] == [arm], ob.name
+    group = bpy.data.collections["rig"]
+    assert {o.name for o in group.all_objects} == set(local), "every copy under the reference"
+    out = TMP / "uses_rig.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(out))
+    bpy.ops.wm.open_mainfile(filepath=str(out))
+    again = sorted(o.name for o in bpy.data.objects if o.library is None)
+    assert again == local, again
+
+
+def test_referenced_joints_keep_their_size_next_to_the_mesh():
+    """#667: a skeleton from a file with other units draws its joints at the same size next to its mesh as in that
+    file (a Radius is centimetres of the file it comes from); same units = unchanged."""
+    jt = import_module(kit.MODULE + ".operators.joint_tool")
+    TMP.mkdir(parents=True, exist_ok=True)
+    for src_scale, here in ((1.0, 0.01), (0.01, 1.0), (1.0, 1.0)):
+        src = TMP / f"rig_units_{src_scale}.blend"
+        _rig_source(src, src_scale)
+        arm0, cyl0 = bpy.data.objects["skeleton1"], bpy.data.objects["pCylinder1"]
+        want = jt.joint_sphere_radius(arm0, arm0.data.bones[0]) / cyl0.dimensions.z
+        bpy.ops.wm.read_homefile(use_empty=True)
+        us = bpy.context.scene.unit_settings
+        us.system, us.length_unit, us.scale_length = 'METRIC', 'CENTIMETERS', here
+        _reference(src, ns="rig")
+        arm, cyl = bpy.data.objects["rig:skeleton1"], bpy.data.objects["rig:pCylinder1"]
+        got = jt.joint_sphere_radius(arm, arm.data.bones[0]) / cyl.dimensions.z
+        assert abs(got - want) < 1e-6 * max(1.0, want), (src_scale, here, got, want)
+        assert (here == src_scale) == ("allset_source_cm" not in arm.keys()), (src_scale, here)
