@@ -5982,6 +5982,8 @@ STRINGS = {
     "Remove the points this deformer doesn't move (weight 0) from it (Maya Deform > Prune Membership)": 'このデフォーマが動かさないポイント (ウェイト 0) をデフォーマから除去 (Maya デフォーム > メンバーシップを整理)',
     'Remove the selected joints from the selected skinned mesh; the weights are renormalised (Maya Skin > Edit\nInfluences > Remove Influence)': '選択ジョイントを選択したスキン済みメッシュから除去。ウェイトは再正規化されます (Maya スキン > インフルエンスの\n編集 > インフルエンスを除去)',
     'Remove the shown image (clear this render slot) (Maya Render View Remove Image)': '表示中のイメージを除去 (このレンダースロットをクリア) (Maya レンダービュー イメージの除去)',
+    'Remove every image (clear all render slots) (Maya Render View Remove All Images)': 'すべてのイメージを除去 (すべてのレンダースロットをクリア) (Maya レンダービュー すべてのイメージの除去)',
+    'Remove All Images': 'すべてのイメージの除去',
     'Remove this attribute from the character set': 'このアトリビュートをキャラクタセットから除去',
     'Remove this curve colour rule': 'このカーブカラールールを除去',
     'Rename the current UV set (Maya UV Sets > Rename Current UV Set...)': '現在の UV セットの名前を変更 (Maya UV セット > 現在の UV セットの名前を変更...)',

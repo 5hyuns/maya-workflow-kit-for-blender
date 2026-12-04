@@ -4480,9 +4480,10 @@ def _m67_4_rendered():
     with bpy.context.temp_override(window=w, area=a, space_data=a.spaces.active):
         rv.draw_header(rec, bpy.context)
     got = [(x[0] if kind == "op" else t) for kind, t, x in rec.out]
-    check(f"[M67-4] its header starts Render · Keep Image · Remove Image · 'Slot N · k kept' ({got})",
-          got[:3] == ["allset.render", "allset.render_keep_image", "allset.render_remove_image"]
-          and got[3].startswith("Slot 1") and got[3].endswith("0 kept"))
+    check(f"[M67-4] its header starts Render · Keep Image · Remove Image · Remove All · 'Slot N · k kept' ({got})",
+          got[:4] == ["allset.render", "allset.render_keep_image", "allset.render_remove_image",
+                      "allset.render_remove_all_images"]
+          and got[4].startswith("Slot 1") and got[4].endswith("0 kept"))
     C["rv"] = (w, a)
     with bpy.context.temp_override(window=w, area=a, space_data=a.spaces.active):
         bpy.ops.allset.render_keep_image()

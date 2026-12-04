@@ -5982,6 +5982,8 @@ STRINGS = {
     "Remove the points this deformer doesn't move (weight 0) from it (Maya Deform > Prune Membership)": '從此變形器中移除它不會移動的點 (權重 0) (Maya 變形 > 修剪成員)',
     'Remove the selected joints from the selected skinned mesh; the weights are renormalised (Maya Skin > Edit\nInfluences > Remove Influence)': '從選定的已蒙皮網格中移除選定關節；權重會重新規格化 (Maya 蒙皮 > 編輯\n影響物 > 移除影響物)',
     'Remove the shown image (clear this render slot) (Maya Render View Remove Image)': '移除顯示的圖像 (清空此算圖槽) (Maya 算圖視圖 移除圖像)',
+    'Remove every image (clear all render slots) (Maya Render View Remove All Images)': '移除所有圖像 (清空所有算圖槽) (Maya 算圖視圖 移除所有圖像)',
+    'Remove All Images': '移除所有圖像',
     'Remove this attribute from the character set': '從角色集中移除此屬性',
     'Remove this curve colour rule': '移除此曲線顏色規則',
     'Rename the current UV set (Maya UV Sets > Rename Current UV Set...)': '重命名目前 UV 集 (Maya UV 集 > 重命名目前 UV 集...)',

@@ -10267,6 +10267,8 @@
   },
   "Labels/ui/render_view": {
    "Keep Image": "Keep Image",
+   "Remove All": "Remove All",
+   "Remove All Images": "Remove All Images",
    "Remove Image": "Remove Image",
    "Render": "Render",
    "Render Using": "Render Using",
@@ -14110,6 +14112,7 @@
   "Tooltips/ui/render_view": {
    "Blender's Resolution % of the Output properties (Maya Render > Test Resolution): it sets the size of every\nrender": "Blender's Resolution % of the Output properties (Maya Render > Test Resolution): it sets the size of every\nrender",
    "Keep this image: the next render goes into a new render slot (Maya Render View Keep Image).\nBlender: Render Slots, J / Alt+J to compare": "Keep this image: the next render goes into a new render slot (Maya Render View Keep Image).\nBlender: Render Slots, J / Alt+J to compare",
+   "Remove every image (clear all render slots) (Maya Render View Remove All Images)": "Remove every image (clear all render slots) (Maya Render View Remove All Images)",
    "Remove the shown image (clear this render slot) (Maya Render View Remove Image)": "Remove the shown image (clear this render slot) (Maya Render View Remove Image)",
    "Render engine of the scene (Maya Render > Render Using)": "Render engine of the scene (Maya Render > Render Using)"
   },
