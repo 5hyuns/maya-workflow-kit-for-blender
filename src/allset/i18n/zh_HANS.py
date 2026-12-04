@@ -8010,6 +8010,17 @@ STRINGS = {
     'Render Settings Tabs': '渲染设置选项卡',
     'Select Lights': '选择灯光',
     'Select the lights that light the selected objects (or whose shadows they cast)': '选择照亮所选对象的灯光 (或所选对象为其投射阴影的灯光)',
+    'Highlight': '高亮',
+    'Illuminated Objects': '被照亮的对象',
+    'Light Sources': '光源',
+    'Light centric light linking': '以灯光为中心的灯光链接',
+    'Link / Unlink': '链接 / 断开链接',
+    'Object centric light linking': '以对象为中心的灯光链接',
+    'Select Highlighted': '选择高亮项',
+    'Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)': '高亮此行：其链接显示在另一列表中 (Ctrl+单击：添加或移除，Shift+单击：添加)',
+    'Link this row to the highlighted rows of the other list, or unlink it when it is highlighted': '将此行链接到另一列表中高亮的行；若此行已高亮则断开链接',
+    'Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink': '打开灯光链接编辑器：并排显示灯光及其照亮的对象，单击即可链接或断开链接',
+    'Select the highlighted rows of this list in the scene': '在场景中选择此列表中高亮的行',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

@@ -74,11 +74,9 @@ def test_light_links_run_blender_light_linking():
 
 
 def test_editors_open_blender_editors():
-    props = ("allset.open_editor", {"ui_type": 'PROPERTIES', "tab": 'OBJECT', "search": "Light Linking",
-                                    "light": True})
-    for path in ("Lighting/Shading/Light Linking Editor", "Windows/Relationship Editors/Light Linking/Light-Centric",
-                 "Windows/Relationship Editors/Light Linking/Object-Centric"):
-        assert menu_map.MAP[path] == props, path
+    for path, mode in (("Windows/Relationship Editors/Light Linking/Light-Centric", 'LIGHT'),
+                       ("Windows/Relationship Editors/Light Linking/Object-Centric", 'OBJECT')):
+        assert menu_map.MAP[path] == ("allset.light_linking_window", {"mode": mode}), path
     assert menu_map.MAP["Windows/Rendering Editors/Light Editor"] == "allset.light_editor"
     assert menu_map.MAP["Render/Render Settings..."] == "allset.render_settings"
     for op in (bpy.ops.allset.light_editor, bpy.ops.allset.render_settings):

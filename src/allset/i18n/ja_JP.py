@@ -8009,6 +8009,17 @@ STRINGS = {
     'Render Settings Tabs': 'レンダー設定タブ',
     'Select Lights': 'ライトを選択',
     'Select the lights that light the selected objects (or whose shadows they cast)': '選択したオブジェクトを照らすライト (またはオブジェクトが影を落とすライト) を選択します',
+    'Highlight': 'ハイライト',
+    'Illuminated Objects': '照らされるオブジェクト',
+    'Light Sources': '光源',
+    'Light centric light linking': 'ライト中心のライトリンク',
+    'Link / Unlink': 'リンク / リンク解除',
+    'Object centric light linking': 'オブジェクト中心のライトリンク',
+    'Select Highlighted': 'ハイライトを選択',
+    'Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)': 'この行をハイライトします: リンクがもう一方のリストに表示されます (Ctrl+クリック: 追加または解除、Shift+クリック: 追加)',
+    'Link this row to the highlighted rows of the other list, or unlink it when it is highlighted': 'この行をもう一方のリストでハイライトされた行にリンクします。ハイライトされている場合はリンクを解除します',
+    'Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink': 'ライトリンクエディタを開きます: ライトと照らすオブジェクトを並べて表示し、クリックでリンク / リンク解除します',
+    'Select the highlighted rows of this list in the scene': 'このリストでハイライトされた行をシーンで選択します',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

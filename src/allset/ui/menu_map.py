@@ -680,10 +680,9 @@ def _props(tab):
     return ("allset.open_editor", {"ui_type": 'PROPERTIES', "tab": tab})
 
 
-# Maya's Light Linking editors: a Properties window showing only the light's Light Linking / Shadow Linking panels
-# (Object > Shading, opened by the property search), on the active light or else the first selected light
-_LIGHT_LINKS = ("allset.open_editor", {"ui_type": 'PROPERTIES', "tab": 'OBJECT', "search": "Light Linking",
-                                       "light": True})
+# Maya's Light Linking Editor: the kit window (ui/light_linking_editor.py) in Light / Object centric mode
+def _light_links(mode):
+    return ("allset.light_linking_window", {"mode": mode})
 
 
 def _url(url):
@@ -823,9 +822,8 @@ MAP.update({
                                                                         "search": "Visibility"}),
     # Render Pass Sets = the view layer's passes: View Layer Properties > Passes
     "Windows/Relationship Editors/Render Pass Sets": _props('VIEW_LAYER'),
-    # Maya's Light Linking editors: Blender's Light Linking panel (Object Properties > Shading, active light)
-    "Windows/Relationship Editors/Light Linking/Light-Centric": _LIGHT_LINKS,
-    "Windows/Relationship Editors/Light Linking/Object-Centric": _LIGHT_LINKS,
+    "Windows/Relationship Editors/Light Linking/Light-Centric": _light_links('LIGHT'),
+    "Windows/Relationship Editors/Light Linking/Object-Centric": _light_links('OBJECT'),
     "Windows/Relationship Editors/Sets": _editor('OUTLINER'),
     "Windows/Content Browser": _editor('ASSETS'),
     # Mesh
@@ -1017,7 +1015,6 @@ MAP.update({
     # Rendering
     # Light / shadow linking = Blender's light linking operators: the active object is the light, the other
     # selected objects are linked (Include) or unlinked (Exclude)
-    "Lighting/Shading/Light Linking Editor": _LIGHT_LINKS,
     "Lighting/Shading/Make Light Links": ("object.light_linking_receivers_link", {"link_state": 'INCLUDE'}),
     "Lighting/Shading/Break Light Links": ("object.light_linking_receivers_link", {"link_state": 'EXCLUDE'}),
     "Lighting/Shading/Select Objects Illuminated by Light": "object.light_linking_receivers_select",

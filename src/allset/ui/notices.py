@@ -451,9 +451,6 @@ NOTICES.update({
     "Effects/Collide with Effect": (
         "Fluid effector", "Blender's fire and smoke are Mantaflow fluids: the selected meshes become Fluid "
         "effectors."),
-    "Lighting/Shading/Light Linking Editor": (
-        "Light Linking panel", "Blender keeps light links on the light: Object Properties > Shading > Light Linking "
-        "of the active light lists the objects it lights."),
     **{f"Lighting/Shading/{verb} {kind} Links": (
         "Light linking operators", f"Blender links the selected objects to the active light: {verb} = "
         f"{'Include' if verb == 'Make' else 'Exclude'}. Once one object is included, the light reaches only the "

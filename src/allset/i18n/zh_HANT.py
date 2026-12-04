@@ -8010,6 +8010,17 @@ STRINGS = {
     'Render Settings Tabs': '渲染設定索引標籤',
     'Select Lights': '選取燈光',
     'Select the lights that light the selected objects (or whose shadows they cast)': '選取照亮所選物件的燈光 (或所選物件為其投射陰影的燈光)',
+    'Highlight': '醒目提示',
+    'Illuminated Objects': '被照亮的物件',
+    'Light Sources': '光源',
+    'Light centric light linking': '以燈光為中心的燈光連結',
+    'Link / Unlink': '連結 / 中斷連結',
+    'Object centric light linking': '以物件為中心的燈光連結',
+    'Select Highlighted': '選取醒目提示項目',
+    'Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)': '醒目提示此列：其連結會顯示在另一個清單中 (Ctrl+按一下：新增或移除，Shift+按一下：新增)',
+    'Link this row to the highlighted rows of the other list, or unlink it when it is highlighted': '將此列連結到另一個清單中醒目提示的列；若此列已醒目提示則中斷連結',
+    'Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink': '開啟燈光連結編輯器：並排顯示燈光及其照亮的物件，按一下即可連結或中斷連結',
+    'Select the highlighted rows of this list in the scene': '在場景中選取此清單中醒目提示的列',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

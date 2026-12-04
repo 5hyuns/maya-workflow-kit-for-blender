@@ -9803,6 +9803,24 @@
   "Labels/ui/layout_fit": {
    "Fit Maya Layout Columns": "Fit Maya Layout Columns"
   },
+  "Labels/ui/light_linking_editor": {
+   "Edit": "Edit",
+   "Highlight": "Highlight",
+   "Illuminated Objects": "Illuminated Objects",
+   "Left": "Left",
+   "Light Linking Editor": "Light Linking Editor",
+   "Light Sources": "Light Sources",
+   "Light centric light linking": "Light centric light linking",
+   "Light-Centric": "Light-Centric",
+   "Link / Unlink": "Link / Unlink",
+   "Mode": "Mode",
+   "Object centric light linking": "Object centric light linking",
+   "Object-Centric": "Object-Centric",
+   "Right": "Right",
+   "Search": "Search",
+   "Select Highlighted": "Select Highlighted",
+   "Tool": "Tool"
+  },
   "Labels/ui/manipulator": {
    "Maya Manipulator": "Maya Manipulator"
   },
@@ -13918,6 +13936,12 @@
   },
   "Tooltips/ui/layout_fit": {
    "Resize the Tool Box column / shelf row: the cursor sits on the area edge (where screen.area_move polls)\nfor a few timer ticks, then goes back": "Resize the Tool Box column / shelf row: the cursor sits on the area edge (where screen.area_move polls)\nfor a few timer ticks, then goes back"
+  },
+  "Tooltips/ui/light_linking_editor": {
+   "Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)": "Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)",
+   "Link this row to the highlighted rows of the other list, or unlink it when it is highlighted": "Link this row to the highlighted rows of the other list, or unlink it when it is highlighted",
+   "Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink": "Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink",
+   "Select the highlighted rows of this list in the scene": "Select the highlighted rows of this list in the scene"
   },
   "Tooltips/ui/manipulator": {
    "A Rotate axis ring: only its front half is drawn and picked (picked on screen, ahead of the trackball).": "A Rotate axis ring: only its front half is drawn and picked (picked on screen, ahead of the trackball).",
