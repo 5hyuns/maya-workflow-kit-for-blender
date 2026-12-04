@@ -1,5 +1,6 @@
 """#433: the light tabs of the Attribute Editor have a Cycles section with the light settings that have no Maya
-attribute row (Exposure, Normalize, Spread, Soft Falloff, Max Bounces, ...), and every row reaches a real property."""
+attribute row (Exposure, Normalize, Spread, Soft Falloff, Max Bounces, ...) and the point / spot light's Radius again
+(#664), and every row reaches a real property."""
 
 from importlib import import_module
 
@@ -11,11 +12,11 @@ ae_layout = import_module(kit.MODULE + ".ui.ae_layout")
 ae_rows = import_module(kit.MODULE + ".ui.ae_rows")
 
 WANT = {
-    "POINT": {"exposure", "normalize", "use_soft_falloff", "cycles.max_bounces",
+    "POINT": {"exposure", "normalize", "shadow_soft_size", "use_soft_falloff", "cycles.max_bounces",
               "cycles.use_multiple_importance_sampling", "cycles.is_caustics_light"},
     "SUN": {"exposure", "normalize", "cycles.max_bounces", "cycles.use_multiple_importance_sampling",
             "cycles.is_caustics_light"},
-    "SPOT": {"exposure", "normalize", "use_soft_falloff", "cycles.max_bounces",
+    "SPOT": {"exposure", "normalize", "shadow_soft_size", "use_soft_falloff", "cycles.max_bounces",
              "cycles.use_multiple_importance_sampling", "cycles.is_caustics_light"},
     "AREA": {"exposure", "normalize", "spread", "cycles.is_portal", "cycles.max_bounces",
              "cycles.use_multiple_importance_sampling", "cycles.is_caustics_light"},

@@ -236,9 +236,40 @@ def attr_label(context, label, ident):
     return "".join(p[0] for p in parts) if len(parts) > 1 else ident[:3]
 
 
+ENGINE_NAMES = {'CYCLES': "Cycles", 'BLENDER_EEVEE': "EEVEE", 'BLENDER_WORKBENCH': "Workbench"}
+
+
+def row_engines(engines):
+    """The engine ids of an ("engine", ...) row: a set, or the name of a ``compat`` set."""
+    if isinstance(engines, str):
+        from .. import compat
+        return getattr(compat, engines)
+    return engines
+
+
+def _draw_engine_row(layout, context, ob, target, row):
+    """A row only some render engines use: as it is in those, greyed (still editable) with their names in others."""
+    _k, engines, inner = row
+    engines = row_engines(engines)
+    if context.scene.render.engine in engines:
+        draw_row(layout, context, ob, target, inner)
+        return
+    from .. import i18n
+    _p, owner_name, path, label = inner
+    owner, attr = resolve(_owner(context, ob, target, owner_name), path)
+    if owner is None or not hasattr(owner, attr):
+        return
+    names = " / ".join(ENGINE_NAMES.get(e, e) for e in sorted(engines))
+    sub = layout.row()
+    sub.active = False
+    sub.prop(owner, attr, text=f"{i18n.iface(attr_label(context, label, attr))} ({names})", translate=False)
+
+
 def draw_row(layout, context, ob, target, row):
     kind = row[0]
-    if kind == "prop":
+    if kind == "engine":
+        _draw_engine_row(layout, context, ob, target, row)
+    elif kind == "prop":
         _k, owner_name, path, label = row
         owner, attr = resolve(_owner(context, ob, target, owner_name), path)
         if owner is not None and hasattr(owner, attr):

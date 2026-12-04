@@ -17,6 +17,8 @@ Row forms:
   ("maya", material prop, label, input name)  a value stored through a Material property (get/set) that edits that
                                  input, with the input's map button
   ("missing", label, note)       Maya attribute Blender doesn't have: a greyed row with the note
+  ("engine", engines, row)       a row that only the render engines ``engines`` (a set of engine ids, or the name of
+                                 a ``compat`` set) use: greyed with their names in other engines
 
 ``TEMPLATE`` names the Maya Attribute Editor template a section list follows
 (tests/test_step11_outliner_ae.py); ``None`` = no Maya template.
@@ -78,6 +80,12 @@ TRANSFORM = [
 ]
 
 # --- mesh shape (Maya Attribute Editor mesh shape tab) ---------------------------------
+def _CYCLES_ONLY(attr, label):
+    # an object render setting only Cycles uses (EEVEE renders the camera and shadow rays only)
+    return ("engine", frozenset({'CYCLES'}), ("prop", "ob", attr, label))
+
+
+
 MESH = [
     S("Mesh Component Display", False,
       ("prop", "ob", "show_wire", "Wireframe on Shaded"),
@@ -90,10 +98,12 @@ MESH = [
     S("Render Stats", False,
       ("prop", "ob", "visible_camera", "Primary Visibility"),
       ("prop", "ob", "visible_shadow", "Casts Shadows"),
-      ("prop", "ob", "visible_diffuse", "Visible in Diffuse"),
-      ("prop", "ob", "visible_glossy", "Visible in Reflections"),
-      ("prop", "ob", "visible_transmission", "Visible in Refractions"),
-      ("prop", "ob", "visible_volume_scatter", "Visible in Volume"),
+      _CYCLES_ONLY("visible_diffuse", "Visible in Diffuse"),
+      _CYCLES_ONLY("visible_glossy", "Visible in Reflections"),
+      _CYCLES_ONLY("visible_transmission", "Visible in Refractions"),
+      _CYCLES_ONLY("visible_volume_scatter", "Visible in Volume"),
+      ("prop", "ob", "is_holdout", "Hold-Out"),
+      _CYCLES_ONLY("is_shadow_catcher", "Shadow Catcher"),
       ("prop", "ob", "hide_render", "Hide in Render")),
     S("Object Display", False,
       ("prop", "ob", "display_type", "Display Type")),
@@ -125,7 +135,8 @@ CAMERA = [
       ("prop", "data", "allset_locator_scale", "Locator Scale")),
     S("Orthographic Views", False,
       ("prop", "data", "type", "Projection"),
-      ("prop", "data", "ortho_scale", "Orthographic Width")),
+      ("prop", "data", "ortho_scale", "Orthographic Width"),
+      ("engine", "PANORAMA_ENGINES", ("prop", "data", "panorama_type", "Panoramic Type"))),
 ]
 
 # --- lights (Maya Attribute Editor point / directional light tabs) ----------------------

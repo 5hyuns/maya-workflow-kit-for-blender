@@ -265,6 +265,8 @@ def test_ae_rows_exist_in_blender():
     for kind, (sections, _t) in ae_layout.BY_KIND.items():
         for _d, sec in ae_layout.walk(sections):
             for row in sec.rows:
+                if row[0] == "engine":      # a row some render engines use: its own row inside
+                    row = row[2]
                 if row[0] == "prop":
                     rna = _rna_owner(row[1], kind).bl_rna
                     *head, attr = row[2].split(".")
