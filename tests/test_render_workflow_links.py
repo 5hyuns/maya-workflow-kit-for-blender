@@ -3,6 +3,8 @@ reaches the selected objects; Rendering Flags and Render Pass Sets open the matc
 Settings tab row (Common / renderer / AOVs) sits on the Render, Output and View Layer tabs and names the renderer
 tab after the render engine."""
 
+import os
+import tempfile
 from importlib import import_module
 
 import bpy
@@ -213,3 +215,83 @@ def test_camera_panoramic_type_follows_the_engine():
     texts, greyed = _ae_rows([row], 'BLENDER_EEVEE', cam)
     assert greyed != eevee_too, (texts, greyed)
     assert texts == (["Panoramic Type"] if eevee_too else ["Panoramic Type (Cycles)"]), texts
+
+
+# --- the Renderer menu (Rendering menu set) ---------------------------------------------------------------------
+
+def test_renderer_menu_in_the_rendering_set():
+    menu_tree = import_module(kit.MODULE + ".ui.menu_tree")
+    rendering = menu_tree.menus_for_set("renderingMenuSet")
+    assert "kitRendererMenu" in rendering
+    set_menus = [n for n in rendering if menu_tree.MENUS[n][1] == "renderingMenuSet" and n != "kitRendererMenu"]
+    assert rendering.index("kitRendererMenu") > max(rendering.index(n) for n in set_menus)    # after the set's menus
+    for sid in ("modelingMenuSet", "riggingMenuSet", "animationMenuSet", "dynamicsMenuSet"):
+        assert "kitRendererMenu" not in menu_tree.menus_for_set(sid), sid
+    assert hasattr(bpy.types, menu_tree.menu_idname("kitRendererMenu"))
+    leaves = [p for p, it in menu_tree.iter_items(menu_tree.KIT_MENUS["kitRendererMenu"][3], "Renderer")]
+    assert leaves == ["Renderer/Render View", "Renderer/Area Light", "Renderer/Mesh Light", "Renderer/Photometric Light",
+                      "Renderer/Skydome Light", "Renderer/Physical Sky", "Renderer/Light Portal"], leaves
+    for path in leaves:
+        mapped, noticed = menu_map.spec(path) is not None, path in notices.NOTICES
+        assert mapped != noticed, (path, mapped, noticed)        # each works or is greyed with a notice
+    assert {p for p in leaves if p in notices.NOTICES} == {"Renderer/Mesh Light", "Renderer/Photometric Light"}
+
+
+def _world_bg_source():
+    tree = bpy.context.scene.world.node_tree
+    bg = tree.nodes["Maya Dome"]
+    return bg.inputs["Color"].links[0].from_node.type
+
+
+def test_physical_sky_and_skydome_share_the_dome():
+    _clear()
+    bpy.context.scene.world = None
+    assert bpy.ops.allset.physical_sky() == {'FINISHED'}
+    dome = bpy.context.active_object
+    assert dome.name.startswith("domeLight") and _world_bg_source() == 'TEX_SKY'
+    sky = bpy.context.scene.world.node_tree.nodes["Maya Physical Sky"]
+    if hasattr(sky, "sun_rotation"):            # the locator's Rotate Z turns the sun
+        dome.rotation_euler[2] = 1.0
+        bpy.context.view_layer.update()
+        fc = next(f for f in bpy.context.scene.world.node_tree.animation_data.drivers
+                  if f.data_path.endswith("sun_rotation"))
+        assert fc.driver.variables[0].targets[0].id == dome
+        assert fc.driver.variables[0].targets[0].data_path == "rotation_euler[2]"
+    bpy.ops.allset.dome_light('EXEC_DEFAULT')
+    assert _world_bg_source() == 'TEX_ENVIRONMENT' and bpy.context.active_object == dome     # the same dome
+    bpy.ops.allset.physical_sky()
+    assert _world_bg_source() == 'TEX_SKY'
+    assert [o.name for o in bpy.context.scene.objects if o.get("allset_dome")] == [dome.name]
+
+
+def test_physical_sky_lights_both_engines():
+    _clear()
+    bpy.context.scene.world = None
+    bpy.ops.allset.physical_sky()
+    sc = bpy.context.scene
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    cam.rotation_euler = (1.4, 0, 0)            # looking at the horizon
+    sc.camera = cam
+    for engine in ('BLENDER_EEVEE', 'CYCLES'):
+        sc.render.engine = engine
+        if engine == 'CYCLES':
+            sc.cycles.samples = 4
+            sc.cycles.device = 'CPU'
+        sc.render.resolution_x = sc.render.resolution_y = 16
+        sc.render.resolution_percentage = 100
+        path = os.path.join(tempfile.mkdtemp(), f"sky_{engine}.png")
+        sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(path)
+        px = img.pixels[:]
+        mean = sum(px[i] for i in range(0, len(px), 4)) / (len(px) / 4)
+        bpy.data.images.remove(img)
+        assert mean > 0.05, (engine, mean)
+
+
+def test_light_portal_is_an_area_light_portal():
+    _clear()
+    assert bpy.ops.allset.light_portal() == {'FINISHED'}
+    ob = bpy.context.active_object
+    assert ob.type == 'LIGHT' and ob.data.type == 'AREA' and ob.data.cycles.is_portal

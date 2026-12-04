@@ -1908,6 +1908,17 @@
    "View All Interactive Tutorials...": "View All Interactive Tutorials...",
    "YouTube Learning Channel": "YouTube Learning Channel"
   },
+  "Main menu/Renderer": {
+   "Area Light": "Area Light",
+   "Light Portal": "Light Portal",
+   "Lights": "Lights",
+   "Mesh Light": "Mesh Light",
+   "Photometric Light": "Photometric Light",
+   "Physical Sky": "Physical Sky",
+   "Render View": "Render View",
+   "Renderer": "Renderer",
+   "Skydome Light": "Skydome Light"
+  },
   "Main menu/Menu sets": {
    "Animation": "Animation",
    "Common": "Common",
@@ -5390,6 +5401,7 @@
    "Edit Mode": "Edit Mode",
    "Edit mode": "Edit mode",
    "Edit mode tools": "Edit mode tools",
+   "Emission shader": "Emission shader",
    "Emit from Object": "Emit from Object",
    "Empty + Decimate modifier": "Empty + Decimate modifier",
    "Enable All Caches on Selected": "Enable All Caches on Selected",
@@ -5409,9 +5421,12 @@
    "Hair sculpt brushes": "Hair sculpt brushes",
    "Hook modifier": "Hook modifier",
    "Hook with falloff": "Hook with falloff",
+   "IES Texture node (Cycles)": "IES Texture node (Cycles)",
    "Ik Blend + joint keys": "Ik Blend + joint keys",
    "Image > Save As": "Image > Save As",
    "Image display": "Image display",
+   "In Blender any mesh gives light through an Emission shader in its material (Hypershade): both render engines light the scene with it.": "In Blender any mesh gives light through an Emission shader in its material (Hypershade): both render engines light the scene with it.",
+   "In Blender's Cycles a light's node tree takes an IES Texture node for a photometric (.ies) profile: select the light, open the Shader Editor and add the node.": "In Blender's Cycles a light's node tree takes an IES Texture node for a photometric (.ies) profile: select the light, open the Shader Editor and add the node.",
    "Indices overlay": "Indices overlay",
    "Interactive Bind Skin": "Interactive Bind Skin",
    "Interactive Bind Skin Tool": "Interactive Bind Skin Tool",
@@ -7701,6 +7716,10 @@
    "Animation": "Animation",
    "Render": "Render",
    "Write Image": "Write Image"
+  },
+  "Labels/operators/renderer_lights": {
+   "Light Portal": "Light Portal",
+   "Physical Sky": "Physical Sky"
   },
   "Labels/operators/repeat_maya": {
    "No recent commands": "No recent commands",
@@ -13328,6 +13347,10 @@
   },
   "Tooltips/operators/render_persp": {
    "Render with Blender's render; a scene without a camera renders through persp, placed where the view looks\nfrom (like Maya)": "Render with Blender's render; a scene without a camera renders through persp, placed where the view looks\nfrom (like Maya)"
+  },
+  "Tooltips/operators/renderer_lights": {
+   "Light Portal: an area light marked as a Cycles portal; place it in a window or opening to guide the World's\nlight into an interior": "Light Portal: an area light marked as a Cycles portal; place it in a window or opening to guide the World's\nlight into an interior",
+   "Physical Sky: Blender's Sky Texture around the scene on the World (both render engines). Rotate Z of the\ndomeLight locator turns the sun; its Intensity attribute is the brightness": "Physical Sky: Blender's Sky Texture around the scene on the World (both render engines). Rotate Z of the\ndomeLight locator turns the sun; its Intensity attribute is the brightness"
   },
   "Tooltips/operators/repeat_maya": {
    "Maya Recent Commands: click one to run it again (newest first)": "Maya Recent Commands: click one to run it again (newest first)",

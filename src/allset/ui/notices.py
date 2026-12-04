@@ -25,6 +25,12 @@ METRE_SCENES = ("Blender simulates one unit as one metre: FX works in metre scen
 
 # path: (substitute in Blender, one line). Paths with an action in menu_map.MAP run that substitute.
 NOTICES = {
+    # Renderer menu items Blender makes another way
+    "Renderer/Mesh Light": ("Emission shader", "In Blender any mesh gives light through an Emission shader in its "
+                            "material (Hypershade): both render engines light the scene with it."),
+    "Renderer/Photometric Light": ("IES Texture node (Cycles)", "In Blender's Cycles a light's node tree takes an IES "
+                                   "Texture node for a photometric (.ies) profile: select the light, open the "
+                                   "Shader Editor and add the node."),
     **{f"Mesh/Booleans/{item}": ("Boolean modifier (applied)", "Blender's Exact Boolean, applied at once; the second object is "
                                  "deleted, like Maya with construction history off.")
        for item in ("Slice", "Hole Punch", "Cut Out", "Split Edges")},

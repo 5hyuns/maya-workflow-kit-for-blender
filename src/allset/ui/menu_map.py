@@ -206,6 +206,12 @@ MAP = {
     "Create/Lights/Spot Light": _create('SPOT_LIGHT'),
     "Create/Lights/Area Light": _create('AREA_LIGHT'),
     "Create/Lights/Dome Light": "allset.dome_light",                # #201: the World environment
+    # The Renderer menu (ui/menu_tree.KIT_MENUS): the renderer's lights and view as Blender has them
+    "Renderer/Render View": "render.view_show",
+    "Renderer/Area Light": _create('AREA_LIGHT'),
+    "Renderer/Skydome Light": "allset.dome_light",
+    "Renderer/Physical Sky": "allset.physical_sky",                   # Sky Texture on the dome's World
+    "Renderer/Light Portal": "allset.light_portal",                   # area light marked as a Cycles portal
     "Create/Cameras/Camera": _create('CAMERA'),
     "Create/Cameras/Camera and Aim": _create('CAMERA_AIM'),
     "Create/Cameras/Camera, Aim and Up": _create('CAMERA_AIM_UP'),

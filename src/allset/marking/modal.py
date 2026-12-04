@@ -16,7 +16,7 @@ from bpy.props import EnumProperty, StringProperty
 
 from ..names import PRODUCT
 from ..operators import keystate
-from ..ui import menu_data, menu_map, menu_sets
+from ..ui import menu_map, menu_sets, menu_tree
 from . import draw, engine
 from . import menus as mm
 
@@ -416,7 +416,7 @@ def hotbox_rows(context, area_type=None):
     prefs = _prefs(context)
 
     def row(names):
-        return [(menu_sets.menu_idname(n), menu_data.MENUS[n][0]) for n in names if n in menu_data.MENUS]
+        return [(menu_sets.menu_idname(n), menu_tree.MENUS[n][0]) for n in names if n in menu_tree.MENUS]
     above = [row(menu_sets._SET_MENUS[menu_sets.COMMON_SET] + menu_sets._ALWAYS_MENUS)]
     if (area_type or (context.area.type if context.area else None)) == 'VIEW_3D':
         from ..ui import panel_menus
