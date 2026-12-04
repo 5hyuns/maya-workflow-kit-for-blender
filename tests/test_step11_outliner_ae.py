@@ -38,6 +38,11 @@ class FakeLayout:
             assert attr in owner.bl_rna.properties, f"{owner!r} has no {attr}"
         self.log.append(("prop", owner, attr, text))
 
+    def prop_search(self, owner, attr, search_owner, search_attr, text=None, **kw):
+        assert attr in owner.bl_rna.properties, f"{owner!r} has no {attr}"
+        assert search_attr in search_owner.bl_rna.properties, f"{search_owner!r} has no {search_attr}"
+        self.log.append(("prop", owner, attr, text))
+
     def operator(self, idname, text=None, **kw):
         mod, name = idname.split(".")
         getattr(getattr(bpy.ops, mod), name).get_rna_type()  # raises if missing

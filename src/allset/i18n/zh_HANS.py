@@ -8012,6 +8012,7 @@ STRINGS = {
     'Select the lights that light the selected objects (or whose shadows they cast)': '选择照亮所选对象的灯光 (或所选对象为其投射阴影的灯光)',
     'Highlight': '高亮',
     'Illuminated Objects': '被照亮的对象',
+    'Light Group': '灯光组',
     'Light Sources': '光源',
     'Light centric light linking': '以灯光为中心的灯光链接',
     'Link / Unlink': '链接 / 断开链接',

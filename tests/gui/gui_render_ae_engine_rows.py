@@ -1,6 +1,7 @@
 """Attribute Editor render rows in a real UI: a cube's shape tab with Render Stats open; in EEVEE the rows only Cycles
 uses (Visible in Diffuse / Reflections / Refractions / Volume, Shadow Catcher) draw greyed with "(Cycles)", Hold-Out
-plain; in Cycles all of them plain. Shots with ``--shots``."""
+plain; in Cycles all of them plain. A point light's tab: the Renderer section opens with its Ray Visibility, Influence
+(EEVEE) and Light Paths (Cycles) rows and the Light Group field. Shots with ``--shots``."""
 
 import os
 import sys
@@ -87,6 +88,53 @@ def s_cycles():
     drawn = {attr for eng, attr in C["drawn"] if eng == 'CYCLES'}
     check(f"Cycles: the same rows draw plain ({sorted(drawn)}, errors {C['errors']})",
           {"visible_diffuse", "is_shadow_catcher"} <= drawn and not C["errors"])
+    ae_layout, ae_rows = mod(".ui.ae_layout"), mod(".ui.ae_rows")
+    for sec in ae_layout.POINT_LIGHT:           # only the Renderer section open
+        sec.open = sec.name == "Renderer"
+    original = ae_rows.DRAWERS["light_group"]
+
+    def watched(layout, context, ob):
+        try:
+            original(layout, context, ob)
+            C["drawn"].append((context.scene.render.engine, "lightgroup"))
+        except Exception as exc:              # noqa: BLE001 — reported by the check below
+            C["errors"].append(repr(exc))
+            raise
+    ae_rows.DRAWERS["light_group"] = watched
+    area, region = view3d()
+    with bpy.context.temp_override(window=win(), area=area, region=region):
+        bpy.ops.allset.create(kind='POINT_LIGHT')
+    C["drawn"].clear()
+    bpy.context.window_manager.allset_ae_tab = "S"
+    redraw()
+
+
+@step
+def s_light_redraw():
+    redraw()
+
+
+@step
+def s_light_cycles():
+    shot("ae_light_renderer_cycles.png")
+    drawn = {attr for eng, attr in C["drawn"] if eng == 'CYCLES'}
+    check(f"Cycles: a point light's Renderer section draws its rows and Light Group ({sorted(drawn)}, "
+          f"errors {C['errors']})", "lightgroup" in drawn and not C["errors"])
+    bpy.context.scene.render.engine = 'BLENDER_EEVEE'
+    redraw()
+
+
+@step
+def s_light_eevee_redraw():
+    redraw()
+
+
+@step
+def s_light_eevee():
+    shot("ae_light_renderer_eevee.png")
+    drawn = {attr for eng, attr in C["drawn"] if eng == 'BLENDER_EEVEE'}
+    check(f"EEVEE: the Influence rows draw, Light Paths greyed ({sorted(drawn)}, errors {C['errors']})",
+          {"diffuse_factor", "lightgroup", "cycles.max_bounces"} <= drawn and not C["errors"])
     bpy.context.window_manager.allset_dock = 'CHANNEL_BOX'
 
 

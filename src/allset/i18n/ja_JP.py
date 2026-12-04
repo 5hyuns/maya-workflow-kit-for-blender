@@ -8011,6 +8011,7 @@ STRINGS = {
     'Select the lights that light the selected objects (or whose shadows they cast)': '選択したオブジェクトを照らすライト (またはオブジェクトが影を落とすライト) を選択します',
     'Highlight': 'ハイライト',
     'Illuminated Objects': '照らされるオブジェクト',
+    'Light Group': 'ライトグループ',
     'Light Sources': '光源',
     'Light centric light linking': 'ライト中心のライトリンク',
     'Link / Unlink': 'リンク / リンク解除',

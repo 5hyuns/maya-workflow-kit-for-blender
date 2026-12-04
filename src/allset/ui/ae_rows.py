@@ -218,11 +218,36 @@ def draw_image_sequence(layout, context, ob):
         row.prop(ob, prop, text=attr_label(context, label, prop))
 
 
+def draw_light_color(layout, context, ob):
+    """Maya's Color row; with Use Temperature on, Blender multiplies this colour by the temperature's colour, which
+    the label says."""
+    light = ob.data
+    text = "Color" if not light.use_temperature else "Color (× Temperature)"
+    layout.prop(light, "color", text=attr_label(context, text, "color"))
+
+
+def draw_light_group(layout, context, ob):
+    """The light object's Light Group (a Cycles render pass per group) with the button that adds the group to the
+    view layer, like Blender's Light Group panel; greyed with "(Cycles)" in other engines."""
+    view_layer = context.view_layer
+    row = layout.row(align=True)
+    cycles = context.scene.render.engine == 'CYCLES'
+    row.active = cycles
+    from .. import i18n
+    text = i18n.iface("Light Group") + ("" if cycles else " (Cycles)")
+    row.prop_search(ob, "lightgroup", view_layer, "lightgroups", text=text, translate=False,
+                    results_are_suggestions=True)
+    sub = row.row(align=True)
+    sub.enabled = bool(ob.lightgroup) and not any(lg.name == ob.lightgroup for lg in view_layer.lightgroups)
+    sub.operator("scene.view_layer_add_lightgroup", icon='ADD', text="").name = ob.lightgroup
+
+
 DRAWERS = {"transform_channels": draw_transform_channels, "world_pivot": draw_world_pivot,
            "visibility": draw_visibility, "shading": draw_shading, "smooth_mesh": draw_smooth_mesh,
            "joint_orient": draw_joint_orient, "joint_stiffness": draw_joint_stiffness,
            "type_manipulator": draw_type_manipulator, "image_name": draw_image_name,
-           "image_sequence": draw_image_sequence}
+           "image_sequence": draw_image_sequence, "light_color": draw_light_color,
+           "light_group": draw_light_group}
 
 
 def attr_label(context, label, ident):
