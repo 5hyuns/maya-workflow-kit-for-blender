@@ -424,11 +424,12 @@ SHAPE_PROPS = {
                "maya:fStop", "maya:focusDistance", "allset_shutter_angle", "allset_center_of_interest",
                "maya:locatorScale"),
     # Maya light shapes in Maya's order: Color R / G / B, then Blender's Power (a sun: Strength) where Maya has
-    # Intensity (operators/lights.py), Use Ray Trace Shadows (Blender's shadow switch), Shad Color R / G / B, Use Depth
-    # Map Shadows and Dmap Bias (kept by the kit), spot Cone Angle / Penumbra Angle and the kept Dropoff. A light type
-    # without a row's property (Cone Angle and the rows after it on a non-spot light) skips that row.
+    # Intensity (operators/lights.py), Use Ray Trace Shadows (Blender's shadow switch), Shad Color R / G / B, Light
+    # Radius (a point or spot light: Blender's Radius; where Maya's Channel Control puts it once it is keyable), Use
+    # Depth Map Shadows and Dmap Bias (kept by the kit), spot Cone Angle / Penumbra Angle and the kept Dropoff. A light
+    # type without a row's property (Cone Angle and the rows after it on a non-spot light) skips that row.
     'LIGHT': ("maya:colorR", "maya:colorG", "maya:colorB", "energy", "maya:useRayTraceShadows",
-              "maya:shadColorR", "maya:shadColorG", "maya:shadColorB", "allset_use_depth_map_shadows",
+              "maya:shadColorR", "maya:shadColorG", "maya:shadColorB", "maya:lightRadius", "allset_use_depth_map_shadows",
               "allset_dmap_bias", "maya:coneAngle", "maya:penumbraAngle", "allset_dropoff"),
     'LATTICE': ("points_u", "points_w", "points_v"),     # Maya S / T / U Divisions (Maya Y = Blender Z)
     # a locator (operators/shape_attrs.locator_attrs); other empties have no SHAPES rows (shape_data)

@@ -146,7 +146,8 @@ _DECAY = ("missing", "Decay Rate", "Blender lights fall off with distance square
 
 def _render_engine(*rows):
     """The render engine's own light attributes, in a section of their own like Maya's renderer section of a light
-    (Exposure, Normalize, Spread, Max Bounces): Blender's light settings that have no Maya attribute above."""
+    (Exposure, Normalize, Radius, Spread, Max Bounces): Blender's light settings that have no Maya attribute above,
+    and the point / spot light's Radius again, where the renderer section has it."""
     return S("Cycles", False,
              ("prop", "data", "exposure", "Exposure"),
              ("prop", "data", "normalize", "Normalize"), *rows,
@@ -156,12 +157,13 @@ def _render_engine(*rows):
 
 
 _SOFT_FALLOFF = ("prop", "data", "use_soft_falloff", "Soft Falloff")
+_RADIUS = ("prop", "data", "shadow_soft_size", "Radius")
 POINT_LIGHT = [
     S("Point Light Attributes", True, *_LIGHT_MAIN, _DECAY),
     S("Shadows", False, ("prop", "data", "use_shadow", "Use Shadows"), subs=[
         S("Raytrace Shadow Attributes", True, ("prop", "data", "shadow_soft_size", "Light Radius")),
     ]),
-    _render_engine(_SOFT_FALLOFF),
+    _render_engine(_RADIUS, _SOFT_FALLOFF),
 ]
 DIRECTIONAL_LIGHT = [
     S("Directional Light Attributes", True, *_light_main("Strength")),
@@ -177,7 +179,7 @@ SPOT_LIGHT = [
       ("prop", "data", "spot_blend", "Penumbra"), _DECAY),
     S("Shadows", False, ("prop", "data", "use_shadow", "Use Shadows"),
       ("prop", "data", "shadow_soft_size", "Light Radius")),
-    _render_engine(_SOFT_FALLOFF),
+    _render_engine(_RADIUS, _SOFT_FALLOFF),
 ]
 AREA_LIGHT = [
     S("Area Light Attributes", True, *_LIGHT_MAIN,
