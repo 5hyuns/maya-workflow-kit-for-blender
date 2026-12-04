@@ -210,9 +210,10 @@ DIRECTIONAL_LIGHT = [
 ]
 # Spot and area lights: Maya's layout is the point light's.
 SPOT_LIGHT = [
-    S("Spot Light Attributes", True, *_LIGHT_MAIN,
-      ("prop", "data", "spot_size", "Cone Angle"),
-      ("prop", "data", "spot_blend", "Penumbra"), _DECAY),
+    S("Spot Light Attributes", True, *_LIGHT_MAIN, _DECAY,         # Maya's order: Decay, then the cone rows
+      ("prop", "data", "allset_cone_angle", "Cone Angle"),        # Maya's angles, the same as the Channel Box's
+      ("prop", "data", "allset_penumbra_angle", "Penumbra Angle"),
+      ("prop", "data", "allset_dropoff", "Dropoff")),
     S("Shadows", False, ("prop", "data", "use_shadow", "Use Shadows"), subs=[
         S("Raytrace Shadow Attributes", True, ("prop", "data", "shadow_soft_size", "Light Radius")),
     ]),

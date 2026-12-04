@@ -200,3 +200,19 @@ def test_spot_light_radius_under_raytrace_like_point():
     for kind in ("POINT", "SPOT"):
         sub = _section(kind, "Raytrace Shadow Attributes")
         assert sub is not None and _paths(sub) == {"shadow_soft_size"}, kind
+
+
+def test_spot_rows_in_maya_order_with_maya_angles():
+    """Spot Light Attributes ends Decay Rate, Cone Angle, Penumbra Angle, Dropoff, like Maya; the angles are Maya's
+    (the same values as the Channel Box's), written through to Blender's spot Size and Blend."""
+    import math
+    main = _section("SPOT", "Spot Light Attributes")
+    tail = [r[1] if r[0] == "missing" else _inner(r)[3] for r in main.rows[-4:]]
+    assert tail == ["Decay Rate", "Cone Angle", "Penumbra Angle", "Dropoff"], tail
+    data = bpy.data.lights.new("spot433", 'SPOT')
+    data.allset_cone_angle = 40.0
+    data.allset_penumbra_angle = 5.0
+    assert abs(math.degrees(data.spot_size) - 50.0) < 1e-3 and abs(data.spot_blend - 0.2) < 1e-4
+    assert abs(data.allset_cone_angle - 40.0) < 1e-3 and abs(data.allset_penumbra_angle - 5.0) < 1e-3
+    data.allset_penumbra_angle = -4.0
+    assert abs(math.degrees(data.spot_size) - 40.0) < 1e-3 and abs(data.allset_penumbra_angle + 4.0) < 1e-3
