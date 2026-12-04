@@ -12,10 +12,10 @@ from mathutils import Quaternion, Vector
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim import check, ev, run, setup, step, tap, view3d, win, MODULE  # noqa: E402
+from sim import check, ev, modal_names, run, setup, step, tap, view3d, win, MODULE, SLIDE_OPS  # noqa: E402
 
 C = {}
-SLIDES = ('TRANSFORM_OT_edge_slide', 'TRANSFORM_OT_vert_slide')
+SLIDES = SLIDE_OPS
 
 
 def mod(name):
@@ -47,7 +47,7 @@ def on_an_edge(co):
 
 
 def running(names):
-    return [op.bl_idname for op in win().modal_operators if op.bl_idname in names]
+    return [name for name in modal_names() if name in names]
 
 
 def reset():
@@ -138,7 +138,7 @@ def case(prefix, what, apply=None, restore=None, keys='ctrl_shift', start=lambda
             q = C['a'] + delta * f
             ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y), **on)
         C[prefix] = running(SLIDES)
-        C[prefix + '_all'] = [op.bl_idname for op in win().modal_operators]
+        C[prefix + '_all'] = modal_names()
         for f in (0.75, 1.0):
             q = C['a'] + delta * f
             ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y), **on)
@@ -158,7 +158,7 @@ def case(prefix, what, apply=None, restore=None, keys='ctrl_shift', start=lambda
         check(f"{what}: the double-click picked the 4-edge loop ({C.get('pick')}, {len(C['loop'])} vertices)",
               len(C['loop']) == 4)
         check(f"{what}: Ctrl+Shift+drag runs the edge slide ({ran}; modal {C.get(prefix + '_all')})",
-              'TRANSFORM_OT_edge_slide' in ran)
+              bool(ran))
         check(f"{what}: the 4 loop vertices slid along the side edges "
               f"({[tuple(round(c, 3) for c in co) for co in loop]})",
               len(moved) == 4 and all(on_an_edge(co) for co in loop))

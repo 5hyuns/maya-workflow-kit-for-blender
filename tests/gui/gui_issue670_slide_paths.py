@@ -1,7 +1,8 @@
 """#670 in a real UI, every way into a Move tool slide: Ctrl+Shift+drag on the centre, plane and axis handles,
 Ctrl+Shift+middle-drag anywhere (with or without a handle picked first), for a vertex, one edge (not a loop), an edge
 loop and a face; the Move tool picked from the toolbar, with Q then W, or set up again after it carried Blender's own
-gizmo. A Ctrl+Shift+left-drag away from the manipulator box-adds to the selection and moves nothing, like Maya."""
+gizmo. The slide follows the handle, like Maya: a horizontal handle leaves a middle-row edge or loop where it was.
+A Ctrl+Shift+left-drag away from the manipulator box-adds to the selection and moves nothing, like Maya."""
 import os
 import sys
 import time
@@ -14,10 +15,10 @@ from mathutils.geometry import intersect_point_line
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim import check, ev, run, setup, step, tap, view3d, win, MODULE  # noqa: E402
+from sim import check, ev, modal_names, run, setup, step, tap, view3d, win, MODULE, SLIDE_OPS  # noqa: E402
 
 C = {}
-SLIDES = ('TRANSFORM_OT_edge_slide', 'TRANSFORM_OT_vert_slide')
+SLIDES = SLIDE_OPS
 ON = {"ctrl": True, "shift": True}
 
 
@@ -45,7 +46,7 @@ def coords():
 
 
 def running(names):
-    return [op.bl_idname for op in win().modal_operators if op.bl_idname in names]
+    return [name for name in modal_names() if name in names]
 
 
 def screen(world):
@@ -151,7 +152,7 @@ def drag_steps(prefix, start, delta, button='LEFTMOUSE', mods=ON):
             q = C['a'] + delta * f
             ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y), **mods)
         C[prefix] = running(SLIDES)
-        C[prefix + '_all'] = [op.bl_idname for op in win().modal_operators]
+        C[prefix + '_all'] = modal_names()
         for f in (0.75, 1.0):
             q = C['a'] + delta * f
             ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y), **mods)
@@ -167,7 +168,9 @@ def drag_steps(prefix, start, delta, button='LEFTMOUSE', mods=ON):
         step(f)
 
 
-def case(prefix, what, kind, start, delta=Vector((-30, -40)), button='LEFTMOUSE', before=()):
+def case(prefix, what, kind, start, delta=Vector((-30, -40)), button='LEFTMOUSE', before=(), stays=False):
+    """``stays``: like Maya, the handle's move has no part along any edge the selection may slide on (a middle-row
+    edge or loop dragged by a horizontal handle), so the slide runs and nothing moves."""
     def s_select():
         select(kind)
     s_select.__name__ = f"s_{prefix}_select"
@@ -180,7 +183,10 @@ def case(prefix, what, kind, start, delta=Vector((-30, -40)), button='LEFTMOUSE'
         ran = C.get(prefix) or ()
         n, ok = slid_on_edges()
         check(f"{what}: a slide runs ({ran}; modal {C.get(prefix + '_all')})", bool(ran))
-        check(f"{what}: the selection slid along its edges ({n} vertices moved)", n > 0 and ok)
+        if stays:
+            check(f"{what}: the selection stays where it was ({n} vertices moved)", n == 0)
+        else:
+            check(f"{what}: the selection slid along its edges ({n} vertices moved)", n > 0 and ok)
     s_check.__name__ = f"s_{prefix}_check"
     step(s_check)
 
@@ -235,8 +241,9 @@ def s_w_check():
 for kind in ('VERT', 'EDGE', 'LOOP', 'FACE'):
     k = kind.lower()
     case(f'{k}_centre', f"{kind}: centre handle", kind, lambda: handle_point('CENTER'))
-    case(f'{k}_plane', f"{kind}: XY plane handle", kind, lambda: handle_point('PLANE', 'XY'))
-    case(f'{k}_x', f"{kind}: X arrow", kind, lambda: handle_point('AXIS', 'X'))
+    level = kind in ('EDGE', 'LOOP')      # a middle-row edge / loop: a horizontal handle slides it nowhere
+    case(f'{k}_plane', f"{kind}: XY plane handle", kind, lambda: handle_point('PLANE', 'XY'), stays=level)
+    case(f'{k}_x', f"{kind}: X arrow", kind, lambda: handle_point('AXIS', 'X'), stays=level)
     case(f'{k}_z', f"{kind}: Z arrow", kind, lambda: handle_point('AXIS', 'Z'))
     # 2) middle-drag anywhere, no handle picked
     case(f'{k}_mmb', f"{kind}: Ctrl+Shift+middle-drag away from the manipulator", kind, empty_point,
@@ -261,7 +268,7 @@ def click_x_check():
 for kind in ('VERT', 'EDGE', 'LOOP', 'FACE'):
     k = kind.lower()
     case(f'{k}_mmb_axis', f"{kind}: X arrow picked, then Ctrl+Shift+middle-drag away from the manipulator", kind,
-         empty_point, button='MIDDLEMOUSE', before=(click_x, click_x_check))
+         empty_point, button='MIDDLEMOUSE', before=(click_x, click_x_check), stays=kind in ('EDGE', 'LOOP'))
 
 
 @step
