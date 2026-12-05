@@ -1236,9 +1236,11 @@ class ALLSET_OT_manip_size(bpy.types.Operator):
             new = max(10, min(200, size + (1 if self.factor > 1 else -1)))
         manipulator.SIZE[0] = new / max(base, 1)
         results.result(self, f"Manipulator size {new} px")
-        for area in context.screen.areas if context.screen else ():
-            if area.type == 'VIEW_3D':
-                area.tag_redraw()
+        # the UV Editor's manipulator has the same size (ui/uv_manipulator.length_px), in any window
+        for window in context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type in {'VIEW_3D', 'IMAGE_EDITOR'}:
+                    area.tag_redraw()
         return {'FINISHED'}
 
 

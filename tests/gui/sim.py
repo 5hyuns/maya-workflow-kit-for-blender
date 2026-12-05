@@ -74,6 +74,16 @@ def view3d():
     return area, region
 
 
+def uv_edit_mode():
+    """Edit mode on the active mesh before UV > UV Editor, for tests of the UV Editor's component work (opened from
+    object mode the UV Editor keeps object mode, like Maya)."""
+    ob = bpy.context.view_layer.objects.active
+    if ob is not None and ob.type == 'MESH' and ob.mode == 'OBJECT':
+        area, region = view3d()
+        with bpy.context.temp_override(window=win(), area=area, region=region):
+            bpy.ops.object.mode_set(mode='EDIT')
+
+
 def dock_area(kind=None):
     """Maya's tab stack (Channel Box / Layer Editor | Attribute Editor | Modeling Toolkit) of the main window: its
     own area right of the viewport (ui/maya_dock.py), made here when the screen has none (a factory
