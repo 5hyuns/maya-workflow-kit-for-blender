@@ -8037,7 +8037,7 @@ STRINGS = {
     'In Blender any mesh gives light through an Emission shader in its material (Hypershade): both render engines light the scene with it.': '在 Blender 中，任何网格都可以通过材质中的自发光着色器发光 (Hypershade)：两种渲染引擎都会用它照亮场景。',
     "In Blender's Cycles a light's node tree takes an IES Texture node for a photometric (.ies) profile: select the light, open the Shader Editor and add the node.": '在 Blender 的 Cycles 中，灯光的节点树可以加入 IES 纹理节点来使用光度 (.ies) 配置文件：选择灯光，打开着色器编辑器并添加该节点。',
     "Light Portal: an area light marked as a Cycles portal; place it in a window or opening to guide the World's\nlight into an interior": '灯光门户：标记为 Cycles 门户的面光。放在窗户或开口处，将世界的\n光线引入室内',
-    "Physical Sky: Blender's Sky Texture around the scene on the World (both render engines). Rotate Z of the\ndomeLight locator turns the sun; its Intensity attribute is the brightness": 'ç\x89©ç\x90\x86å¤©ç©ºï¼\x9aä¸\x96ç\x95\x8cä¸\x8aç\x8e¯ç»\x95å\x9cºæ\x99¯ç\x9a\x84 Blender å¤©ç©ºçº¹ç\x90\x86 (ä¸¤ç§\x8dæ¸²æ\x9f\x93å¼\x95æ\x93\x8e)ã\x80\x82domeLight å®\x9aä½\x8då\x99¨ç\x9a\x84\nRotate Z è½¬å\x8a¨å¤ªé\x98³ï¼\x9bå\x85¶ Intensity å±\x9eæ\x80§ä¸ºäº®åº¦',
+    "Physical Sky: Blender's Sky Texture around the scene on the World (both render engines). Rotate Z of the\ndomeLight locator turns the sun; its Intensity attribute is the brightness": '物理天空：世界上环绕场景的 Blender 天空纹理 (两种渲染引擎)。domeLight 定位器的\nRotate Z 转动太阳；其 Intensity 属性为亮度',
     'Light Sources': '光源',
     'Light centric light linking': '以灯光为中心的灯光链接',
     'Link / Unlink': '链接 / 断开链接',
