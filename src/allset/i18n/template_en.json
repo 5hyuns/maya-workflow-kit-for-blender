@@ -5234,7 +5234,6 @@
    "Blender has no HumanIK control rigs, character mapping or redirection: bone collections group the controls. Character sets: Control > Create Character Set.": "Blender has no HumanIK control rigs, character mapping or redirection: bone collections group the controls. Character sets: Control > Create Character Set.",
    "Blender has no HumanIK: this menu leads to the bundled Rigify add-on (meta-rig, Generate Rig, rig settings and controls).": "Blender has no HumanIK: this menu leads to the bundled Rigify add-on (meta-rig, Generate Rig, rig settings and controls).",
    "Blender has no Hypershade: the Shader Editor is the graph, its Hypershade sidebar tab the browser (add nodes with Shift+A).": "Blender has no Hypershade: the Shader Editor is the graph, its Hypershade sidebar tab the browser (add nodes with Shift+A).",
-   "Blender has no Light Editor: an Outliner window lists the scene lights; its eye and camera icons turn them off, Light Properties hold their values.": "Blender has no Light Editor: an Outliner window lists the scene lights; its eye and camera icons turn them off, Light Properties hold their values.",
    "Blender has no NURBS cone: a NURBS cylinder with its top row of points closed.": "Blender has no NURBS cone: a NURBS cylinder with its top row of points closed.",
    "Blender has no NURBS cube: six NURBS surface patches under an empty, like Maya's group.": "Blender has no NURBS cube: six NURBS surface patches under an empty, like Maya's group.",
    "Blender has no NURBS square: four straight NURBS curves under an empty, like Maya's group.": "Blender has no NURBS square: four straight NURBS curves under an empty, like Maya's group.",
@@ -5432,6 +5431,7 @@
    "Interactive Bind Skin Tool": "Interactive Bind Skin Tool",
    "Keys the handle (Ik Blend included) and the chain joints' solved rotation; Blender has no handle Offset channel to key.": "Keys the handle (Ik Blend included) and the chain joints' solved rotation; Blender has no handle Offset channel to key.",
    "Layer brush": "Layer brush",
+   "Light table": "Light table",
    "Line Art / Freestyle": "Line Art / Freestyle",
    "Link + Library Override": "Link + Library Override",
    "Linked data": "Linked data",
@@ -5458,7 +5458,6 @@
    "Object Properties > Visibility > Holdout": "Object Properties > Visibility > Holdout",
    "Object menu": "Object menu",
    "Object types filter": "Object types filter",
-   "Outliner (lights)": "Outliner (lights)",
    "Outliner / Purge": "Outliner / Purge",
    "Outliner / Select > Hierarchy": "Outliner / Select > Hierarchy",
    "Particle system": "Particle system",
@@ -5512,6 +5511,7 @@
    "Stereoscopy (Views)": "Stereoscopy (Views)",
    "Stored rotation": "Stored rotation",
    "Subdivision Surface modifier": "Subdivision Surface modifier",
+   "The Light Editor lists the scene's lights with Enable, Isolate, Color, Intensity (Blender's Power) and Exposure; Blender lights have no Samples of their own.": "The Light Editor lists the scene's lights with Enable, Isolate, Color, Intensity (Blender's Power) and Exposure; Blender lights have no Samples of their own.",
    "The Range Slider is part of the Timeline header in Blender: it hides with the Timeline.": "The Range Slider is part of the Timeline header in Blender: it hides with the Timeline.",
    "Timeline Playback popover": "Timeline Playback popover",
    "Timeline area": "Timeline area",
@@ -9827,6 +9827,14 @@
   "Labels/ui/layout_fit": {
    "Fit Maya Layout Columns": "Fit Maya Layout Columns"
   },
+  "Labels/ui/light_editor": {
+   "Enable Light": "Enable Light",
+   "Isolate Light": "Isolate Light",
+   "Light Editor": "Light Editor",
+   "No lights in the scene": "No lights in the scene",
+   "Select Light": "Select Light",
+   "Tool": "Tool"
+  },
   "Labels/ui/light_linking_editor": {
    "Edit": "Edit",
    "Highlight": "Highlight",
@@ -10626,7 +10634,6 @@
   "Labels/ui/status_line_buttons": {
    "Component": "Component",
    "IPR Render": "IPR Render",
-   "Light Editor": "Light Editor",
    "Object": "Object",
    "Render Settings": "Render Settings",
    "Selection Mask": "Selection Mask",
@@ -13967,6 +13974,12 @@
   "Tooltips/ui/layout_fit": {
    "Resize the Tool Box column / shelf row: the cursor sits on the area edge (where screen.area_move polls)\nfor a few timer ticks, then goes back": "Resize the Tool Box column / shelf row: the cursor sits on the area edge (where screen.area_move polls)\nfor a few timer ticks, then goes back"
   },
+  "Tooltips/ui/light_editor": {
+   "Light only with the isolated lights; turn the last Isolate off to bring every light back": "Light only with the isolated lights; turn the last Isolate off to bring every light back",
+   "Open the Light Editor: the scene's lights in a table (Enable, Isolate, Color, Intensity, Exposure)": "Open the Light Editor: the scene's lights in a table (Enable, Isolate, Color, Intensity, Exposure)",
+   "Select this light (Ctrl+click: add it to the selection or take it out)": "Select this light (Ctrl+click: add it to the selection or take it out)",
+   "Turn this light on or off in the viewport and the render": "Turn this light on or off in the viewport and the render"
+  },
   "Tooltips/ui/light_linking_editor": {
    "Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)": "Highlight this row: its links show in the other list (Ctrl+click: add or remove, Shift+click: add)",
    "Link this row to the highlighted rows of the other list, or unlink it when it is highlighted": "Link this row to the highlighted rows of the other list, or unlink it when it is highlighted",
@@ -14230,7 +14243,6 @@
    "Maya selection mode: Object (object mode) or Component (edit mode)": "Maya selection mode: Object (object mode) or Component (edit mode)",
    "Maya symmetry modes (Status Line ▾ list)": "Maya symmetry modes (Status Line ▾ list)",
    "Open Blender's render settings (Properties > Render) in a new window, like Maya's Render Settings window": "Open Blender's render settings (Properties > Render) in a new window, like Maya's Render Settings window",
-   "Open an Outliner window that lists only the scene's lights (Blender has no Light Editor)": "Open an Outliner window that lists only the scene's lights (Blender has no Light Editor)",
    "Toggle a Maya snap mode": "Toggle a Maya snap mode",
    "Toggle whether this kind of object can be selected (all 3D Views)": "Toggle whether this kind of object can be selected (all 3D Views)"
   },

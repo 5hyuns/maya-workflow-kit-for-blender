@@ -82,7 +82,7 @@ def test_editors_open_blender_editors():
     for op in (bpy.ops.allset.light_editor, bpy.ops.allset.render_settings):
         op.get_rna_type()
     for gone in ("ALLSET_OT_light_link", "ALLSET_OT_light_linking_editor", "ALLSET_OT_rs_defaults",
-                 "ALLSET_PT_light_editor", "ALLSET_PT_rs_common"):
+                 "ALLSET_PT_rs_common"):
         assert not hasattr(bpy.types, gone), gone
 
 

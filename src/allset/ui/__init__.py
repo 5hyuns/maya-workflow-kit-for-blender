@@ -54,6 +54,7 @@ from . import viewport_settings  # panel display preferences survive Blender res
 from . import playback_redraw  # playback redraws the viewports, not the Tool Box column / shelf (#344)
 from . import bookmark_manager  # Visualize > Time Slider Bookmarks > Bookmark Manager window
 from . import light_linking_editor  # Lighting/Shading > Light Linking Editor window (#665)
+from . import light_editor  # Windows > Rendering Editors > Light Editor window
 from . import hypershade_hands  # Maya graph hands: Tab create field, RMB node menus' commands, 1-4 view modes
 from . import hypershade_swatch  # RMB on a Browser material swatch: Maya's swatch menu items
 from . import hypershade_connect  # MMB-drag a graph node onto another: Maya's connection list
@@ -63,7 +64,7 @@ _modules = (window_places, status_icons, kit_icons, notices, input_line, cb_poin
             paint_weights, weight_numbers, manipulator, set_driven_key, modeling_toolkit, mesh_tools, mesh_tools_poly, mesh_tools_loop, in_view, uv_toolkit, uv_brush_tools, uv_display, uv_shell_preview, uv_hud, uv_image_dim, uv_object_mode, uv_manipulator, uv_soft_overlay, hypershade, hypershade_hands, hypershade_swatch, hypershade_connect, hs_drag, render_view, render_settings_panel, graph_editor, graph_units, graph_view, graph_keys_draw, graph_handles, editor_panels, editor_chrome, script_editor, reference_editor, marked_window, component_editor, shape_editor, connection_editor, hypergraph, hotkey_editor, maya_prefs, skin_tools, ipr_window,
             view_message, range_bar, tool_settings, maya_dock, soft_overlay, save_prompt, scene_carry, armature_mode_pulse, smart_extrude, trax_editor, shelf_editor,
             node_attributes, attribute_fields, option_editor, bridge_editor, history_rebind, viewport_settings,
-            playback_redraw, bookmark_manager, light_linking_editor, object_normals)
+            playback_redraw, bookmark_manager, light_linking_editor, light_editor, object_normals)
 
 
 # Modules registered so far (#198 #199): a failed register takes these back and raises; unregister takes

@@ -80,8 +80,8 @@ NOTICES = {
         "ns: name prefix", "Blender has no namespaces: Maya Workflow Kit keeps them as a \"ns:\" prefix in names."),
     # Rendering
     "Windows/Rendering Editors/Light Editor": (
-        "Outliner (lights)", "Blender has no Light Editor: an Outliner window lists the scene lights; its eye and "
-        "camera icons turn them off, Light Properties hold their values."),
+        "Light table", "The Light Editor lists the scene's lights with Enable, Isolate, Color, Intensity (Blender's "
+        "Power) and Exposure; Blender lights have no Samples of their own."),
     "Windows/Rendering Editors/Hypershade": (
         "Shader Editor + kit list", "Blender has no Hypershade: the Shader Editor is the graph, its Hypershade sidebar "
         "tab the browser (add nodes with Shift+A)."),

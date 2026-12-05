@@ -99,7 +99,7 @@ def test_windows_menu_and_status_line_share_operators():
     assert not hasattr(status_line, "ALLSET_OT_hypershade"), "one Hypershade operator (ui/hypershade.py)"
     for op in (bpy.ops.allset.hypershade, bpy.ops.allset.light_editor):
         op.get_rna_type()
-    assert "Outliner" in notices.NOTICES["Windows/Rendering Editors/Light Editor"][0]
+    assert "Samples" in notices.NOTICES["Windows/Rendering Editors/Light Editor"][1]
 
 
 # --- names / aiStandardSurface ----------------------------------------------------------------------

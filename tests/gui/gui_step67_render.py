@@ -196,11 +196,9 @@ def s_light():
 def s_light_open():
     w = bpy.context.window_manager.windows[-1]
     a = w.screen.areas[0]
-    sp = a.spaces.active
-    check(f"Windows > Rendering Editors > Light Editor: an Outliner window that lists only lights "
-          f"(got {C['le']}, windows {C['nwin']}, {a.type})",
-          a.type == 'OUTLINER' and sp.use_filter_object and sp.use_filter_object_light
-          and not sp.use_filter_object_mesh and not sp.use_filter_object_camera)
+    mw = import_module(sys.modules["sim"].MODULE + ".ui.marked_window")
+    check(f"Windows > Rendering Editors > Light Editor: the kit Light Editor window "
+          f"(got {C['le']}, windows {C['nwin']}, {a.type}, {mw.kind_of(a)})", mw.kind_of(a) == "LIGHT_EDITOR")
     C["lew"] = w
     redraw_all()
 

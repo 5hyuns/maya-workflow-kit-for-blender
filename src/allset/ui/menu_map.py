@@ -129,7 +129,7 @@ _WINDOW_EDITORS = {
     # Maya 2026 Windows menu: Blender engines in Maya's places
     "LookdevX Graph Editor": "allset.hypershade",                        # Maya shading graph -> Shader Editor
     "Bifrost Graph Editor": _editor('GeometryNodeTree'),                   # Bifrost graph -> Geometry Nodes
-    "Rendering Editors/Light Editor": "allset.light_editor",             # an Outliner window of the lights
+    "Rendering Editors/Light Editor": "allset.light_editor",             # the kit Light Editor window
     "Rendering Editors/Render View": "render.view_show",
     "Rendering Editors/Render Settings": "allset.render_settings",
     "Rendering Editors/Shading Group Attributes": ("v3d", "allset.material_attributes", {}),
