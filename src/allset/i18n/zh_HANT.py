@@ -5438,6 +5438,8 @@ STRINGS = {
     'Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)': '在選定網格上創建 blendShape 變形器 (無目標) (Maya 創建融合變形)',
     "Copy this view's camera and look through the copy (Maya View > Create Camera From View, Ctrl+Shift+C)": '複製此視圖的攝影機並通過副本觀察 (Maya 視圖 > 從視圖創建攝影機，Ctrl+Shift+C)',
     'Create a display layer (optionally with the selected objects)': '創建顯示層 (可選包含選定對象)',
+    'Create a new layer': '創建新層',
+    'Create a new layer and assign selected objects': '創建新層並指定選定對象',
     'Create a pose interpolator on the selected joint (Maya Deform > Pose Space Deformation > Create Pose\nInterpolator)': '在選定關節上創建姿勢插值器 (Maya 變形 > 姿勢空間變形 > 創建姿勢\n插值器)',
     'Import an image as an image plane facing this view (attached to the camera it looks through); when that camera\nhas one, show or hide it, like Maya': '匯入影像作為面向此視圖的圖像平面（附加到視圖所看的攝影機）；該攝影機已有圖像平面時，\n顯示或隱藏它，與 Maya 相同',
     'Create a primitive, light, camera or locator at the origin with the default\nsize and name, like Maya (Maya Create menu)': '在原點以預設大小和名稱創建基本體、燈光、攝影機或定位器，\n與 Maya 相同 (Maya 創建選單)',

@@ -5438,6 +5438,8 @@ STRINGS = {
     'Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)': '選択メッシュに blendShape デフォーマ (ターゲットなし) を作成 (Maya ブレンドシェイプの作成)',
     "Copy this view's camera and look through the copy (Maya View > Create Camera From View, Ctrl+Shift+C)": 'このビューのカメラをコピーし、そのコピーを通して見る (Maya の ビュー > ビューからカメラを作成、Ctrl+Shift+C)',
     'Create a display layer (optionally with the selected objects)': 'ディスプレイレイヤを作成 (オプションで選択オブジェクトを含める)',
+    'Create a new layer': '新しいレイヤを作成',
+    'Create a new layer and assign selected objects': '新しいレイヤを作成して選択オブジェクトを割り当て',
     'Create a pose interpolator on the selected joint (Maya Deform > Pose Space Deformation > Create Pose\nInterpolator)': '選択ジョイントにポーズインターポレータを作成 (Maya の デフォーム > ポーズ空間デフォーメーション > ポーズ\nインターポレータの作成)',
     'Import an image as an image plane facing this view (attached to the camera it looks through); when that camera\nhas one, show or hide it, like Maya': '画像を読み込み、このビューに向いたイメージプレーンにします (ビューが見ているカメラに付きます)。そのカメラに既にある時は\nその表示 / 非表示を切り替えます、Maya と同様',
     'Create a primitive, light, camera or locator at the origin with the default\nsize and name, like Maya (Maya Create menu)': 'プリミティブ、ライト、カメラ、ロケータを原点に既定の\nサイズと名前で作成、Maya と同様 (Maya 作成メニュー)',
