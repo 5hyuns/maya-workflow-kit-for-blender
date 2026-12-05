@@ -6,7 +6,7 @@ Text for the GitHub release of v0.28.0. Full list: the 0.28.0 section of `CHANGE
 
 **0.28.0 — UV Editor, lights and references** (Blender 5.2 LTS and 5.3)
 
-Hello everyone. This version is the reports that came in after 0.27.2: UV Distortion and the UV grid, the UV Editor's
+Hello everyone. This version answers the reports that came in after 0.27.2: UV Distortion and the UV grid, the UV Editor's
 icons, keys and projections, more light options and light linking, Create Reference of a rig, the Move tool slide,
 Alt+RMB dolly, the Snap Together Tool, the marquee and Lasso face rules, and a crash when Space went back from a
 maximized pane. While fixing them we checked the same features in their other modes and editors and fixed what we

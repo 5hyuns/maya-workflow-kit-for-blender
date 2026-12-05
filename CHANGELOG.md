@@ -57,10 +57,10 @@ when Space went back from a maximized pane.
 - **Booleans with a mirrored object** (#679): Slice, Hole Punch and Cut Out with a negative-scale object cut the
   right side.
 - **Lasso on dense meshes** (#680): a Whole face lasso over 90,000 faces takes about 0.16 s instead of 4.8 s.
-- **Primitives and Create UVs** (#658): capped Cone / Pyramid / Prism number their rings from the bottom cap inward
-  out like the Cylinder; round cap rings are evenly spaced in UV; Round Cap Height Compensation keeps the caps inside a
-  low cylinder or pipe; every Create UVs choice of Cylinder, Prism, Helix, Pyramid, Cube, Cone, Sphere and Plane
-  gives its own layout.
+- **Primitives and Create UVs** (#658): capped Cone / Pyramid / Prism number their rings like the Cylinder, from the
+  bottom cap's innermost ring outwards; round cap rings are evenly spaced in UV; Round Cap Height Compensation keeps
+  the caps inside a low cylinder or pipe; every Create UVs choice of Cylinder, Prism, Helix, Pyramid, Cube, Cone,
+  Sphere and Plane gives its own layout.
 
 ### Added
 - **UV Distortion and the UV grid** (#674): View > UV Distortion, its icon and 7 colour each face white, red or blue

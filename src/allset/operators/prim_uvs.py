@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Create UVs choices of the polygon primitives, like Maya's.
+"""Create UVs choices of the polygon primitives.
 
 The shape builders lay out the UVs of the Create menu's choice (``MENU``: Normalize and Preserve Aspect Ratio, the
 cube's Normalize Collectively and Preserve Aspect Ratio). Every other choice is that layout moved part by part:
