@@ -477,8 +477,8 @@ ENTRIES = {
     "SearchEngine": _e("KIT", ("Screen", "wm.search_menu", {}), note="Blender 메뉴 검색 (F3 과 같음)"),
     "ToggleUseDefaultMaterial": _e("KIT", (V3D, "allset.panel_set", {"key": "DEFAULT_MATERIAL"}),
                                    note="Shading > Use Default Material 과 같음"),
-    "polyTexturePlacementPanel:ToggleUVDistortion": _e("KIT", ("UV Editor", "wm.context_toggle",
-                                                               {"data_path": "space_data.uv_editor.show_stretch"})),
+    "polyTexturePlacementPanel:ToggleUVDistortion": _e("KIT", ("Image", "allset.uv_display", {"mode": 'DISTORTION'}),
+                                                       note="UV Distortion 색 켬 / 끔 (오브젝트 모드에서도)"),
     "polyTexturePlacementPanel:DisplayUVShaded": _e("KIT", ("UV Editor", "allset.uv_display", {"mode": "SHADED"}),
                                                    note="UV 면 표시 켬"),
     # --- already Blender's (IC) in the editor the kit opens ---
