@@ -242,21 +242,23 @@ def run_whole_mesh(op_self, context, item, settings=None):
         view_layer.objects.active = meshes[0]
     mod, name = s[1].split(".")
     props = {**s[2], **WHOLE_MESH_PROPS.get(item, {}), **(settings or {})}
+    from ..operators.uv_projection import whole_mesh
     bpy.ops.object.mode_set(mode='EDIT')
     try:
-        bpy.ops.mesh.select_mode(type=rule[1])
-        bpy.ops.mesh.select_all(action='SELECT')
-        op = getattr(getattr(bpy.ops, mod), name)
-        if s[0] == "v3d" and not op.poll():
-            # Blender runs it only in a 3D View (Camera-based maps from the view): the largest one, as the
-            # menu item does in component mode (allset.menu_run)
-            window, area, region = _view3d(context)
-            if area is None:
-                raise RuntimeError(i18n.tip(NO_3D_VIEW))
-            with context.temp_override(window=window, screen=window.screen, area=area, region=region):
+        with whole_mesh():          # the kit's UV component mode does not narrow an object selection
+            bpy.ops.mesh.select_mode(type=rule[1])
+            bpy.ops.mesh.select_all(action='SELECT')
+            op = getattr(getattr(bpy.ops, mod), name)
+            if s[0] == "v3d" and not op.poll():
+                # Blender runs it only in a 3D View (Camera-based maps from the view): the largest one, as the
+                # menu item does in component mode (allset.menu_run)
+                window, area, region = _view3d(context)
+                if area is None:
+                    raise RuntimeError(i18n.tip(NO_3D_VIEW))
+                with context.temp_override(window=window, screen=window.screen, area=area, region=region):
+                    op('EXEC_DEFAULT', **props)
+            else:
                 op('EXEC_DEFAULT', **props)
-        else:
-            op('EXEC_DEFAULT', **props)
     except (RuntimeError, TypeError) as ex:
         op_self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
         return {'CANCELLED'}
