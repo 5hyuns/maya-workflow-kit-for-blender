@@ -242,8 +242,8 @@ Some Maya behaviour needs Blender's C++ code; the kit does not fork Blender, so 
 - **No theme.** Maya's grey UI and green lead selection come from a theme you install yourself
   ([Recommended setup](#recommended-setup)); extensions.blender.org add-ons may not change themes.
 - **Docking stays inside Blender's areas.** Maya's side tabs and OS-level docking of panels are not imitated.
-- Not every Maya menu item has a Blender counterpart; those items are greyed with a note. Today 1,081 of the 1,915
-  main menu items run a kit or Blender command and the other 835 are greyed with a note (none without one). Editor
+- Not every Maya menu item has a Blender counterpart; those items are greyed with a note. Today 1,086 of the 1,916
+  main menu items run a kit or Blender command and the other 830 are greyed with a note (none without one). Editor
   menu bars: UV Editor 87 %, Graph Editor 84 %, Shape Editor 80 %, Dope Sheet 79 %, Script Editor 76 %, Reference
   Editor 71 %, Hypershade 55 %. What is done and what comes next is tracked in the roadmap issue
   [#108](https://github.com/5hyuns/maya-workflow-kit-for-blender/issues/108).
