@@ -427,15 +427,38 @@ def hotbox_rows(context, area_type=None):
     return above, sides, below
 
 
+def is_no_panel(screen, area):
+    """True for the layout's areas that are no panel in Maya: the Time Slider, the Shelf and Status Line rows, the
+    Tool Box column and the right dock (Channel Box, Attribute Editor, Modeling Toolkit, Tool Settings)."""
+    if area is None:
+        return False
+    from ..ui import layout_fit, maya_dock, shelf_strip, tool_dock
+    from ..ui.toolbox_column import is_toolbox
+    space = area.spaces.active
+    if area.type == 'IMAGE_EDITOR':
+        return shelf_strip.is_kit_row(space)
+    if area.type == 'VIEW_3D':
+        return is_toolbox(space)
+    if area.type == 'PROPERTIES':
+        return maya_dock.role(area) is not None or tool_dock.is_dock(area)
+    if area.type == 'DOPESHEET_EDITOR':
+        ts = layout_fit.time_slider_area(screen)
+        return ts is not None and ts.as_pointer() == area.as_pointer()
+    return False
+
+
 def pane_tap(context):
     """Maya Space tap over any editor: a panel of the four view stays alone, the panel left alone becomes the four
-    view again; a pane outside the layout is maximized, and a maximized pane goes back to its layout. Blender
-    refusing the split / join shows an in-view message instead of raising out of the hotbox."""
+    view again; a pane outside the layout is maximized, and a maximized pane goes back to its layout. Over the Time
+    Slider, the Shelf, the Status Line, the Tool Box or the right dock (no panels in Maya) a tap changes nothing.
+    Blender refusing the split / join shows an in-view message instead of raising out of the hotbox."""
     from ..ui import four_view, view_message
     screen = context.screen
     try:
         if screen is not None and (screen.show_fullscreen or screen.name.endswith("-nonnormal")):
             bpy.ops.screen.back_to_previous()
+            return
+        if is_no_panel(screen, context.area):
             return
         got = four_view.tap(context, context.area, context.window)
         if got is None:
@@ -444,6 +467,33 @@ def pane_tap(context):
             view_message.show(context, "This panel can't be split into the four view here")
     except RuntimeError:             # an operator's poll failed
         view_message.show(context, "Space: this pane can't be maximized here")
+
+
+def pane_tap_later(context):
+    """Run ``pane_tap`` for the pointer's pane on the next tick, outside the event handlers (#671).
+
+    The hotbox ends a tap on a TIMER event, which Blender hands on to every area of the screen it read before the
+    modal handlers ran. Going back from a maximized pane frees that screen, so a screen change made there leaves
+    Blender walking a freed screen (a crash now and then). The window, area and region are kept as pointers and
+    looked up again when the timer runs."""
+    from .. import live_refs
+    win_ptr = live_refs.pointer(context.window)
+    area_ptr = live_refs.pointer(context.area)
+    region_ptr = live_refs.pointer(context.region)
+
+    def run():
+        win, area = live_refs.find_area(area_ptr, win_ptr)
+        if area is None:
+            return None
+        region = live_refs.region(area, region_ptr) or next((r for r in area.regions if r.type == 'WINDOW'), None)
+        try:
+            with bpy.context.temp_override(window=win, screen=win.screen, area=area, region=region):
+                pane_tap(bpy.context)
+        except Exception:
+            traceback.print_exc()
+        return None
+
+    bpy.app.timers.register(run, first_interval=0.0)
 
 
 _LAST_HOLD_END = [None]   # monotonic time the last hotbox hold ended (hotbox_engine.restart_too_soon)
@@ -493,7 +543,7 @@ class ALLSET_OT_hotbox(bpy.types.Operator):
         end = self._hold.end if self._hold.end is not None else time.monotonic()
         self._cleanup(context)
         if engine.is_tap(self._t0, end, self._clicked):
-            pane_tap(context)
+            pane_tap_later(context)
         return {'FINISHED'}
 
     def _open_pressed(self, context, event):
