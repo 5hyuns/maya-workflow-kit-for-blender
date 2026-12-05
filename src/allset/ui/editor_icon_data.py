@@ -119,9 +119,9 @@ DOPE_ICONS = (
 
 _UVE = "space_data.uv_editor"
 UV_ICONS = (
-    ("uv_wireframe", 'SHADING_WIRE', ("prop", f"{_UVE}.show_faces", {"value": False}),
+    ("uv_wireframe", 'SHADING_WIRE', ("prop", "window_manager.allset_uv_face_colors", {"value": False}),
      "Display the UVs as wireframe"),
-    ("uv_shaded", 'SHADING_SOLID', ("prop", f"{_UVE}.show_faces", {"value": True}),
+    ("uv_shaded", 'SHADING_SOLID', ("prop", "window_manager.allset_uv_face_colors", {"value": True}),
      "Shade the UV shells"),
     ("uv_distortion", 'MOD_UVPROJECT', ("prop", f"{_UVE}.show_stretch", {}), "Display UV distortion"),
     "|",
