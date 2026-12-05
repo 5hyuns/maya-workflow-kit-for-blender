@@ -4029,8 +4029,9 @@ def _m66_1_open():
 @named("m66_1_open_check")
 def _m66_1_open_check():
     ob = OB()
-    check(f"[M66-1] UV > UV Editor: a UV Editor window, the cube in edit mode with its UVs ({len(uv_windows())} window, "
-          f"{ob.mode}, {len(ob.data.uv_layers)} UV map)", len(uv_windows()) == 1 and ob.mode == 'EDIT' and len(ob.data.uv_layers) >= 1)
+    # Opened from Object Mode the editor shows the cube's UVs and Object Mode stays (the RMB menu picks the component).
+    check(f"[M66-1] UV > UV Editor: a UV Editor window, the cube still in Object Mode with its UVs ({len(uv_windows())} window, "
+          f"{ob.mode}, {len(ob.data.uv_layers)} UV map)", len(uv_windows()) == 1 and ob.mode == 'OBJECT' and len(ob.data.uv_layers) >= 1)
     menu("Windows/Modeling Editors/UV Editor")
     hover()
     tap('F12')
