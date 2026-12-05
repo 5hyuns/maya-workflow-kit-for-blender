@@ -10802,6 +10802,10 @@
    "Texture Borders": "Texture Borders",
    "UV Editor Display": "UV Editor Display"
   },
+  "Labels/ui/uv_distortion": {
+   "Maya UV Editor UV Distortion (7): faces white where their UVs stretch the surface as much as the rest of their UV shell does, red where they have too little UV space (stretched), blue where they have too much": "Maya UV Editor UV Distortion (7): faces white where their UVs stretch the surface as much as the rest of their UV shell does, red where they have too little UV space (stretched), blue where they have too much",
+   "UV Distortion": "UV Distortion"
+  },
   "Labels/ui/uv_image_dim": {
    "Dim": "Dim",
    "Dim Image": "Dim Image",
@@ -14301,7 +14305,7 @@
    "Maya Tools > Move UV Shell: a click on a UV picks its whole shell, a drag moves it\n(Blender: UV shell selection + the Move tool; another UV tool goes back to UV selection)": "Maya Tools > Move UV Shell: a click on a UV picks its whole shell, a drag moves it\n(Blender: UV shell selection + the Move tool; another UV tool goes back to UV selection)",
    "Maya UV Editor Frame All (A) / Frame Selection (F): frame the shown UVs (object mode: the selected meshes')": "Maya UV Editor Frame All (A) / Frame Selection (F): frame the shown UVs (object mode: the selected meshes')",
    "Maya UV Editor View > Isolate Select > Add Selected / Remove Selected / Remove All": "Maya UV Editor View > Isolate Select > Add Selected / Remove Selected / Remove All",
-   "Maya UV Editor display keys: 4 Wireframe, 5 Shaded, 6 texture image, 8 shell borders, 9 texture borders": "Maya UV Editor display keys: 4 Wireframe, 5 Shaded, 6 texture image, 8 shell borders, 9 texture borders"
+   "Maya UV Editor display keys: 4 Wireframe, 5 Shaded, 6 texture image, 7 UV distortion, 8 shell borders,\n9 texture borders": "Maya UV Editor display keys: 4 Wireframe, 5 Shaded, 6 texture image, 7 UV distortion, 8 shell borders,\n9 texture borders"
   },
   "Tooltips/ui/uv_image_dim": {
    "Dim the image in the UV Editor (press and hold the menu item for the Image Dim Options)": "Dim the image in the UV Editor (press and hold the menu item for the Image Dim Options)"

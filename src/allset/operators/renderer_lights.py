@@ -66,7 +66,7 @@ class ALLSET_OT_light_portal(bpy.types.Operator):
         from .. import results
         results.result(self, f"Result: {ob.name}")
         if context.scene.render.engine != 'CYCLES':
-            self.report({'INFO'}, "Light portals work in Cycles")
+            self.report({'WARNING'}, "Light portals work in Cycles")
         return {'FINISHED'}
 
 
