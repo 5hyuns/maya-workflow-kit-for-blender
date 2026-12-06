@@ -445,7 +445,9 @@ BLENDER_KEYS = ("TAB", "LOCAL_VIEW")
 def patch_blender_keys(kd, keys=()):
     if "TAB" in keys:
         kd.remove("3D View", "wm.search_menu", type="TAB")
-        _add(kd, "Object Non-modal", "object.mode_set", make_event("TAB"), {"mode": 'EDIT', "toggle": True})
+        # in mesh Edit Mode the Tab drag-select key (#687) comes first; its tap runs this toggle
+        _add(kd, "Object Non-modal", "object.mode_set", make_event("TAB"), {"mode": 'EDIT', "toggle": True},
+             shadows=("Mesh",))
     if "LOCAL_VIEW" in keys:
         kd.remove("Object Mode", "object.rotation_clear", type="E", alt=True)
         kd.remove("Pose", "pose.rot_clear", type="E", alt=True)
