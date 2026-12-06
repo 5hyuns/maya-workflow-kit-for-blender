@@ -10,7 +10,7 @@ import bpy
 from bpy.app.handlers import persistent
 from bpy.props import EnumProperty
 
-from .. import compat
+from .. import compat, update_summary
 from .uv_islands import _edit_meshes, picked_anywhere, sync
 
 
@@ -118,15 +118,43 @@ def match_sticky(ts):
     drawn (and used) on every shell that has it (sticky Shared Vertex), a picked face shows only its own UVs
     (Blender's sticky Shared Location, which keeps the clicked shell's UVs apart). Call after a mesh select mode
     change; nothing while UV Sync Selection is off."""
+    want = _sticky_wanted(ts)
+    if want is not None:
+        ts.uv_sticky_select_mode = want
+
+
+def _sticky_wanted(ts):
+    """The sticky mode ``match_sticky`` sets, None when it would set nothing (UV Sync Selection off, or already
+    set: a write is an update)."""
     if not ts.use_uv_select_sync:
-        return
+        return None
     vert, edge, _face = ts.mesh_select_mode
-    ts.uv_sticky_select_mode = 'SHARED_VERTEX' if vert or edge else 'SHARED_LOCATION'
+    want = 'SHARED_VERTEX' if vert or edge else 'SHARED_LOCATION'
+    return want if ts.uv_sticky_select_mode != want else None
 
 
 # Blender's own ways of changing the select mode (header buttons, keys in Blender mode, a script) keep the sticky
-# mode matched too
+# mode matched too. A script's write reaches the message bus; Blender's Select Mode operator (the header buttons,
+# its keys) doesn't, but it updates the mesh: the depsgraph handler catches that one (#684: Face mode with the
+# vertex sticky mode moved the UVs of the neighbouring faces with the picked face).
 _WATCH = object()
+_SEEN = {}          # scene pointer -> (mesh select mode, UV Sync Selection) the handler saw last
+
+
+@persistent
+def _on_depsgraph(scene, _depsgraph=None):
+    # only on a select mode change: a sticky mode picked by hand in the header stays
+    try:
+        ts = scene.tool_settings
+        now = (tuple(ts.mesh_select_mode), ts.use_uv_select_sync)
+        key = scene.as_pointer()
+        if _SEEN.get(key) != now:
+            _SEEN[key] = now
+            if _sticky_wanted(ts) is not None:
+                update_summary.wrote()
+                match_sticky(ts)
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
 
 
 def _on_select_mode():
@@ -150,12 +178,16 @@ def _on_load(*_args):
 def register_sticky_watch():
     _subscribe()
     bpy.app.handlers.load_post.append(_on_load)
+    bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
 
 
 def unregister_sticky_watch():
     bpy.msgbus.clear_by_owner(_WATCH)
     if _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)
+    if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)
+    _SEEN.clear()
 
 
 def sync_off(ts):
