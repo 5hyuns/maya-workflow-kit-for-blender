@@ -495,6 +495,9 @@ def apply(context, key):
         else:
             prop = CAMERA_DATA[key]
             setattr(ob.data, prop, not getattr(ob.data, prop))
+        if ob.type == 'CAMERA':
+            from ..operators import camera_overscan
+            camera_overscan.sync_camera_views(ob.data)     # Blender's frame only while a gate shows (Maya)
     elif key == "ISOLATE":
         area = context.area
         if area is None or area.type != 'VIEW_3D':
