@@ -354,7 +354,9 @@ MAP = {
     # To Vertices / Edges / Faces / UVs convert the selection and switch the component type (like the Ctrl+RMB menu)
     **{f"{UV}/Select/Convert Selection/{label}": ("allset.uv_convert", {"to": to})
        for label, to in (("To Vertices", "VERTEX"), ("To Edges", "EDGE"), ("To Faces", "FACE"), ("To UVs", "UV"))},
-    f"{UV}/Select/Convert Selection/To UV Shell": ("allset.uv_component", {"mode": "SHELL"}),
+    # To UV Shell keeps the component type and grows the selection to whole UV shells (the UV Shell mask is
+    # Select > Components > UV Shell)
+    f"{UV}/Select/Convert Selection/To UV Shell": ("allset.select_convert", {"kind": 'UV_SHELL'}),
     # the main Select menu's conversions (operators/select_convert.py; with UV Sync Selection off they read
     # the selected UVs as their vertices)
     **{f"{UV}/Select/{label}": ("allset.select_convert", {"kind": kind})

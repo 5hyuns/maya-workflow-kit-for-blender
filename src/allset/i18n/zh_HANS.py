@@ -8049,6 +8049,9 @@ STRINGS = {
     'Link this row to the highlighted rows of the other list, or unlink it when it is highlighted': '将此行链接到另一列表中高亮的行；若此行已高亮则断开链接',
     'Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink': '打开灯光链接编辑器：并排显示灯光及其照亮的对象，单击即可链接或断开链接',
     'Select the highlighted rows of this list in the scene': '在场景中选择此列表中高亮的行',
+    'UV Edges': 'UV 边',
+    'Extrude Distance': '挤出距离',
+    "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)": '文字从前到后的整体厚度 (文本的 Extrude 从中间向两侧增长)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

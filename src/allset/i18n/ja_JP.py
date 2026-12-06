@@ -8048,6 +8048,9 @@ STRINGS = {
     'Link this row to the highlighted rows of the other list, or unlink it when it is highlighted': 'この行をもう一方のリストでハイライトされた行にリンクします。ハイライトされている場合はリンクを解除します',
     'Open the Light Linking Editor: lights and the objects they light side by side, click to link or unlink': 'ライトリンクエディタを開きます: ライトと照らすオブジェクトを並べて表示し、クリックでリンク / リンク解除します',
     'Select the highlighted rows of this list in the scene': 'このリストでハイライトされた行をシーンで選択します',
+    'UV Edges': 'UV エッジ',
+    'Extrude Distance': '押し出し距離',
+    "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)": '文字の前から後ろまでの厚み全体 (テキストの Extrude は中央から両側に伸びる)',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

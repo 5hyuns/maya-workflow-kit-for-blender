@@ -304,6 +304,10 @@ def set_component(context, mode):
         ts.mesh_select_mode = (mode == 'VERTEX', mode == 'EDGE', mode == 'FACE')
         match_sticky(ts)
     elif mode in ('UV', 'UV_EDGE', 'UV_FACE', 'ISLAND'):
+        # from a mesh component mode the UV selection starts empty: like Maya, switching the component type converts
+        # nothing (F9 / F10 / F11 bring the mesh selection back); with UV Sync Selection already off the UVs picked
+        # there stay
+        from_mesh = ts.use_uv_select_sync
         sync_off(ts)
         _UV_MODE.add(context.scene.as_pointer())
         # the 3D View shows UVs as points now: Blender's face select mode would add its face centre dots (X-ray,
@@ -319,6 +323,8 @@ def set_component(context, mode):
             for f in bm.faces:
                 if not f.hide:
                     f.select_set(True)
+                if from_mesh:
+                    compat.set_uv_face_selected(f, None, False)
             bmesh.update_edit_mesh(ob.data)
 
 
@@ -352,6 +358,15 @@ class ALLSET_OT_uv_component(bpy.types.Operator):
             # edit mode on it, so only the component type is set
             if self.mode in ('VERTEX', 'EDGE', 'FACE'):
                 ts.mesh_select_mode = (self.mode == 'VERTEX', self.mode == 'EDGE', self.mode == 'FACE')
+            return {'FINISHED'}
+        if (self.mode in ('UV', 'UV_EDGE', 'UV_FACE') and context.mode == 'EDIT_MESH'
+                and in_uv_mode(context.scene)):
+            # already in UV mode: only the UV component type (Maya changes nothing else; prepare() would turn UV Sync
+            # Selection on and back off, which picks every UV)
+            if compat.uv_island_mode(ts):
+                compat.set_uv_island_mode(ts, False)
+            if ts.uv_select_mode != UV_SELECT_MODES[self.mode]:      # a write re-flushes the UV selection
+                ts.uv_select_mode = UV_SELECT_MODES[self.mode]
             return {'FINISHED'}
         # coming from a mesh component mode (or object mode): keep its selection for F9 / F10 / F11 (#80)
         remember = self.mode in ('UV', 'UV_EDGE', 'UV_FACE') and (context.mode != 'EDIT_MESH' or ts.use_uv_select_sync)

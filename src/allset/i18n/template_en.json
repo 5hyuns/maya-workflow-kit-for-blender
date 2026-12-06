@@ -6292,6 +6292,7 @@
    "Box Select": "Box Select",
    "Edges": "Edges",
    "Lasso Select": "Lasso Select",
+   "UV Edges": "UV Edges",
    "UV Editor": "UV Editor"
   },
   "Labels/operators/file_io": {
@@ -9087,10 +9088,12 @@
    "Auto Load Selected Attributes": "Auto Load Selected Attributes",
    "Blender Modifiers...": "Blender Modifiers...",
    "Dock": "Dock",
+   "Extrude Distance": "Extrude Distance",
    "Notes": "Notes",
    "Notes of the node shown (Maya's notes attribute; kept in the file)": "Notes of the node shown (Maya's notes attribute; kept in the file)",
    "Show Notes": "Show Notes",
    "The Attribute Editor follows the selection (off: it keeps showing its node)": "The Attribute Editor follows the selection (off: it keeps showing its node)",
+   "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)": "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)",
    "make a selection": "make a selection"
   },
   "Labels/ui/attribute_fields": {

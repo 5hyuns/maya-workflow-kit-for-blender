@@ -726,7 +726,7 @@ MAP.update({
     "Select/Shortest Edge Path Tool": "mesh.shortest_path_select",
     "Select/Convert Selection/To Contained Edges": ("allset.select_convert", {"kind": 'CONTAINED_EDGES'}),
     "Select/Convert Selection/To Contained Faces": ("allset.select_convert", {"kind": 'CONTAINED_FACES'}),
-    "Select/Convert Selection/To UV Shell": ("mesh.select_linked", {"delimit": {'UV'}}),
+    "Select/Convert Selection/To UV Shell": _sel('UV_SHELL'),
     "Select/All CVs": ("curve.select_all", {"action": 'SELECT'}),
     "Select/First CV": "curve.de_select_first",
     "Select/Last CV": "curve.de_select_last",
