@@ -7638,7 +7638,7 @@ STRINGS = {
     'V to': 'V の終了',
     'Vertical': '垂直',
     'Lay the selected UV shells (all when none are selected) out with the Layout options (Maya Layout; Blender\nPack Islands)': '選択した UV シェル (選択がなければすべて) をレイアウトのオプションで並べます (Maya のレイアウト、Blender のアイランドをパック)',
-    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold)': '選択した UV シェル (選択がなければすべて) を、境界と位置を保ったまま展開のオプションで展開します。シェルの一部だけを選択したときは選択した UV だけが動きます (Maya の展開)',
+    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions (Method Unfold3D or Legacy); in a shell selected in part only the selected UVs move (Maya Unfold)': '選択した UV シェル (選択がなければすべて) を、境界と位置を保ったまま展開のオプション (メソッド Unfold3D またはレガシー) で展開します。シェルの一部だけを選択したときは選択した UV だけが動きます (Maya の展開)',
     'Full square': '正方形全体',
     'Top half': '上半分',
     'Top left': '左上',
@@ -8051,6 +8051,12 @@ STRINGS = {
     'UV Edges': 'UV エッジ',
     'Extrude Distance': '押し出し距離',
     "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)": '文字の前から後ろまでの厚み全体 (テキストの Extrude は中央から両側に伸びる)',
+    'Legacy': 'レガシー',
+    'Legacy: Keep history': 'レガシー: ヒストリを保持',
+    'Legacy: Maximum iterations, Stopping threshold (always solved to the end)': 'レガシー: 最大反復回数、停止しきい値 (常に最後まで解きます)',
+    'Legacy: Weight solver towards / Optimize to original (the local solver only)': 'レガシー: ソルバの重み付け / オリジナルに最適化 (ローカル ソルバのみ)',
+    'Rescale': '再スケール',
+    'Unfold constraint': '展開の拘束',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

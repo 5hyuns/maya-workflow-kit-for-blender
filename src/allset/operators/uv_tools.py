@@ -487,6 +487,15 @@ def layout(context, values=None, fallback=True):
     return uv_layout.layout(context, layout_picks(context, fallback), values)
 
 
+def unfold_with(context, ob, fallback, v):
+    """Unfold ``ob`` with the Unfold option values ``v``: Method Unfold3D (``unfold``) or Legacy
+    (uv_optimize.unfold_legacy_mesh). Returns the number of shells unfolded."""
+    from . import uv_optimize
+    if v.get("method") == uv_optimize.UNFOLD_LEGACY:
+        return uv_optimize.unfold_legacy_mesh(context, ob, v, fallback)
+    return unfold(context, ob, fallback, v["iterations"], v["prevent_flips"], v.get("prevent_border", True))
+
+
 def option_values(key):
     """The Layout / Unfold option values a plain menu click, its hotkey and the UV Toolkit button use: the saved
     ones, defaults for the rest."""
@@ -582,7 +591,7 @@ class ALLSET_OT_uv_sew(bpy.types.Operator):
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
 class ALLSET_OT_uv_unfold(bpy.types.Operator):
     """Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold
-    options; in a shell selected in part only the selected UVs move (Maya Unfold)"""
+    options (Method Unfold3D or Legacy); in a shell selected in part only the selected UVs move (Maya Unfold)"""
     bl_idname = "allset.uv_unfold"
     bl_label = "Unfold"
     bl_options = {'REGISTER', 'UNDO'}
@@ -593,10 +602,9 @@ class ALLSET_OT_uv_unfold(bpy.types.Operator):
     poll = classmethod(lambda cls, context: _uv_poll(context))
 
     def execute(self, context):
-        v = json.loads(self.options) if self.options else option_values("uv_unfold")
+        v = {**option_values("uv_unfold"), **(json.loads(self.options) if self.options else {})}
         fb = not picked_anywhere(context)
-        n = sum(unfold(context, ob, fb, v["iterations"], v["prevent_flips"], v.get("prevent_border", True))
-                for ob in _edit_meshes(context))
+        n = sum(unfold_with(context, ob, fb, v) for ob in _edit_meshes(context))
         if not n:
             return {'CANCELLED'}
         if v["layout_uvs"]:

@@ -7639,7 +7639,7 @@ STRINGS = {
     'V to': 'V 終點',
     'Vertical': '垂直',
     'Lay the selected UV shells (all when none are selected) out with the Layout options (Maya Layout; Blender\nPack Islands)': '用排佈選項排列所選 UV 殼 (未選擇時為全部) (Maya 排佈；Blender 打包孤島)',
-    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions; in a shell selected in part only the selected UVs move (Maya Unfold)': '按展開選項展開所選 UV 殼 (未選擇時為全部)，保持其邊界和位置；只選中殼的一部分時只移動選中的 UV (Maya 展開)',
+    'Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions (Method Unfold3D or Legacy); in a shell selected in part only the selected UVs move (Maya Unfold)': '按展開選項 (方法 Unfold3D 或舊版) 展開所選 UV 殼 (未選擇時為全部)，保持其邊界和位置；只選中殼的一部分時只移動選中的 UV (Maya 展開)',
     'Full square': '整個方形',
     'Top half': '上半部',
     'Top left': '左上',
@@ -8052,6 +8052,12 @@ STRINGS = {
     'UV Edges': 'UV 邊',
     'Extrude Distance': '擠出距離',
     "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)": '文字從前到後的整體厚度 (文字的 Extrude 從中間向兩側增長)',
+    'Legacy': '舊版',
+    'Legacy: Keep history': '舊版: 保持歷史',
+    'Legacy: Maximum iterations, Stopping threshold (always solved to the end)': '舊版: 最大迭代次數、停止閾值 (始終求解到底)',
+    'Legacy: Weight solver towards / Optimize to original (the local solver only)': '舊版: 解算器權重偏向 / 最佳化到原始 (僅局部解算器)',
+    'Rescale': '重新縮放',
+    'Unfold constraint': '展開約束',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
