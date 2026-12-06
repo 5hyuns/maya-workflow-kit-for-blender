@@ -3347,6 +3347,29 @@
    "Trax Editor": "Trax Editor",
    "What's New": "What's New"
   },
+  "Editor menus/Crease Set Editor/Edit": {
+   "Bake Crease Values to Mesh": "Bake Crease Values to Mesh",
+   "Crease Set Editor": "Crease Set Editor",
+   "Create Crease Sets from Mesh": "Create Crease Sets from Mesh",
+   "Edit": "Edit",
+   "Select Crease Sets From Selection": "Select Crease Sets From Selection",
+   "Set Edge Hardness from Crease Values": "Set Edge Hardness from Crease Values",
+   "Subdivide Base Mesh": "Subdivide Base Mesh"
+  },
+  "Editor menus/Crease Set Editor/Display": {
+   "Crease Set Editor": "Crease Set Editor",
+   "Create/Update Crease Color Set": "Create/Update Crease Color Set",
+   "Default Mesh Subdivision Level": "Default Mesh Subdivision Level",
+   "Display": "Display",
+   "Optimal Mesh Subdivision Level": "Optimal Mesh Subdivision Level",
+   "Show/Hide Crease Color Set": "Show/Hide Crease Color Set"
+  },
+  "Editor menus/Crease Set Editor/Settings": {
+   "Crease Level Drag Increment...": "Crease Level Drag Increment...",
+   "Crease Set Editor": "Crease Set Editor",
+   "Default Crease Set Name...": "Default Crease Set Name...",
+   "Settings": "Settings"
+  },
   "Panel menus/View": {
    "Align Camera To Polygon": "Align Camera To Polygon",
    "Around Center of Interest": "Around Center of Interest",
@@ -6845,6 +6868,7 @@
    "Scale": "Scale"
   },
   "Labels/operators/marquee": {
+   "Marquee Release": "Marquee Release",
    "Marquee Selects Hidden Components": "Marquee Selects Hidden Components"
   },
   "Labels/operators/material": {
@@ -9324,6 +9348,33 @@
    "Right Node": "Right Node",
    "Short": "Short",
    "Swap": "Swap",
+   "Tool": "Tool"
+  },
+  "Labels/ui/crease_sets": {
+   "Add": "Add",
+   "Add Members": "Add Members",
+   "Bake Crease Values to Mesh": "Bake Crease Values to Mesh",
+   "Color": "Color",
+   "Crease": "Crease",
+   "Crease Set Editor": "Crease Set Editor",
+   "Crease level of every member of this set": "Crease level of every member of this set",
+   "Create Crease Sets from Mesh": "Create Crease Sets from Mesh",
+   "Current Crease Set": "Current Crease Set",
+   "Delete": "Delete",
+   "Delete Crease Set": "Delete Crease Set",
+   "New": "New",
+   "New Crease Set": "New Crease Set",
+   "No crease set: select edges or vertices and press New": "No crease set: select edges or vertices and press New",
+   "Pick Crease Set": "Pick Crease Set",
+   "Remove": "Remove",
+   "Remove Members": "Remove Members",
+   "Select": "Select",
+   "Select Crease Sets From Selection": "Select Crease Sets From Selection",
+   "Select Members": "Select Members",
+   "Set": "Set",
+   "Set Edge Hardness from Crease Values": "Set Edge Hardness from Crease Values",
+   "Set Id": "Set Id",
+   "The Crease Set Editor's current row": "The Crease Set Editor's current row",
    "Tool": "Tool"
   },
   "Labels/ui/creation_inputs": {
@@ -13138,7 +13189,8 @@
    "Drag the Scale manipulator the Maya way: the centre scales uniformly by the horizontal drag, an axis or\nplane handle by the drag along it": "Drag the Scale manipulator the Maya way: the centre scales uniformly by the horizontal drag, an axis or\nplane handle by the drag along it"
   },
   "Tooltips/operators/marquee": {
-   "Let this edit-mode box / lasso drag also select hidden components (Maya marquee)": "Let this edit-mode box / lasso drag also select hidden components (Maya marquee)"
+   "Let this edit-mode box / lasso drag also select hidden components (Maya marquee)": "Let this edit-mode box / lasso drag also select hidden components (Maya marquee)",
+   "Turn X-ray on for the release that ends a marquee / lasso drag, so it also selects hidden components": "Turn X-ray on for the release that ends a marquee / lasso drag, so it also selects hidden components"
   },
   "Tooltips/operators/material": {
    "Assign a material of the scene (Maya Assign Existing Material)": "Assign a material of the scene (Maya Assign Existing Material)",
@@ -13746,7 +13798,7 @@
    "Go to the next input (left) or output (right) node in the history (Maya in/out arrows)": "Go to the next input (left) or output (right) node in the history (Maya in/out arrows)",
    "Hide nodes of this type in the attribute editor": "Hide nodes of this type in the attribute editor",
    "Load current selection into the Attribute Editor": "Load current selection into the Attribute Editor",
-   "Open Blender's modifier stack of this object in a floating window: every modifier with its settings, the\norder and Add Modifier. Each modifier is also a history node in Channel Box INPUTS and an Attribute Editor tab": "Open Blender's modifier stack of this object in a floating window: every modifier with its settings, the\norder and Add Modifier. Each modifier is also a history node in Channel Box INPUTS and an Attribute Editor tab",
+   "Open Blender's modifier stack of the selected object in a floating window: every modifier with its settings,\nthe order and Add Modifier. Like the Attribute Editor it follows the selection (#689); Copy Tab keeps one node.\nEach modifier is also a history node in Channel Box INPUTS and an Attribute Editor tab": "Open Blender's modifier stack of the selected object in a floating window: every modifier with its settings,\nthe order and Add Modifier. Like the Attribute Editor it follows the selection (#689); Copy Tab keeps one node.\nEach modifier is also a history node in Channel Box INPUTS and an Attribute Editor tab",
    "Select only the node shown in the Attribute Editor": "Select only the node shown in the Attribute Editor",
    "Set Attribute Editor focus to this node (it stays on this node and tab; List > Auto Load Selected\nAttributes follows the selection again)": "Set Attribute Editor focus to this node (it stays on this node and tab; List > Auto Load Selected\nAttributes follows the selection again)",
    "Show all the related nodes in the attribute editor": "Show all the related nodes in the attribute editor",
@@ -13853,6 +13905,21 @@
    "Open / close this compound attribute": "Open / close this compound attribute",
    "Open the Connection Editor: connect an attribute of the left node to one of the right node (Maya Windows >\nGeneral Editors > Connection Editor; Blender: a driver)": "Open the Connection Editor: connect an attribute of the left node to one of the right node (Maya Windows >\nGeneral Editors > Connection Editor; Blender: a driver)",
    "Pick this attribute; with Auto-connect a pick on the other side connects (or, if connected, breaks) the pair": "Pick this attribute; with Auto-connect a pick on the other side connects (or, if connected, breaks) the pair"
+  },
+  "Tooltips/ui/crease_sets": {
+   "Add members: put the selected edges or vertices in the current crease set (out of any other set)": "Add members: put the selected edges or vertices in the current crease set (out of any other set)",
+   "Bake Crease Values to Mesh: delete every crease set and keep the creases on the meshes": "Bake Crease Values to Mesh: delete every crease set and keep the creases on the meshes",
+   "Create Crease Sets from Mesh: one crease set per crease value of the selected meshes' creased edges and\nvertices that are in no set": "Create Crease Sets from Mesh: one crease set per crease value of the selected meshes' creased edges and\nvertices that are in no set",
+   "Delete: delete the current crease set; its members' crease goes back to 0": "Delete: delete the current crease set; its members' crease goes back to 0",
+   "Make this the current crease set": "Make this the current crease set",
+   "Maya's Crease Set Editor (a marked Properties Tool tab in its own window)": "Maya's Crease Set Editor (a marked Properties Tool tab in its own window)",
+   "New: a crease set (creaseSet1, creaseSet2, ...) of the selected edges or vertices, creased at 2.0": "New: a crease set (creaseSet1, creaseSet2, ...) of the selected edges or vertices, creased at 2.0",
+   "One crease set: its name, crease level and colour": "One crease set: its name, crease level and colour",
+   "Open the Crease Set Editor: sets of creased edges and vertices sharing one crease value\n(Maya Windows > Modeling Editors > Crease Sets)": "Open the Crease Set Editor: sets of creased edges and vertices sharing one crease value\n(Maya Windows > Modeling Editors > Crease Sets)",
+   "Remove members: take the selected edges or vertices out of the current crease set (crease back to 0)": "Remove members: take the selected edges or vertices out of the current crease set (crease back to 0)",
+   "Select Crease Sets From Selection: make the set of the selected edges or vertices the current one": "Select Crease Sets From Selection: make the set of the selected edges or vertices the current one",
+   "Select members: select the current crease set's edges and vertices": "Select members: select the current crease set's edges and vertices",
+   "Set Edge Hardness from Crease Values: creased edges become hard (sharp)": "Set Edge Hardness from Crease Values: creased edges become hard (sharp)"
   },
   "Tooltips/ui/editor_icon_row": {
    "Maya editor button without a Blender counterpart (always greyed out)": "Maya editor button without a Blender counterpart (always greyed out)",

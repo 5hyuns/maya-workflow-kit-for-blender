@@ -727,6 +727,15 @@ MAP.update({
 })
 MAP.pop(f"{SH}/Help/Help on {SH}", None)    # Maya titles it Help on Shape Authoring
 
+# #689: Crease Set Editor window (ui/crease_sets.py; literal: no bpy imports)
+CS = "Crease Set Editor"
+MAP.update({
+    f"{CS}/Edit/Select Crease Sets From Selection": "allset.crease_set_from_selection",
+    f"{CS}/Edit/Bake Crease Values to Mesh": "allset.crease_set_bake",
+    f"{CS}/Edit/Create Crease Sets from Mesh": "allset.crease_set_from_mesh",
+    f"{CS}/Edit/Set Edge Hardness from Crease Values": "allset.crease_set_hardness",
+})
+
 
 # Trax Editor = an NLA Editor with Maya's menu bar (ui/trax_editor.py; clips: operators/trax_clips.py; literal: no
 # bpy imports)

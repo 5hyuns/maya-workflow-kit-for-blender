@@ -818,6 +818,7 @@ MAP.update({
                                                                           "display_mode": 'LIBRARIES'}),
     "Windows/General Editors/Command Shell": _editor('CONSOLE'),
     "Windows/Animation Editors/Shape Editor": ("allset.shape_editor", {}),
+    "Windows/Modeling Editors/Crease Sets": ("allset.crease_set_editor", {}),   # #689
     # #137: Pose Space Deformation (operators/pose_space_227.py, ui/pose_editor.py)
     "Windows/Animation Editors/Pose Editor": ("allset.pose_editor", {}),
     "Deform/Pose Space Deformation/Pose Editor": ("allset.pose_editor", {}),
