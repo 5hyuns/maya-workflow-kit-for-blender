@@ -8535,7 +8535,7 @@
    "Get Texel Density": "Get Texel Density",
    "Layout": "Layout",
    "Map Size": "Map Size",
-   "Pixels per Maya unit (px/cm in the Maya Workflow Kit template)": "Pixels per Maya unit (px/cm in the Maya Workflow Kit template)",
+   "Pixels per centimetre, whatever the scene's length unit": "Pixels per centimetre, whatever the scene's length unit",
    "Set Texel Density": "Set Texel Density",
    "Sew UV Edges": "Sew UV Edges",
    "Texel Density": "Texel Density",
@@ -13705,8 +13705,8 @@
   "Tooltips/operators/uv_tools": {
    "Cut the UVs along the selected edges (Maya Cut UV Edges): a seam, and the shells separate in place": "Cut the UVs along the selected edges (Maya Cut UV Edges): a seam, and the shells separate in place",
    "Lay the selected UV shells (all when none are selected) out with the Layout options (Maya Layout; Blender\nPack Islands)": "Lay the selected UV shells (all when none are selected) out with the Layout options (Maya Layout; Blender\nPack Islands)",
-   "Measure the texel density of the selected UV shells (all when none are selected): pixels per Maya unit": "Measure the texel density of the selected UV shells (all when none are selected): pixels per Maya unit",
-   "Scale the selected UV shells (all when none are selected) to the texel density (pixels per Maya unit)": "Scale the selected UV shells (all when none are selected) to the texel density (pixels per Maya unit)",
+   "Measure the texel density of the selected UV shells (all when none are selected): pixels per centimetre,\nwhatever the scene's length unit, like Maya": "Measure the texel density of the selected UV shells (all when none are selected): pixels per centimetre,\nwhatever the scene's length unit, like Maya",
+   "Scale the selected UV shells (all when none are selected) to the texel density (pixels per centimetre)": "Scale the selected UV shells (all when none are selected) to the texel density (pixels per centimetre)",
    "Sew the UVs along the selected edges (Maya Sew UV Edges): the UVs on each edge meet half-way": "Sew the UVs along the selected edges (Maya Sew UV Edges): the UVs on each edge meet half-way",
    "Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions (Method Unfold3D or Legacy); in a shell selected in part only the selected UVs move (Maya Unfold)": "Unfold the selected UV shells (all when none are selected), keeping their borders and places, with the Unfold\noptions (Method Unfold3D or Legacy); in a shell selected in part only the selected UVs move (Maya Unfold)"
   },
