@@ -52,7 +52,8 @@ READERS = frozenset((
     "operators.skin_layers:on_depsgraph", "ui.soft_overlay:_on_depsgraph", "command_line.undo_text:_on_depsgraph",
     "ui.object_normals:_on_depsgraph",
     "operators.joint_marquee:_count", "ui.maya_grid_depth:_depth_on_depsgraph",
-    "ui.distance_dimensions:_on_depsgraph", "ui.editor_chrome:_drop_stats_on_keys"))
+    "ui.distance_dimensions:_on_depsgraph", "ui.editor_chrome:_drop_stats_on_keys",
+    "ui.crease_sets:_on_depsgraph"))
 
 # Kit depsgraph_update_post handlers that call ``wrote()`` before anything they write during a round (most write only
 # what differs, so a round with nothing to change keeps the walk).
