@@ -102,3 +102,20 @@ def test_sticky_picked_by_hand_stays():
     ts.uv_sticky_select_mode = 'SHARED_VERTEX'
     uv_components._on_depsgraph(bpy.context.scene)
     assert ts.uv_sticky_select_mode == 'SHARED_VERTEX', "no select mode change: the hand-picked mode stays"
+
+
+def test_sync_turned_off_picks_one_uv():
+    """UV Sync Selection turned off outside the kit's UV mode (the header button, a script) after the vertex sticky
+    mode was set: a click picks only the UVs at that place, not the vertex's UVs on the other shells."""
+    _cut_cube()
+    ts = bpy.context.scene.tool_settings
+    ts.use_uv_select_sync = True
+    bpy.ops.mesh.select_mode(type='VERT')
+    uv_components._on_depsgraph(bpy.context.scene)
+    assert ts.uv_sticky_select_mode == 'SHARED_VERTEX', ts.uv_sticky_select_mode
+    ts.use_uv_select_sync = False
+    uv_components._on_depsgraph(bpy.context.scene)
+    assert ts.uv_sticky_select_mode == 'SHARED_LOCATION', ts.uv_sticky_select_mode
+    ts.uv_sticky_select_mode = 'DISABLED'
+    uv_components._on_depsgraph(bpy.context.scene)
+    assert ts.uv_sticky_select_mode == 'DISABLED', "sync stays off: the hand-picked mode stays"

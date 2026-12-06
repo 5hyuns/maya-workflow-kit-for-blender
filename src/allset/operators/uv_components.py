@@ -148,13 +148,24 @@ def _on_depsgraph(scene, _depsgraph=None):
         ts = scene.tool_settings
         now = (tuple(ts.mesh_select_mode), ts.use_uv_select_sync)
         key = scene.as_pointer()
-        if _SEEN.get(key) != now:
+        before = _SEEN.get(key)
+        if before != now:
             _SEEN[key] = now
-            if _sticky_wanted(ts) is not None:
+            if before is not None and before[1] and not now[1]:
+                _sticky_after_sync_off(ts)
+            elif _sticky_wanted(ts) is not None:
                 update_summary.wrote()
                 match_sticky(ts)
     except (AttributeError, ReferenceError, RuntimeError):
         pass
+
+
+def _sticky_after_sync_off(ts):
+    """UV Sync Selection turned off (the header button, a script): the sticky mode ``sync_off`` sets, so a click picks
+    only the UVs at that place, not the same vertex's UVs on the other shells."""
+    if ts.uv_sticky_select_mode != 'SHARED_LOCATION':
+        update_summary.wrote()
+        ts.uv_sticky_select_mode = 'SHARED_LOCATION'
 
 
 def _on_select_mode():
@@ -164,10 +175,23 @@ def _on_select_mode():
         pass
 
 
+def _on_sync():
+    try:
+        ts = bpy.context.scene.tool_settings
+        if ts.use_uv_select_sync:
+            match_sticky(ts)
+        else:
+            _sticky_after_sync_off(ts)
+    except (AttributeError, ReferenceError):
+        pass
+
+
 def _subscribe():
     bpy.msgbus.clear_by_owner(_WATCH)
-    for name in ("mesh_select_mode", "use_uv_select_sync"):
-        bpy.msgbus.subscribe_rna(key=(bpy.types.ToolSettings, name), owner=_WATCH, args=(), notify=_on_select_mode)
+    bpy.msgbus.subscribe_rna(key=(bpy.types.ToolSettings, "mesh_select_mode"), owner=_WATCH, args=(),
+                             notify=_on_select_mode)
+    bpy.msgbus.subscribe_rna(key=(bpy.types.ToolSettings, "use_uv_select_sync"), owner=_WATCH, args=(),
+                             notify=_on_sync)
 
 
 @persistent
