@@ -222,4 +222,46 @@ def s_tool_settings():
           tool.idname in bp().TOOL_IDS)
 
 
+def frame1_points():
+    ann = import_module(MODULE + ".compat").scene_annotation(bpy.context.scene)
+    return sum(len(s.points) for lay in ann.layers for f in lay.frames if f.frame_number == 1 for s in f.strokes)
+
+
+@step
+def s_pencil_ctrl():
+    area, region = view()
+    with bpy.context.temp_override(window=win(), area=area, region=region):
+        bpy.ops.wm.tool_set_by_id(name="builtin.annotate", space_type='VIEW_3D')
+    bpy.context.scene.frame_set(1)
+    C["points_before"] = frame1_points()
+    x, y = at(0.45, 0.30)
+    ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+    ev('LEFT_CTRL', 'PRESS', x=x, y=y, ctrl=True)
+    ev('LEFTMOUSE', 'PRESS', x=x, y=y, ctrl=True)
+
+
+for _i in range(1, 9):
+    def _erase_mv(i=_i):
+        x, y = at(0.45, 0.30 + 0.20 * i / 8)
+        ev('MOUSEMOVE', 'NOTHING', x=x, y=y, ctrl=True)
+    step(_erase_mv)
+
+
+@step
+def s_pencil_ctrl_done():
+    x, y = at(0.45, 0.50)
+    ev('LEFTMOUSE', 'RELEASE', x=x, y=y, ctrl=True)
+    ev('LEFT_CTRL', 'RELEASE', x=x, y=y)
+
+
+step(idle)
+
+
+@step
+def s_pencil_ctrl_check():
+    after = frame1_points()
+    check(f"Ctrl + drag with the Pencil erases across the stroke (points {C['points_before']} -> {after})",
+          0 <= after < C["points_before"])
+
+
 run()
