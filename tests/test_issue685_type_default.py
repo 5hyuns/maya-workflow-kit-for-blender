@@ -57,7 +57,7 @@ def test_upright_facing_front():
 
 
 def test_extrude_distance_row_is_whole_depth():
-    """The Attribute Editor's Extrude Distance is the whole depth, front to back, like Maya: a new Type shows 2.5
+    """The Attribute Editor's Extrude Distance is the whole depth, front to back: a new Type shows 2.5
     and typing 4 makes the letters 4 deep."""
     ob = _type()
     k = units.maya_unit(bpy.context.scene)

@@ -29,8 +29,8 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
   shell count names its own shell.
 - **Edge marquee and lasso (#683)** pick every edge they touch.
 - **Unfold Method Legacy (#687)** with its options.
-- **Texel Density (#693):** Get and Set count pixels per centimetre in every scene length unit, like Maya: a 2 m cube
-  on a 2048 map reads 2.56 in a metre scene too (it read 256 before). Set scales each shell about the centre of its UV
+- **Texel Density (#693):** Get and Set count pixels per centimetre in every scene length unit, like Maya. A 2 m cube
+  on a 2048 map now reads 2.56 in a metre scene too (it read 256 before). Set scales each shell about the centre of its UV
   bounding box.
 
 ## Modeling and surfaces

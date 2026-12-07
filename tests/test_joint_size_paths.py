@@ -1,6 +1,6 @@
 """Joint display size on every path a skeleton takes (#667, also #311, #320, #328).
 
-Like Maya, a joint's drawn sphere is 0.5 x Radius x Joint Size centimetres of the file the skeleton was made in: a
+A joint's drawn sphere is 0.5 x Radius x Joint Size centimetres of the file the skeleton was made in: a
 skeleton keeps its joints' size next to its bones whatever happens to it afterwards. Checked for a skeleton made with
 the Joint Tool in each unit setup, then: the scene's units changed, referenced (and saved / opened, reloaded,
 imported), appended, linked, the armature or a parent scaled, saved and opened. A rig (an IK control under a top

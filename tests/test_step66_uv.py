@@ -211,7 +211,7 @@ def test_texel_density_get_and_set():
         assert bpy.ops.allset.uv_texel_get() == {'FINISHED'}
         assert abs(s.texel_density - want) < 1e-5, (ob.name, s.texel_density)
         bpy.ops.object.mode_set(mode='OBJECT')
-    s.texel_density = 5.12                   # the small one's density onto the big one (Maya Set)
+    s.texel_density = 5.12                   # the small one's density onto the big one (Set)
     bpy.ops.object.mode_set(mode='EDIT')     # b is active
     assert bpy.ops.allset.uv_texel_set() == {'FINISHED'}
     bpy.ops.allset.uv_texel_get()
@@ -225,7 +225,7 @@ def _uv_box(ob):
 
 
 def test_texel_density_is_per_centimetre_in_every_length_unit():
-    """Like Maya: px per cm whatever the scene's length unit; a 2 m cube with 0.25-wide faces on a 2048 map
+    """Pixels per cm whatever the scene's length unit; a 2 m cube with 0.25-wide faces on a 2048 map
     reads 2.56 shown in m, cm or mm, and 256 when 1 BU is a centimetre (Maya Units)."""
     _clear()
     bpy.ops.mesh.primitive_cube_add(size=2.0)            # 2 m; Blender's cube faces are 0.25 x 0.25 in UV

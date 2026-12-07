@@ -37,7 +37,7 @@ viewport fixes.
 
 ### Fixed
 - **Texel Density** (#693): UV Toolkit / UV Editor Get and Set count pixels per centimetre whatever the scene's length
-  unit, like Maya, so a 2 m cube on a 2048 map reads 2.56 in a metre scene as well (it read 256, pixels per metre).
+  unit, like Maya. A 2 m cube on a 2048 map now reads 2.56 in a metre scene as well (it read 256, pixels per metre).
   Set scales each shell about the centre of its UV bounding box.
 - **Soft selection colours during a B drag** (#691): in the UV Editor the colours follow the falloff radius on every
   frame of the drag instead of after the release.
