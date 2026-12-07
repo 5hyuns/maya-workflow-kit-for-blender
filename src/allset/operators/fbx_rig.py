@@ -127,7 +127,7 @@ def name_of(model):
 
 # --- joint radius (skeleton Size) ---------------------------------------------------------------------------------
 
-SIZE_PER_RADIUS = 100.0 / 3.0   # a joint's FBX skeleton Size for Radius 1, like Maya (Size 100 = Radius 3)
+SIZE_PER_RADIUS = 100.0 / 3.0   # a joint's FBX skeleton Size for Radius 1: a Size of 100 is Radius 3
 _SIZE_DEFAULT = 100.0          # FBX skeleton Size when neither the joint nor the file's template has one
 
 

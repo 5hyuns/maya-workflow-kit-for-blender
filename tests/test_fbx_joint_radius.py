@@ -1,4 +1,4 @@
-"""FBX carries each joint's Radius as its skeleton Size, like Maya (Size 100 = Radius 3): an exported rig writes
+"""FBX carries each joint's Radius as its skeleton Size (a Size of 100 is Radius 3): an exported rig writes
 the kit Radius, an imported rig gets the file's Radius, and a joint without its own Size takes the file template's.
 """
 
