@@ -420,12 +420,12 @@ def patch_repeat(kd):
 # F12 / Ctrl+F12 = Blender's Render Image / Render Animation. Their default-keyconfig items in "Screen" are switched
 # off in Maya mode (Screen is a patched keymap), so the same render.render items go there as kit items. The 3D View's
 # Object Mode / Mesh F12 (Maya's SelectUVMask, patch_uv) runs first there, and the UV Editor gets the same Maya F12
-# (its keymap runs before Screen): F12 renders everywhere else. IC's Ctrl+Alt+Enter Render Animation stays.
+# (its keymaps run before Screen): F12 renders everywhere else. IC's Ctrl+Alt+Enter Render Animation stays.
 
 def patch_blender_render(kd):
     _add(kd, "Screen", "render.render", make_event("F12"), {"use_viewport": True},
-         shadows=("Object Mode", "Mesh", UV_KM))   # Maya's F12 UV mask wins in the 3D View / UV Editor
-    _add(kd, UV_KM, "allset.uv_component", make_event("F12"), {"mode": 'UV'}, shadows=("Screen",))
+         shadows=("Object Mode", "Mesh", UV_KM, "Image"))   # Maya's F12 UV mask wins in the 3D View / UV Editor
+    # the UV Editor's F12 itself: keymap/maya_patches_mesh.py UV_EDITOR_COMPONENT_KEYS
     _add(kd, "Screen", "render.render", make_event("F12", ctrl=True), {"animation": True, "use_viewport": True})
 
 

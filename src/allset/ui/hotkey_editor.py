@@ -56,6 +56,15 @@ _LINKED = {
     ("3D View", "allset.hold", (("name", "'grid'"),)): (("UV Editor", "allset.hold", {"name": "uv_grid"}),),
     ("3D View", "allset.hold", (("name", "'point'"),)): (("UV Editor", "allset.hold", {"name": "uv_point"}),),
     ("3D View", "allset.hold", (("name", "'step'"),)): (("UV Editor", "allset.hold", {"name": "uv_step"}),),
+    # F9 - F12 / Alt+F12 over the UV Editor (keymap/maya_patches_mesh.py UV_EDITOR_COMPONENT_KEYS)
+    **{(km, op, ((prop, repr(value)),)): tuple((name, "allset.uv_component", {"mode": comp})
+                                                for name in ("UV Editor", "Image"))
+       for km, op, prop, value, comp in (
+           ("Object Non-modal", "allset.component_mode", "type", "VERT", 'VERTEX'),
+           ("Object Non-modal", "allset.component_mode", "type", "EDGE", 'EDGE'),
+           ("Object Non-modal", "allset.component_mode", "type", "FACE", 'FACE'),
+           ("Object Mode", "allset.uv_component", "mode", "UV", 'UV'),
+           ("Object Mode", "allset.uv_component", "mode", "SHELL", 'SHELL'))},
 }
 _ROWS = []            # hotkey_rows.build_rows(), built once
 _BY_INDEX = {}
