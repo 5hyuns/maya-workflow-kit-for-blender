@@ -128,7 +128,7 @@ def find_swatch(name, key):
             names = sorted((m.name for m in bpy.data.materials), key=str.lower)
             cols = min(len(names), max(1, min(24, int(region.width // cell))))
             index = names.index(name)
-            state["x"] = region.x + int(region.width / cols * (index % cols + 0.5))
+            state["x"] = region.x + int(region.width / cols * (index % cols) + 18 * s)   # names start at the left
             state["y"] = region.y + region.height - 4
             C[key] = None
         else:
