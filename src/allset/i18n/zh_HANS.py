@@ -4532,7 +4532,7 @@ STRINGS = {
     "The kit carries Rendering - Standard; Blender's Render properties and Shader Editor are its editors.": '本工具包提供 渲染 - 标准；Blender 的渲染属性和着色器编辑器是其编辑器。',
     'The live surface (Make Live); No Live Surface when none': '激活曲面 (激活)；没有时为“无激活曲面”',
     'The marking menu to edit': '要编辑的标记菜单',
-    "The merged vertex keeps the target vertex's UVs": '合并后的顶点保留目标顶点的 UV',
+    "The UVs move with the welded vertices, so the texture doesn't stretch (off: the UVs stay, and a merged vertex takes the average of their UVs)": 'UV 随焊接的顶点一起移动，纹理不会被拉伸 (关闭: UV 不动，合并后的顶点取它们 UV 的平均值)',
     'The new loop follows the curvature of the surrounding surface': '新循环边跟随周围表面的曲率',
     'The new loops follow the curvature of the surrounding surface': '新循环边跟随周围表面的曲率',
     'The object the RMB menu was opened on': '打开 RMB 菜单时所指向的对象',

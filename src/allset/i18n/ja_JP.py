@@ -4532,7 +4532,7 @@ STRINGS = {
     "The kit carries Rendering - Standard; Blender's Render properties and Shader Editor are its editors.": 'キットは レンダリング - 標準 を持っています。Blender のレンダープロパティとシェーダーエディターがそのエディタです。',
     'The live surface (Make Live); No Live Surface when none': 'ライブサーフェス (ライブ化)。ない場合は「ライブサーフェスなし」',
     'The marking menu to edit': '編集するマーキングメニュー',
-    "The merged vertex keeps the target vertex's UVs": 'マージした頂点はターゲット頂点の UV を保持します',
+    "The UVs move with the welded vertices, so the texture doesn't stretch (off: the UVs stay, and a merged vertex takes the average of their UVs)": 'UV が溶接する頂点と一緒に動き、テクスチャが伸びません (オフ: UV は動かず、マージした頂点はそれらの UV の平均になります)',
     'The new loop follows the curvature of the surrounding surface': '新しいループは周囲のサーフェスの曲率に沿います',
     'The new loops follow the curvature of the surrounding surface': '新しいループは周囲のサーフェスの曲率に沿います',
     'The object the RMB menu was opened on': 'RMB メニューを開いたオブジェクト',

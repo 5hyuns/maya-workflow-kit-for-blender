@@ -15,6 +15,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   edge onto another with the middle mouse button merges them half-way between the two, whatever Merge To is set to,
   like Maya. A left-button drag still follows Merge To.
 
+### Changed
+- **Target Weld: UVs like Maya** (#704): Preserve UVs is off by default, like Maya.
+  - **Off:** the UVs stay where they are. Where the merged vertices share a UV shell, they take the average of their
+    UVs.
+  - **On:** the UVs of each moving vertex move with it in every UV shell it is in, then the same averaging applies.
+    With Merge To Target the merged vertex keeps the target's UV; Merge To Center gives the UV half-way between them.
+  - Across a UV seam, the moving vertex keeps its own UV in the shell the target isn't in. Before, the merged vertex
+    took the target's UV in every shell.
+
 ### Fixed
 - **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
 - **Constraints of a referenced rig** (#667): a referenced rig follows its own controls. Joints with an orient,

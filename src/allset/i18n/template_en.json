@@ -7008,7 +7008,7 @@
    "Subdivisions": "Subdivisions",
    "Target": "Target",
    "Target Weld": "Target Weld",
-   "The merged vertex keeps the target vertex's UVs": "The merged vertex keeps the target vertex's UVs",
+   "The UVs move with the welded vertices, so the texture doesn't stretch (off: the UVs stay, and a merged vertex takes the average of their UVs)": "The UVs move with the welded vertices, so the texture doesn't stretch (off: the UVs stay, and a merged vertex takes the average of their UVs)",
    "Vertex": "Vertex",
    "Where the loop cuts the clicked edge": "Where the loop cuts the clicked edge",
    "XY": "XY",
