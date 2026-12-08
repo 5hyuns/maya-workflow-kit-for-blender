@@ -10,10 +10,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   points at each end of a bevelled edge on the same side sit at the same distance from the edge, so the band sides
   run parallel to the bevelled edges, like Maya. With Chamfer off, round corners are matched point by point across
   the joint's edges. Off keeps the bevel as before.
-
 - **Target Weld: middle-button drag merges to the center** (#704): with the Target Weld Tool, dragging a vertex or
   edge onto another with the middle mouse button merges them half-way between the two, whatever Merge To is set to,
   like Maya. A left-button drag still follows Merge To.
+- **Maya | Blender switch remembers the Maya workspace** (#705): switching back to Maya shows the Maya workspace
+  that was shown when you switched to Blender (UV Editing, Animation, ...), like Maya opening its last workspace.
+  The first switch shows Maya Classic.
 
 ### Changed
 - **Target Weld: UVs like Maya** (#704): Preserve UVs is off by default, like Maya.
@@ -26,6 +28,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ### Fixed
 - **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
+- **Status Line and Shelf rows after a Maya | Blender switch** (#705): cleaning up after a switch to Blender no
+  longer removes what marks the Status Line and Shelf rows while a Maya workspace still uses them. Those rows could
+  turn into empty Image Editors after switching back to Maya.
 - **Constraints of a referenced rig** (#667): a referenced rig follows its own controls. Joints with an orient,
   point, parent or scale constraint follow the referenced targets, and IK handles follow their Pole Vector targets,
   right after Create Reference, after the scene is saved and opened again, and after Reload. The rig's hidden
