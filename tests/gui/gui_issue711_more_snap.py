@@ -126,7 +126,7 @@ def s_setup():
     with v3d_ctx():
         bpy.ops.mesh.primitive_cube_add(size=0.4, location=(2.4, 0.0, TARGET_Z - 0.2))
     bpy.context.active_object.name = "Target"
-    for name, at in (("MirrorCube", (0.3, -3.0, 0.0)), ("UMCube", (0.0, 3.0, 0.0))):
+    for name, at in (("MirrorCube", (0.0, -3.0, 0.0)), ("UMCube", (0.0, 3.0, 0.0))):
         with v3d_ctx():
             bpy.ops.mesh.primitive_cube_add(size=2.0, location=at)
         bpy.context.active_object.name = name
@@ -178,7 +178,7 @@ def mirror_want(grid):
     def want():
         c = mirror_centre()
         moved = (c - C["mirror_c0"]).length > 1e-3
-        # the cube spans x -0.7 .. 1.3: the grid line the plane lands on is inside it
+        # the cube spans x -1 .. 1: the plane lands on its +X face, the cut takes the whole mesh away (#712: no error)
         ok = moved and (on_grid(c.x) if grid else off_grid(c.x))
         return ok, f"plane centre x {c.x:.4f}, from {C['mirror_c0'].x:.4f}"
     return want

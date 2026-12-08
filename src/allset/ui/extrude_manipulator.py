@@ -733,7 +733,10 @@ class ALLSET_OT_extrude_drag(bpy.types.Operator):
 
     def _update(self, context, event):
         params = dict(self._rec.params, **self.values(context, event))
-        extrude.preview(self._ob, self._rec, params, self._unit)
+        try:
+            extrude.preview(self._ob, self._rec, params, self._unit)
+        except ValueError:
+            return          # values the node can't build (the mesh is left as it was): keep the last preview
         from .in_view import rows
         shown = rows(self._rec)
         if self._fields[0] in shown:
@@ -757,9 +760,8 @@ class ALLSET_OT_extrude_drag(bpy.types.Operator):
                 changes = {}        # a click on a ring changes no value
                 if self._role == 'VIEW_RING':       # it shows / hides the rotate rings
                     tc_state(self._rec)["rings"] = not self._rings_before
-            if changes:
-                extrude.set_params(context, **changes)
-            else:
+            # values the node can't build (warned) go back to the press values like a click
+            if not changes or 'FINISHED' not in extrude.set_params(context, **changes):
                 extrude.preview(self._ob, self._rec, {k: self._start[k] for k in self._rec.params}, self._unit)
                 self._rec.live = False
             _redraw(context)

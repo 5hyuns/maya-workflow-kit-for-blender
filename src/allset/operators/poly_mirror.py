@@ -179,13 +179,22 @@ def cut(bm, p, d, unit):
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=p, plane_no=d, clear_outer=True, dist=1e-6 * unit)
 
 
+class Copy(list):
+    """The copy's vertices, a valid result even when empty: Cut Geometry took the whole mesh away (all of it on the
+    side the cut removes), or only a face on the plane was left and its copy merged into it. Like Maya, changing
+    Direction, Axis or Offset to such a place gives no error."""
+
+    def __bool__(self):
+        return True
+
+
 def mirror(bm, p, d, params, unit, place=None):
     """Mirror ``bm`` (world space) across the plane (p, d) with the node's values; ``place`` = the 4x4 that puts the
     copy (default: the reflection across the plane). Returns the copy's vertices."""
     if params["cut_mesh"]:
         cut(bm, p, d, unit)
     if not bm.faces:
-        return []
+        return Copy()
     border_edges = [e for e in bm.edges if e.is_boundary]
     border = list({v for e in border_edges for v in e.verts})
     dup = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:])
@@ -241,7 +250,7 @@ def mirror(bm, p, d, params, unit, place=None):
             if ce is not None:
                 ce.smooth = True
     bm.normal_update()
-    return [v for v in copy_verts if v.is_valid]
+    return Copy(v for v in copy_verts if v.is_valid)
 
 
 def build(bm, params, unit, ob=None):

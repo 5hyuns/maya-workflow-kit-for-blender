@@ -54,6 +54,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   way, and the Smart Extrude move arrow now snaps to the grid, curves and points too (X / C / V held or pressed during
   the drag). Step snapping on these handles follows J only, not the Move Tool's own Step Snap setting. The Universal
   Manipulator's centre arrows keep snapping to points and curves but no longer to the grid, like Maya.
+- **Mirror no longer fails with a Python error** (#712): with Cut Geometry on, turning Direction or Axis (or moving
+  the mirror plane) so that the whole mesh lies on the side the cut takes away, or so that the plane lies on one of
+  its faces, raised "The attributes do not produce a valid polyMirror" and refused the change, also when going back
+  to Object Mode. Like Maya, these are valid results now: the mesh is cut away (or only that face is left) and turning
+  the value back mirrors it again. A manipulator drag to values a node can't build keeps the last result instead of
+  stopping with an error.
 - **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
   straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
   skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
