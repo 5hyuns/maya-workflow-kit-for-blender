@@ -5,6 +5,14 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Added
+- **Bevel: Force Parallel** (#658): the polyBevel node's Force Parallel row is no longer greyed out. On, the two new
+  points at each end of a bevelled edge on the same side sit at the same distance from the edge, so the band sides
+  run parallel to the bevelled edges, like Maya. Off keeps the bevel as before.
+
+### Fixed
+- **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
+
 ## [0.29.1] — 2026-12-08
 
 **Pivot pick, Surface constraint, UV Editor keys and smaller fixes, from your reports:** D + click picks the pivot
