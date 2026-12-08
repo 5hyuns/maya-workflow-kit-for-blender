@@ -57,10 +57,9 @@ def test_keep_hard_edge_keeps_hard_edges_in_place():
     bpy.ops.mesh.select_all(action='SELECT')
     assert bpy.ops.allset.smooth() == {'FINISHED'}
     rec = extrude.current(ob)
-    for field in ("keep_hard_edge", "keep_selection_border"):
+    for field in ("keep_hard_edge", "keep_selection_border", "smooth_uvs", "keep_border", "keep_map_borders"):
         assert field in rec.params and not in_view.greyed(rec, field) and field in cb_model_node.ALL_FIELDS, field
-    for field in ("subdivision_levels", "divisions_per_edge", "push_strength", "smooth_uvs", "keep_border",
-                  "keep_map_borders", "keep_tessellation"):
+    for field in ("subdivision_levels", "divisions_per_edge", "push_strength", "keep_tessellation"):
         assert in_view.greyed(rec, field), field
     on_top = sum(1 for p in _verts(ob) if p.z > 1.0 - 1e-5)
     assert on_top == 1, "smoothed: only the top face's middle stays on the old top"
