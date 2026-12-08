@@ -287,6 +287,37 @@ def _row_pairs(context, row, index=None):
     return out
 
 
+def sync_linked(context):
+    """Give the items that move with a Maya hotkey row (``_LINKED``, e.g. the UV Editor's F9 - F12) the key the user
+    gave the row's own item, where they still have the kit's key. A key set before those items existed (an earlier
+    kit version) is then theirs too. Returns how many items changed; None while the user keyconfig isn't built."""
+    kms = _user_keymaps(context)
+    names = {name for sig, places in _LINKED.items() for name in (sig[0], *(p[0] for p in places))}
+    if kms is None or any(kms.get(name) is None for name in names):
+        return None
+    changed = 0
+    for row in rows():
+        if not row["check"] or hotkey_rows.is_command(row) or _sig(row["check"]) not in _LINKED:
+            continue
+        pairs = _row_pairs(context, row)
+        own = next((p for p in pairs if p[0] == row["check"][0]), None)
+        if own is None or own[4] is None:
+            continue
+        mine = item_event(own[4])
+        if mine == item_event(own[2]) or mine["type"] == 'NONE':
+            continue                  # the row keeps the kit's key (or has none): nothing to carry over
+        for name, _akm, a, _ukm, u in pairs:
+            if name == row["check"][0] or u is None or item_event(u) != item_event(a):
+                continue              # the row's own item, or one the user changed in Preferences > Keymap
+            u.type = mine["type"]
+            for m in hotkey_rows.MODIFIERS:
+                setattr(u, m, bool(mine.get(m)))
+            changed += 1
+    if changed:
+        context.window_manager.keyconfigs.update()
+    return changed
+
+
 def find_item(context, row, index=None):
     """(user KeyMap, KeyMapItem) of ``row``'s own keymap (a kit add-on item), else (KeyMap or None, None)."""
     items = row_items(context, row, index)
