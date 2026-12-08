@@ -5611,7 +5611,9 @@
    "Command": "Command",
    "Delete": "Delete",
    "Duplicate": "Duplicate",
+   "East": "East",
    "From Text": "From Text",
+   "Hotbox:": "Hotbox:",
    "Kit Action": "Kit Action",
    "Kit Default": "Kit Default",
    "Label": "Label",
@@ -5623,6 +5625,7 @@
    "Move to:": "Move to:",
    "Name": "Name",
    "New": "New",
+   "North": "North",
    "Open Submenu": "Open Submenu",
    "Operator": "Operator",
    "Option Box": "Option Box",
@@ -5635,6 +5638,7 @@
    "Restore Default": "Restore Default",
    "Select Item": "Select Item",
    "Shelf Button": "Shelf Button",
+   "South": "South",
    "Text": "Text",
    "The marking menu to edit": "The marking menu to edit",
    "The text the menu shows": "The text the menu shows",
@@ -5642,6 +5646,8 @@
    "Tool": "Tool",
    "Use": "Use",
    "Use Text": "Use Text",
+   "Use in Hotbox": "Use in Hotbox",
+   "West": "West",
    "What the item runs": "What the item runs",
    "◀ Back": "◀ Back"
   },
@@ -12657,7 +12663,8 @@
    "Open the Marking Menu Editor: edit the kit's marking menus and make your own (hold a hotkey + LMB)": "Open the Marking Menu Editor: edit the kit's marking menus and make your own (hold a hotkey + LMB)",
    "Open this submenu (the breadcrumb goes back)": "Open this submenu (the breadcrumb goes back)",
    "Select this item to edit it": "Select this item to edit it",
-   "Use the Python of this Text (Text Editor) as the item's command": "Use the Python of this Text (Text Editor) as the item's command"
+   "Use the Python of this Text (Text Editor) as the item's command": "Use the Python of this Text (Text Editor) as the item's command",
+   "Use this marking menu in the hotbox: pick a zone, then the mouse buttons whose click in that zone opens it\n(a button without a menu of its own opens the zone's menu)": "Use this marking menu in the hotbox: pick a zone, then the mouse buttons whose click in that zone opens it\n(a button without a menu of its own opens the zone's menu)"
   },
   "Tooltips/marking/modal": {
    "Hotbox Controls (Maya hotbox): menu sets, rows, style": "Hotbox Controls (Maya hotbox): menu sets, rows, style",

@@ -13,6 +13,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Target Weld: middle-button drag merges to the center** (#704): with the Target Weld Tool, dragging a vertex or
   edge onto another with the middle mouse button merges them half-way between the two, whatever Merge To is set to,
   like Maya. A left-button drag still follows Merge To.
+- **Hotbox zone menus per mouse button** (#706): in the Marking Menu Editor, a marking menu of your own can be
+  used in a hotbox zone (North, South, East, West or Center) with the left, middle and right mouse buttons you pick,
+  like Maya's Use marking menu in: Hotbox. A click with that button in that zone opens it; a zone button without a
+  menu of its own opens the zone's menu as before.
+- **Hotbox stays up after its menus** (#707): with Space still held, the hotbox stays drawn under a menu opened
+  from it (a menu name's dropdown or a zone's marking menu) and is still there when that menu closes, like Maya:
+  open the next menu without pressing Space again.
 - **Maya | Blender switch remembers the Maya workspace** (#705): switching back to Maya shows the Maya workspace
   that was shown when you switched to Blender (UV Editing, Animation, ...), like Maya opening its last workspace.
   The first switch shows Maya Classic.
