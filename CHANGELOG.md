@@ -8,7 +8,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Added
 - **Bevel: Force Parallel** (#658): the polyBevel node's Force Parallel row is no longer greyed out. On, the two new
   points at each end of a bevelled edge on the same side sit at the same distance from the edge, so the band sides
-  run parallel to the bevelled edges, like Maya. Off keeps the bevel as before.
+  run parallel to the bevelled edges, like Maya. With Chamfer off, round corners are matched point by point across
+  the joint's edges. Off keeps the bevel as before.
 
 ### Fixed
 - **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
