@@ -15,6 +15,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   greyed out. Linear splits every edge into Divisions Per Edge + 1 pieces, smooths the split mesh, pushes the points
   back out by Push Strength and evens that push with Roundness, like Maya; Subdivision Levels repeats it. The rows of
   the method the node doesn't use are greyed out. Exponential results are unchanged.
+- **Smooth: Smooth UVs, Keep Map Borders and Keep Border** (#658): these polySmoothFace rows are no longer greyed out.
+  Smooth UVs (off at first, like Maya) smooths the UVs like the points: inside a UV shell they move the same way,
+  map borders stay (Keep Map Borders Internal or All) or slide along the border (None), and with Keep Border off the
+  UV corners of the mesh border slide too. Off, the UVs are split evenly as before.
+- **Mirror: Mirror Plane Center** (#658): the polyMirror node's Mirror Plane Center rows are no longer greyed out.
+  The value on the mirror axis moves the mirror plane the same way Offset does; the other two don't move it, like
+  Maya.
 - **Target Weld: middle-button drag merges to the center** (#704): with the Target Weld Tool, dragging a vertex or
   edge onto another with the middle mouse button merges them half-way between the two, whatever Merge To is set to,
   like Maya. A left-button drag still follows Merge To.
@@ -42,6 +49,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
   straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
   skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
+- **UV Editor component keys you set before updating** (#709, #710): a key given to SelectVertexMask, SelectEdgeMask,
+  SelectFacetMask or SelectUVMask in the Hotkey Editor before the UV Editor had its own items for them now works there
+  too, from Object Mode as well: 1 (your key for vertices) no longer gives the UV component, and 2 no longer does
+  nothing in Object Mode. The UV Editor's items take the row's key when the Maya keys come on.
 - **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
 - **Status Line and Shelf rows after a Maya | Blender switch** (#705): cleaning up after a switch to Blender no
   longer removes what marks the Status Line and Shelf rows while a Maya workspace still uses them. Those rows could
