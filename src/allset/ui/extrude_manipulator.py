@@ -534,11 +534,17 @@ class ALLSET_OT_extrude_drag(bpy.types.Operator):
         """The world offset ``raw`` of the manipulator centre snapped as the held X / C / V / J keys or the Status
         Line snap buttons say, the same way as a Move manipulator drag (operators/manip_move.py): V onto the vertex
         drawn nearest the mouse, C onto an edge near the mouse, X onto the world grid, J in whole grid steps; each
-        kept on the handle's axis or plane."""
+        kept on the handle's axis or plane. The polyMirror arrow moves the mirror plane, so it snaps the same way.
+        Step snapping only while J is held: the Move Tool's own Step Snap setting is not the manipulator's."""
         ts = context.scene.tool_settings
-        if not all(f.startswith(("local_translate", "translate")) for f in self._fields):
-            return raw          # a length on the arrow (Mirror Offset, Smart Bevel Width, vertex Length): no snapping
+        mirror_arrow = self._rec.spec.rings is not None and self._fields == (self._rec.spec.arrow,)
+        if not mirror_arrow and not all(f.startswith(("local_translate", "translate")) for f in self._fields):
+            return raw          # a length on the arrow (Smart Bevel Width, vertex Length): no snapping
         kinds = manip_move.snap_kinds(ts) or set()
+        if "step" in kinds:
+            from ..operators import hold
+            if not hold.step_state(ts, 'TRANSLATE')[0]:
+                kinds.discard("step")
         if not kinds:
             return raw
         region, rv3d = context.region, context.region_data

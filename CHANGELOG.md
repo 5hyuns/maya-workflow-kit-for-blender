@@ -50,7 +50,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   of edge extrusions, Duplicate Face, Extract and Transform Component) now snaps like the Move manipulator:
   grid (X), curve (C), point (V) and step (J) snapping, from the Status Line snap buttons or the keys held before or
   pressed during the drag. With grid snapping the face lands on a grid line along the arrow; with point snapping it
-  goes level with the vertex nearest the mouse.
+  goes level with the vertex nearest the mouse. The Mirror manipulator's arrow (Mirror Plane Center) snaps the same
+  way, and the Smart Extrude move arrow now snaps to the grid, curves and points too (X / C / V held or pressed during
+  the drag). Step snapping on these handles follows J only, not the Move Tool's own Step Snap setting. The Universal
+  Manipulator's centre arrows keep snapping to points and curves but no longer to the grid, like Maya.
 - **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
   straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
   skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
