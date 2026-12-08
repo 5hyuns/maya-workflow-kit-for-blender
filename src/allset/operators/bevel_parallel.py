@@ -19,6 +19,8 @@ like Maya.
   the profile points between a moved end and the old corner keep their share of that line.
 """
 
+import math
+
 from mathutils import kdtree
 
 from .bevel_width import ZERO
@@ -27,10 +29,11 @@ RATIO = 10.0          # Chamfer on: distances more than this many times apart ar
 
 
 def record(edges, flay, ids=None):
-    """Before the bevel: (info, joint order, joints). info = {tag: (end a co, end b co, end a vertex index, end b
-    vertex index, (face source id of side 0, side 1))} for every bevelled edge (tag = its place in ``edges`` + 1,
-    as on the bevel's edge layer); joints = {vertex index: (old position, number of its new points that sit beside
-    no bevelled edge)}."""
+    """Before the bevel: (info, joint order, joints, rings). info = {tag: (end a co, end b co, end a vertex index,
+    end b vertex index, (face source id of side 0, side 1))} for every bevelled edge (tag = its place in ``edges`` +
+    1, as on the bevel's edge layer); joints = {vertex index: (old position, number of its new points that sit
+    beside no bevelled edge)}; rings = {vertex index: [(tag or None, far end position, source id of the face after
+    it)]}, the joint's edges in turn (``_ring``)."""
     sel = set(edges)
     info = {}
     order = []
@@ -55,7 +58,43 @@ def record(edges, flay, ids=None):
                 k = sum(1 for x in v.link_edges if x in sel)
                 # a chain end has a point on each of its other edges: those beyond the two beside the edge
                 hubs[v.index] = (v.co.copy(), max(0, len(v.link_edges) - 3) if k == 1 else 0)
-    return info, order, hubs
+    tags = {e: i + 1 for i, e in enumerate(edges) if (i + 1) in info}
+    rings = {}
+    for e in edges:
+        for v in e.verts:
+            if v.index in hubs and v.index not in rings:
+                rings[v.index] = _ring(v, tags, flay, ids)
+    return info, order, hubs, rings
+
+
+def _ring(v, tags, flay, ids):
+    """The edges round ``v`` in turn, like Maya: from the edge with the highest edge id (on a border, the border edge
+    that leaves ``v`` along its face), each next edge is the one that enters ``v`` in the face the current one leaves
+    it by. Returns [(tag or None, far end position, source id of the face after the edge)], [] when the fan breaks."""
+    def key(e):
+        return ids.get(e, e.index) if ids else e.index
+
+    border = [e for e in v.link_edges if len(e.link_faces) == 1]
+    start = None
+    for e in border:
+        if any(lp.vert == v for lp in e.link_loops):
+            start = e
+            break
+    if start is None:
+        start = max(v.link_edges, key=key, default=None)
+    out = []
+    cur = start
+    for _ in range(len(v.link_edges)):
+        if cur is None:
+            return []
+        lp = next((x for x in cur.link_loops if x.vert == v), None)
+        out.append((tags.get(cur), cur.other_vert(v).co.copy(), lp.face[flay] if lp is not None else None))
+        if lp is None:
+            break
+        cur = lp.link_loop_prev.edge
+        if cur is start:
+            break
+    return out
 
 
 def _dist(p, line_a, unit):
@@ -76,7 +115,164 @@ def _meet(p1, d1, p2, d2):
     return (p1 + d1 * s + p2 + d2 * t) * 0.5
 
 
-def apply(bm, elay, flay, strip, info, order, hubs, chamfer=True, square_chains=None, made=(), meet=0.0):
+def _tracks(j, ring, pair, info):
+    """The joint's points and bevelled edges in turn, like Maya's: [('E', tag) | ('P', vertex or None)]. One
+    bevelled edge: a point on every other edge (those beside the bevelled edge are its band's corners), from the
+    ring's start; two or more: one point between each two bevelled edges, from the first bevelled edge."""
+    n = len(ring)
+    bev = [i for i, r in enumerate(ring) if r[0] is not None]
+
+    def corner(tag, face):
+        sides = info[tag][4]
+        return pair.get((tag, j, sides.index(face))) if face in sides else None
+
+    out = []
+    if len(bev) == 1:
+        b = bev[0]
+        tag = ring[b][0]
+        for i, (t, _far, face) in enumerate(ring):
+            if t is not None:
+                out.append(('E', t))
+            elif i == (b + 1) % n:
+                out.append(('P', corner(tag, ring[b][2])))
+            elif i == (b - 1) % n:
+                out.append(('P', corner(tag, face)))
+            else:
+                out.append(('P', None))
+        return out
+    first = bev[0]
+    for k in range(n):
+        i = (first + k) % n
+        tag = ring[i][0]
+        if tag is not None:
+            out.append(('E', tag))
+            out.append(('P', corner(tag, ring[i][2])))
+    return out
+
+
+def _angle(a, b):
+    if a.length <= ZERO or b.length <= ZERO:
+        return math.pi
+    return a.angle(b)
+
+
+def _closest(p, d, q, e):
+    """The point on line (p, d) closest to line (q, e); None when parallel."""
+    w = p - q
+    a, b, c = d.dot(d), d.dot(e), e.dot(e)
+    den = a * c - b * b
+    if abs(den) <= 1e-12:
+        return None
+    return p + d * ((b * e.dot(w) - c * d.dot(w)) / den)
+
+
+def _spread_all(joints, hubs, rings, info, pair, met, state, vec, point, request):
+    """Chamfer off, like Maya: one point at a time. The joint with the fewest unmatched point sides marks its first
+    point not matched on both sides and spreads: across the next bevelled edge a point between two bevelled edges
+    takes the distance its neighbour has from the edge before (their lines meet on the edge between), then the
+    match carries across the joint's bevelled edges without the 10 times limit."""
+    tracks = {j: _tracks(j, rings[j], pair, info) for j in joints if rings.get(j)}
+    joints = [j for j in joints if j in tracks]
+    marks = {(j, i): [False, False] for j in joints for i, t in enumerate(tracks[j]) if t[0] == 'P'}
+    edge_at = {(j, t[1]): i for j in joints for i, t in enumerate(tracks[j]) if t[0] == 'E'}
+
+    def tr(j, i):
+        ts = tracks[j]
+        return ts[i % len(ts)]
+
+    def far_of(j, tag):
+        a_co, b_co, ia, _ib, _s = info[tag]
+        return b_co if j == ia else a_co
+
+    def other(j, tag):
+        return info[tag][3] if j == info[tag][2] else info[tag][2]
+
+    def match(dst_j, di, src_j, si, side, unit):
+        dt, st_ = tr(dst_j, di), tr(src_j, si)
+        if dt[0] != 'P' or st_[0] != 'P':
+            return False
+        dst, src = dt[1], st_[1]
+        dm, sm = marks[(dst_j, di % len(tracks[dst_j]))], marks[(src_j, si % len(tracks[src_j]))]
+        if side == 1 and not (sm[0] and not dm[1]):
+            return False
+        if side == 0 and not (sm[1] and not dm[0]):
+            return False
+        if dst is None or src is None or dst in met or dst not in state or src not in state:
+            return False
+        a_co = hubs[src_j][0]
+        d_src = _dist(point(src), a_co, unit)
+        d_dst = _dist(point(dst), a_co, unit)
+        if d_dst <= ZERO:
+            return False
+        request(dst, d_src / d_dst, (point(src), unit))
+        dm[1 if side == 1 else 0] = True
+        spread(dst_j, di % len(tracks[dst_j]), 1)
+        return True
+
+    def carry_across(j2, j1, i, depth):
+        tag = tr(j1, i)[1]
+        k = edge_at.get((j2, tag))
+        if k is None or depth > 4 * len(info) + 8:
+            return
+        unit = (hubs[j2][0] - hubs[j1][0])
+        if unit.length <= ZERO:
+            return
+        unit.normalize()
+        if match(j2, k - 1, j1, i + 1, 1, unit):
+            carry_if_edge(j2, k - 2, depth + 1)
+        if match(j2, k + 1, j1, i - 1, 0, unit):
+            carry_if_edge(j2, k + 2, depth + 1)
+
+    def carry_if_edge(j, i, depth):
+        t = tr(j, i)
+        if t[0] == 'E':
+            carry_across(other(j, t[1]), j, i % len(tracks[j]), depth)
+
+    def spread(j, i, mode, depth=0):
+        if mode == 1:
+            spread(j, i, 0, depth)
+        st = 1 if mode == 1 else -1
+        ea, em, eb, t1, t2 = tr(j, i - st), tr(j, i + st), tr(j, i + 3 * st), tr(j, i), tr(j, i + 2 * st)
+        ok = ea[0] == em[0] == eb[0] == 'E' and t1[0] == t2[0] == 'P'
+        if ok:
+            m1, m2 = marks[(j, i % len(tracks[j]))], marks[(j, (i + 2 * st) % len(tracks[j]))]
+            ok = (m1[1] and not m2[0]) if mode == 0 else (m1[0] and not m2[1])
+        if ok and t1[1] in state and t2[1] in state and t2[1] not in met:
+            c = hubs[j][0]
+            va, vm, vb = far_of(j, ea[1]) - c, far_of(j, em[1]) - c, far_of(j, eb[1]) - c
+            d1, d2 = vec(t1[1]), vec(t2[1])
+            if (min(va.length, vm.length, vb.length) > ZERO
+                    and _angle(vm, d1) + _angle(va, d1) <= 3.1415 and _angle(vm, d2) + _angle(vb, d2) <= 3.1415):
+                q1 = _closest(point(t1[1]), va, c, vm)
+                q2 = _closest(q1, vb, c, d2) if q1 is not None else None
+                base = state[t2[1]][1].length
+                if q2 is not None and base > ZERO and (q2 - c).length > ZERO:
+                    request(t2[1], (q2 - c).length / base, (q1, vb.normalized()))
+                    m2[0 if mode == 0 else 1] = True
+        if mode == 1:
+            for x, t in enumerate(tracks[j]):
+                if t[0] == 'E':
+                    carry_across(other(j, t[1]), j, x, depth)
+
+    def count(j):
+        return sum((not m[0]) + (not m[1]) for (jj, _i), m in marks.items() if jj == j)
+
+    for _ in range(4 * len(marks) + 4):
+        best = None
+        for j in joints:
+            n = count(j)
+            if n and (best is None or n < best[0]):
+                best = (n, j)
+        if best is None:
+            break
+        j = best[1]
+        i = next(i for i, t in enumerate(tracks[j]) if t[0] == 'P' and not all(marks[(j, i)]))
+        marks[(j, i)][0] = marks[(j, i)][1] = True
+        spread(j, i, 1)
+
+
+def apply(bm, elay, flay, strip, info, order, hubs, rings=None, chamfer=True, square_chains=None, made=(),
+          meet=0.0):
     """Force Parallel on the bevel's result (``strip`` = the faces the bevel made, the strip's outer edges carry
     ``elay`` = tag). Moves the band side points; returns the moved vertices. A point within ``meet`` of another of
     the ``made`` vertices (where bands meet and Merge Vertices joins them) stays."""
@@ -189,7 +385,10 @@ def apply(bm, elay, flay, strip, info, order, hubs, chamfer=True, square_chains=
                             carry(b2 if far == a2 else a2, far, t2, depth + 1)
 
     joints = [j for j in order if any(jj == j for jj, _v in slots)]
-    while True:
+    if not chamfer and rings:
+        _spread_all(joints, hubs, rings, info, pair, met, state, vec, point, request)
+        joints = []
+    while joints:
         best = None
         for j in joints:
             n = count(j)

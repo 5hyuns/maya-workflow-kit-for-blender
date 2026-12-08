@@ -172,3 +172,21 @@ def test_node_row_edits_the_mesh():
     assert len(after) == len(before) and after != before
     assert extrude.set_params(bpy.context, force_parallel=False) == {'FINISHED'}
     assert coords() == before
+
+
+
+def test_chamfer_off_corner_spreads():
+    # Chamfer off, an L of two edges meeting at a raised point: the corner's point inside the L takes the distance
+    # where the outside point's parallel line meets the other edge (so the inside band is narrower), then both ends
+    # follow; with Chamfer on the corner keeps its two distances
+    ell = (((1, 1), (2, 1)), ((1, 1), (1, 2)))
+    for chamfer in (True, False):
+        off = _sides(*_bevel(((1, 1, 0.3),), ell, segments=2, chamfer=chamfer))
+        on = _sides(*_bevel(((1, 1, 0.3),), ell, segments=2, chamfer=chamfer, force_parallel=True))
+        assert _spread(on) < 1e-5, (chamfer, on)
+        near = sorted(on[0][(0, side)] for side in (0, 1))
+        before = sorted(off[0][(0, side)] for side in (0, 1))
+        if chamfer:
+            assert all(abs(a - b) < 1e-6 for a, b in zip(near, before)), (near, before)
+        else:
+            assert near[0] < 0.7 * near[1] and abs(near[1] - before[0]) < 1e-6, (near, before)
