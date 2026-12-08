@@ -263,7 +263,7 @@ def test_tools_registered_with_keymaps():
     weld = addon.keymaps.get("3D View Tool: Edit Mesh, Target Weld")
     crease = addon.keymaps.get("3D View Tool: Edit Mesh, Crease Tool")
     assert weld is not None and [(k.idname, k.type, k.value) for k in weld.keymap_items] == [
-        ("allset.target_weld", 'LEFTMOUSE', 'PRESS')]
+        ("allset.target_weld", 'LEFTMOUSE', 'PRESS'), ("allset.target_weld", 'MIDDLEMOUSE', 'PRESS')]  # MMB: center
     assert crease is not None and [(k.idname, k.type, k.value) for k in crease.keymap_items] == [
         ("allset.crease_drag", 'MIDDLEMOUSE', 'PRESS')]
     _cube()

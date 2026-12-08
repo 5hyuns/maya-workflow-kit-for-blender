@@ -295,8 +295,8 @@ def weld(bm, kind, source_index, target_index, merge_to='TARGET', preserve_uvs=T
 
 
 class ALLSET_OT_target_weld(bpy.types.Operator):
-    """Drag a vertex or edge onto the target to merge them (Maya Target Weld). A selected vertex takes every
-    selected vertex with it"""
+    """Drag a vertex or edge onto the target to merge them (Maya Target Weld); a middle-button drag merges them
+    half-way. A selected vertex takes every selected vertex with it"""
     bl_idname = "allset.target_weld"
     bl_label = "Target Weld"
     bl_options = {'UNDO'}
@@ -341,7 +341,9 @@ class ALLSET_OT_target_weld(bpy.types.Operator):
             return {'PASS_THROUGH'}     # the tool's select fallback gets the press
         s = settings(context)
         self.object, self.source = ob.name, index
-        self.merge_to, self.preserve_uvs = s.weld_merge_to, s.weld_preserve_uvs
+        # Maya: a middle-button drag always merges to the center
+        self.merge_to = 'CENTER' if event.type == 'MIDDLEMOUSE' else s.weld_merge_to
+        self.preserve_uvs = s.weld_preserve_uvs
         self._view, self._radius, self._button = view, radius, event.type
         self._visible = visible
         self._mouse, self._hover = mouse, -1

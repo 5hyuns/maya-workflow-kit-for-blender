@@ -10041,7 +10041,7 @@
    "Crease the selected edges (vertices in vertex mode): middle-drag left = less, right = more (Maya Crease Tool)": "Crease the selected edges (vertices in vertex mode): middle-drag left = less, right = more (Maya Crease Tool)",
    "Cut (x)": "Cut (x)",
    "Cut / Insert Edge Loop Tool": "Cut / Insert Edge Loop Tool",
-   "Drag a vertex or edge onto the target to merge them (Maya Target Weld). A selected vertex takes every selected vertex with it": "Drag a vertex or edge onto the target to merge them (Maya Target Weld). A selected vertex takes every selected vertex with it",
+   "Drag a vertex or edge onto the target to merge them (Maya Target Weld); a middle-button drag merges them half-way. A selected vertex takes every selected vertex with it": "Drag a vertex or edge onto the target to merge them (Maya Target Weld); a middle-button drag merges them half-way. A selected vertex takes every selected vertex with it",
    "Drag along edges to cut the UVs there, Ctrl+drag to sew them, Shift+drag to select edges; double-click an edge to cut its edge loop, Ctrl+double-click to sew it. x = Cut, s = Sew, d = Unfold and Layout (Maya 3D Cut and Sew UV Tool)": "Drag along edges to cut the UVs there, Ctrl+drag to sew them, Shift+drag to select edges; double-click an edge to cut its edge loop, Ctrl+double-click to sew it. x = Cut, s = Sew, d = Unfold and Layout (Maya 3D Cut and Sew UV Tool)",
    "Drag: Cut  ·  Ctrl+drag: Sew  ·  Shift+drag: Select  ·  Double-click: Edge loop": "Drag: Cut  ·  Ctrl+drag: Sew  ·  Shift+drag: Select  ·  Double-click: Edge loop",
    "Keyboard/Mouse Shortcuts": "Keyboard/Mouse Shortcuts",
@@ -13252,7 +13252,7 @@
   },
   "Tooltips/operators/mesh_tools": {
    "Crease the selected edges (vertices in vertex mode): MMB drag left = less, right = more (Maya Crease\nTool). Values are Maya's (sharp for that many smooth levels); Blender stores 0-1": "Crease the selected edges (vertices in vertex mode): MMB drag left = less, right = more (Maya Crease\nTool). Values are Maya's (sharp for that many smooth levels); Blender stores 0-1",
-   "Drag a vertex or edge onto the target to merge them (Maya Target Weld). A selected vertex takes every\nselected vertex with it": "Drag a vertex or edge onto the target to merge them (Maya Target Weld). A selected vertex takes every\nselected vertex with it",
+   "Drag a vertex or edge onto the target to merge them (Maya Target Weld); a middle-button drag merges them\nhalf-way. A selected vertex takes every selected vertex with it": "Drag a vertex or edge onto the target to merge them (Maya Target Weld); a middle-button drag merges them\nhalf-way. A selected vertex takes every selected vertex with it",
    "Insert an edge loop where you click on the edge (Maya Multi-Cut Ctrl+click; Ctrl+MMB: in the middle,\nCtrl+Shift: at a Snap Step)": "Insert an edge loop where you click on the edge (Maya Multi-Cut Ctrl+click; Ctrl+MMB: in the middle,\nCtrl+Shift: at a Snap Step)"
   },
   "Tooltips/operators/modify_maya": {
