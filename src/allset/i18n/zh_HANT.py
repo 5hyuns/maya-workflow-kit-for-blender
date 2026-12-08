@@ -5458,7 +5458,7 @@ STRINGS = {
     'Cut the UVs along the selected edges (Maya Cut UV Edges): a seam, and the shells separate in place': '沿選定的邊剪下 UV (Maya 剪下 UV 邊)：形成接縫，殼在原位分離',
     'Cut the UVs around the selected faces so they become their own shell (Maya Create UV Shell)': '沿選定面的周圍剪下 UV，使其成為獨立的殼 (Maya 創建 UV 殼)',
     'Cut the selected curves where they cross, keeping all pieces (Maya Curves > Cut)': '在選定曲線的交叉處剪下，保留所有片段 (Maya 曲線 > 剪下)',
-    'Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back': '剪下選定對象 (Maya Ctrl+X)：複製到剪貼板後刪除。Ctrl+V 將其貼上回來',
+    'Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back.\nIn mesh edit mode: copy the mesh, then delete the selected faces / edges / vertices like the Delete key': '剪下選定對象 (Maya Ctrl+X)：複製到剪貼板後刪除。Ctrl+V 將其貼上回來。\n在網格編輯模式中：複製網格，然後像 Delete 鍵一樣刪除選定的面 / 邊 / 頂點',
     'Cut the shape of the active (second) face as a hole into the other selected face of the same mesh\n(Maya Mesh Tools > Make Hole)': '將目前 (第二個) 面的形狀作為洞切入同一網格中另一個選定的面\n(Maya 網格工具 > 生成洞)',
     "Cut, copy or paste the animation curves of the selected channels (Maya Channels > Cut / Copy / Paste\nSelected; Paste puts the curve's first key at the current time and joins it to the curve there)": '剪下、複製或貼上選定通道的動畫曲線 (Maya 通道 > 剪下 / 複製 / 貼上\n選定項；貼上時將曲線的第一個關鍵格放在目前時間，並在該處與曲線連接)',
     'Cycle display type: normal -> template (T) -> reference (R)': '循環切換顯示類型：正常 -> 模板 (T) -> 參考 (R)',

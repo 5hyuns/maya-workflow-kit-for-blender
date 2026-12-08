@@ -5458,7 +5458,7 @@ STRINGS = {
     'Cut the UVs along the selected edges (Maya Cut UV Edges): a seam, and the shells separate in place': '選択エッジに沿って UV をカット (Maya UV エッジのカット): シームになり、シェルはその場で分かれます',
     'Cut the UVs around the selected faces so they become their own shell (Maya Create UV Shell)': '選択フェースの周りの UV をカットし、独立したシェルにする (Maya UV シェルの作成)',
     'Cut the selected curves where they cross, keeping all pieces (Maya Curves > Cut)': '選択カーブを交差する位置でカットし、すべてのピースを保持 (Maya の カーブ > カット)',
-    'Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back': '選択オブジェクトをカット (Maya Ctrl+X): クリップボードにコピーしてから削除します。Ctrl+V で貼り付けて戻せます',
+    'Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back.\nIn mesh edit mode: copy the mesh, then delete the selected faces / edges / vertices like the Delete key': '選択オブジェクトをカット (Maya Ctrl+X): クリップボードにコピーしてから削除します。Ctrl+V で貼り付けて戻せます。\nメッシュ編集モードでは: メッシュをコピーしてから、選択したフェース / エッジ / 頂点を Delete キーと同じように削除します',
     'Cut the shape of the active (second) face as a hole into the other selected face of the same mesh\n(Maya Mesh Tools > Make Hole)': 'アクティブな (2 番目の) フェースの形状を、同じメッシュのもう一方の選択フェースに穴としてカット\n(Maya の メッシュツール > 穴の作成)',
     "Cut, copy or paste the animation curves of the selected channels (Maya Channels > Cut / Copy / Paste\nSelected; Paste puts the curve's first key at the current time and joins it to the curve there)": '選択チャンネルのアニメーションカーブをカット、コピー、貼り付け (Maya の チャンネル > カット / コピー / 選択項目を\n貼り付け。貼り付けはカーブの最初のキーを現在時間に置き、そこでカーブにつなげます)',
     'Cycle display type: normal -> template (T) -> reference (R)': '表示タイプを切り替え: 通常 -> テンプレート (T) -> リファレンス (R)',
