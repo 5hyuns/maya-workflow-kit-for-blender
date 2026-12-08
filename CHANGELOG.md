@@ -13,6 +13,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ### Fixed
 - **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
+- **Constraints of a referenced rig** (#667): a referenced rig follows its own controls. Joints with an orient,
+  point, parent or scale constraint follow the referenced targets, and IK handles follow their Pole Vector targets,
+  right after Create Reference, after the scene is saved and opened again, and after Reload. The rig's hidden
+  constraint helpers come in with the reference, and Remove Reference takes them away again. A reference made with
+  an earlier version picks this up when it is created again (Replace Reference or a new Create Reference).
 
 ## [0.29.1] — 2026-12-08
 

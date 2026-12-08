@@ -351,7 +351,8 @@ def follow_turn(handle, root_w, normal_local, start_rot, goal):
 
 
 def rp_handles():
-    return [ob for ob in bpy.data.objects if HELPER in ob]
+    # a referenced file's linked handles can't be changed (its overrides are the handles in use)
+    return [ob for ob in bpy.data.objects if ob.library is None and HELPER in ob]
 
 
 _busy = []
