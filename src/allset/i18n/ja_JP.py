@@ -846,6 +846,7 @@ STRINGS = {
     'Next / Previous Bookmark': '次 / 前のブックマーク',
     "The gap left between the UVs a cut splits, as a part of the cut edges' length (0 = the split UVs stay on each other)": 'カットで分かれた UV の間に空ける隙間 (カットしたエッジの長さに対する割合。0 = 分かれた UV は重なったまま)',
     'The previous bookmark instead of the next one': '次ではなく前のブックマーク',
+    'The sides of each new band run parallel to the bevelled edge': '新しい帯の両辺をベベルしたエッジと平行にします',
     'Time Slider Bookmark Click': 'タイムスライダのブックマークのクリック',
     'Time Slider Bookmark Hover': 'タイムスライダのブックマークのホバー',
     'Turn the selected UVs by the Rotate angle about the UV pivot': '選択した UV を UV ピボットを中心に回転角度だけ回転',

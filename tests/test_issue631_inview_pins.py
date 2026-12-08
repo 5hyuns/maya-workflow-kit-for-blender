@@ -241,10 +241,11 @@ def test_attributes_the_kit_does_not_compute_show_greyed():
     bmesh.update_edit_mesh(ob.data)
     assert bpy.ops.allset.bevel() == {'FINISHED'}
     brec = extrude.current(ob)
-    for field in ("offset_as_fraction", "smoothing_angle", "force_parallel"):
+    for field in ("offset_as_fraction", "smoothing_angle", "force_parallel", "angle_tolerance"):
         bpy.ops.allset.inview_pin(field=field)
-    assert not in_view.greyed(brec, "smoothing_angle") and not in_view.greyed(brec, "offset_as_fraction")
-    assert in_view.greyed(brec, "force_parallel")
+    for field in ("smoothing_angle", "offset_as_fraction", "force_parallel"):
+        assert not in_view.greyed(brec, field), field
+    assert in_view.greyed(brec, "angle_tolerance")
     assert in_view.commit(bpy.context, brec, {"smoothing_angle": 10.0}) == {'FINISHED'}
     assert extrude.current(ob).params["smoothing_angle"] == 10.0
     _fresh()

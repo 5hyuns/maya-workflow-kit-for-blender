@@ -5756,6 +5756,7 @@
    "Time Slider": "Time Slider"
   },
   "Labels/operators/bevel_maya": {
+   "Force Parallel": "Force Parallel",
    "Miter Along": "Miter Along",
    "Mitering": "Mitering"
   },
@@ -5897,6 +5898,7 @@
    "Edges": "Edges",
    "Faces": "Faces",
    "Faces across the bevel": "Faces across the bevel",
+   "Force Parallel": "Force Parallel",
    "Fraction": "Fraction",
    "Grow Selection": "Grow Selection",
    "How close vertices merge (Maya units)": "How close vertices merge (Maya units)",
@@ -5917,6 +5919,7 @@
    "Shrink Selection": "Shrink Selection",
    "Smoothing Angle": "Smoothing Angle",
    "Subdivide Ngons": "Subdivide Ngons",
+   "The sides of each new band run parallel to the bevelled edge": "The sides of each new band run parallel to the bevelled edge",
    "To": "To",
    "Use Fraction (off: Offset in Maya units)": "Use Fraction (off: Offset in Maya units)",
    "Vertices": "Vertices",
@@ -12966,7 +12969,7 @@
    "Maya Game Exporter: export models or animation clips (one FBX take per clip) for a game engine": "Maya Game Exporter: export models or animation clips (one FBX take per clip) for a game engine"
   },
   "Tooltips/operators/global_keys4": {
-   "Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back": "Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back",
+   "Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back.\nIn mesh edit mode: copy the mesh, then delete the selected faces / edges / vertices like the Delete key": "Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back.\nIn mesh edit mode: copy the mesh, then delete the selected faces / edges / vertices like the Delete key",
    "Maya smooth proxy keys: Ctrl+` toggle cage / smooth, Shift+~ show both, Ctrl+Shift+~ create": "Maya smooth proxy keys: Ctrl+` toggle cage / smooth, Shift+~ show both, Ctrl+Shift+~ create",
    "Paste the clipboard objects (Maya Ctrl+V): pasted__ names, under a new group that stays selected": "Paste the clipboard objects (Maya Ctrl+V): pasted__ names, under a new group that stays selected",
    "Set the playback range to the animation range (Maya Alt+\\)": "Set the playback range to the animation range (Maya Alt+\\)",

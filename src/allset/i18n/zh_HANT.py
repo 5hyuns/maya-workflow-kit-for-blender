@@ -846,6 +846,7 @@ STRINGS = {
     'Next / Previous Bookmark': '下一個 / 上一個書籤',
     "The gap left between the UVs a cut splits, as a part of the cut edges' length (0 = the split UVs stay on each other)": '剪切分開的 UV 之間留下的間隙, 為剪切邊長度的比例 (0 = 分開的 UV 保持重疊)',
     'The previous bookmark instead of the next one': '上一個書籤而不是下一個',
+    'The sides of each new band run parallel to the bevelled edge': '新倒角帶的兩側與倒角邊平行',
     'Time Slider Bookmark Click': '時間滑塊書籤單擊',
     'Time Slider Bookmark Hover': '時間滑塊書籤懸停',
     'Turn the selected UVs by the Rotate angle about the UV pivot': '將所選 UV 繞 UV 樞軸旋轉指定角度',

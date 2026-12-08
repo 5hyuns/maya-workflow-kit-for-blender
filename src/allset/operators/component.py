@@ -81,6 +81,8 @@ def _bevel_props():
         "merge_vertex_tolerance": FloatProperty(name="Merge Vertex Tolerance", default=0.0001, min=0.0,
                                                 options={'SKIP_SAVE'},
                                                 description="How close vertices merge (Maya units)"),
+        "force_parallel": BoolProperty(name="Force Parallel", default=False, options={'SKIP_SAVE'},
+                                       description="The sides of each new band run parallel to the bevelled edge"),
     }
 
 
