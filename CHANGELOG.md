@@ -5,6 +5,43 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.29.1] — 2026-12-08
+
+**Pivot pick, Surface constraint, UV Editor keys and smaller fixes, from your reports:** D + click picks the pivot
+with a real keyboard, Move with Transform Constraint Surface slides points across their own faces, the UV Editor's
+component keys work from object mode and after remapping, and Ctrl+X, Boolean shading, Working Units, the Layer
+Editor's colour boxes and the Hypershade Browser's names behave as expected.
+
+### Fixed
+- **D held + click picks the pivot** (#695): with a real keyboard, Blender's annotation keys (D + click / drag,
+  D + right-click) took the click before the pivot pick. Maya mode leaves those keys out; the Annotate tool keeps its
+  own keys, Ctrl + drag with its Pencil still erases.
+- **Transform Constraint Surface** (#696): a Move drag in mesh edit mode keeps each selected vertex on the nearest
+  point of the surface as it was when the drag began, so a vertex slides across its own faces instead of only along
+  the neighbouring edges. With Preserve UVs on, Blender's surface snapping is used as before.
+- **UV Editor component keys** (#698, #699, #700): with the mouse over the UV Editor, F9 / F10 / F11 / F12 / Alt+F12
+  enter Vertex / Edge / Face / UV / UV Shell the same way as the UV Editor's marking menu, from object mode too, so
+  Edge entered by a key highlights edges and the marquee picks every edge it touches, and the Vertex key leaves UV
+  mode. Keys set for these commands in the Hotkey Editor move the UV Editor items with them. Over other Image Editors
+  the keys pass through.
+- **To UV Shell and the other selection conversions show in the UV Editor** (#702): with UV Sync on, converting the
+  selection from a marking menu selected the faces in the 3D View but left the UV Editor's selection as it was.
+- **Ctrl+X in mesh edit mode** (#703) cuts the selected components: they are copied and deleted.
+- **D + V in the UV Editor** (#703): dragging the manipulator's centre square with V held puts the pivot on the UV
+  nearest the mouse, and the pivot stays there after release. An axis arrow with V held still moves the pivot along
+  that axis only.
+- **Boolean shading** (#703): the baked result (Construction History off, or after Delete by Type > History) has
+  hard edges where the meshes met, so flat sides no longer smooth into the cut.
+- **Working Units and the grid** (#703): a new Linear unit saved in Preferences keeps the grid's numbers in the new
+  unit.
+- **Marking menu lists** (#703): list rows are shorter, so long lists fit under the ring more often.
+
+### Changed
+- **Layer Editor colour box** (#701): a display layer without a colour shows an empty box crossed from bottom-left to
+  top-right instead of an X that looked like a close button; a layer with a colour shows a box filled with it.
+- **Hypershade Browser** (#694): swatches and the names under them start at the left of their cell, in every swatch
+  size and tab, so names line up down a column like the List view.
+
 ## [0.29.0] — 2026-12-07
 
 **UV Editor, surfaces and crease sets, from your reports:** slide UVs along their edges, UV Editor selection and
