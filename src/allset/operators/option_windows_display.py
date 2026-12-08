@@ -36,8 +36,9 @@ class FColor(F):
 
 
 def _cm_shown():
-    """Scene display units per centimetre: Grid Options keeps its lengths in cm (the grid keeps its size when the
-    linear unit changes, like Maya) and shows them in the scene's unit (a metre scene reads 0.12 / 0.05)."""
+    """Scene display units per centimetre: Grid Options keeps its lengths in cm (the grid keeps its size when a
+    file or ``currentUnit`` brings another linear unit, like Maya; the Preferences window's Linear keeps the numbers
+    instead, ``keep_grid_numbers``) and shows them in the scene's unit (a metre file reads 0.12 / 0.05)."""
     from . import units
     scene = bpy.context.scene
     return units.cm_unit(scene) / units.maya_unit(scene) if scene is not None else 1.0
@@ -130,3 +131,17 @@ def grid_settings():
             values[k] = tuple(val) if isinstance(values[k], tuple) else type(values[k])(val)
     _CACHE["raw"], _CACHE["values"] = raw, values
     return values
+
+
+def keep_grid_numbers(unit_before, unit_after):
+    """A new Linear working unit set in the Preferences window keeps the grid's numbers, like Maya: Length and width
+    12 / Grid lines every 5 in centimetres become 12 / 5 in metres (the grid grows with the unit). A file that
+    comes with another unit keeps the grid's size instead (``grid_settings`` stays in centimetres)."""
+    from . import option_windows, units
+    before, after = units._LENGTH_M.get(unit_before), units._LENGTH_M.get(unit_after)
+    if not before or not after or before == after:
+        return
+    ratio = after / before
+    now = grid_settings()
+    option_windows.store(KEY, {**(option_windows.saved(KEY) or {}),
+                               "size": now["size"] * ratio, "spacing": now["spacing"] * ratio})
