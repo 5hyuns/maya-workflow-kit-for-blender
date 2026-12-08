@@ -84,12 +84,9 @@ def chain_points(arm, bones, preferred=True):
 
 def straight_fallback(d_local):
     """Maya's straight-chain normal in the start joint's frame: the axis e_k of the smallest |component|
-    of d, made perpendicular to d."""
-    ax, ay, az = (abs(c) for c in d_local)
-    if az <= ay:
-        k = 0 if az > ax else 2
-    else:
-        k = 1 if ay <= ax else 0
+    of d (``ik_rp_multi.fallback_axis``), made perpendicular to d."""
+    from .ik_rp_multi import fallback_axis
+    k = fallback_axis(d_local)
     e = Vector((0.0, 0.0, 0.0))
     e[k] = 1.0
     return e * d_local.length_squared - d_local * d_local[k]

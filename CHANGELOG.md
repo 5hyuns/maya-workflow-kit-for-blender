@@ -34,6 +34,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
     took the target's UV in every shell.
 
 ### Fixed
+- **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
+  straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
+  skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
 - **Ctrl+X tooltip in Japanese and Chinese** (#703): the tooltip shows its mesh edit mode line as in English.
 - **Status Line and Shelf rows after a Maya | Blender switch** (#705): cleaning up after a switch to Blender no
   longer removes what marks the Status Line and Shelf rows while a Maya workspace still uses them. Those rows could
