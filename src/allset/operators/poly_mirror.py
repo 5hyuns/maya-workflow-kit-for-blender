@@ -40,18 +40,21 @@ FIELDS = ("cut_mesh", "mirror_axis", "offset", "axis", "axis_direction", "merge_
           "smoothing_angle", "flip_uvs")
 HIDDEN = ("threshold_type",)
 ROTATE = ("plane_rotate_x", "plane_rotate_y", "plane_rotate_z")
+CENTER = ("plane_center_x", "plane_center_y", "plane_center_z")
 LABELS = {"cut_mesh": "Cut Geometry", "mirror_axis": "Axis Position", "offset": "Offset", "axis": "Axis",
           "axis_direction": "Direction", "merge_mode": "Border", "merge_threshold": "Merge Threshold",
           "smoothing_angle": "Smoothing Angle", "flip_uvs": "Flip UVs",
           "plane_rotate_x": "Mirror Plane Rotate X", "plane_rotate_y": "Mirror Plane Rotate Y",
-          "plane_rotate_z": "Mirror Plane Rotate Z"}
+          "plane_rotate_z": "Mirror Plane Rotate Z", "plane_center_x": "Mirror Plane Center X",
+          "plane_center_y": "Mirror Plane Center Y", "plane_center_z": "Mirror Plane Center Z"}
 DEFAULTS = {"cut_mesh": True, "mirror_axis": 2, "offset": 0.0, "axis": 0, "axis_direction": 1, "merge_mode": 1,
             "merge_threshold": 0.001, "smoothing_angle": 30.0, "flip_uvs": 0, "threshold_type": 0,
-            "plane_rotate_x": 0.0, "plane_rotate_y": 0.0, "plane_rotate_z": 0.0}
+            "plane_rotate_x": 0.0, "plane_rotate_y": 0.0, "plane_rotate_z": 0.0,
+            "plane_center_x": 0.0, "plane_center_y": 0.0, "plane_center_z": 0.0}
 KINDS = {"cut_mesh": "BOOL", "mirror_axis": "ENUM", "offset": "NONE", "axis": "ENUM", "axis_direction": "ENUM",
          "merge_mode": "ENUM", "merge_threshold": "NONE", "smoothing_angle": "ROTATION", "flip_uvs": "ENUM",
          "threshold_type": "ENUM", "plane_rotate_x": "ROTATION", "plane_rotate_y": "ROTATION",
-         "plane_rotate_z": "ROTATION"}
+         "plane_rotate_z": "ROTATION", "plane_center_x": "NONE", "plane_center_y": "NONE", "plane_center_z": "NONE"}
 MERGE, BRIDGE, NO_MERGE = 1, 2, 3
 CHOICES = {"mirror_axis": (("Bounding Box", "Object", "World"), (0, 1, 2)),
            "axis": (("X", "Y", "Z"), (0, 1, 2)),
@@ -86,6 +89,12 @@ def plane(points, pivot, axis, position, offset, direction):
         far = max((c.dot(d) for c in points), default=0.0)
         p[axis] = far * d.dot(n) + offset
     return p, d
+
+
+def shift(params):
+    """Where the mirror plane sits along its axis relative to Axis Position (Maya units): Offset plus the Mirror Plane
+    Center value of the mirror axis. Like Maya, the centre's other two values don't move the plane."""
+    return float(params["offset"]) + float(params.get(CENTER[int(params["axis"])], 0.0))
 
 
 def _reflect(p, d):
@@ -253,7 +262,7 @@ def _plane(bm, params, unit, mw):
     """(centre, the side the cut takes away, the 4x4 placing the copy) for ``bm`` in the space ``build`` works in."""
     axis, direction = int(params["axis"]), int(params["axis_direction"])
     p, d = plane([v.co for v in bm.verts], mw.translation.copy(), axis, int(params["mirror_axis"]),
-                 params["offset"] * unit, direction)
+                 shift(params) * unit, direction)
     rot = rotation(params)
     if not any(rot):
         return p, d, None
@@ -309,16 +318,16 @@ def ring_frame(ob, rec):
     n[axis] = 1.0
     parent = _parent_axes(ob, params)
     if int(params["mirror_axis"]) == 1:         # the object's own axis plane
-        p = mw @ (n * (params["offset"] * unit))
+        p = mw @ (n * (shift(params) * unit))
     else:
         p, _d = plane(points, mw.translation, axis, int(params["mirror_axis"]),
-                      params["offset"] * unit, int(params["axis_direction"]))
+                      shift(params) * unit, int(params["axis_direction"]))
     axes = parent @ plane_axes(params)
     return p, axes, axes.col[axis].normalized()
 
 
 MIRROR = extrude.add_spec(extrude.Spec(
-    'MIRROR', NODE, FIELDS + ROTATE, LABELS, DEFAULTS, KINDS, "offset", "mirror_edit", build, hidden=HIDDEN,
+    'MIRROR', NODE, FIELDS + ROTATE + CENTER, LABELS, DEFAULTS, KINDS, "offset", "mirror_edit", build, hidden=HIDDEN,
     manip=HIDDEN, view_fields=FIELDS, with_object=True, choices=CHOICES, frame=manip_frame,
     enabled=lambda params, name: name != "merge_threshold" or int(params.get("merge_mode", MERGE)) == MERGE,
     atomic=True))
@@ -341,6 +350,9 @@ class _MirrorProps:
     plane_rotate_x: FloatProperty(name="Mirror Plane Rotate X", default=0.0, precision=4, options={'SKIP_SAVE'})
     plane_rotate_y: FloatProperty(name="Mirror Plane Rotate Y", default=0.0, precision=4, options={'SKIP_SAVE'})
     plane_rotate_z: FloatProperty(name="Mirror Plane Rotate Z", default=0.0, precision=4, options={'SKIP_SAVE'})
+    plane_center_x: FloatProperty(name="Mirror Plane Center X", default=0.0, precision=4, options={'SKIP_SAVE'})
+    plane_center_y: FloatProperty(name="Mirror Plane Center Y", default=0.0, precision=4, options={'SKIP_SAVE'})
+    plane_center_z: FloatProperty(name="Mirror Plane Center Z", default=0.0, precision=4, options={'SKIP_SAVE'})
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
