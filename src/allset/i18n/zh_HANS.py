@@ -7024,7 +7024,6 @@ STRINGS = {
     'Existing Transform': '现有变换',
     "Existing nodes: (type the wire node's name)": '现有节点: (输入线节点的名称)',
     'Existing wire nodes: (type the name)': '现有线节点: (输入名称)',
-    'Exponentially / Linearly': '指数 / 线性',
     'Extrude Face Options': '挤出面选项',
     'Extrude Options': '挤出选项',
     'Falloff around selection': '选择周围的衰减',
@@ -8094,6 +8093,19 @@ STRINGS = {
     "Select members: select the current crease set's edges and vertices": '选择成员：选择当前折痕集的边和顶点',
     'Set Edge Hardness from Crease Values: creased edges become hard (sharp)': '根据折痕值设置边硬度：带折痕的边变为硬边 (锐边)',
     'Turn X-ray on for the release that ends a marquee / lasso drag, so it also selects hidden components': '在结束框选 / 套索拖动的释放时打开 X 射线，以便也选择被遮挡的组件',
+    'Divisions per face': '每个面的分段数',
+    'Exponential: Catmull-Clark levels (Divisions, Continuity). Linear: every edge split into Divisions Per Edge + 1 pieces per level': '指数：Catmull-Clark 级别（分段数、连续性）。线性：每个级别把每条边分成“每条边的分段数 + 1”段',
+    'How evenly the push rounds the surface (Linear)': '推动使曲面变圆的均匀程度（线性）',
+    'How many times the Linear smoothing runs': '线性平滑运行的次数',
+    'New points on every edge per level (Linear)': '每个级别在每条边上新增的点数（线性）',
+    'Push strength': '推动强度',
+    'Pushes the smoothed points back out toward the original shape (Linear; negative pulls in)': '把平滑后的点朝原始形状推回（线性；负值向内拉）',
+    'Roundness': '圆度',
+    'Subdivision Levels': '细分层级',
+    'Subdivision levels': '细分层级',
+    'Add divisions': '添加分段',
+    'Exponentially': '指数',
+    'Linearly': '线性',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

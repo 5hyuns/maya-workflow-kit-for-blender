@@ -7023,7 +7023,6 @@ STRINGS = {
     'Existing Transform': '既存のトランスフォーム',
     "Existing nodes: (type the wire node's name)": '既存のノード: (ワイヤーノードの名前を入力)',
     'Existing wire nodes: (type the name)': '既存のワイヤーノード: (名前を入力)',
-    'Exponentially / Linearly': '指数的 / 線形',
     'Extrude Face Options': 'フェースの押し出しオプション',
     'Extrude Options': '押し出しオプション',
     'Falloff around selection': '選択の周りの減衰',
@@ -8093,6 +8092,19 @@ STRINGS = {
     "Select members: select the current crease set's edges and vertices": 'メンバーを選択: 現在のクリースセットのエッジと頂点を選択します',
     'Set Edge Hardness from Crease Values: creased edges become hard (sharp)': 'クリース値からエッジの硬さを設定: クリース付きエッジをハード (シャープ) にします',
     'Turn X-ray on for the release that ends a marquee / lasso drag, so it also selects hidden components': 'マーキー / 投げ縄ドラッグを終えるリリースの間だけ X 線をオンにし、隠れたコンポーネントも選択します',
+    'Divisions per face': '面ごとの分割数',
+    'Exponential: Catmull-Clark levels (Divisions, Continuity). Linear: every edge split into Divisions Per Edge + 1 pieces per level': '指数: Catmull-Clark のレベル (分割数、連続性)。リニア: レベルごとに各エッジを「エッジごとの分割数 + 1」個に分割',
+    'How evenly the push rounds the surface (Linear)': 'プッシュでサーフェスをどれだけ均一に丸めるか (リニア)',
+    'How many times the Linear smoothing runs': 'リニアのスムーズを繰り返す回数',
+    'New points on every edge per level (Linear)': 'レベルごとに各エッジに加わる新しいポイントの数 (リニア)',
+    'Push strength': 'プッシュの強度',
+    'Pushes the smoothed points back out toward the original shape (Linear; negative pulls in)': 'スムーズしたポイントを元の形に向けて押し戻す (リニア、負の値で内側へ引く)',
+    'Roundness': '丸み',
+    'Subdivision Levels': 'サブディビジョン レベル',
+    'Subdivision levels': 'サブディビジョン レベル',
+    'Add divisions': '分割の追加',
+    'Exponentially': '指数的',
+    'Linearly': '線形',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

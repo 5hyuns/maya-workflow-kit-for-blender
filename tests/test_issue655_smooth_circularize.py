@@ -1,6 +1,6 @@
 """#655 polySmoothFace Keep Hard Edge / Keep Selection Border and polyCircularize Smoothing Angle, like Maya's: Keep
 Hard Edge keeps hard edges where they are (their middles and their vertices); Keep Selection Border off lets the
-vertices on the border of the smoothed faces slide along it; Method (Linear) shows greyed out. Circularize sets the edges at its moved
+vertices on the border of the smoothed faces slide along it; the Linear rows show greyed out. Circularize sets the edges at its moved
 vertices hard where their faces meet at Smoothing Angle or more."""
 
 from importlib import import_module
@@ -59,7 +59,7 @@ def test_keep_hard_edge_keeps_hard_edges_in_place():
     rec = extrude.current(ob)
     for field in ("keep_hard_edge", "keep_selection_border"):
         assert field in rec.params and not in_view.greyed(rec, field) and field in cb_model_node.ALL_FIELDS, field
-    for field in ("method", "subdivision_levels", "divisions_per_edge", "push_strength", "smooth_uvs", "keep_border",
+    for field in ("subdivision_levels", "divisions_per_edge", "push_strength", "smooth_uvs", "keep_border",
                   "keep_map_borders", "keep_tessellation"):
         assert in_view.greyed(rec, field), field
     on_top = sum(1 for p in _verts(ob) if p.z > 1.0 - 1e-5)

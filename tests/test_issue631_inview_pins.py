@@ -268,4 +268,4 @@ def test_smooth_continuity_blends_split_and_smoothing():
         assert abs((full[key] + flat[key]) / 2 - length) < 1e-4, (key, full[key], flat[key], length)
     rec = extrude.current(bpy.context.active_object)
     assert rec.params["continuity"] == 0.5 and "continuity" in [f for f, _l in pins.entries(rec)]
-    assert not in_view.greyed(rec, "continuity") and in_view.greyed(rec, "method")
+    assert not in_view.greyed(rec, "continuity") and in_view.greyed(rec, "divisions_per_edge")

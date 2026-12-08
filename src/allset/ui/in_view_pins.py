@@ -395,7 +395,7 @@ def paste_changes(rec):
         return {}
     values = clip[1]
     return {f: v for f, v in values.items() if has_value(rec, f) and f in rec.params and rec.params[f] != v
-            and not (getattr(rec.spec, "grey", None) and rec.spec.grey(rec.params, f))}
+            and not (getattr(rec.spec, "grey", None) and rec.spec.grey(dict(rec.params, **values), f))}
 
 
 def clear_clipboard():
