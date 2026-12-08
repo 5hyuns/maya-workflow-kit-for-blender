@@ -375,7 +375,7 @@ SHOW_KEYS = (("ONE", "CURVES"), ("TWO", "POLYGONS"), ("FOUR", "IMAGE_PLANES"))
 
 
 def patch_global_keys_4(kd):
-    for km in ("Object Mode", "Outliner"):
+    for km in ("Object Mode", "Outliner", "Mesh"):       # Mesh: Maya cuts the selected faces / edges / vertices
         _add(kd, km, "allset.cut", make_event("X", ctrl=True), shadows=CUT_SHADOWS)
     # Blender's paste leaves no active object after a cut: the kit paste makes the first pasted node the lead.
     _add(kd, "Object Mode", "allset.paste", make_event("V", ctrl=True), shadows=("3D View",))
