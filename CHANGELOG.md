@@ -46,6 +46,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
     took the target's UV in every shell.
 
 ### Fixed
+- **Extrude manipulator snaps** (#711): dragging a translate arrow or plane handle of the extrude manipulator (also
+  of edge extrusions, Duplicate Face, Extract and Transform Component) now snaps like the Move manipulator:
+  grid (X), curve (C), point (V) and step (J) snapping, from the Status Line snap buttons or the keys held before or
+  pressed during the drag. With grid snapping the face lands on a grid line along the arrow; with point snapping it
+  goes level with the vertex nearest the mouse.
 - **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
   straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
   skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
