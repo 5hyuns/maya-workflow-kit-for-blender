@@ -49,7 +49,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Extruding faces again after an extrusion of distance 0** (#713): with Keep Faces Together on, every selected face
   now moves, also when some of their points sit at the same place as others (an earlier extrusion that was not
   dragged, or faces extruded apart). Before, only some faces moved and the rest stayed behind, joined by stretched
-  faces and loose edges.
+  faces and loose edges. The same holds for Extrude along a curve and for `cmds.polyExtrudeFacet`.
 - **Extrude manipulator snaps** (#711): dragging a translate arrow or plane handle of the extrude manipulator (also
   of edge extrusions, Duplicate Face, Extract and Transform Component) now snaps like the Move manipulator:
   grid (X), curve (C), point (V) and step (J) snapping, from the Status Line snap buttons or the keys held before or
