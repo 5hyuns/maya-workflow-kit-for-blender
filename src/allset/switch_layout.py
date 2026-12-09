@@ -201,8 +201,6 @@ def keep_panels(window, ws, shown, fresh):
 def _prepare_layout(window, ws, fresh=False):
     """Restore and fit the destination before the event loop presents its first frame."""
     from . import switch
-    from .ui import two_sided
-    two_sided.fit([ws])     # a theme that colours front faces: the views start with Two Sided Lighting on (#714)
     if bpy.app.background or not switch._registered[0] or not ws.screens:
         return
     from .ui import kit_icons, outliner_tree, shelf, time_slider, toolbox, viewport_settings

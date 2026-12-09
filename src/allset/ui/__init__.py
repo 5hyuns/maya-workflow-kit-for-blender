@@ -23,7 +23,6 @@ from . import uv_soft_overlay  # UV Editor soft select colours (#579)
 from . import uv_image_dim  # UV Editor > Image > Dim
 from . import uv_object_mode  # UV Editor: the selected meshes' UVs in object mode (#603)
 from . import object_normals  # normals drawn outside edit mode
-from . import two_sided  # Two Sided Lighting off only where the theme leaves front faces clear (#714)
 from . import hs_drag  # Hypershade swatch MMB drag
 from . import ghosting  # Maya ghosting (Visualize)
 from . import reference_editor  # Maya Reference Editor window
@@ -68,7 +67,7 @@ _modules = (window_places, status_icons, kit_icons, notices, input_line, cb_poin
             paint_weights, weight_numbers, manipulator, set_driven_key, modeling_toolkit, mesh_tools, mesh_tools_poly, mesh_tools_loop, in_view, uv_toolkit, uv_brush_tools, uv_grid, uv_distortion, uv_display, uv_shell_preview, uv_hud, uv_image_dim, uv_object_mode, uv_manipulator, uv_soft_overlay, hypershade, hypershade_hands, hypershade_swatch, hypershade_connect, hs_drag, render_view, render_settings_panel, graph_editor, graph_units, graph_view, graph_keys_draw, graph_handles, editor_panels, editor_chrome, script_editor, reference_editor, marked_window, component_editor, shape_editor, connection_editor, crease_sets, hypergraph, hotkey_editor, maya_prefs, skin_tools, ipr_window,
             view_message, range_bar, tool_settings, maya_dock, soft_overlay, save_prompt, scene_carry, armature_mode_pulse, smart_extrude, trax_editor, shelf_editor,
             node_attributes, attribute_fields, option_editor, bridge_editor, history_rebind, viewport_settings,
-            playback_redraw, bookmark_manager, light_linking_editor, light_editor, object_normals, two_sided)
+            playback_redraw, bookmark_manager, light_linking_editor, light_editor, object_normals)
 
 
 # Modules registered so far (#198 #199): a failed register takes these back and raises; unregister takes
