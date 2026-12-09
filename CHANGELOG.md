@@ -60,6 +60,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   to Object Mode. Like Maya, these are valid results now: the mesh is cut away (or only that face is left) and turning
   the value back mirrors it again. A manipulator drag to values a node can't build keeps the last result instead of
   stopping with an error.
+- **Materials no longer turn white in the Maya layout under some themes** (#714): the Maya layout's views start with
+  Two Sided Lighting off, which marks back faces with Blender's Face Orientation overlay. A theme whose Face
+  Orientation front colour isn't transparent painted every front face that colour, so the whole scene looked white.
+  Under such a theme the views now start with Two Sided Lighting on and materials keep their colours; Lighting > Two
+  Sided Lighting still turns it off.
 - **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
   straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
   skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
