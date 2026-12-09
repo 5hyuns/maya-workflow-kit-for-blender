@@ -60,6 +60,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   to Object Mode. Like Maya, these are valid results now: the mesh is cut away (or only that face is left) and turning
   the value back mirrors it again. A manipulator drag to values a node can't build keeps the last result instead of
   stopping with an error.
+- **No red insides or white materials in the Maya layout** (#714, #716, #717): the Maya layout's views started with
+  Two Sided Lighting off, shown with Blender's Face Orientation overlay, which paints faces in the theme's Face
+  Orientation colours: the inside of an open mesh and parts of textured objects turned red, and under a theme that
+  colours front faces every material turned that colour. Lighting stays Blender's, which lights both sides of a face,
+  so the views start with Two Sided Lighting on again, as in 0.28. Lighting > Two Sided Lighting off still marks the
+  faces that point away from the camera.
 - **Duplicating a group keeps its children in place** (#715): Duplicate, Duplicate Special and Duplicate with
   Transform on a group (or locator) that is away from the origin, turned or scaled put the copies of its children
   somewhere else, as if the group's move were applied twice. The children's copies now sit exactly on the originals,
