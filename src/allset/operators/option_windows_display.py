@@ -71,6 +71,8 @@ def _run_grid(context, v):
     """Apply = the grid redraws with the window's values (execute / Apply stored them first). Maya's Apply doesn't
     turn a hidden grid on (the values only change how the grid looks, Display > Grid shows / hides it)."""
     _CACHE.clear()
+    from . import units
+    units.sync_grid(context.scene)              # grid snapping follows the new lines (#718)
     wm = context.window_manager
     for win in wm.windows if wm else ():
         for area in win.screen.areas:
@@ -145,3 +147,5 @@ def keep_grid_numbers(unit_before, unit_after):
     now = grid_settings()
     option_windows.store(KEY, {**(option_windows.saved(KEY) or {}),
                                "size": now["size"] * ratio, "spacing": now["spacing"] * ratio})
+    _CACHE.clear()
+    units.sync_grid()                           # grid snapping follows the grown grid (#718)
