@@ -65,6 +65,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Orientation front colour isn't transparent painted every front face that colour, so the whole scene looked white.
   Under such a theme the views now start with Two Sided Lighting on and materials keep their colours; Lighting > Two
   Sided Lighting still turns it off.
+- **Duplicating a group keeps its children in place** (#715): Duplicate, Duplicate Special and Duplicate with
+  Transform on a group (or locator) that is away from the origin, turned or scaled put the copies of its children
+  somewhere else, as if the group's move were applied twice. The children's copies now sit exactly on the originals,
+  like Maya.
 - **IK handle on a straight chain no longer twists it** (#708): on a chain of 3 or more bones drawn perfectly
   straight, the start joint rolled a quarter turn about the chain as soon as the IK handle was made, twisting the
   skin bound to it. The chain now stays as it was and, like Maya, only turns toward the handle when it moves.
