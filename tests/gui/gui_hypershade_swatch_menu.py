@@ -161,8 +161,13 @@ def s_rmb():
     if btn is None:
         sim._steps.clear()
         return
-    w = C["w"]
-    w.event_simulate(type='MOUSEMOVE', value='NOTHING', x=btn[0], y=btn[1])
+    C["w"].event_simulate(type='MOUSEMOVE', value='NOTHING', x=btn[0], y=btn[1])
+
+
+@step
+def s_rmb_press():
+    # a tick after the move, once the name button is the hovered one (a press in the same tick can come first)
+    btn, w = C["btn"], C["w"]
     w.event_simulate(type='RIGHTMOUSE', value='PRESS', x=btn[0], y=btn[1])
     w.event_simulate(type='RIGHTMOUSE', value='RELEASE', x=btn[0], y=btn[1])
 
