@@ -90,6 +90,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   right after Create Reference, after the scene is saved and opened again, and after Reload. The rig's hidden
   constraint helpers come in with the reference, and Remove Reference takes them away again. A reference made with
   an earlier version picks this up when it is created again (Replace Reference or a new Create Reference).
+- **Hypershade Select Objects with Material** (#719): when a mesh uses the material on only some of its faces, those
+  faces are selected (Edit Mode, face selection), so Isolate Select shows just them; objects that use it on every
+  face are selected as objects. The same in the Edit menu, the node's marking menu and the swatch menu.
 
 ## [0.29.1] — 2026-12-08
 
