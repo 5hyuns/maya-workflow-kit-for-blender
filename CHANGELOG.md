@@ -10,6 +10,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   points at each end of a bevelled edge on the same side sit at the same distance from the edge, so the band sides
   run parallel to the bevelled edges, like Maya. With Chamfer off, round corners are matched point by point across
   the joint's edges. Off keeps the bevel as before.
+- **Smooth: Method Linear** (#658): Mesh > Smooth's option window has Add divisions Exponentially / Linearly, and the
+  polySmoothFace node's Method, Subdivision Levels, Divisions Per Edge, Push Strength and Roundness rows are no longer
+  greyed out. Linear splits every edge into Divisions Per Edge + 1 pieces, smooths the split mesh, pushes the points
+  back out by Push Strength and evens that push with Roundness, like Maya; Subdivision Levels repeats it. The rows of
+  the method the node doesn't use are greyed out. Exponential results are unchanged.
 - **Target Weld: middle-button drag merges to the center** (#704): with the Target Weld Tool, dragging a vertex or
   edge onto another with the middle mouse button merges them half-way between the two, whatever Merge To is set to,
   like Maya. A left-button drag still follows Merge To.
