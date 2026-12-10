@@ -5,6 +5,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-10
+
+**Smooth Linear, Target Weld, hotbox zone menus and snapping on the extrude manipulator:** more greyed-out rows of the
+modeling nodes work, and the reports that came in after 0.29.1 are fixed (Target Weld, the Maya | Blender
+switch, marking menus in the hotbox, IK on a straight chain, UV Editor keys, extrude snapping, Mirror, constraints in
+referenced rigs and more).
+
 ### Added
 - **Bevel: Force Parallel** (#658): the polyBevel node's Force Parallel row is no longer greyed out. On, the two new
   points at each end of a bevelled edge on the same side sit at the same distance from the edge, so the band sides
