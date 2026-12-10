@@ -130,10 +130,13 @@ def s_marks_and_ghost_on():
         if not tri:
             ok.append(False)
             continue
-        cx = sum(p[0] for p in tri) / 3
-        cy = sum(p[1] for p in tri) / 3
-        got = px[region.y + int(cy), region.x + int(cx), :3]
-        ok.append(bool(np.abs(got - want).max() < 0.06))
+        # the mark's pixel nearest the colour (frame 1's mark sits at the region's left edge, where the region's
+        # rounded corner covers part of it)
+        xs, ys = [int(p[0]) for p in tri], [int(p[1]) for p in tri]
+        box = px[region.y + min(ys):region.y + max(ys) + 1, region.x + max(0, min(xs)):region.x + max(xs) + 1, :3]
+        dist = np.abs(box - want).max(axis=-1)
+        got = box.reshape(-1, 3)[int(dist.argmin())]
+        ok.append(bool(dist.min() < 0.06))
         C[f"mark{f}"] = tuple(round(float(c), 3) for c in got)
     check(f"Time Slider marks frames 1 and 10 in Maya's light blue ({C})", all(ok))
     _a, r = view()
