@@ -180,8 +180,7 @@ def s_grid_check():
     check(f"V axis blue ({(ax * 255).round()})", ax[2] > ax[0] + 0.3 and ax[2] > ax[1] + 0.3)
     on = px[int(r.y + yh), int(r.x + x2) - 1:int(r.x + x2) + 2].min(axis=0)
     beside = px[int(r.y + yh), int(r.x + x2) + 6]
-    # a 1 px line between two pixel columns (UI scale 1.0) darkens each by about half
-    check(f"whole line at u = -2 darker ({(on * 255).round()} < {(beside * 255).round()})", on.sum() < beside.sum() - 0.05)
+    check(f"whole line at u = -2 darker ({(on * 255).round()} < {(beside * 255).round()})", on.sum() < beside.sum() - 0.1)
     area().spaces.active.overlay.show_grid_background = False
     area().tag_redraw()
 

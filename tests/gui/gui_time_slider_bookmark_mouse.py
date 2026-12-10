@@ -41,9 +41,8 @@ def at(frame, row):
     _a, r = timeline()
     s = bpy.context.preferences.system.ui_scale or 1.0
     strip, bar = tsb().strip_rows(r, s)
-    # BAR: the bar's lowest whole row; the rows under the area's top border don't reach the region (Blender's area
-    # edge takes them), and at UI scale 1.0 the bar is only 5 px high
-    y = {"BAR": math.ceil(bar[0]), "STRIP": (strip[0] + bar[0]) / 2, "RULER": strip[0] - 6 * s}[row]
+    # BAR: the bar's top whole row (the ruler starts under the rows the area's top border takes, so it gets clicks)
+    y = {"BAR": math.ceil(bar[1]) - 1, "STRIP": (strip[0] + bar[0]) / 2, "RULER": strip[0] - 6 * s}[row]
     x = r.view2d.view_to_region(frame, 0, clip=False)[0]
     return int(r.x + x), int(r.y + y)
 

@@ -46,6 +46,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
     took the target's UV in every shell.
 
 ### Fixed
+- **Time Slider bookmarks at 100 % display scaling**: in the Maya layout at UI scale 1.0 only the lowest row of a
+  bookmark's coloured bar took a click; the rows above it belong to the border with the area above. With bookmarks
+  the Time Slider ruler now starts under that border, so a click, Ctrl + double-click or Ctrl + drag works anywhere
+  on the bar.
+- **UV Editor grid lines are sharp at 100 % display scaling**: the 1 px grid lines are drawn on whole pixels instead
+  of half-dark over two pixel rows, and far from 0-1 when zoomed out they stay on their UV values (they had drifted by
+  up to a few pixels).
 - **Extruding faces again after an extrusion of distance 0** (#713): with Keep Faces Together on, every selected face
   now moves, also when some of their points sit at the same place as others (an earlier extrusion that was not
   dragged, or faces extruded apart). Before, only some faces moved and the rest stayed behind, joined by stretched
