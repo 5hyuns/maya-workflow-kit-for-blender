@@ -36,7 +36,7 @@ ROWS_BOOKMARKS = {"label": (11, 18), "tick": (23, 27), "current_label": (19, 26)
 BOOKMARK_STRIP = (0x45 / 255, 0x45 / 255, 0x45 / 255, 1.0)
 # A click in the top rows of the Time Slider never reaches it: the border with the area above takes it (4 rows at UI
 # scale 1.0). With bookmarks the ruler starts under them, so the whole coloured bar takes clicks; the room is there
-# in the kit layout at UI scale 1.0 (a 36 px Time Slider over Maya's 32 px ruler).
+# in the kit layout at UI scale 1.0 (a 36 px Time Slider over the 32 ruler rows).
 EDGE_ROWS = 4.0
 
 

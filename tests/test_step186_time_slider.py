@@ -49,7 +49,7 @@ def test_bookmark_strip_under_the_top_edge():
     ts = _ts()
     assert ts.edge_px(ts.ROWS) == 0, "no bookmarks: the ruler keeps the top rows"
     assert ts.edge_px(ts.ROWS_BOOKMARKS) == 4 and ts.edge_px(ts.ROWS_BOOKMARKS, 1.25) == 5
-    # the kit layout at UI scale 1.0: a 36 px Time Slider = Maya's 32 px ruler under the 4 edge rows
+    # the kit layout at UI scale 1.0: a 36 px Time Slider = the 32 ruler rows under the 4 edge rows
     assert ts._rows("strip", 36, ts.ROWS_BOOKMARKS) == (23, 32)
     assert ts._rows("bookmark", 36, ts.ROWS_BOOKMARKS) == (27, 32)
     assert ts._rows("label", 36, ts.ROWS_BOOKMARKS) == (13, 21)
