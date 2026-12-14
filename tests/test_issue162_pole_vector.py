@@ -103,3 +103,27 @@ def test_auto_preferred_angle_turns_about_the_joint_y_axis():
     want = Matrix.Rotation(math.radians(90.0), 3, axis)
     assert max(abs(a - b) for ra, rb in zip(rot, want) for a, b in zip(ra, rb)) < 1e-6, got
     _clean()
+
+
+def test_two_bone_elbow_stays_on_the_pole_vector_side():
+    """A 2-bone RP chain bends toward its pole vector (Maya: the elbow on the pv side of start -> goal) for near and
+    far goals, also when the upper bone is past 90° from start -> goal at rest or for the goal."""
+    for bend in (60.0, 150.0):
+        for dist in (1.5, 3.0, 4.5):
+            for tilt in (0.0, 0.7, -1.2):
+                arm, names = _skeleton(_two_bone(bend))
+                h, _pv = _handle(arm, names)
+                root = arm.matrix_world @ arm.pose.bones[names[0]].head
+                h.location = root + Vector((math.cos(tilt), 0.3, math.sin(tilt))).normalized() * dist
+                for _ in range(3):
+                    bpy.context.view_layer.update()
+                    ik_rp.update_handle(h)
+                bpy.context.view_layer.update()
+                elbow = arm.matrix_world @ arm.pose.bones[names[1]].head
+                u = (h.matrix_world.translation - root).normalized()
+                pv = ik_rp.pole_vector(h)
+                v = pv - u * pv.dot(u)
+                e = elbow - root
+                e = e - u * e.dot(u)
+                assert e.length > 1e-3 and e.normalized().dot(v.normalized()) > 0.999, (bend, dist, tilt, tuple(e), tuple(v))
+    _clean()

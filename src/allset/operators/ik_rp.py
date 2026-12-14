@@ -17,8 +17,11 @@ Maya 2026:
 Blender: the IK constraint's pole target at root + R(u, twist)·pv. Blender's IK turns the chain about root -> target
 so that the base bone's X axis points at the pole, then by pole_angle; ``pole_angle`` turns the rest bend there
 instead, which puts a 2-bone elbow in Maya's plane (Blender's IK keeps a 2-bone chain in one plane: Maya's elbow
-for a chain that bends about a joint axis, as Orient Joint leaves it, though for some goals Blender's IK bends it to
-the other side of that plane; out of reach Blender's IK keeps a sliver of bend). A straight chain
+for a chain that bends about a joint axis, as Orient Joint leaves it; out of reach Blender's IK keeps a sliver of
+bend). That pole direction lies across the base bone, so its side of the start -> end line changes when the angle
+between the base bone and start -> end goes past 90°: when that angle is past 90° at rest or for the goal (not both),
+the helper goes on the other side of the start -> goal line (``_across``), which keeps the elbow on Maya's side,
+the pv side (Maya keeps the elbow's rest bend). A straight chain
 needs a starting bend (Blender's IK starts from the pose): the in-between joints get their preferred angle, else 1°
 toward the pole (0.01 rad is enough, less is not).
 
@@ -301,13 +304,32 @@ def setup(context, arm, ik_bone, con, handle, display_scale=1.0):
     return helper
 
 
-def handle_root(handle):
-    """(armature, start pose bone) of the RP handle's chain (None when the chain is gone)."""
+def _handle_chain(handle):
+    """(armature, pose bones of the RP handle's chain) (None when the chain is gone)."""
     from .skin import ik_constraints_on
     from .ik_fk import chain
     for arm, pb, con in ik_constraints_on(handle):
-        return arm, chain(pb, con)[0]
+        return arm, chain(pb, con)
     return None
+
+
+def handle_root(handle):
+    """(armature, start pose bone) of the RP handle's chain (None when the chain is gone)."""
+    found = _handle_chain(handle)
+    return None if found is None else (found[0], found[1][0])
+
+
+def _across(arm, bones, goal_distance):
+    """A 2-bone chain: whether the angle between the base bone and start -> end is past 90° at rest or for a goal
+    ``goal_distance`` away (world), not both. Blender's IK turns the chain so that the pole direction (across the
+    base bone) faces the pole; its side of the start -> end line changes with that angle."""
+    if len(bones) != 2:
+        return False
+    m = arm.matrix_world.to_3x3()
+    p0, p1, p2 = (m @ bones[0].bone.head_local, m @ bones[1].bone.head_local, m @ bones[1].bone.tail_local)
+    a2, b2 = (p1 - p0).length_squared, (p2 - p1).length_squared
+    c = min(goal_distance, math.sqrt(a2) + math.sqrt(b2))
+    return ((p1 - p0).dot(p2 - p0) < 0.0) != (a2 + c * c < b2)
 
 
 def pole_vector(handle):
@@ -315,14 +337,16 @@ def pole_vector(handle):
 
 
 def update_handle(handle, depsgraph=None):
-    """Put the handle's pole helper at root + R(u, twist)·pv (and pv = Pole Vector target − start joint)."""
+    """Put the handle's pole helper at root + R(u, twist)·pv, turned a half turn more about u when ``_across`` (and
+    pv = Pole Vector target − start joint)."""
     helper = handle.get(HELPER)
     if helper is None or not isinstance(helper, bpy.types.Object):
         return False
-    found = handle_root(handle)
+    found = _handle_chain(handle)
     if found is None:
         return False
-    arm, root = found
+    arm, bones = found
+    root = bones[0]
     k = _maya_unit()
     root_w = arm.matrix_world @ root.head
     target = handle.get(POLE_OBJECT)
@@ -335,6 +359,8 @@ def update_handle(handle, depsgraph=None):
     goal = handle.matrix_world.translation
     u = goal - root_w
     tw = math.radians(float(handle.get(TWIST, 0.0)))
+    if u.length > 1e-9 and _across(arm, bones, u.length):
+        tw += math.pi
     off = Quaternion(u.normalized(), tw) @ pv if (abs(tw) > 1e-12 and u.length > 1e-9) else pv
     want = root_w + off
     moved = False
