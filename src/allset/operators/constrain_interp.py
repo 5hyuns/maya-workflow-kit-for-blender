@@ -167,27 +167,6 @@ def decompose(m, order='XYZ'):
     return r
 
 
-_EPS = 1e-10
-
-
-def offset_euler(m, order='XYZ'):
-    """Maya's parent-constraint offset Euler: the standard Euler or its alternate (first + 180, 180 − middle, last + 180;
-    only when cos² middle > 1e-10, not wrapped), whichever has the smaller sum of |angles| (strictly)."""
-    i, j, k = ORDERS[order]
-    r = decompose(m, order)
-    a, b, c = r[i], r[j], r[k]
-    if math.cos(b) ** 2 <= _EPS:
-        return r
-    a2 = a - math.pi if a > math.pi - _EPS else a + math.pi
-    b2 = -math.pi - b if b < -math.pi + _EPS else math.pi - b
-    c2 = c - math.pi if c > math.pi - _EPS else c + math.pi
-    if abs(a2) + abs(b2) + abs(c2) < abs(a) + abs(b) + abs(c):
-        out = [0.0, 0.0, 0.0]
-        out[i], out[j], out[k] = a2, b2, c2
-        return out
-    return r
-
-
 def q_matrix(q):
     return Quaternion(q).to_matrix()
 
@@ -325,11 +304,11 @@ def _weights(owner, group):
 
 
 def _offset_quat(owner, node, offset):
-    """Maya targetOffsetRotate of a parent-constraint target as q_Euler (``offset_euler`` in the owner's order)."""
+    """Maya targetOffsetRotate of a parent-constraint target as q_Euler (``decompose`` in the owner's order)."""
     x_t, x_o = _axes(node), _axes(owner)
     m = x_t.inverted() @ offset @ x_o
     order = owner.rotation_mode if owner.rotation_mode in ORDERS else 'XYZ'
-    return euler_quat(offset_euler(m, order), order)
+    return euler_quat(decompose(m, order), order)
 
 
 def target_quats(owner, group):
