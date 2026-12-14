@@ -121,7 +121,7 @@ def test_remesh_on_a_mesh_still_works():
     cube = _cube()
     _select(cube)
     assert _run("Mesh/Remesh") is None
-    assert [m.type for m in cube.modifiers] == ['REMESH']
+    assert not cube.modifiers and all(len(p.vertices) == 3 for p in cube.data.polygons)
 
 
 def test_conform_needs_a_live_surface():

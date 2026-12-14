@@ -6,6 +6,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Mesh > Remesh** (#658): builds real triangles and keeps an editable polyRemesh node (Max Edge Length, Collapse
+  Threshold, Smooth Strength in Channel Box INPUTS and the In-View Editor) instead of adding Blender's voxel Remesh
+  modifier. Faces become triangles like Mesh > Triangulate, edges longer than Max Edge Length are split at their
+  middle (the longest first), edges shorter than Collapse Threshold % of it are collapsed to their middle, and Smooth
+  Strength moves the points off the mesh border a little toward their neighbours. UVs and materials follow the new
+  triangles. Near open borders and on curved surfaces Maya can split a little less. Scenes saved with an earlier
+  version keep their Remesh modifier.
 - **UV Optimize on a whole shell** (#521): a shell with nothing held keeps its UV area and is turned and moved as one
   piece to lie as close to its old UVs as it can, instead of keeping one of its UVs exactly in place. Quads still
   split along their shorter 3D diagonal.

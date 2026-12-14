@@ -7643,6 +7643,16 @@
    "Surface (per-vertex)": "Surface (per-vertex)",
    "Wedge Angle": "Wedge Angle"
   },
+  "Labels/operators/poly_remesh": {
+   "Collapse Threshold": "Collapse Threshold",
+   "Edges longer than this are split": "Edges longer than this are split",
+   "Edges shorter than this percentage of Max Edge Length are collapsed": "Edges shorter than this percentage of Max Edge Length are collapsed",
+   "How far the points off the mesh border move toward their neighbours": "How far the points off the mesh border move toward their neighbours",
+   "Max Edge Length": "Max Edge Length",
+   "Remesh": "Remesh",
+   "Smooth Strength": "Smooth Strength",
+   "polyRemesh": "polyRemesh"
+  },
   "Labels/operators/poly_smooth": {
    "Continuity": "Continuity",
    "Division levels": "Division levels",
@@ -9801,7 +9811,6 @@
    "Percentage": "Percentage",
    "Reduce": "Reduce",
    "Reduction Method": "Reduction Method",
-   "Remesh": "Remesh",
    "Smooth Strength": "Smooth Strength",
    "Triangle Count": "Triangle Count",
    "Vertex Count": "Vertex Count"
@@ -13411,6 +13420,10 @@
    "Cut the selected faces out of the mesh (Maya Edit Mesh > Extract): with Separate extracted faces on, they\nbecome an object of their own; move them with the polyChipOff manipulator and In-View Editor": "Cut the selected faces out of the mesh (Maya Edit Mesh > Extract): with Separate extracted faces on, they\nbecome an object of their own; move them with the polyChipOff manipulator and In-View Editor",
    "Merge the selected components into one vertex at their centre (Maya Edit Mesh > Merge to Center): T shows\nits Distance Threshold in the In-View Editor (polyMergeVert)": "Merge the selected components into one vertex at their centre (Maya Edit Mesh > Merge to Center): T shows\nits Distance Threshold in the In-View Editor (polyMergeVert)"
   },
+  "Tooltips/operators/poly_remesh": {
+   "Change the last Remesh (Maya: edit the polyRemesh node). Blender keeps no history, so only the last one can be\nchanged": "Change the last Remesh (Maya: edit the polyRemesh node). Blender keeps no history, so only the last one can be\nchanged",
+   "Rebuild the selected meshes with even triangles (Maya Mesh > Remesh): edges longer than Max Edge Length are\nsplit, short ones collapsed; change its values in Channel Box INPUTS or the In-View Editor (polyRemesh)": "Rebuild the selected meshes with even triangles (Maya Mesh > Remesh): edges longer than Max Edge Length are\nsplit, short ones collapsed; change its values in Channel Box INPUTS or the In-View Editor (polyRemesh)"
+  },
   "Tooltips/operators/poly_smooth": {
    "Change the last Smooth (Maya: edit the polySmoothFace node). Blender keeps no history, so only the last one\ncan be changed": "Change the last Smooth (Maya: edit the polySmoothFace node). Blender keeps no history, so only the last one\ncan be changed",
    "Smooth the selected faces (component mode) or the selected meshes with real Catmull-Clark geometry\n(Maya Mesh > Smooth): change its Divisions in Channel Box INPUTS (polySmoothFace)": "Smooth the selected faces (component mode) or the selected meshes with real Catmull-Clark geometry\n(Maya Mesh > Smooth): change its Divisions in Channel Box INPUTS (polySmoothFace)"
@@ -14068,7 +14081,6 @@
    "Type a value of the last extrusion (In-View Editor)": "Type a value of the last extrusion (In-View Editor)"
   },
   "Tooltips/ui/in_view_modifiers": {
-   "Rebuild the selected mesh with even faces (Maya Mesh > Remesh): a Remesh modifier, its Max Edge Length in the\nIn-View Editor (polyRemesh)": "Rebuild the selected mesh with even faces (Maya Mesh > Remesh): a Remesh modifier, its Max Edge Length in the\nIn-View Editor (polyRemesh)",
    "Reduce the number of faces of the selected mesh (Maya Mesh > Reduce): a Decimate modifier, its Percentage in\nthe In-View Editor (polyReduce)": "Reduce the number of faces of the selected mesh (Maya Mesh > Reduce): a Decimate modifier, its Percentage in\nthe In-View Editor (polyReduce)"
   },
   "Tooltips/ui/in_view_pins": {

@@ -374,7 +374,7 @@ MAP = {
     "Mesh/Unsmooth": ("v3d", "mesh.unsubdivide", {}),        # UnsmoothPolygon -> Blender Un-Subdivide
     "Mesh/Fill Hole": "allset.fill_hole",     # every selected border loop, any number of edges (#337)
     "Mesh/Reduce": "allset.reduce",         # a Decimate modifier with Maya's polyReduce In-View Editor
-    "Mesh/Remesh": "allset.remesh",         # a Remesh modifier with Maya's polyRemesh In-View Editor
+    "Mesh/Remesh": "allset.remesh",         # real triangles, an editable polyRemesh node (operators/poly_remesh.py)
     "Mesh/Smooth": "allset.smooth",            # real polySmoothFace geometry
     "Mesh/Triangulate": _mod('TRIANGULATE'),
     "Mesh/Quadrangulate": "mesh.tris_convert_to_quads",
