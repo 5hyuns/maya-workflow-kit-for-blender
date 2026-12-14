@@ -84,8 +84,10 @@ def chain_points(arm, bones, preferred=True):
 
 def straight_fallback(d_local):
     """Maya's straight-chain normal in the start joint's frame: the axis e_k of the smallest |component| of d (the
-    first one on a tie), made perpendicular to d."""
-    k = min(range(3), key=lambda i: abs(d_local[i]))
+    last one on a tie; a component under 1e-6 of the largest counts as 0), made perpendicular to d."""
+    size = [abs(c) for c in d_local]
+    size = [0.0 if c < 1e-6 * max(size) else c for c in size]
+    k = max(i for i in range(3) if size[i] == min(size))
     e = Vector((0.0, 0.0, 0.0))
     e[k] = 1.0
     return e * d_local.length_squared - d_local * d_local[k]
