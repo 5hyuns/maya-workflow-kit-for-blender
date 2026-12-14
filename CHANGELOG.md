@@ -5,6 +5,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Changed
+- **UV Optimize on a whole shell** (#521): a shell with nothing held keeps its UV area and is turned and moved as one
+  piece to lie as close to its old UVs as it can, instead of keeping one of its UVs exactly in place. Quads still
+  split along their shorter 3D diagonal.
+
 ## [0.30.0] — 2026-12-10
 
 **Smooth Linear, Target Weld, hotbox zone menus and snapping on the extrude manipulator:** more greyed-out rows of the
