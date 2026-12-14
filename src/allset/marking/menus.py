@@ -463,7 +463,8 @@ def _poly_display(*labels, radial=None):
 
 
 def _culling(on):
-    return ("wm.context_set_boolean", {"data_path": "space_data.shading.show_backface_culling", "value": on})
+    # every panel, like the menu item (ui/menu_item_ops.set_prop, #731)
+    return ("allset.menu_set_value", {"target": "view3d.shading.show_backface_culling", "value": repr(on)})
 
 
 POLY_DISPLAY_ALL = ("Polygon Display All", Sub(items=[

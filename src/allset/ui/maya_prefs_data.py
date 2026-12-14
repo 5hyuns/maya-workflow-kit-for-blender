@@ -97,8 +97,10 @@ PAGES = (
         ("NURBS", [("missing", "NURBS display for new objects", "Blender surfaces use their own display settings")]),
     ]),
     ("POLYGONS", "Polygons", 1, "Polygons: Polygon Display Preferences", [
-        ("Polygons", [("missing", "Display for new objects", "Blender shows mesh overlays per viewport "
-                                                             "(Overlays popover)")]),
+        ("Polygons", [
+            ("pref", "polygon_backface_culling", "Backface culling"),
+            ("missing", "Display for new objects", "Blender shows mesh overlays per viewport (Overlays popover)"),
+        ]),
     ]),
     ("SUBDIVS", "Subdivs", 1, "Subdivs: Subdivision Surface Display Preferences", [
         ("Subdivs", [("missing", "Subdivision surface display", "Maya subdiv surfaces don't exist in Blender")]),

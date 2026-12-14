@@ -82,6 +82,19 @@ def _save_state(screen, st):
     screen[PROP] = json.dumps(st)
 
 
+def set_kept(screen, group, attr, value):
+    """Set ``group``.``attr`` ("shading" / "overlay") in every panel the screen keeps for later (the four view's
+    panels not shown now), so they show it when they come back."""
+    st = state(screen)
+    changed = False
+    for rec in (st.get("panes") or {}).values():
+        if isinstance(rec, dict) and isinstance(rec.get(group), dict):
+            rec[group][attr] = value
+            changed = True
+    if changed:
+        _save_state(screen, st)
+
+
 def config(st):
     """The arrangement recorded in ``st`` (a record of an older kit: the four view)."""
     c = st.get("config")

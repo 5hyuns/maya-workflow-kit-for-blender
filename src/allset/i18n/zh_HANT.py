@@ -397,6 +397,8 @@ STRINGS = {
     'Back to the default wire colour (like the Default button in Maya)': '恢復預設線框顏色 (與 Maya 的 Default 按鈕相同)',
     'Back-Facing': '背面',
     'Backface Culling': '背面剔除',
+    'Backface culling': '背面剔除',
+    'New scenes start with Backface Culling on in every 3D View': '新場景在每個 3D 視圖中都開啟背面剔除',
     'Background': '背景',
     'Backward': '向後',
     'Bake': '烘焙',

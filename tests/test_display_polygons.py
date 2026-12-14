@@ -71,9 +71,11 @@ class _Layout:
     def prop_enum(self, owner, attr, value, text=""):
         self.log.append(("prop_enum", owner, attr, text))
 
-    def operator(self, idname, text="", **_kw):
+    def operator(self, idname, text="", icon=None, **_kw):
         props = types.SimpleNamespace()
         self.log.append(("op", idname, text, props))
+        if icon is not None:
+            self.icons.append(icon)
         return props
 
     def label(self, text="", **_kw):
@@ -342,18 +344,23 @@ def test_custom_polygon_display_is_the_overlay_popover():
 
 
 def test_torn_off_check_items_keep_their_check_mark():
-    # a torn-off menu draws with menu emboss in a panel, where Blender drops the check box: the mark is the icon
+    # the 3D View check items are a button that sets every 3D View (#731), its check mark the icon: the same in a
+    # torn-off menu (menu emboss in a panel, where Blender drops a check box)
     maya_dock = import_module(kit.MODULE + ".ui.maya_dock")
     overlay = _view().overlay
-    overlay.show_face_center = True
-    maya_dock._drawing_torn[0] = True
-    try:
-        lay = _Layout()
-        menu_sets.draw_item(lay, f"{POLYGONS}/Face Centers", "Face Centers")
-    finally:
-        maya_dock._drawing_torn[0] = False
-    assert lay.log[0][:3] == ("prop", overlay, "show_face_center")
-    assert lay.icons == ['CHECKBOX_HLT'], lay.icons
+    for torn in (False, True):
+        for on in (True, False):
+            overlay.show_face_center = on
+            maya_dock._drawing_torn[0] = torn
+            try:
+                lay = _Layout()
+                menu_sets.draw_item(lay, f"{POLYGONS}/Face Centers", "Face Centers")
+            finally:
+                maya_dock._drawing_torn[0] = False
+            assert lay.log[0][:3] == ("op", "allset.menu_set_value", "Face Centers"), lay.log
+            props = lay.log[0][3]
+            assert (props.target, props.value) == ("view3d.overlay.show_face_center", repr(not on)), props
+            assert lay.icons == ['CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT'], lay.icons
     overlay.show_face_center = False
 
 

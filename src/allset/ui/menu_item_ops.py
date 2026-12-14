@@ -64,7 +64,14 @@ def set_prop(context, target, props):
     owner, attr = prop_owner(context, target)
     if owner is None:
         return {'CANCELLED'}
-    setattr(owner, attr, props["value"] if "value" in props else not getattr(owner, attr))
+    value = props["value"] if "value" in props else not getattr(owner, attr)
+    parts = target.split(".")
+    if parts[0] == "view3d" and len(parts) == 3:
+        # Display > Polygons: Maya keeps it on the meshes, so every panel shows it (#731)
+        from ..operators import poly_display
+        poly_display.set_all(parts[1], attr, value)
+    else:
+        setattr(owner, attr, value)
     return {'FINISHED'}
 
 

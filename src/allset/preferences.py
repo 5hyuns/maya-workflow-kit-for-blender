@@ -116,6 +116,12 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         name="Limit to Selected", default=False, options={'HIDDEN'},
         description="Polygon display toggles act on the selected meshes only (off: on every mesh)")
 
+    # Preferences > Display > Polygons > Backface culling (operators/poly_display.new_scene_display): a new Maya scene
+    # starts with Backface Culling on in every 3D View, like Maya's polygon display for new objects (#731).
+    polygon_backface_culling: bpy.props.BoolProperty(
+        name="Backface culling", default=False,
+        description="New scenes start with Backface Culling on in every 3D View")
+
     # In-View Editor (ui/in_view_settings.py): the drag speed set with the pie in its title (1 = full speed) and
     # how far its title was dragged from its place beside the manipulator / object (px at UI scale 1). Used only
     # while in_view_speed_pie / in_view_title_move are on; kept while they are off.

@@ -397,6 +397,8 @@ STRINGS = {
     'Back to the default wire colour (like the Default button in Maya)': '既定のワイヤーカラーに戻す (Maya の Default ボタンと同じ)',
     'Back-Facing': '裏向き',
     'Backface Culling': '背面カリング',
+    'Backface culling': '背面カリング',
+    'New scenes start with Backface Culling on in every 3D View': '新しいシーンはすべての 3D ビューで背面カリングをオンにして始まります',
     'Background': '背景',
     'Backward': '後方',
     'Bake': 'ベイク',
