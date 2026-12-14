@@ -130,7 +130,8 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
     item: StringProperty(options={'SKIP_SAVE'})
     # drawn in a Maya menu (not run from Python / a marking menu): Ctrl+Shift+click adds it to the shelf
     clicked: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    # run by a key the user gave it in the Hotkey Editor: the key's own Ctrl / Shift don't open the option box
+    # run by a key the user gave it in the Hotkey Editor, a marking menu, the shelf or G: the Ctrl / Shift held for
+    # that (the key's own, the Shift+RMB / Ctrl+RMB that opened the marking menu) don't open the option box (#742)
     hotkey: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
     @classmethod
