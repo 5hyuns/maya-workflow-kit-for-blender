@@ -199,6 +199,7 @@ def diffuse_bypass():
 # a Principled Base Color edit (Attribute Editor Color, Blender's material panel) doesn't change. Kit materials
 # keep it equal to their colour (Base Color; older kit materials: surfaceShader = Emission Color, rampShader = the
 # ramp's mean colour) and transparency (Alpha); materials made in Blender keep Blender's own display colour.
+# The display metal and roughness follow Metallic / Roughness the same way (#721), so 5 shows a metal's shine.
 
 def _maya_colour(mat):
     """(r, g, b, a) the shaded display mode shows for a kit material, or None (not a kit material / no colour)."""
@@ -223,13 +224,37 @@ def _maya_colour(mat):
     return (*rgb, a)
 
 
+def _maya_surface(mat):
+    """{display property: value} of a kit material's metal and roughness for the shaded display mode (#721): Maya's
+    5 shows a metal material's shine, Blender's Solid shading draws ``Material.metallic`` / ``roughness`` (the
+    viewport display values). A value fed by a texture keeps the display value."""
+    if mat is None or not (mat.get(TYPE_PROP) or mat.get(SYNC_PROP)) or mat.node_tree is None:
+        return {}
+    if mat.get(TYPE_PROP) == "surfaceShader":
+        return {}
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf is None:
+        return {}
+    out = {}
+    for prop, name in (("metallic", "Metallic"), ("roughness", "Roughness")):
+        sock = bsdf.inputs.get(name)
+        if sock is not None and not sock.is_linked:
+            out[prop] = max(0.0, min(1.0, float(sock.default_value)))
+    return out
+
+
 def sync_display(mat):
-    """Set a kit material's viewport display colour to its colour; True when it changed."""
+    """Set a kit material's viewport display colour, metal and roughness to its own; True when one changed."""
+    changed = False
     col = _maya_colour(mat)
-    if col is None or all(abs(x - y) < 1e-6 for x, y in zip(mat.diffuse_color, col)):
-        return False
-    mat.diffuse_color = col
-    return True
+    if col is not None and not all(abs(x - y) < 1e-6 for x, y in zip(mat.diffuse_color, col)):
+        mat.diffuse_color = col
+        changed = True
+    for prop, value in _maya_surface(mat).items():
+        if abs(getattr(mat, prop) - value) > 1e-6:
+            setattr(mat, prop, value)
+            changed = True
+    return changed
 
 
 def shading_group_name(mat):
