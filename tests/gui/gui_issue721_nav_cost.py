@@ -138,8 +138,8 @@ def s_dormant_instanced():
         sw._draw_many = real
     C['a'] = os.path.join(OUT, 'instanced.png')
     screenshot(C['a'])
-    C['from'] = sw.INSTANCE_FROM
-    sw.INSTANCE_FROM = 10 ** 9           # object by object
+    C['from'] = sw.DORMANT_INSTANCE_FROM
+    sw.DORMANT_INSTANCE_FROM = 10 ** 9           # object by object
     area3d().tag_redraw()
 
 
@@ -148,7 +148,7 @@ def s_dormant_single():
     sw = import_module(MODULE + ".ui.selection_wire")
     C['b'] = os.path.join(OUT, 'single.png')
     screenshot(C['b'])
-    sw.INSTANCE_FROM = C['from']
+    sw.DORMANT_INSTANCE_FROM = C['from']
     a, b = view_px(C['a']), view_px(C['b'])
     r, g, bl = a[..., 0], a[..., 1], a[..., 2]
     blue = int(((bl > r + 0.05) & (bl > g + 0.05)).sum())

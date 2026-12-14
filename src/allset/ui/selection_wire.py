@@ -89,6 +89,7 @@ def _enabled():
 
 
 INSTANCE_FROM = 64     # from this many highlighted objects, the objects sharing a batch are drawn in one call
+DORMANT_INSTANCE_FROM = 64     # the same for the dormant wire of unselected objects in wireframe shading (#721)
 
 
 def _bounds(ob, depsgraph):
@@ -506,10 +507,11 @@ def _shows_wire(objs, uids):
 
 def _draw_dormant(sh, dormant, depsgraph, projection, region):
     """The dormant wire of the unselected objects in wireframe shading (``sh`` bound, depth test set). From
-    ``INSTANCE_FROM`` objects on they go through ``_draw_many`` with one colour and the fixed offset (#721: one draw call
-    per object made each redraw of a big scene in wireframe shading milliseconds slower, and every orbit / dolly redraws
-    it); each object keeps the same matrix and offset as one by one."""
-    many = _sh_many() if len(dormant) >= INSTANCE_FROM else None
+    ``DORMANT_INSTANCE_FROM`` objects on they go through ``_draw_many`` with one colour and the fixed offset (#721:
+    one draw call per object made each redraw of a big scene in wireframe shading milliseconds slower, and every
+    orbit / dolly redraws it); each object keeps the same matrix and offset as one by one. Its own threshold, apart
+    from the selection wire's ``INSTANCE_FROM``, so either pass can be drawn one by one alone."""
+    many = _sh_many() if len(dormant) >= DORMANT_INSTANCE_FROM else None
     color = dormant_color()
     if many is not None:
         many.bind()
