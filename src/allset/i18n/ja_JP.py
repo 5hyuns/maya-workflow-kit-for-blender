@@ -652,6 +652,8 @@ STRINGS = {
     'Dock Left': '左にドッキング',
     'Dock Right': '右にドッキング',
     'Dock Top': '上にドッキング',
+    'Dock the Tool Settings as a tab of the right dock, beside the Channel Box and the Attribute Editor': 'ツール設定を右ドックのタブとしてドッキング (チャンネルボックスとアトリビュートエディタの隣)',
+    'Dock the Tool Settings in a column left of the viewport': 'ツール設定をビューポートの左の列にドッキング',
     'Dock this floating editor into the main window on that side (Maya: drag the window onto a dock zone)': 'このフローティングエディタをメインウィンドウのその側にドッキング (Maya: ウィンドウをドック領域へドラッグ)',
     'Drag/Marquee': 'ドラッグ/矩形選択',
     'Edit UV Pivot': 'UV ピボットの編集',

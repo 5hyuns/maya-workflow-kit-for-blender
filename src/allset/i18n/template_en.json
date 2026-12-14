@@ -9978,8 +9978,12 @@
   "Labels/ui/maya_dock": {
    "Close": "Close",
    "Dock": "Dock",
+   "Dock Left": "Dock Left",
    "Dock Panel": "Dock Panel",
+   "Dock Right": "Dock Right",
    "Dock Tab": "Dock Tab",
+   "Dock the Tool Settings as a tab of the right dock, beside the Channel Box and the Attribute Editor": "Dock the Tool Settings as a tab of the right dock, beside the Channel Box and the Attribute Editor",
+   "Dock the Tool Settings in a column left of the viewport": "Dock the Tool Settings in a column left of the viewport",
    "Every panel of this tab stack is in its own window": "Every panel of this tab stack is in its own window",
    "Maya Panel": "Maya Panel",
    "Panel Handle": "Panel Handle",

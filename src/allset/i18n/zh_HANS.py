@@ -652,6 +652,8 @@ STRINGS = {
     'Dock Left': '停靠到左侧',
     'Dock Right': '停靠到右侧',
     'Dock Top': '停靠到顶部',
+    'Dock the Tool Settings as a tab of the right dock, beside the Channel Box and the Attribute Editor': '将工具设置作为右侧停靠区的选项卡停靠 (在通道盒和属性编辑器旁边)',
+    'Dock the Tool Settings in a column left of the viewport': '将工具设置停靠在视口左侧的列中',
     'Dock this floating editor into the main window on that side (Maya: drag the window onto a dock zone)': '将此浮动编辑器停靠到主窗口的该侧 (Maya: 把窗口拖到停靠区)',
     'Drag/Marquee': '拖动/框选',
     'Edit UV Pivot': '编辑 UV 枢轴',
