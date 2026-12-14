@@ -8,7 +8,7 @@ What Optimize does (like Maya):
   like any other UV.
 - A shell with no held UV keeps its UV area and is turned and moved as one piece to lie as close to its old UVs as
   possible, so it keeps its place and direction (``_keep_fit``).
-- Quads are split along their shorter 3D diagonal (``quad_split``).
+- Quads are split along their shorter 3D diagonal, along 1-3 when both are as long (``quad_split``), like Maya.
 - Each iteration takes every triangle's current UV shape, finds the nearest undistorted copy of its 3D shape (turned,
   at the shell's UV scale) and moves the UVs so that all triangles get as close to those copies as possible at once
   (a local / global "as rigid as possible" step). A shell that is evenly squashed or stretched comes back undistorted
@@ -264,13 +264,14 @@ def _keep_fit(U0, U, T, used):
 
 
 def quad_split(P, quad):
-    """The two triangles of a quad ``quad`` (4 UV indices in face order): split along its shorter 3D diagonal
-    (0-2 on a tie)."""
+    """The two triangles of a quad ``quad`` (4 UV indices in face order): split along its shorter 3D diagonal; when
+    both are as long, along 1-3, like Maya."""
     a, b, c, d = quad
     P = np.asarray(P, float)
-    if float(np.sum((P[b] - P[d]) ** 2)) < float(np.sum((P[a] - P[c]) ** 2)):
-        return ((a, b, d), (b, c, d))
-    return ((a, b, c), (a, c, d))
+    ac, bd = float(np.sum((P[a] - P[c]) ** 2)), float(np.sum((P[b] - P[d]) ** 2))
+    if ac < bd * (1.0 - 1e-9):
+        return ((a, b, c), (a, c, d))
+    return ((a, b, d), (b, c, d))
 
 
 # --- Legacy (relax) ------------------------------------------------------------------------------------------------

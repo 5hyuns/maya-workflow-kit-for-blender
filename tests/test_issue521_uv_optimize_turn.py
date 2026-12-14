@@ -1,4 +1,4 @@
-"""#521: Optimize on a free shell: quads split along their shorter 3D diagonal; the shell keeps its UV area and is
+"""#521: Optimize on a free shell: quads split along their shorter 3D diagonal (1-3 on a tie); the shell keeps its UV area and is
 turned and moved as one piece to lie as close to its old UVs as possible (place and direction kept)."""
 
 import math
@@ -57,8 +57,8 @@ def test_quad_split_takes_the_shorter_3d_diagonal():
     assert om.quad_split(P, (0, 1, 2, 3)) == ((0, 1, 3), (1, 2, 3))
     P = np.array([(0, 0, 0), (1, 0, 0), (0.8, 1, 0), (-0.3, 1, 0)], float)   # 0-2 shorter
     assert om.quad_split(P, (0, 1, 2, 3)) == ((0, 1, 2), (0, 2, 3))
-    P = np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], float)     # tie: 0-2
-    assert om.quad_split(P, (0, 1, 2, 3)) == ((0, 1, 2), (0, 2, 3))
+    P = np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], float)     # tie: 1-3
+    assert om.quad_split(P, (0, 1, 2, 3)) == ((0, 1, 3), (1, 2, 3))
 
 
 def test_free_shell_keeps_its_area_place_and_direction():
