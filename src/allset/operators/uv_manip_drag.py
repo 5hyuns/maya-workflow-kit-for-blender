@@ -24,9 +24,10 @@ transform has, or any other key during the drag, gives the drag to Blender's tra
 release registers one transform (one undo step, its redo panel and repeat as Blender's).
 
 While D / Insert edit the pivot (operators/uv_pivot.py) the handles drag the pivot only (the 2D cursor): along U, V or
-freely, one undo step. X (held before or pressed during the drag) puts it on the UV grid point nearest the mouse; V
-puts it on the shown UV nearest the mouse when the centre handle drags it (an axis handle doesn't snap to points); J
-doesn't move it, like Maya. A Move drag takes a placed pivot along.
+freely (so does a middle drag anywhere), one undo step. X (held before or pressed during the drag) puts it on the UV
+grid point nearest the mouse (every 0.05); V puts it on the shown UV nearest the mouse when the centre handle or the
+middle drag drags it (an axis handle doesn't snap to points); J and C don't move it, like Maya. A Move drag takes a
+placed pivot along.
 """
 
 import math
@@ -367,7 +368,8 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
 
     def _pivot_at(self, context, x, y):
         """Where the pivot drag puts the pivot (UVs): the drag along the handle; with grid snapping (X) the UV grid
-        point nearest the mouse on the handle's axis; with point snapping (V) the centre handle puts it on the UV
+        point nearest the mouse on the handle's axis (every 0.05: the grid's 0.1 lines and the halves between them,
+        like Maya, whatever the zoom); with point snapping (V) the centre handle puts it on the UV
         nearest the mouse (selected or not), like Maya (an axis handle and step snapping don't snap it)."""
         space, region = context.space_data, context.region
         u, v = region.view2d.region_to_view(x - region.x, y - region.y)
@@ -377,8 +379,8 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
             if hit is not None:
                 return hit
         if "grid" in kinds:
-            su, sv = grid_step(space, region)
-            gu, gv = round_to(u, su), round_to(v, sv)
+            from ..ui.uv_grid import snap_step
+            gu, gv = round_to(u, snap_step()), round_to(v, snap_step())
             if self.handle == 'U':
                 return gu, self._p_before[1]
             if self.handle == 'V':
@@ -433,6 +435,11 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def invoke(self, context, event):
+        if not self.pivot and self.button == 'MIDDLEMOUSE':
+            from . import uv_pivot
+            if uv_pivot.EDIT.editing(context):
+                # #740: while D / Insert edit the pivot, a middle drag anywhere drags the pivot freely, like Maya
+                self.pivot, self.handle = True, 'UV'
         if self.pivot:
             return self._pivot_invoke(context, event)
         ts = context.scene.tool_settings
