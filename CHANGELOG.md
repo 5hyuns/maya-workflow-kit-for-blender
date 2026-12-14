@@ -21,6 +21,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   stays straight without rolling; the joints in between can bend differently than before. A scene saved with an
   earlier version drops the kit's old helper pieces (a hidden empty and a Copy Rotation per bone) the first time
   its handle updates.
+- **Clamped tangents on rotation curves** (#210): a key is held flat when a neighbouring key is within 0.05 radians
+  of it, as on Maya rotation curves, so keys a few degrees apart keep it flat; before, the kit used 0.05 degrees.
 
 ## [0.30.0] — 2026-12-10
 
