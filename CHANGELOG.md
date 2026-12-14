@@ -23,6 +23,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   its handle updates.
 - **Clamped tangents on rotation curves** (#210): a key is held flat when a neighbouring key is within 0.05 radians
   of it, as on Maya rotation curves, so keys a few degrees apart keep it flat; before, the kit used 0.05 degrees.
+- **Orient and parent constraint Interp Type** (#168): with Average, a target whose parent is turned is read the way
+  Maya reads it, so the blend between targets goes the same way round as in Maya. No Flip on an owner whose rotate
+  order is not xyz picks the same side as Maya.
 
 ## [0.30.0] — 2026-12-10
 

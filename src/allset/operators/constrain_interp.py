@@ -2,12 +2,14 @@
 """#168: Maya orient / parent constraint Interp Type for the kit's multi-target groups (constrain_multi).
 
 Maya: every target gives a quaternion
-q_i = canon(rotation(targetParent · constraintParent⁻¹)) ⊗ q_Euler(rotate) [⊗ q_Euler(targetOffsetRotate), parent
-constraint with offset, applied first]; the matrix part has w >= 0, the Euler parts keep their sign. Then
+q_i = xyz(targetParent · constraintParent⁻¹) ⊗ xyz(jointOrient) ⊗ q_Euler(rotate) [⊗ q_Euler(targetOffsetRotate),
+parent constraint with offset, applied first], where xyz(M) is the matrix read as an XYZ Euler (middle angle in
+[-90, 90]; at +-90 the first angle is 0) turned into q_Euler, and q_Euler keeps the signs of the angles. Then
 - Average (1, the default, like Maya): normalize(Σ w_i q_i), no hemisphere alignment;
 - Shortest (2) / Longest (3): acc = q_0, acc = slerp(acc, q_i, w_i / W_total) the short / long way;
-- No Flip (0): Shortest and Longest are both built, the one turning (1, 1, 1) closer to where the previous output
-  turned it wins (tie: Longest); the previous output starts as the output when the constraint was made;
+- No Flip (0): Shortest and Longest are both built, the one turning (1, 1, 1) closer to where the owner's previous
+  rotate values turned it wins (tie: Longest); those values (in the owner's rotate order) are read as an XYZ Euler;
+  the previous rotate starts as the output when the constraint was made;
 - Cache (4): uses interpCache, which only ``cmds.orientConstraint(createCache=...)`` writes (the kit has no cache: 0 =
   No Flip);
 - fewer than 2 targets with No Flip / Cache = Average; total weight <= 1e-10 = restRotate (the output at creation).
@@ -24,11 +26,8 @@ The kit (Blender constraints only blend by influence = a shortest slerp):
   there is no offset; Set Rest Position later).
 - per-group state on the owner (Object / PoseBone): ``allset_interp_<group>`` (Maya enum value), ``allset_last_<group>``
   (No Flip memory), ``allset_rest_<group>`` (zero-weight output), ``allset_ooff_<group>`` (orient offset).
-- a parent constraint's offset Euler = Maya's offset Euler: the
-  standard solution or the alternate
-  (first + 180, 180 − middle, last + 180, not wrapped), whichever has the smaller sum of |angles| (ties: standard);
-  the branch decides the offset quaternion's sign, which Average / No Flip read. A bone target's rest (Maya
-  jointOrient) joins its parent part (canonical sign).
+- a parent constraint's offset Euler = ``decompose`` of the offset in the owner's order. A bone target's rest (Maya
+  jointOrient) comes from its rest matrices.
 """
 
 import math
@@ -82,11 +81,6 @@ def qnorm(q):
     return tuple(c / n for c in q) if n > 0.0 else (1.0, 0.0, 0.0, 0.0)
 
 
-def canon(q):
-    q = q_tuple(q)
-    return q if q[0] >= 0.0 else qneg(q)
-
-
 def qrot(q, v):
     return qmul(qmul(q, (0.0, *v)), qinv(q))[1:]
 
@@ -121,8 +115,9 @@ TEST = (1.0, 1.0, 1.0)
 IDENTITY = (1.0, 0.0, 0.0, 0.0)
 
 
-def blend(qs, ws, mode, last=None, rest=None):
-    """Maya's blended rotation of target quaternions ``qs`` with weights ``ws`` (constraint parent frame)."""
+def blend(qs, ws, mode, last=None, rest=None, order='XYZ'):
+    """Maya's blended rotation of target quaternions ``qs`` with weights ``ws`` (constraint parent frame). No Flip
+    compares with ``last`` (the owner's previous rotate) as its rotate values in ``order`` read as an XYZ Euler."""
     qs = [q_tuple(q) for q in qs]
     pairs = [(q, float(w)) for q, w in zip(qs, ws) if abs(w) > EPS_W]
     total = sum(w for _q, w in pairs)
@@ -137,7 +132,8 @@ def blend(qs, ws, mode, last=None, rest=None):
     if mode in (SHORTEST, LONGEST):
         return _sequence(q_s, w_s, total, mode == LONGEST)
     short, longer = _sequence(q_s, w_s, total, False), _sequence(q_s, w_s, total, True)
-    ref = qrot(q_tuple(last) if last is not None else IDENTITY, TEST)
+    ref = qrot(IDENTITY if last is None else
+               euler_quat(decompose(q_matrix(q_tuple(last)), order if order in ORDERS else 'XYZ'), 'XYZ'), TEST)
     return short if _angle(qrot(short, TEST), ref) < _angle(qrot(longer, TEST), ref) else longer
 
 
@@ -165,6 +161,15 @@ def decompose(m, order='XYZ'):
     r = [0.0, 0.0, 0.0]
     r[i], r[j], r[k] = a, b, g
     return r
+
+
+def xyz_quat(m):
+    """q_Euler of rotation matrix ``m`` read as an XYZ Euler (``decompose``; at a middle angle of +-90 deg the first
+    angle is 0). The sign Maya gives a frame's turn."""
+    if abs(m[2][0]) > 1.0 - 1e-12:
+        b = math.asin(max(-1.0, min(1.0, -m[2][0])))
+        return euler_quat((0.0, b, math.atan2(-m[0][1], m[1][1])), 'XYZ')
+    return euler_quat(decompose(m, 'XYZ'), 'XYZ')
 
 
 def q_matrix(q):
@@ -251,10 +256,12 @@ def joint_orient(owner):
 
 
 def target_quat(cp_inv, node):
-    """q_i of target ``node`` in the constraint parent frame (parent part canonical, own part signed)."""
+    """q_i of target ``node`` in the constraint parent frame: the parent part read as an XYZ Euler (``xyz_quat``),
+    then a joint's rest (jointOrient) the same way, then the node's own rotation channels (signs kept)."""
     own = own_maya(node)
-    part = cp_inv @ frame(node) @ q_matrix(own).inverted()
-    return qmul(canon(part.to_quaternion()), own)
+    jo = joint_orient(node)
+    part = cp_inv @ frame(node) @ q_matrix(own).inverted() @ q_matrix(jo).inverted()
+    return qmul(qmul(xyz_quat(part), xyz_quat(q_matrix(jo))), own)
 
 
 # --- groups ----------------------------------------------------------------------------------------------------------
@@ -340,7 +347,7 @@ def compute(owner, group):
         return None
     mode = mode_of(owner, group)
     r = blend(qs, _weights(owner, group), AVERAGE if mode is None else mode,
-              _get_q(owner, LAST + group), _get_q(owner, REST + group))
+              _get_q(owner, LAST + group), _get_q(owner, REST + group), owner.rotation_mode)
     off = _get_q(owner, OFFSET + group)
     if off is not None:
         r = qmul(r, off)
