@@ -46,6 +46,12 @@ def _joints_changed():
     joint_display.joints_changed()
 
 
+def _update_shelf_addon_tabs(self, context):
+    if self.shelf_addon_tabs:
+        from .ui import shelf_addon_tabs
+        shelf_addon_tabs.auto_add()
+
+
 class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
     # Must equal the top-level package name: "bl_ext.<repo>.allset" as an
     # extension, "allset" as a legacy add-on.
@@ -721,6 +727,12 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
 
     # Shelf: current tab (factory file name or "USER:<name>").
     shelf_current: bpy.props.StringProperty(options={'HIDDEN'})
+    # Shelf > Add-on Tabs (ui/shelf_addon_tabs.py): a Custom shelf button for each other add-on's sidebar tab (#727)
+    shelf_addon_tabs: bpy.props.BoolProperty(
+        name="Add-on Tabs on the Custom Shelf", default=False, update=_update_shelf_addon_tabs,
+        description="Add a button to the Custom shelf for each 3D View sidebar tab of another add-on; the button "
+                    "shows that tab. New add-on tabs get one when Blender starts or a file is loaded; a button you "
+                    "delete is not added again")
     # The Maya workspace (template name) shown when Maya mode was left: the switch back shows it again, like Maya
     # reopening the last workspace (switch_layout.enter_layout).
     maya_workspace: bpy.props.StringProperty(options={'HIDDEN'})

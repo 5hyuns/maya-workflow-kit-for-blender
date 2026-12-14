@@ -44,6 +44,7 @@ PAGES = (
         ("Visible UI Elements", [
             ("pref", "show_status_line", "Status Line"),
             ("missing", "Shelf", "The shelf row is part of the Maya layout (Windows > Workspaces)"),
+            ("pref", "shelf_addon_tabs", "Shelf: add-on sidebar tabs on the Custom shelf"),
             ("missing", "Time Slider / Range Slider", "Part of the Maya layout's timeline"),
             ("pref", "show_command_line", "Command Line"),
             ("pref", "show_help_line", "Help Line"),

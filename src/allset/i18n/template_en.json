@@ -8780,6 +8780,8 @@
    "A radial submenu is linked by a line to the centre of the menu it opened from, with a ring there: resting the pointer on that ring for a moment goes back to that menu. The line from the centre to the pointer shows only near a centre": "A radial submenu is linked by a line to the centre of the menu it opened from, with a ring there: resting the pointer on that ring for a moment goes back to that menu. The line from the centre to the pointer shows only near a centre",
    "Active": "Active",
    "Active Only": "Active Only",
+   "Add a button to the Custom shelf for each 3D View sidebar tab of another add-on; the button shows that tab. New add-on tabs get one when Blender starts or a file is loaded; a button you delete is not added again": "Add a button to the Custom shelf for each 3D View sidebar tab of another add-on; the button shows that tab. New add-on tabs get one when Blender starts or a file is loaded; a button you delete is not added again",
+   "Add-on Tabs on the Custom Shelf": "Add-on Tabs on the Custom Shelf",
    "All": "All",
    "Along Normals": "Along Normals",
    "Alt+E shows only the selected objects in the 3D View and back (Local View). In Object Mode and Pose Mode it replaces Alt+E Clear Rotation (Modify > Reset Transformations stays)": "Alt+E shows only the selected objects in the 3D View and back (Local View). In Object Mode and Pose Mode it replaces Alt+E Clear Rotation (Modify > Reset Transformations stays)",
@@ -10497,6 +10499,13 @@
    "Shelf Button": "Shelf Button",
    "Shelf Button Menu": "Shelf Button Menu",
    "Shelf Tab": "Shelf Tab"
+  },
+  "Labels/ui/shelf_addon_tabs": {
+   "Add Add-on Tab Button": "Add Add-on Tab Button",
+   "Add-on Tabs": "Add-on Tabs",
+   "No add-on sidebar tabs": "No add-on sidebar tabs",
+   "Show Sidebar Tab": "Show Sidebar Tab",
+   "Tab": "Tab"
   },
   "Labels/ui/shelf_edit_ops": {
    "3D View": "3D View",
@@ -14365,6 +14374,11 @@
    "Shelf tab strip: show this shelf, or open the shelf menu": "Shelf tab strip: show this shelf, or open the shelf menu",
    "Tab strip slot ``slot`` of ``tab_rects`` (the shelf menu, the gear, a tab): picking only, drawn by\n``draw_row``; clicking runs allset.shelf_tab.": "Tab strip slot ``slot`` of ``tab_rects`` (the shelf menu, the gear, a tab): picking only, drawn by\n``draw_row``; clicking runs allset.shelf_tab.",
    "The shelf scroll bar's up (slot 0) / down (slot 1) arrow: picking only, drawn by ``draw_row``. Gizmos come\nbefore the image editor's tool keymap (its Sample tool took plain clicks).": "The shelf scroll bar's up (slot 0) / down (slot 1) arrow: picking only, drawn by ``draw_row``. Gizmos come\nbefore the image editor's tool keymap (its Sample tool took plain clicks)."
+  },
+  "Tooltips/ui/shelf_addon_tabs": {
+   "Add a button that shows this add-on tab of the 3D View sidebar to the shelf shown": "Add a button that shows this add-on tab of the 3D View sidebar to the shelf shown",
+   "Buttons for other add-ons' 3D View sidebar tabs": "Buttons for other add-ons' 3D View sidebar tabs",
+   "Show an add-on's tab in the 3D View sidebar; again on the tab shown hides the sidebar": "Show an add-on's tab in the 3D View sidebar; again on the tab shown hides the sidebar"
   },
   "Tooltips/ui/shelf_edit_ops": {
    "Add a Python script button to the current user shelf": "Add a Python script button to the current user shelf",
