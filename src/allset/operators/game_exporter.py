@@ -368,12 +368,31 @@ def export(context, s):
                     if os.path.exists(part):
                         os.remove(part)
         return out
+    # Issue #723: Export All leaves the startup cameras and control shapes out (Maya: every top transform but
+    # persp / top / front / side), like the Animation Clips tab
+    with _Scope(context, selection, False):
+        return _export_models(context, s, folder, selection, k)
+
+
+def _export_models(context, s, folder, selection, k):
+    from . import file_io
+    view_layer = context.view_layer
+    obs = list(context.selected_objects) if selection else [o for o in context.scene.objects
+                                                            if o.name in view_layer.objects]
     roots = [o for o in obs if o.parent is None or o.parent not in obs]
+    args = dict(fbx_args(context, s, True), bake_anim=False)
+    if s.model_file_mode != 'SINGLE':
+        # a file per top object; none for one whose hierarchy has nothing the boxes export (a lone camera with
+        # Cameras off, a light with Lights off)
+        types = args["object_types"]
+        roots = [r for r in roots if any(o.type in types for o in [r, *r.children_recursive] if o in obs)]
+        if not roots:
+            raise ValueError("No object to export")
     files = model_files(s, folder, roots)
     if not files:
         raise ValueError("Choose a file name to export")            # Maya's wording
+    out = []
     for path, part in files:
-        args = dict(fbx_args(context, s, True), bake_anim=False)
         keep = list(context.selected_objects)
         try:
             for o in context.selected_objects:
