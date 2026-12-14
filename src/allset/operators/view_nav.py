@@ -16,8 +16,55 @@ from .. import live_refs
 
 
 def tumble_locked(rv3d, lock):
-    """Maya top/front/side views do not tumble."""
-    return bool(lock) and rv3d.view_perspective == 'ORTHO' and rv3d.is_orthographic_side_view
+    """Maya top/front/side views do not tumble. A view the tumble itself snapped to an axis view (#737) is still the
+    tumbled view, not a top / front / side view: it tumbles on."""
+    return (bool(lock) and rv3d.view_perspective == 'ORTHO' and rv3d.is_orthographic_side_view
+            and not snapped_by_tumble(rv3d))
+
+
+# --- #737: Shift during the tumble snaps to the nearest axis view (opt-in) ------------------------------------------
+# Blender's rotate snaps on the "View3D Rotate Modal" AXIS_SNAP items (keymap TUMBLE_SNAP: Shift) and, with its Auto
+# Perspective preference, makes the snapped view orthographic: an orthographic side view, which the ortho tumble lock
+# would then hold still. A watcher in front of the rotate notes the Shift press; when the rotate has ended on such a
+# view it keeps the view's pointer and rotation here, and the lock leaves that view alone until it turns elsewhere.
+_SNAPPED = {}
+
+
+def snapped_by_tumble(rv3d):
+    rot = _SNAPPED.get(rv3d.as_pointer())
+    if rot is None:
+        return False
+    if max(abs(a - b) for a, b in zip(rot, rv3d.view_rotation)) < 1e-4:
+        return True
+    del _SNAPPED[rv3d.as_pointer()]
+    return False
+
+
+class ALLSET_OT_tumble_snap_watch(bpy.types.Operator):
+    """Note a tumble that Shift snapped to an axis view"""
+    bl_idname = "allset.tumble_snap_watch"
+    bl_label = "Tumble Snap Watch"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        self._snapped = False
+        self._rv3d = context.region_data
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def modal(self, context, event):
+        if event.type in {'LEFT_SHIFT', 'RIGHT_SHIFT'} and event.value == 'PRESS':
+            self._snapped = True
+        window = context.window
+        if window is not None and any(op.bl_idname == "VIEW3D_OT_rotate" for op in live_refs.running_modals(window)):
+            return {'PASS_THROUGH'}
+        try:
+            rv3d = self._rv3d
+            if self._snapped and rv3d.view_perspective == 'ORTHO' and rv3d.is_orthographic_side_view:
+                _SNAPPED[rv3d.as_pointer()] = tuple(rv3d.view_rotation)
+        except ReferenceError:
+            pass
+        return {'FINISHED', 'PASS_THROUGH'}
 
 
 def camera_navigation(context):
@@ -93,8 +140,11 @@ def start_tumble(context, chord=False):
     from .. import preferences
     if tumble_locked(context.region_data, preferences.get(context).lock_ortho_tumble):
         return
+    _SNAPPED.pop(context.region_data.as_pointer(), None)    # the tumble turns it away from the snapped view
     camera_navigation(context)
     started = bpy.ops.view3d.rotate('INVOKE_DEFAULT')
+    if 'RUNNING_MODAL' in started and preferences.get(context).tumble_snap:
+        bpy.ops.allset.tumble_snap_watch('INVOKE_DEFAULT')
     if chord and 'RUNNING_MODAL' in started:
         bpy.ops.allset.nav_chord('INVOKE_DEFAULT', held={'LEFTMOUSE'})
 

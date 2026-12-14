@@ -8150,6 +8150,10 @@ STRINGS = {
     'Add divisions': '新建分段',
     'Exponentially': '指數',
     'Linearly': '線性',
+    'Snap Tumble to Axis Views': '翻滾時吸附到軸向視圖',
+    "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": '在 Alt+LMB 翻滾時按下 Shift，視圖會吸附到最近的頂視圖、前視圖、側視圖等軸向視圖（與 Blender 的視圖吸附相同）；放開 Shift 即恢復自由翻滾。同時按下 Alt+Shift+LMB 時仍然只沿一個軸翻滾',
+    'Tumble Snap Watch': '翻滾吸附監視',
+    'Note a tumble that Shift snapped to an axis view': '記錄被 Shift 吸附到軸向視圖的翻滾',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

@@ -439,7 +439,11 @@ def patch_blender_render(kd):
 #               Tab in the 3D View (the search stays on Ctrl+F).
 #   LOCAL_VIEW  Alt+E = Local View toggle. Takes the place of the Industry Compatible Alt+E Clear Rotation of Object
 #               Mode and Pose Mode (Modify > Reset Transformations stays).
-BLENDER_KEYS = ("TAB", "LOCAL_VIEW")
+#   TUMBLE_SNAP Shift pressed during an Alt+LMB tumble = Blender's view snapping to the nearest axis view, Shift let go
+#               = free tumble again (#737; its own preference "Snap Tumble to Axis Views", not under "Keep Blender
+#               Keys"). Blender snaps on Alt, which is the Maya tumble key itself (#288). Alt+Shift+LMB pressed
+#               together stays Maya's one-axis tumble: that drag is the kit's own modal, not Blender's rotate.
+BLENDER_KEYS = ("TAB", "LOCAL_VIEW", "TUMBLE_SNAP")
 
 
 def patch_blender_keys(kd, keys=()):
@@ -452,3 +456,7 @@ def patch_blender_keys(kd, keys=()):
         kd.remove("Object Mode", "object.rotation_clear", type="E", alt=True)
         kd.remove("Pose", "pose.rot_clear", type="E", alt=True)
         _add(kd, "3D View", "view3d.localview", make_event("E", alt=True))
+    if "TUMBLE_SNAP" in keys:
+        for shift in ("LEFT_SHIFT", "RIGHT_SHIFT"):
+            kd.add("View3D Rotate Modal", "AXIS_SNAP_ENABLE", make_event(shift, any=True))
+            kd.add("View3D Rotate Modal", "AXIS_SNAP_DISABLE", make_event(shift, "RELEASE", any=True))

@@ -8149,6 +8149,10 @@ STRINGS = {
     'Add divisions': '分割の追加',
     'Exponentially': '指数的',
     'Linearly': '線形',
+    'Snap Tumble to Axis Views': 'タンブルを軸ビューにスナップ',
+    "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": 'Alt+LMB でタンブル中に Shift を押すと、ビューが最も近い上面・前面・側面などの軸ビューにスナップします（Blender のビュースナップと同じ）。Shift を離すと自由なタンブルに戻ります。Alt+Shift+LMB を同時に押したときは、これまでどおり 1 軸だけのタンブルです',
+    'Tumble Snap Watch': 'タンブルスナップの監視',
+    'Note a tumble that Shift snapped to an axis view': 'Shift で軸ビューにスナップしたタンブルを記録',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

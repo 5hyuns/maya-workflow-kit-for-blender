@@ -8646,7 +8646,8 @@
    "Navigation Chord": "Navigation Chord",
    "Track": "Track",
    "Tumble": "Tumble",
-   "Tumble (Emulated Middle Mouse)": "Tumble (Emulated Middle Mouse)"
+   "Tumble (Emulated Middle Mouse)": "Tumble (Emulated Middle Mouse)",
+   "Tumble Snap Watch": "Tumble Snap Watch"
   },
   "Labels/operators/view_nav_2d": {
    "Dolly 2D": "Dolly 2D",
@@ -8986,6 +8987,7 @@
    "Selection Priority": "Selection Priority",
    "Selection Wireframe": "Selection Wireframe",
    "Shelf Editor Drag": "Shelf Editor Drag",
+   "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis",
    "Shift+drag a Move/Rotate/Scale manipulator duplicates the selection and transforms the copy": "Shift+drag a Move/Rotate/Scale manipulator duplicates the selection and transforms the copy",
    "Shift+drag a Move/Rotate/Scale manipulator on faces or edges extrudes them and transforms the new ones": "Shift+drag a Move/Rotate/Scale manipulator on faces or edges extrudes them and transforms the new ones",
    "Short fading messages in the view when you group, hide, toggle object/component selection (F8), soft select or Make Live, like Maya": "Short fading messages in the view when you group, hide, toggle object/component selection (F8), soft select or Make Live, like Maya",
@@ -9010,6 +9012,7 @@
    "Smart Extrude": "Smart Extrude",
    "Snap On Frame": "Snap On Frame",
    "Snap Time To Selection": "Snap Time To Selection",
+   "Snap Tumble to Axis Views": "Snap Tumble to Axis Views",
    "Softly pulse the viewport header's mode button while a skeleton is selected (not part of Maya)": "Softly pulse the viewport header's mode button while a skeleton is selected (not part of Maya)",
    "Spline": "Spline",
    "Standard Manipulators": "Standard Manipulators",
@@ -13832,6 +13835,7 @@
    "Alt+LMB tumble while Emulate 3 Button Mouse is on (Blender delivers that drag as a middle drag)": "Alt+LMB tumble while Emulate 3 Button Mouse is on (Blender delivers that drag as a middle drag)",
    "Dolly the view in / out with a left / right drag (Maya Alt+RMB)": "Dolly the view in / out with a left / right drag (Maya Alt+RMB)",
    "Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key": "Maya Alt+mouse navigation, also with a tool whose keymap has its own Alt+mouse key",
+   "Note a tumble that Shift snapped to an axis view": "Note a tumble that Shift snapped to an axis view",
    "Track the view (Maya Alt+MMB); pressing LMB as well dollies": "Track the view (Maya Alt+MMB); pressing LMB as well dollies",
    "Tumble or track the view along one axis only (Maya Alt+Shift+drag)": "Tumble or track the view along one axis only (Maya Alt+Shift+drag)",
    "Tumble the view (Maya Alt+LMB); locked in axis-aligned ortho views": "Tumble the view (Maya Alt+LMB); locked in axis-aligned ortho views",

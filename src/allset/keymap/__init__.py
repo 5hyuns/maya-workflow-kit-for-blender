@@ -535,16 +535,17 @@ def wants_maya_keys():
 
 def blender_keys():
     """The Blender keys the add-on preferences keep next to the Maya keys (``maya_patches.BLENDER_KEYS`` names; none
-    while "Keep Blender Keys" is off)."""
+    while "Keep Blender Keys" is off, except TUMBLE_SNAP, which has its own preference)."""
     from .. import preferences
     try:
         prefs = preferences.get()
     except (KeyError, AttributeError):
         return ()
+    snap = ("TUMBLE_SNAP",) if getattr(prefs, "tumble_snap", False) else ()     # its own preference (#737)
     if not prefs.keep_blender_keys:
-        return ()
+        return snap
     return tuple(key for key, on in (("TAB", prefs.blender_key_tab), ("LOCAL_VIEW", prefs.blender_key_local_view))
-                 if on)
+                 if on) + snap
 
 
 def reapply():

@@ -232,6 +232,13 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         name="Lock Tumble in Ortho Views",
         description="Alt+LMB does nothing in top/front/side orthographic views (Maya)",
         default=True)
+    # #737: opt-in, Blender's view snapping on Shift during the tumble (Alt is the tumble key itself, #288)
+    tumble_snap: bpy.props.BoolProperty(
+        name="Snap Tumble to Axis Views",
+        description="Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other "
+                    "axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB "
+                    "pressed together still tumbles along one axis",
+        default=False, update=_update_blender_keys)
 
     # Channel Box virtual slider.
     cb_speed: bpy.props.EnumProperty(
@@ -836,6 +843,7 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         box.prop(self, "maya_layout_on_open")
         col = layout.column()
         col.prop(self, "lock_ortho_tumble")
+        col.prop(self, "tumble_snap")
         col.prop(self, "select_through")
         col.prop(self, "preselect_highlight")
         col.prop(self, "select_priority")
