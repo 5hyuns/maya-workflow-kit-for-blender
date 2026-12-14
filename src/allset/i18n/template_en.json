@@ -10879,6 +10879,10 @@
    "Save Current Workspace As": "Save Current Workspace As",
    "Saved Workspace": "Saved Workspace"
   },
+  "Labels/ui/uv_borders_3d": {
+   "Maya Display > Polygons > Texture Border Edges: UV shell border edges drawn thick in the 3D View": "Maya Display > Polygons > Texture Border Edges: UV shell border edges drawn thick in the 3D View",
+   "Texture Border Edges": "Texture Border Edges"
+  },
   "Labels/ui/uv_brush_tools": {
    "Drag the points of the lattice around the selected UVs to bend them (Maya Lattice UV Tool). Columns / Rows set the lattice": "Drag the points of the lattice around the selected UVs to bend them (Maya Lattice UV Tool). Columns / Rows set the lattice",
    "Invert Pin": "Invert Pin",

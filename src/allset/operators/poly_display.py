@@ -146,6 +146,8 @@ class ALLSET_OT_poly_display_reset(bpy.types.Operator):
         for ob in object_normals.targets(context):
             for prop in object_normals.PROPS.values():
                 setattr(ob, prop, False)
+        if hasattr(context.window_manager, "allset_texture_border_edges"):
+            context.window_manager.allset_texture_border_edges = False     # Texture Border Edges off (#729)
         results.result(self, "Polygon display reset")
         return {'FINISHED'}
 

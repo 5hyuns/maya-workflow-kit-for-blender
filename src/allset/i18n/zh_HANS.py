@@ -2677,6 +2677,7 @@ STRINGS = {
     'Maya UV Editor Select > Filter Selection (Connected / Contained Faces)': 'Maya UV 编辑器 选择 > 过滤选择 (相连 / 包含的面)',
     'Maya UV Editor Shaded (5): front-facing UV faces blue, flipped faces red': 'Maya UV 编辑器着色 (5)：朝前的 UV 面为蓝色，翻转的面为红色',
     'Maya UV Editor: UV shell borders drawn thick (9)': 'Maya UV 编辑器：UV 壳边界加粗绘制 (9)',
+    'Maya Display > Polygons > Texture Border Edges: UV shell border edges drawn thick in the 3D View': 'Maya 显示 > 多边形 > 纹理边界边：在 3D 视图中加粗绘制 UV 壳边界边',
     'Maya UV Editor: UV shell borders in colour (8)': 'Maya UV 编辑器：UV 壳边界着色 (8)',
     "Maya UV Editor: only the selected UVs' faces shown (Ctrl+1)": 'Maya UV 编辑器：仅显示选定 UV 的面 (Ctrl+1)',
     'Maya UV Manipulator': 'Maya UV 操纵器',

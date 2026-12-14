@@ -796,7 +796,8 @@ MAP.update({
     "Display/Polygons/Soft/Hard Edges": ("prop", "view3d.overlay.show_edge_sharp", {"value": True}),
     "Display/Polygons/Hard Edges (color)": ("prop", "view3d.overlay.show_edge_sharp", {}),
     "Display/Polygons/Crease Edges": ("prop", "view3d.overlay.show_edge_crease", {}),
-    "Display/Polygons/Texture Border Edges": ("prop", "view3d.overlay.show_edge_seams", {}),
+    # UV shell borders drawn thick by the kit (ui/uv_borders_3d.py), not Blender's seams (#729)
+    "Display/Polygons/Texture Border Edges": ("prop", "window_manager.allset_texture_border_edges", {}),
     "Display/Polygons/Face Centers": ("prop", "view3d.overlay.show_face_center", {}),
     "Display/Polygons/Reset Display": "allset.poly_display_reset",
     "Display/Polygons/Custom Polygon Display": ("v3d", "wm.call_panel", {"name": "VIEW3D_PT_overlay_edit_mesh",

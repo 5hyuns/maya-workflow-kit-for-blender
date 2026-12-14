@@ -315,7 +315,11 @@ def test_reset_display_back_to_factory():
     space.overlay.normals_length = 1.5
     space.overlay.show_edge_sharp = False
     space.shading.show_backface_culling = True
+    wm = bpy.context.window_manager
+    assert bpy.ops.allset.menu_item(item=f"{POLYGONS}/Texture Border Edges") == {'FINISHED'}
+    assert wm.allset_texture_border_edges, "Texture Border Edges toggled on (#729)"
     assert bpy.ops.allset.menu_item(item=f"{POLYGONS}/Reset Display") == {'FINISHED'}
+    assert not wm.allset_texture_border_edges, "Reset Display turns Texture Border Edges off (#729)"
     for owner, prop, value in poly_display.FACTORY:
         got = getattr(getattr(space, owner), prop)
         assert (abs(got - value) < 1e-6) if isinstance(value, float) else got == value, (prop, got)

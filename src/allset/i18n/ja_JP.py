@@ -2677,6 +2677,7 @@ STRINGS = {
     'Maya UV Editor Select > Filter Selection (Connected / Contained Faces)': 'Maya UV エディタ 選択 > 選択のフィルタ (接続 / 含まれるフェース)',
     'Maya UV Editor Shaded (5): front-facing UV faces blue, flipped faces red': 'Maya UV エディタのシェーディング (5): 表向きの UV フェースは青、反転フェースは赤',
     'Maya UV Editor: UV shell borders drawn thick (9)': 'Maya UV エディタ: UV シェルの境界を太く描画 (9)',
+    'Maya Display > Polygons > Texture Border Edges: UV shell border edges drawn thick in the 3D View': 'Maya ディスプレイ > ポリゴン > テクスチャ境界エッジ: UV シェルの境界エッジを 3D ビューに太く描画',
     'Maya UV Editor: UV shell borders in colour (8)': 'Maya UV エディタ: UV シェルの境界をカラーで表示 (8)',
     "Maya UV Editor: only the selected UVs' faces shown (Ctrl+1)": 'Maya UV エディタ: 選択 UV のフェースだけを表示 (Ctrl+1)',
     'Maya UV Manipulator': 'Maya UV マニピュレータ',
