@@ -33,7 +33,7 @@ def cb_record(context, ob):
     if ob is None:
         return None
     rec = (extrude.object_record(ob) if ob is not getattr(context, 'edit_object', None)
-           else extrude.current(ob))
+           else extrude.current(ob, cached=True))
     if rec is not None:
         from ..operators import model_history
         selected = model_history.selected(ob)
