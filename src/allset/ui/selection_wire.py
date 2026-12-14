@@ -571,6 +571,8 @@ def _draw():
                 depth = selection_wire_over.depth_texture()
                 if depth[0] is None:
                     depth = None
+                else:
+                    smooth = smooth or selection_wire_over.blender_smooth(context)
             else:
                 over = _shows_wire(objs, uids)
                 if over:
@@ -636,7 +638,8 @@ def _draw():
             o_biases = depth_biases(o_objs, depsgraph, pm, (region.width, region.height),
                                     boxes=[e[2] if len(e) > 2 else _bounds(ob, depsgraph)
                                            for ob, e in zip(o_objs, o_entries)], uids=o_uids)
-            selection_wire_over.draw(pm, o_objs, o_leads, o_entries, o_biases, (lead, other), smooth)
+            selection_wire_over.draw(pm, o_objs, o_leads, o_entries, o_biases, (lead, other),
+                                     smooth or selection_wire_over.blender_smooth(context))
             sh.bind()
         sh.uniform_float("bias", DEPTH_BIAS)  # preserve 0.7 Make Live pass behavior
         sh.uniform_float('color', _linear(live.COLOR))
