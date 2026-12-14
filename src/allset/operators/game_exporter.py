@@ -769,6 +769,10 @@ class ALLSET_OT_game_preset_rename(bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self, title=i18n.mark("Rename Preset"),
                                                      confirm_text="OK")
 
+    def draw(self, context):
+        self.layout.activate_init = True    # Maya: the name is selected, typing replaces it
+        self.layout.prop(self, "preset_name")
+
     def execute(self, context):
         s = settings(context)
         ensure_presets(s)
