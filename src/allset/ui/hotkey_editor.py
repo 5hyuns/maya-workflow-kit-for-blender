@@ -56,6 +56,9 @@ _LINKED = {
     ("3D View", "allset.hold", (("name", "'grid'"),)): (("UV Editor", "allset.hold", {"name": "uv_grid"}),),
     ("3D View", "allset.hold", (("name", "'point'"),)): (("UV Editor", "allset.hold", {"name": "uv_point"}),),
     ("3D View", "allset.hold", (("name", "'step'"),)): (("UV Editor", "allset.hold", {"name": "uv_step"}),),
+    # F8 over the UV Editor (keymap/maya_patches_view.py patch_display)
+    ("Object Non-modal", "allset.toggle_sel_mode", ()): tuple((name, "allset.toggle_sel_mode", {})
+                                                              for name in ("UV Editor", "Image")),
     # F9 - F12 / Alt+F12 over the UV Editor (keymap/maya_patches_mesh.py UV_EDITOR_COMPONENT_KEYS)
     **{(km, op, ((prop, repr(value)),)): tuple((name, "allset.uv_component", {"mode": comp})
                                                 for name in ("UV Editor", "Image"))

@@ -6,7 +6,7 @@ emulated 3-button tumble. Run by ``maya_patches.apply`` in ``PATCHES`` order; sh
 """
 
 from .patch import make_event
-from .maya_patches_base import _PAINT_MODES, SLIDER_TOOL_KEYMAPS, VIEW3_SHADOWS, _add
+from .maya_patches_base import _PAINT_MODES, SLIDER_TOOL_KEYMAPS, UV_KM, VIEW3_SHADOWS, _add
 
 
 # --- 2. 4/5/6/7 display modes ---------------------------------------------
@@ -27,6 +27,12 @@ def patch_display(kd):
     # toggles object <-> last component mode.
     # allset.toggle_sel_mode = editmode_toggle + Maya's in-view message.
     _add(kd, "Object Non-modal", "allset.toggle_sel_mode", make_event("F8"))
+    # #730: F8 with the mouse over the UV Editor too ("Image": the UV Editor's own keymap works only in Edit Mode).
+    # First in both, so a key the user gives it in the Hotkey Editor wins over the UV Editor's own key there, like a
+    # Maya hotkey.
+    for km in (UV_KM, "Image"):
+        _add(kd, km, "allset.toggle_sel_mode", make_event("F8"), {"editor_only": True}, first=True,
+             shadows=(UV_KM, "Image"))
 
 
 # --- 4. Space reserved for the hotbox ---------------------------------------

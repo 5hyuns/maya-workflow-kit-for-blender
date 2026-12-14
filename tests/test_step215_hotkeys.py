@@ -157,7 +157,8 @@ def test_rebind_restore_and_nothing_written():
     # sculptMeshCache SculptMeshFrame is the same kit item (3D View allset.frame) as FrameSelectedWithoutChildren
     assert {r["command"] for r in he.changed_rows(ctx)} == {"SelectToggleMode", "FrameSelectedWithoutChildren",
                                                             "SculptMeshFrame"}, he.changed_rows(ctx)
-    assert he.restore_all(ctx) == 2
+    # 3 items of Object/Component: its F8 over the UV Editor ("UV Editor" and "Image") moves with it (#730)
+    assert he.restore_all(ctx) == 4
     assert not he.changed_rows(ctx)
     assert he.kit_text(ctx, frame) == frame["maya_key"]
     assert not any(km.is_user_modified for km in bpy.context.window_manager.keyconfigs.user.keymaps)
