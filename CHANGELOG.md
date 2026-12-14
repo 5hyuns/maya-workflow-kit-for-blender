@@ -5,6 +5,53 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-12-15
+
+**Game Exporter presets, add-on tabs on the shelf, Shift while tumbling and the reports since 0.30.0:** Mesh > Remesh
+builds real triangles, UV Optimize, UV > Automatic, Circularize, IK, tangents, constraints and skinning give Maya's
+results in more cases, and the reports that came in after 0.30.0 are fixed (manipulator lag in heavy rigs, Smooth,
+Transfer Attributes, marking menu options, Four View, deselecting shells, UV snapping, F8 and texture borders in the
+UV Editor, the Game Exporter, the Outliner, wireframe display, referenced files and more).
+
+### Added
+- **Game Exporter presets** (#735): each tab of the Game Exporter has a preset list like Maya's. "Model Default" and
+  "Anim Default" are made when the window opens, and a preset holds every setting of its tab (clips, Path and File
+  Name too). New Preset starts from a template (the two defaults or a saved preset file), Rename keeps names unique on
+  the tab, Delete asks first, Save Preset writes the preset to a file in the kit's own user folder and Load Preset adds
+  a file as a new preset on its own tab. A scene that already has Game Exporter settings keeps them in its first
+  presets.
+- **Other add-ons' sidebar tabs on the shelf** (#727): Shelf menu > Add-on Tabs lists the 3D View sidebar tabs of
+  other add-ons and adds a button for one to the shown shelf, the way a Maya plug-in's tools start from a shelf. The
+  button shows that tab in the sidebar; pressed again on the shown tab it hides the sidebar. The preference "Add-on
+  Tabs on the Custom Shelf" (off unless turned on) adds a button to the Custom shelf for every add-on tab, also for
+  add-ons installed later; a button deleted from the shelf is not added again.
+- **Shift during a tumble or track** (#737): like Maya, Shift held at any time during an Alt+LMB tumble or Alt+MMB
+  track keeps the rest of the drag on one axis (the direction the mouse moves after Shift went down); letting go of
+  Shift tumbles or tracks freely again. The new preference "Snap Tumble to Axis Views" (off unless turned on, under
+  Display > View) makes Shift during a tumble snap the view to the nearest axis view instead.
+- **Viewport background stays for new scenes** (#738): like Maya, the background cycled to with Alt+B (grey, light
+  grey, the blue-to-black gradient, black) is kept for the next scenes started in the Maya layout, File > New Scene and
+  Ctrl+N. Preferences > Display > View > Background sets it directly; it starts at Grey. Blender's own File > New and
+  opened files keep their own background.
+- **Backface culling for new scenes** (#731): Preferences > Display > Polygons > Backface culling (off unless turned
+  on) starts new Maya scenes with Backface Culling on in every 3D View.
+- **Dock a floating Tool Settings** (#739): the ::::: handle menu of a floating Tool Settings (its own window, or the
+  tab torn off the right dock) offers Dock Left (a column left of the viewport) and Dock Right (a tab of the right
+  dock, raised), like Maya's Tool Settings. The side is kept in the Tool Settings Tab preference, so a Tool Box
+  double-click opens it there again.
+- **Texture border edges in the 3D View** (#729): in edit mode the UV shell borders of a mesh are drawn white and
+  thick over the component wire (a selected border edge in the selected-edge colour), from the UVs, also on a new
+  cube. They show while a UV Editor is open with View > Texture Borders (9) on, with Display > Polygons > Texture
+  Border Edges on (off at first; Reset Display turns it off) or with the 3D Cut and Sew UV Tool active. Before, the
+  3D View showed Blender's red seam overlay instead.
+- **In-View Editor: Ctrl / Shift middle drag anywhere in the view** (#721): like Maya's slider keys, a middle drag in
+  an empty part of the view with Ctrl held changes the In-View Editor's selected row at a tenth of the plain rate,
+  Ctrl+Shift at a hundredth and Shift ten times faster. The Move / Rotate / Scale tools keep their own Ctrl / Shift
+  middle drags.
+- **Hotkey Editor: Search by Hotkey with modifiers** (#734): typing modifiers alone ("Shift", "Ctrl+Shift") lists
+  every hotkey that uses them, and a typed key finds that key with at least the typed modifiers, like Maya's Hotkey
+  Editor: "R" lists Ctrl+R and Shift+R, "Shift+R" lists Ctrl+Shift+R too.
+
 ### Changed
 - **Mesh > Remesh** (#658): builds real triangles and keeps an editable polyRemesh node (Max Edge Length, Collapse
   Threshold, Smooth Strength in Channel Box INPUTS and the In-View Editor) instead of adding Blender's voxel Remesh
@@ -41,6 +88,73 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   scaled skeleton gets the same pole vector as in Maya. A straight 2-bone chain gets the preferred angle 90° about
   its middle joint's own Y axis, and only when that joint has no joint orient, rotation or preferred angle, like
   Maya.
+- **UV Optimize on quads with diagonals of the same length** (#521): such a quad is split along its corners 1 - 3,
+  like Maya.
+- **Default pole vector of a straight RP chain**: when two axes are equally good, the last one is taken, like Maya.
+- **Parent constraint offset**: the offset rotation of a target is read as a plain Euler rotation.
+- **RP handle on a 2-bone chain** (#162): the elbow keeps bending toward the pole vector when the upper bone turns
+  far away from the line from the start joint to the handle; before, it could flip to the other side.
+- **Skinning** (#164): Maintain max influences drops the earlier of two equal weights and gives the weight to the first
+  influence when only locked influences stay; Mirror Skin Weights keeps every influence it copies; Closest in
+  hierarchy starts at the joint closest to the point and takes joints along the hierarchy until it has Max
+  influences, every end joint included; at equal distances (a left / right pair) the earlier joint is kept.
+- **Tension deformer**: meshes with quads and faces of five or more corners bend and stretch like in Maya.
+- **Bevel Force Parallel** (#658): each side of a bevel band takes the larger of the distances at its two ends, and a
+  point on two band sides goes where the two sides meet.
+- **Marking menu items with Shift / Ctrl held** (#742): letting go on an item of a Shift+RMB or Ctrl+RMB marking menu
+  runs the command with its saved options, like Maya; only the option box (□) opens the options window. Before, the
+  held key was read as a Shift / Ctrl+click on the item, which opened the options window of Layout UV, Unfold,
+  Optimize, Extrude, Bevel and the like.
+- **Backface culling from Display > Polygons** (#731): the check items, Reset Display and the marking menu's
+  "Backface Culling on / off for All Polys" set every 3D View and the Four View panels kept for later, like Maya's
+  polygon display; before, only the largest view changed.
+- **Shaded display (5) shows metal and roughness** (#721): kit materials keep their viewport display Metallic /
+  Roughness equal to the material's own values, so the kit's 5 shows a metal material's shine without switching to 7.
+  A value fed by a texture keeps the display value; materials made in Blender keep Blender's own display values.
+
+### Fixed
+- **Manipulator drags in heavy scenes** (#741): the Move, Rotate and Scale manipulators, the Universal Manipulator and
+  the edge-constrained Rotate drag no longer work through every queued mouse move: in a rig with hundreds of bones and
+  drivers a short drag froze for seconds. Only the newest mouse position is previewed; the result and the single undo
+  step are the same.
+- **Picking vertices after Smooth** (#720): every viewport redraw checked the whole smoothed mesh to find whether it
+  was still the result of its Smooth node, so vertex picking lagged after Mesh > Smooth. The answer is now kept until
+  the mesh changes, is undone or redone.
+- **Transfer Attributes, Component sample space** (#728): every face corner takes the source corner at the same vertex
+  of the face with the same vertices, like Maya, so a mirrored copy (faces running the other way round, same point
+  numbers) takes the right UVs, and the UVs stay live. Points, normals and point colors go by point number. The
+  matching through UVs that Component did before is now the UV sample space, which no longer reports an error.
+- **Four View pressed twice** (#732): pressing a layout again (or tapping Space again) while it was still being made
+  split a panel again, and after that every press added three panels. A press while a layout is still being made now
+  changes nothing, Single Pane joins every 3D View panel beside the kept one back into one, and Four View, Space or a
+  panel arrangement on a viewport of stray panels first joins them into one.
+- **Ctrl+double-click deselects a shell** (#733): on a face or vertex it removes the shell under the mouse from the
+  selection (on an edge its edge loop, with Symmetry the mirrored side too), and Ctrl+Shift+double-click adds it, like
+  Maya. Before, it ran Blender's loop deselect, which removed nothing or a face loop.
+- **UV snapping with X** (#740): while D / Insert edit the UV Editor's pivot, and while moving UVs with the Move
+  manipulator or the middle drag, X puts the pivot or manipulator on the UV grid every 0.05 (the 0.1 grid lines and the
+  halves between them) at any zoom and with every Snap Base, like Maya; an arrow snaps only its own axis. Before, the
+  snapping used Blender's zoom-dependent UV grid steps, which did not line up with the drawn grid. A middle drag during
+  the pivot edit moves the pivot instead of the UVs.
+- **F8 over the UV Editor** (#730): F8 (Object / Component) and a key given to it in the Hotkey Editor now work with
+  the mouse over the UV Editor too.
+- **Game Exporter Model tab** (#723): Export All left the startup cameras (persp, top, front, side) in, so Multiple
+  Files wrote a file for each. The Model tab now leaves the startup cameras and control shapes out, as the Animation
+  Clips tab did, and Multiple Files writes no file for a top object with nothing the Cameras / Lights boxes let through.
+- **Middle-dragging hidden objects in the Outliner** (#724): a hidden object picked in the Outliner (or hidden with H
+  while selected) is dragged with the others and parented or reordered like a visible one; it stays hidden.
+- **Wireframe display** (#721): Wireframe on Shaded no longer shows orange pixels beside the green selection wire
+  along outlines, and in wireframe shading the wire of many unselected objects is drawn in one pass, so orbiting and
+  dollying a big scene is about as fast as with Maya mode off.
+- **Shift during a navigation gizmo drag** (#737): Shift no longer ends a drag of Blender's navigation gizmo.
+- **Referenced files that changed** (#744): objects and collections the referenced file added after it was referenced
+  come in when the scene is opened and on Reload Reference (at the top of the file's scene and as new members of its
+  collections, named ns:name), and nodes the file deleted go. The reference's existing nodes keep their edits, and a
+  file referenced twice gives each reference its own copies.
+- **Keying referenced joints animated in their file** (#745): S and Key Selected set nothing on the joints of an
+  animated referenced skeleton. The first key now gives the node its own copy of the file's animation, the file's keys
+  kept: S, Shift+W / E / R, Channel Box Key Selected (only the chosen channels), Auto Key, character sets and
+  setKeyframe.
 
 ## [0.30.0] — 2026-12-10
 
