@@ -6831,7 +6831,11 @@
    "Ungroup LOD Group": "Ungroup LOD Group"
   },
   "Labels/operators/loop_pick": {
+   "Add the loop or shell under the mouse to the selection": "Add the loop or shell under the mouse to the selection",
    "Between": "Between",
+   "Deselect": "Deselect",
+   "Extend": "Extend",
+   "Remove the loop or shell under the mouse from the selection": "Remove the loop or shell under the mouse from the selection",
    "Select Loop (Maya Double-Click)": "Select Loop (Maya Double-Click)",
    "Select the components between the last two picks along their loop": "Select the components between the last two picks along their loop"
   },
@@ -13210,7 +13214,7 @@
    "Maya Edit > LOD: group the selection as levels of detail, add reduced duplicates, or ungroup": "Maya Edit > LOD: group the selection as levels of detail, add reduced duplicates, or ungroup"
   },
   "Tooltips/operators/loop_pick": {
-   "Maya double-click: an edge selects its loop, a vertex or face its shell; Shift: the components between the\nlast pick and this one along their loop": "Maya double-click: an edge selects its loop, a vertex or face its shell; Shift: the components between the\nlast pick and this one along their loop"
+   "Maya double-click: an edge selects its loop, a vertex or face its shell; Shift: the components between the\nlast pick and this one along their loop; Ctrl: deselect the loop or shell; Ctrl+Shift: add it": "Maya double-click: an edge selects its loop, a vertex or face its shell; Shift: the components between the\nlast pick and this one along their loop; Ctrl: deselect the loop or shell; Ctrl+Shift: add it"
   },
   "Tooltips/operators/manip": {
    "Ctrl / Shift pressed or let go over a Move manipulator handle: show the slide label while both are held": "Ctrl / Shift pressed or let go over a Move manipulator handle: show the slide label while both are held",

@@ -12,6 +12,8 @@ near or far (#687); an edge of the same loop changes nothing.
 Two border edges give the border between them (round corners, the shorter way), two neighbouring ones the whole
 border. A second component on no common loop, ring or border gets its whole loop (edge) or its shell (vertex /
 face, e.g. Shift+double-click a separate piece) added.
+Ctrl+double-click removes the edge loop / the shell under the mouse from the selection, Ctrl+Shift+double-click adds
+it (#733).
 
 Blender has the loop pick (``mesh.loop_select``: nearest edge decides the direction in every select mode) and
 the linked pick (``mesh.select_linked_pick``) but no "between two picks on the loop" — ``mesh.shortest_path_select``
@@ -19,7 +21,7 @@ takes any shortest path — so the run is walked here in bmesh: an edge loop con
 on the edge that shares no face with the current one, an edge ring and a face loop cross a quad to its opposite
 edge. On a closed loop or ring the shorter way round is taken.
 
-Keymap: "Mesh" LEFTMOUSE DOUBLE_CLICK (Shift = between). A double-click is first offered to every keymap as
+Keymap: "Mesh" LEFTMOUSE DOUBLE_CLICK (Shift = between, Ctrl = deselect, Ctrl+Shift = add). A double-click is first offered to every keymap as
 DOUBLE_CLICK and re-sent as PRESS only when nothing took it, so the select tool's own press items keep
 working; the first click of the pair has already selected (Shift: toggled on) the component under the mouse,
 which makes it the last one in the select history.
@@ -312,13 +314,17 @@ def loop_select_args(extend):
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
 class ALLSET_OT_loop_pick(bpy.types.Operator):
     """Maya double-click: an edge selects its loop, a vertex or face its shell; Shift: the components between the
-    last pick and this one along their loop"""
+    last pick and this one along their loop; Ctrl: deselect the loop or shell; Ctrl+Shift: add it"""
     bl_idname = "allset.loop_pick"
     bl_label = "Select Loop (Maya Double-Click)"
     bl_options = {'REGISTER', 'UNDO'}
 
     between: BoolProperty(name="Between", options={'SKIP_SAVE'},
                           description="Select the components between the last two picks along their loop")
+    deselect: BoolProperty(name="Deselect", options={'SKIP_SAVE'},
+                           description="Remove the loop or shell under the mouse from the selection")
+    extend: BoolProperty(name="Extend", options={'SKIP_SAVE'},
+                         description="Add the loop or shell under the mouse to the selection")
 
     @classmethod
     def poll(cls, context):
@@ -348,19 +354,27 @@ class ALLSET_OT_loop_pick(bpy.types.Operator):
         before = symmetry_select.snapshot(context, dom)
         res = self._pick(context, event)
         if 'FINISHED' in res:
-            replace = not self.between and not shell_mode(context.tool_settings.mesh_select_mode)
-            symmetry_select.after_pick(context, before, dom, 'SET' if replace else 'ADD')
+            if self.deselect:
+                mode = 'SUB'
+            elif self.between or self.extend or shell_mode(context.tool_settings.mesh_select_mode):
+                mode = 'ADD'
+            else:
+                mode = 'SET'
+            symmetry_select.after_pick(context, before, dom, mode)
         return res
 
     def _pick(self, context, event):
-        if self.between and self._between(context):
+        if self.between and not self.deselect and self._between(context):
             return {'FINISHED'}
         # double-click on a vertex / face: its shell (Maya 2026); Shift with no common loop (e.g. another piece)
-        # adds that shell. On an edge: Blender's loop pick at the mouse (Shift adds the loop to the selection)
+        # adds that shell. On an edge: Blender's loop pick at the mouse (Shift adds the loop to the selection).
+        # Ctrl removes the shell / loop, Ctrl+Shift adds it (#733)
         try:
             if shell_mode(context.tool_settings.mesh_select_mode):
-                return bpy.ops.mesh.select_linked_pick('INVOKE_DEFAULT', deselect=False, delimit=set())
-            return bpy.ops.mesh.loop_select('INVOKE_DEFAULT', **loop_select_args(self.between))
+                return bpy.ops.mesh.select_linked_pick('INVOKE_DEFAULT', deselect=self.deselect, delimit=set())
+            if self.deselect:
+                return bpy.ops.mesh.loop_select('INVOKE_DEFAULT', extend=False, deselect=True, toggle=False)
+            return bpy.ops.mesh.loop_select('INVOKE_DEFAULT', **loop_select_args(self.between or self.extend))
         except RuntimeError:
             return {'PASS_THROUGH'}
 
