@@ -532,9 +532,178 @@ def relink(group):
         _point_at_overrides(o, swap)
 
 
+REF_SCENE = "allset_reference_scene"     # on the namespace collection: the referenced file's scene
+
+
+def _linked_scene(group, lib):
+    scenes = [s for s in bpy.data.scenes if s.library == lib]
+    name = group.get(REF_SCENE)
+    return next((s for s in scenes if s.name == name), scenes[0] if scenes else None)
+
+
+def _source_of(idb):
+    ov = idb.override_library
+    return ov.reference if ov is not None else idb
+
+
+def _top_changes(group, lib, linked):
+    """First part of ``sync``: nodes the source deleted go, nodes it added at the top of its scene come in (editable:
+    as overrides). Returns (the new overrides, the top collections to build again: (source collection, old
+    override collection or None))."""
+    from . import references
+    editable = any(i.override_library is not None for i in references.ids(group))
+    for ob in [*group.all_objects, *helper_objects(group)]:
+        src = _source_of(ob)
+        if ob.library is None and (src is None or src.is_missing):     # deleted in the source
+            bpy.data.objects.remove(ob, do_unlink=True)
+    have = {_source_of(o).as_pointer() for o in group.objects}
+    added = [ob for ob in linked.collection.objects if ob.as_pointer() not in have]
+    have = {_source_of(c).as_pointer() for c in group.children}
+    added_colls = [c for c in linked.collection.children if c.as_pointer() not in have]
+    if not editable:
+        for ob in added:
+            group.objects.link(ob)
+        for c in added_colls:
+            group.children.link(c)
+        return [], []
+    made = []
+    for ob in added:
+        group.objects.link(ob)      # Blender overrides a linked node a local collection uses
+        ov = ob.override_create(remap_local_usages=False)
+        if ov is not None:
+            group.objects.unlink(ob)
+            group.objects.link(ov)
+            made.append(ov)
+    rebuild = [(c, None) for c in added_colls]
+    for c in group.children:
+        if c.override_library is not None and c.override_library.reference is not None and any(
+                i.library == lib for i in (*c.children_recursive, *c.all_objects)):
+            rebuild.append((c.override_library.reference, c))
+    return made, rebuild
+
+
+def _build(group, lib, source, own):
+    """A new override of the source collection ``source`` under ``group``, its members this reference's overrides:
+    ``own`` (source pointer -> the reference's existing object override, its edits kept) or new ones. Blender can't
+    change an override collection's members: each linked member's override takes its place in its only local user,
+    the new collection. Returns the new overrides."""
+    made = []
+    top = source.override_create(remap_local_usages=False)
+    group.children.link(top)
+    made.append(top)
+    queue = [top]
+    while queue:
+        coll = queue.pop(0)
+        for m in [*coll.children, *coll.objects]:
+            if m.library != lib:
+                continue
+            # remap_local_usages: the new collection is the linked member's only local user now
+            ov = m.override_create(remap_local_usages=True)
+            if ov is None:
+                continue
+            keep = own.get(m.as_pointer())
+            if keep is not None and isinstance(ov, bpy.types.Object):
+                ov.user_remap(keep)         # the reference's existing node, its edits kept
+                bpy.data.objects.remove(ov)
+                continue
+            made.append(ov)
+            if isinstance(ov, bpy.types.Collection):
+                queue.append(ov)
+    return made
+
+
+def sync_and_relink(groups, reload=False):
+    """Show each reference of ``groups`` as its file is saved now (Maya: opening the scene or Reload Reference shows
+    the source's current contents, the reference edits kept): nodes the source added come in (an editable reference:
+    as overrides named ``ns:name``), nodes it deleted go; the reference's existing nodes and their edits stay
+    (``reload``: read the files again first). Then each reference's overrides point at one another (``relink``)."""
+    from . import references
+    libs = []
+    for g in groups:
+        lib = references.library(g)
+        if lib is not None and lib not in libs:
+            libs.append(lib)
+    if reload:
+        for lib in libs:
+            lib.reload()
+    made_by = {}
+    rebuilds = []
+    for g in groups:
+        lib = references.library(g)
+        linked = _linked_scene(g, lib) if lib is not None else None
+        if linked is None:
+            continue
+        made, rebuild = _top_changes(g, lib, linked)
+        made_by[g.name] = made
+        for source, old in rebuild:
+            own = {}
+            if old is not None:
+                for ob in old.all_objects:
+                    if ob.library is None and ob.override_library is not None and ob.override_library.reference:
+                        own[ob.override_library.reference.as_pointer()] = ob
+                g.children.unlink(old)
+                for c in [old, *old.children_recursive]:
+                    if c == old or (c.library is None and c.override_library is not None and c.users == 0):
+                        try:
+                            bpy.data.collections.remove(c)
+                        except (RuntimeError, ReferenceError):
+                            pass
+            else:
+                g.children.unlink(source)
+            rebuilds.append((g, lib, source, own))
+    # one reference after another: the linked members' only local user is then the collection being built
+    for g, lib, source, own in rebuilds:
+        made_by[g.name] += _build(g, lib, source, own)
+    for g in groups:
+        made = made_by.get(g.name, [])
+        if not made:
+            relink(g)
+            continue
+        lib = references.library(g)
+        linked = _linked_scene(g, lib)
+        known = [_source_of(i) for i in references.ids(g) if i.override_library is not None]
+        hidden = [o for o in _hidden_used(linked, known) if o not in known] if linked is not None else []
+        if hidden:
+            hold = g.get(REF_HELPERS)
+            if not isinstance(hold, bpy.types.Collection):
+                hold = bpy.data.collections.new(f"{g.name}:.AllsetReferenceHelpers")
+                hold.use_fake_user = True
+                g[REF_HELPERS] = hold
+            for src in hidden:
+                ov = src.override_create(remap_local_usages=False)
+                if ov is not None:
+                    hold.objects.link(ov)
+                    made.append(ov)
+        for ov in made:
+            if not ov.name.startswith(f"{g.name}:"):
+                ov.name = f"{g.name}:{_source_name(ov)}"
+        relink(g)
+        # a new override may point at another reference's copy of a node (a linked node it used was handed over
+        # while that reference was built): this reference's own copy instead
+        mine = {}
+        for i in references.ids(g):
+            if i.library is None and i.override_library is not None and i.override_library.reference is not None:
+                mine[i.override_library.reference.as_pointer()] = i
+        swap = {}
+        for other in bpy.data.objects:
+            o = other.override_library
+            if other.library is None and o is not None and o.reference is not None:
+                own = mine.get(o.reference.as_pointer())
+                if own is not None and own != other:
+                    swap[other.as_pointer()] = own
+        for ov in made:
+            if isinstance(ov, bpy.types.Object):
+                _point_at_overrides(ov, swap)
+        if references.is_locked(g):
+            references.set_locked(g, True)      # the new nodes locked like the rest of the reference
+
+
 def relink_all():
-    for c in bpy.data.collections:
-        if c.library is None and c.get("allset_reference"):
+    groups = [c for c in bpy.data.collections if c.library is None and c.get("allset_reference")]
+    try:
+        sync_and_relink(groups)
+    except (ReferenceError, RuntimeError):
+        for c in groups:
             try:
                 relink(c)
             except (ReferenceError, RuntimeError):
@@ -553,6 +722,7 @@ def reference(path, ns, context, editable=True):
         dst.scenes = [src.scenes[0]]
     linked = dst.scenes[0]
     group = bpy.data.collections.new(ns)
+    group[REF_SCENE] = linked.name
     scene.collection.children.link(group)
     for coll in list(linked.collection.children):
         group.children.link(coll)

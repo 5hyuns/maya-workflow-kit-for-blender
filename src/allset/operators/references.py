@@ -146,9 +146,10 @@ def reload(ref):
     lib = library(ref)
     if lib is None:
         raise RuntimeError(f"{node_name(ref)} has no linked library")
-    lib.reload()
     from . import project
-    project.relink(ref)
+    # Blender reads the file again for every reference of it: each shows the source's new contents
+    others = [r for r in bpy.data.collections if r.library is None and r.get(REF) and r != ref and library(r) == lib]
+    project.sync_and_relink([ref, *others], reload=True)
     return lib.filepath
 
 
