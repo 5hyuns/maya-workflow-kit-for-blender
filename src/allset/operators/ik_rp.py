@@ -83,10 +83,9 @@ def chain_points(arm, bones, preferred=True):
 
 
 def straight_fallback(d_local):
-    """Maya's straight-chain normal in the start joint's frame: the axis e_k of the smallest |component|
-    of d (``ik_rp_multi.fallback_axis``), made perpendicular to d."""
-    from .ik_rp_multi import fallback_axis
-    k = fallback_axis(d_local)
+    """Maya's straight-chain normal in the start joint's frame: the axis e_k of the smallest |component| of d (the
+    first one on a tie), made perpendicular to d."""
+    k = min(range(3), key=lambda i: abs(d_local[i]))
     e = Vector((0.0, 0.0, 0.0))
     e[k] = 1.0
     return e * d_local.length_squared - d_local * d_local[k]
@@ -260,7 +259,7 @@ def setup(context, arm, ik_bone, con, handle, display_scale=1.0):
     bend, straight = _rest_bend(bones, inv @ pv)
     con.pole_target = helper
     con.pole_angle = pole_angle(arm, bones, bend)
-    if straight and (len(bones) == 2 or (_has_preferred(bones) and multi_chain(handle) is None)):
+    if straight and (len(bones) == 2 or _has_preferred(bones)):
         # Maya: a straight 3+ joint chain without preferred angles stays straight
         _prebend(arm, bones, bend)
     update_handle(handle)
@@ -307,7 +306,7 @@ def update_handle(handle, depsgraph=None):
     if (helper.matrix_world.translation - want).length > 1e-7 * max(k, 1e-6):
         helper.matrix_world = Matrix.Translation(want)
         moved = True
-    return solve_multi(handle) or moved
+    return release_multi(handle) or moved
 
 
 def solve_plane_normal(handle, root_w, goal):
@@ -447,205 +446,66 @@ def unregister_handlers():
     for hs, fn in ((bpy.app.handlers.depsgraph_update_post, _on_update), (bpy.app.handlers.frame_change_post, _on_frame)):
         if fn in hs:
             hs.remove(fn)
-    _solvers.clear()
     _found[0], _found[1] = None, []
     _count[2] = None
 
 
-# --- #181: 3+ bone chains bend like Maya ------------------------------------------------------------------
-# Maya splits the bend of a chain of three or more bones its own way (operators/ik_rp_multi.py); Blender's IK
-# constraint spreads it differently. On such a chain the kit solves Maya's rule and hands each joint's result to a
-# Copy Rotation constraint (world space) on its bone, reading a hidden helper empty the solve places: the FK channels
-# stay as they are, like under Blender's IK. The IK constraint stays (the handle, Ik Blend, Solver Enable keep working)
-# with its influence driven to Ik Blend x (1 - kit), the Copy Rotations to Ik Blend x kit (``MULTI`` on the handle = 1
-# while the kit solves). Joint limits, IK stiffness or a second IK handle on the chain keep Blender's IK.
+# --- 3+ bone chains: Blender's IK constraint solves them -------------------------------------------------------
+# Earlier kit versions solved RP chains of three or more bones themselves: a hidden helper empty and a Copy Rotation
+# per bone, the IK constraint's influence driven to Ik Blend x (1 - kit). A scene saved with those pieces gets them
+# removed and its plain Ik Blend driver back the first time its handle updates.
 
-MULTI = "allset_rp_multi"              # handle: 1 while the kit solves its 3+ bone chain
-ROT_OWNER = "allset_rp_rot_of"         # bone helper empty -> "<handle>\t<bone>"
-ROT_NAME = "Maya IK RP"                # the Copy Rotation constraint on each chain bone
-_solvers = {}                          # handle name -> (signature, ik_rp_multi.Solver)
+MULTI = "allset_rp_multi"              # handle (older scenes): 1 while the kit solved its 3+ bone chain
+ROT_OWNER = "allset_rp_rot_of"         # bone helper empty (older scenes) -> "<handle>\t<bone>"
 
 
 def is_solver_constraint(con):
-    """A Copy Rotation that carries the kit's Maya RP solve (not a Maya node of its own: hidden from INPUTS)."""
+    """A Copy Rotation of an older scene's 3+ bone RP solve (not a Maya node of its own: hidden from INPUTS)."""
     t = getattr(con, "target", None)
     return con.type == 'COPY_ROTATION' and t is not None and ROT_OWNER in t.keys()
 
 
-def multi_chain(handle):
-    """(armature, chain pose bones, IK constraint) of a kit RP handle on 3+ bones that Maya's rule solves, else None
-    (2 bones, joint limits, IK stiffness, another IK constraint on the chain)."""
-    from .skin import ik_constraints_on
-    from .ik_fk import chain
-    found = ik_constraints_on(handle)
-    if len(found) != 1:
-        return None
-    arm, pb, con = found[0]
-    bones = chain(pb, con)
-    if len(bones) < 3 or con.use_rotation or not con.use_tail:
-        return None
-    for b in bones:
-        if b.use_ik_limit_x or b.use_ik_limit_y or b.use_ik_limit_z:
-            return None
-        if b.ik_stiffness_x or b.ik_stiffness_y or b.ik_stiffness_z:
-            return None
-        if any(c.type in ('IK', 'SPLINE_IK') and c != con for c in b.constraints):
-            return None
-    return arm, bones, con
+def _drop_rotations(arm, helpers):
+    """Remove the Copy Rotations reading ``helpers`` from ``arm``'s bones, with their influence drivers."""
+    for pb in arm.pose.bones:
+        for c in [c for c in pb.constraints if c.type == 'COPY_ROTATION' and c.target in helpers]:
+            c.driver_remove("influence")
+            pb.constraints.remove(c)
 
 
-def kit_chain(arm, bones, k):
-    """(ik_rp_multi.Chain in armature space and Maya units, Maya axes per bone in bone coordinates, a signature of the
-    rest data the solver tables depend on)."""
-    import numpy as np
-    from mathutils import Euler
-    from . import ik_rp_multi
-    from .joints import _maya_axes
-    from .rig_maya import PREFERRED_PROP
-    axes = [_maya_axes(b.bone).normalized() for b in bones]
-    rest = [b.bone.matrix_local.to_3x3().normalized() @ a for b, a in zip(bones, axes)]
-    root = bones[0]
-    if root.parent is not None:
-        p_rest = root.parent.bone.matrix_local.to_3x3().normalized()
-        p_now = root.parent.matrix.to_3x3().normalized()
-    else:
-        p_rest = p_now = Matrix.Identity(3)
-    orients = [p_rest.inverted() @ rest[0]] + [rest[i - 1].inverted() @ rest[i] for i in range(1, len(bones))]
-    orients.append(Matrix.Identity(3))
-    heads = [b.bone.head_local for b in bones] + [bones[-1].bone.tail_local]
-    offsets = [Vector((0.0, 0.0, 0.0))] + [rest[i - 1].inverted() @ ((heads[i] - heads[i - 1]) / k)
-                                           for i in range(1, len(heads))]
-    preferred = []
-    for b, a in zip(bones, axes):
-        if PREFERRED_PROP in b and any(abs(v) > 1e-12 for v in b[PREFERRED_PROP]):
-            rb = Euler([math.radians(v) for v in b[PREFERRED_PROP]], 'XYZ').to_matrix()
-            preferred.append(ik_rp_multi.euler_from_matrix(np.array(a.inverted() @ rb @ a), 0))
-        else:
-            preferred.append([0.0, 0.0, 0.0])
-    preferred.append([0.0, 0.0, 0.0])
-    orients_np = [np.array(m) for m in orients]
-    chain = ik_rp_multi.Chain(np.array(p_now), np.array(root.head / k), orients_np,
-                              [np.array(t) for t in offsets], [0] * len(heads), preferred)
-    sig = tuple(round(v, 9) for m in orients_np for v in m.flat) + tuple(round(v, 9) for t in offsets for v in t) \
-        + tuple(round(v, 12) for p in preferred for v in p)
-    return chain, axes, sig
-
-
-def _solver(handle, chain, sig):
-    """The handle's Maya tables (built once, again when the chain's rest data changes) on the current chain."""
-    from . import ik_rp_multi
-    got = _solvers.get(handle.name)
-    if got is None or got[0] != sig:
-        got = _solvers[handle.name] = (sig, ik_rp_multi.Solver(chain))
-    solver = got[1]
-    solver.chain.parent, solver.chain.origin = chain.parent, chain.origin
-    return solver
-
-
-def _blend_driver(con, handle, kit_part):
-    """Influence = Ik Blend x kit (the kit's Copy Rotation) or x (1 - kit) (Blender's IK); with the handle's hold
-    switch (``ik_fk.HOLD``) both are off while the chain shows a turned joint."""
-    from .ik_fk import add_blend_variables, blend_expression
-    blend = blend_expression(handle)
-    expr = f"{blend} * kit" if kit_part else f"{blend} * (1 - kit)"
-    ad = con.id_data.animation_data
-    old = ad.drivers.find(con.path_from_id("influence")) if ad is not None else None
-    if old is not None and old.driver.type == 'SCRIPTED' and old.driver.expression == expr:
-        return old
-    fc = con.driver_add("influence")
-    drv = fc.driver
-    for v in list(drv.variables):
-        drv.variables.remove(v)
-    add_blend_variables(drv, handle)
-    var = drv.variables.new()
-    var.name = "kit"
-    var.type = 'SINGLE_PROP'
-    var.targets[0].id_type = 'OBJECT'
-    var.targets[0].id = handle
-    var.targets[0].data_path = f'["{MULTI}"]'
-    drv.type = 'SCRIPTED'
-    drv.expression = expr
-    return fc
-
-
-def ensure_multi(handle, arm, bones, con):
-    """The kit's Maya RP pieces of a 3+ bone chain: a hidden helper empty and a Copy Rotation per bone, the influence
-    drivers. Returns {bone name: helper}."""
-    from . import ik_fk
-    ik_fk.ensure_blend(arm, bones[-1], con)
-    if MULTI not in handle:
-        handle[MULTI] = 0
-    _blend_driver(con, handle, False)
-    out = {}
-    for b in bones:
-        rot = next((c for c in b.constraints if is_solver_constraint(c)), None)
-        if rot is None:
-            # in no collection (not a Maya node: no Outliner row, not in scene loops), kept by a fake user; a
-            # constraint target outside the scene still evaluates
-            helper = bpy.data.objects.new(f"{handle.name}_{b.name}Rot", None)
-            helper.use_fake_user = True
-            helper.empty_display_size = 0.1 * _maya_unit()
-            helper.hide_viewport = helper.hide_select = helper.hide_render = True
-            helper[ROT_OWNER] = f"{handle.name}\t{b.name}"
-            rot = b.constraints.new('COPY_ROTATION')
-            rot.name = ROT_NAME
-            rot.target = helper
-            rot.mix_mode = 'REPLACE'
-            rot.target_space = rot.owner_space = 'WORLD'
-        _blend_driver(rot, handle, True)
-        if rot.mute != con.mute:            # Solver Enable off (or IK Solvers off) stops the kit's solve too
-            rot.mute = con.mute
-        out[b.name] = rot.target
-    return out
-
-
-def solve_multi(handle):
-    """Solve a 3+ bone RP chain Maya's way and place its bone helpers. False when Blender's IK does the chain (the
-    handle's ``MULTI`` follows) or nothing moved."""
-    import numpy as np
-    found = multi_chain(handle)
-    if found is None:
-        if handle.get(MULTI):
-            handle[MULTI] = 0
-            handle.update_tag()            # an ID property write tags nothing: the influence drivers read it
+def release_multi(handle):
+    """An older scene's 3+ bone RP pieces on ``handle``: drop its Copy Rotations and bone helpers and give the IK
+    constraint its plain Ik Blend driver back. True when something changed."""
+    if MULTI not in handle.keys():
         return False
-    arm, bones, con = found
-    helpers = ensure_multi(handle, arm, bones, con)
-    if not handle.get(MULTI):
-        handle[MULTI] = 1
-        handle.update_tag()
-    k = _maya_unit()
-    chain, axes, sig = kit_chain(arm, bones, k)
-    solver = _solver(handle, chain, sig)
-    goal = (arm.matrix_world.inverted() @ handle.matrix_world.translation) / k
-    u = handle.matrix_world.translation - arm.matrix_world @ bones[0].head
-    tw = math.radians(float(handle.get(TWIST, 0.0))) if u.length > 1e-9 else 0.0
-    pv = arm.matrix_world.to_3x3().inverted() @ pole_vector(handle)
-    x, turn, pos = solver.solve(np.array(goal), np.array(pv), tw)
-    _p, frames = solver.chain.frames(x)
-    world3 = arm.matrix_world.to_3x3()
-    changed = False
-    for i, b in enumerate(bones):
-        w = Matrix((turn @ frames[i]).tolist())
-        m = (world3 @ (w @ axes[i].transposed())).to_4x4()
-        m.translation = arm.matrix_world @ Vector((pos[i] * k).tolist())
-        helper = helpers[b.name]
-        if any(abs(a - c) > 1e-9 for ra, rc in zip(helper.matrix_world, m) for a, c in zip(ra, rc)):
-            helper.matrix_world = m
-            changed = True
-    return changed
+    from .skin import ik_constraints_on
+    from .ik_fk import add_blend_variables, blend_expression
+    del handle[MULTI]
+    helpers = [o for o in bpy.data.objects if ROT_OWNER in o.keys()
+               and str(o[ROT_OWNER]).split("\t")[0] == handle.name]
+    for arm, _pb, con in ik_constraints_on(handle):
+        _drop_rotations(arm, set(helpers))
+        fc = con.driver_add("influence")
+        drv = fc.driver
+        for v in list(drv.variables):
+            drv.variables.remove(v)
+        add_blend_variables(drv, handle)
+        drv.type = 'SCRIPTED'
+        drv.expression = blend_expression(handle)
+    for ob in helpers:
+        bpy.data.objects.remove(ob)
+    handle.update_tag()
+    return True
 
 
 def drop_orphan_rotations():
-    """Remove the kit's Copy Rotations and bone helpers whose handle is gone (Delete of the handle)."""
+    """Remove an older scene's Copy Rotations and bone helpers whose handle is gone (Delete of the handle)."""
     names = {ob.name for ob in bpy.data.objects}
-    for ob in [o for o in bpy.data.objects if ROT_OWNER in o.keys()]:
-        if str(ob[ROT_OWNER]).split("\t")[0] in names:
-            continue
-        for arm in bpy.data.objects:
-            if arm.type != 'ARMATURE' or arm.pose is None:
-                continue
-            for pb in arm.pose.bones:
-                for c in [c for c in pb.constraints if c.type == 'COPY_ROTATION' and c.target == ob]:
-                    pb.constraints.remove(c)
+    gone = {o for o in bpy.data.objects if ROT_OWNER in o.keys() and str(o[ROT_OWNER]).split("\t")[0] not in names}
+    if not gone:
+        return
+    for arm in bpy.data.objects:
+        if arm.type == 'ARMATURE' and arm.pose is not None:
+            _drop_rotations(arm, gone)
+    for ob in gone:
         bpy.data.objects.remove(ob)

@@ -16,6 +16,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Circularize** (#465, #658): Normal Orientation Edge Loop takes the plane that fits the edge loop best. On a
   block of faces the inner points are relaxed twice toward their neighbours, all at once, so a symmetric block
   stays symmetric and the same input always gives the same result.
+- **IK handles on chains of three or more bones** (#181): Blender's IK constraint now solves the whole chain. The end
+  joint still goes to the handle, the Pole Vector and Twist still set the bend plane, and a straight chain still
+  stays straight without rolling; the joints in between can bend differently than before. A scene saved with an
+  earlier version drops the kit's old helper pieces (a hidden empty and a Copy Rotation per bone) the first time
+  its handle updates.
 
 ## [0.30.0] — 2026-12-10
 
