@@ -1190,7 +1190,9 @@ def register():
     wm.allset_hk_by = EnumProperty(name="Search by", update=_refresh_update, default="NAME",
                                    items=(("NAME", "Search by Name", "Find commands whose name contains the text"),
                                           ("HOTKEY", "Search by Hotkey", "Find commands bound to a key "
-                                                                         "(e.g. Ctrl+Z, Shift+Q, F8)")))
+                                                                         "(e.g. Ctrl+Z, Shift+Q, F8). A key finds "
+                                                                         "it with more modifiers too; modifiers "
+                                                                         "alone (Shift) find every key using them")))
     wm.allset_hk_category = EnumProperty(name="Category", items=category_items, update=_refresh_update)
     wm.allset_hk_capture = BoolProperty(name="Capturing a Key")
     wm.allset_hk_pending = StringProperty(name="Key in Use")     # the captured key's warning, waiting for Return

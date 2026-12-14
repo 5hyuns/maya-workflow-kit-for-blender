@@ -82,8 +82,9 @@ def test_search_by_name_hotkey_and_category():
     assert names(hr.search(rows, "F8", by="HOTKEY")) == {"SelectToggleMode"}, names(hr.search(rows, "F8", "HOTKEY"))
     assert "Undo" in names(hr.search(rows, "ctrl+z", by="HOTKEY"))
     assert "Undo" in names(hr.search(rows, "z", by="HOTKEY"))
-    assert "Redo" not in names(hr.search(rows, "z", by="HOTKEY"))           # Shift+Z is another key
+    assert "Redo" in names(hr.search(rows, "z", by="HOTKEY"))       # like Maya, a key finds it with any modifiers
     assert "Redo" in names(hr.search(rows, "Shift+Z", by="HOTKEY"))
+    assert "Undo" not in names(hr.search(rows, "Shift+Z", by="HOTKEY"))     # the typed modifiers must be there
     assert "SelectComponentToolMarkingMenu" in names(hr.search(rows, "shift+q", by="HOTKEY"))
     assert hr.parse_hotkey("Ctrl+Shift+A") == {"ctrl": True, "shift": True, "type": "A"}
     assert hr.parse_hotkey("alt+[") == {"alt": True, "type": "LEFT_BRACKET"}
