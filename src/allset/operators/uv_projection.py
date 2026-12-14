@@ -79,9 +79,9 @@ class UVPickedFaces:
 # --- Automatic / Contour Stretch -------------------
 
 def _maya_shells(faces, k_unit, optimize=True, planes=6):
-    """Maya's own plane choice and shells (autoproj_layout.assign_planes, with Fewer pieces on) for one of
-    the plane counts in ``autoproj_layout.PLANE_SETS``, fed with the faces in index order and the points in Maya
-    axes and units (Blender (x, y, z) = Maya (x, -z, y)). Returns ``[(projector, faces)]``; a projector maps a Blender point to the plane's (u, v)."""
+    """The plane of each face and the shells (autoproj_layout.assign_planes) for one of the plane counts in
+    ``autoproj_layout.PLANE_SETS``, fed with the faces in index order and the points in Maya axes and units
+    (Blender (x, y, z) = Maya (x, -z, y)). Returns ``[(projector, faces)]``; a projector maps a Blender point to the plane's (u, v)."""
     from . import autoproj_layout
     faces = sorted(faces, key=lambda f: f.index)
     ids = {}
@@ -103,11 +103,9 @@ def _maya_shells(faces, k_unit, optimize=True, planes=6):
 
 
 def auto_project(bm, uv, faces, planes=6, spacing=0.2, unit=1.0, optimize=True):
-    """Maya's UV > Automatic on ``faces`` (object space) with its start options: faces take their planes
-    and form shells Maya's way for every Planes choice (``_maya_shells``: candidate planes within the plane count's
-    angle, seeds by fewest candidates, flood fill that stops where a shell would overlap itself). Shells are laid out
-    in 0-1 at one scale with ``spacing`` percent between them by Maya's packed "Into square"
-    layout (operators/autoproj_layout.py). ``unit`` = Blender length of one Maya unit
+    """UV > Automatic on ``faces`` (object space) with its start options: each face takes the plane closest to
+    its normal and faces on one plane that share an edge form a shell (``_maya_shells``). Shells are laid out in 0-1
+    at one scale with ``spacing`` percent between them ("Into square", operators/autoproj_layout.py). ``unit`` = Blender length of one Maya unit
     (``units.maya_unit``): Maya projects and packs in Maya units. Returns the shell count."""
     from . import autoproj_layout
     faces = [f for f in faces if not f.hide]

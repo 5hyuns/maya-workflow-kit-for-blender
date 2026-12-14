@@ -9,6 +9,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Optimize on a whole shell** (#521): a shell with nothing held keeps its UV area and is turned and moved as one
   piece to lie as close to its old UVs as it can, instead of keeping one of its UVs exactly in place. Quads still
   split along their shorter 3D diagonal.
+- **UV > Automatic** (#488, #150): each face takes the plane closest to its own normal (on a tie, the plane along
+  X), faces on one plane that share an edge form a shell, and the shells are packed in rows into 0-1 at one scale.
+  The planes are the same as before for every Planes choice. Fewer pieces now gives the same shells as Less
+  distortion.
 
 ## [0.30.0] — 2026-12-10
 
