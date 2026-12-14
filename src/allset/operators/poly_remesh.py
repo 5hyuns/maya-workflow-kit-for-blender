@@ -26,7 +26,7 @@ import math
 import bmesh
 import bpy
 
-from .. import i18n, undo_steps
+from .. import compat, i18n, undo_steps
 
 SPLIT_TOLERANCE = 1e-5     # an edge is split when longer than Max Edge Length x (1 + this)
 SMOOTH_RATE = 0.00857      # the share of the way to the neighbours' mean per unit of Smooth Strength
@@ -291,7 +291,7 @@ def remesh(bm, max_length, collapse_threshold=20.0, smooth_strength=0.0):
     _split(m, limit)
     _collapse(m, collapse_threshold / 100.0 * limit)
     _smooth(m, smooth_strength)
-    bm.clear()
+    compat.clear_bmesh(bm)
     layers = [bm.loops.layers.uv.get(n) or bm.loops.layers.uv.new(n) for n in names]
     used = sorted({x for t in m.T if t is not None for x in t})
     verts = {}
