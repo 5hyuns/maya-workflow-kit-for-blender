@@ -10261,6 +10261,7 @@
    "Panel Menus": "Panel Menus",
    "Perspective": "Perspective",
    "Run in This View": "Run in This View",
+   "Saved Layouts": "Saved Layouts",
    "Tear Off": "Tear Off"
   },
   "Labels/ui/panel_state": {
@@ -10836,6 +10837,7 @@
    "Outliner": "Outliner",
    "Quick Layout": "Quick Layout",
    "Quick Layouts": "Quick Layouts",
+   "Right-click: put another saved layout on this button, or save the current one": "Right-click: put another saved layout on this button, or save the current one",
    "Saved Layout": "Saved Layout",
    "Search Blender commands in the main modeling viewport (F3)": "Search Blender commands in the main modeling viewport (F3)",
    "Search Commands": "Search Commands",
@@ -10858,6 +10860,14 @@
   "Labels/ui/universal_manip": {
    "Box around the selection: drag a corner to scale (Ctrl: about the centre, Shift: evenly), the arrows on an edge to rotate, the centre to move; click a length to type it": "Box around the selection: drag a corner to scale (Ctrl: about the centre, Shift: evenly), the arrows on an edge to rotate, the centre to move; click a length to type it",
    "Universal Manipulator": "Universal Manipulator"
+  },
+  "Labels/ui/user_layouts": {
+   "Delete Saved Layout": "Delete Saved Layout",
+   "Name": "Name",
+   "Replaces the saved layout of this name": "Replaces the saved layout of this name",
+   "Save Current Layout": "Save Current Layout",
+   "Save Current Layout...": "Save Current Layout...",
+   "Set Quick Layout": "Set Quick Layout"
   },
   "Labels/ui/user_workspaces": {
    "Delete Current Workspace": "Delete Current Workspace",
@@ -14228,6 +14238,7 @@
    "Maya Panels > Panel: turn this pane into another editor": "Maya Panels > Panel: turn this pane into another editor",
    "Maya Panels > Perspective: the persp view and perspective cameras": "Maya Panels > Perspective: the persp view and perspective cameras",
    "Maya panel menu item for this view": "Maya panel menu item for this view",
+   "Maya saved panel layouts": "Maya saved panel layouts",
    "Open this panel in a new window of its size (a view keeps its camera and display). Tear Off leaves a 3D View in the pane, like Maya; Tear Off Copy keeps the panel there too": "Open this panel in a new window of its size (a view keeps its camera and display). Tear Off leaves a 3D View in the pane, like Maya; Tear Off Copy keeps the panel there too",
    "Run a Blender operator in this view (Maya panel menu item)": "Run a Blender operator in this view (Maya panel menu item)",
    "The Maya panel menus folded into one menu (header menus collapsed)": "The Maya panel menus folded into one menu (header menus collapsed)"
@@ -14416,6 +14427,12 @@
   },
   "Tooltips/ui/universal_manip": {
    "Maya Universal Manipulator on mesh components (the same tool in a component mode).": "Maya Universal Manipulator on mesh components (the same tool in a component mode)."
+  },
+  "Tooltips/ui/user_layouts": {
+   "Delete one of the layouts you saved": "Delete one of the layouts you saved",
+   "Delete this saved layout (a quick layout button that showed it goes back to its Maya layout)": "Delete this saved layout (a quick layout button that showed it goes back to its Maya layout)",
+   "Put this saved layout on the quick layout button and show it": "Put this saved layout on the quick layout button and show it",
+   "Save the panels shown (their arrangement, editors and sizes) under a name: it is listed under Panels > Saved\nLayouts and in the Tool Box quick layout buttons' right-click menu, in every scene": "Save the panels shown (their arrangement, editors and sizes) under a name: it is listed under Panels > Saved\nLayouts and in the Tool Box quick layout buttons' right-click menu, in every scene"
   },
   "Tooltips/ui/user_workspaces": {
    "Delete the current saved workspace (Maya Windows > Workspaces > Delete Current Workspace): its file is removed\nand the window shows Maya Classic": "Delete the current saved workspace (Maya Windows > Workspaces > Delete Current Workspace): its file is removed\nand the window shows Maya Classic",

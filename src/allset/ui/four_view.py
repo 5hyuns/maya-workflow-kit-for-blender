@@ -1157,6 +1157,9 @@ def saved_plan(name):
     """(arrangement, pane order, {role: editor}, split) of the saved layout ``name``; None for one the kit has not."""
     got = SAVED.get(name)
     if got is None:
+        from .user_layouts import layouts      # the layouts you saved (Save Current Layout...)
+        got = layouts().get(name)
+    if got is None:
         return None
     cfg, panes_, split = got
     shown = [r for r, _t in panes_]

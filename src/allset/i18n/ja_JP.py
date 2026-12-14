@@ -8117,6 +8117,17 @@ STRINGS = {
     'Add divisions': '分割の追加',
     'Exponentially': '指数的',
     'Linearly': '線形',
+    'Delete Saved Layout': '保存済みレイアウトの削除',
+    'Delete one of the layouts you saved': '保存したレイアウトを削除します',
+    'Delete this saved layout (a quick layout button that showed it goes back to its Maya layout)': 'この保存済みレイアウトを削除します (これを表示していたクイックレイアウトボタンは Maya のレイアウトに戻ります)',
+    'Maya saved panel layouts': 'Maya の保存済みパネルレイアウト',
+    'Put this saved layout on the quick layout button and show it': 'この保存済みレイアウトをクイックレイアウトボタンに割り当てて表示します',
+    'Replaces the saved layout of this name': 'この名前の保存済みレイアウトを置き換えます',
+    'Save Current Layout': '現在のレイアウトを保存',
+    'Save Current Layout...': '現在のレイアウトを保存...',
+    "Save the panels shown (their arrangement, editors and sizes) under a name: it is listed under Panels > Saved\nLayouts and in the Tool Box quick layout buttons' right-click menu, in every scene": '表示中のパネル (配置、エディタ、サイズ) に名前を付けて保存します。パネル > 保存済みレイアウトと\nツールボックスのクイックレイアウトボタンの右クリックメニューに、どのシーンでも表示されます',
+    'Set Quick Layout': 'クイックレイアウトの設定',
+    'Right-click: put another saved layout on this button, or save the current one': '右クリック: このボタンに別の保存済みレイアウトを割り当てるか、現在のレイアウトを保存します',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

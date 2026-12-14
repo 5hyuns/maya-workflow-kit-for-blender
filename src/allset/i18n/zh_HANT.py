@@ -8118,6 +8118,17 @@ STRINGS = {
     'Add divisions': '新建分段',
     'Exponentially': '指數',
     'Linearly': '線性',
+    'Delete Saved Layout': '刪除已儲存的佈局',
+    'Delete one of the layouts you saved': '刪除一個你儲存的佈局',
+    'Delete this saved layout (a quick layout button that showed it goes back to its Maya layout)': '刪除此已儲存的佈局 (顯示它的快速佈局按鈕會恢復為其 Maya 佈局)',
+    'Maya saved panel layouts': 'Maya 已儲存的面板佈局',
+    'Put this saved layout on the quick layout button and show it': '將此已儲存的佈局放到快速佈局按鈕上並顯示它',
+    'Replaces the saved layout of this name': '取代此名稱的已儲存佈局',
+    'Save Current Layout': '儲存目前佈局',
+    'Save Current Layout...': '儲存目前佈局...',
+    "Save the panels shown (their arrangement, editors and sizes) under a name: it is listed under Panels > Saved\nLayouts and in the Tool Box quick layout buttons' right-click menu, in every scene": '以一個名稱儲存顯示的面板 (排列、編輯器和大小)：它會在每個場景的面板 > 已儲存的佈局\n和工具箱快速佈局按鈕的右鍵選單中列出',
+    'Set Quick Layout': '設定快速佈局',
+    'Right-click: put another saved layout on this button, or save the current one': '按右鍵：將另一個已儲存的佈局放到此按鈕上，或儲存目前佈局',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
