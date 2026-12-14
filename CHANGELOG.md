@@ -13,6 +13,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   X), faces on one plane that share an edge form a shell, and the shells are packed in rows into 0-1 at one scale.
   The planes are the same as before for every Planes choice. Fewer pieces now gives the same shells as Less
   distortion.
+- **Circularize** (#465, #658): Normal Orientation Edge Loop takes the plane that fits the edge loop best. On a
+  block of faces the inner points are relaxed twice toward their neighbours, all at once, so a symmetric block
+  stays symmetric and the same input always gives the same result.
 
 ## [0.30.0] — 2026-12-10
 
