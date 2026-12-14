@@ -1,10 +1,14 @@
-"""References follow their source file (#744).
+"""References follow their source file and key like local nodes (#744, #745).
 
 #744 (Maya: opening a scene shows the referenced file as it is saved now; Reload Reference brings in what was saved
 while the scene is open; the scene's edits on the reference stay): a rig file changed after it was referenced
 (a mesh point moved, a skin weight changed, a joint added, a locator added at the top and one in a sub-collection,
 a locator deleted) shows the change after the scene is opened again and after Reload, the new nodes editable and
 named ``ns:name``, the moved control kept where the scene put it; a second reference of the file gets its own copies.
+
+#745 (Maya: referenced joints key like any joint, all channels or only the chosen ones): a joint of a referenced
+skeleton whose file has animation on it takes keys from S and from Key Selected with only Rotate X chosen, the
+file's keys kept; a referenced locator too.
 """
 
 import os
@@ -17,6 +21,8 @@ import bpy
 import kit
 
 refs = import_module(kit.MODULE + ".operators.references")
+time_keys = import_module(kit.MODULE + ".operators.time_keys")
+cb = import_module(kit.MODULE + ".ui.channel_box")
 
 TMP = Path(__file__).resolve().parents[1] / "tmp" / os.environ.get("ALLSET_SANDBOX", "test_env") / "ref_src_changes"
 RIG, V1, V2, SHOT = TMP / "rig.blend", TMP / "rig_v1.blend", TMP / "rig_v2.blend", TMP / "shot.blend"
@@ -129,3 +135,56 @@ def test_reload_brings_in_changes_saved_while_open():
     assert bpy.ops.allset.reference_cmd(action="RELOAD", reference=ref.name) == {'FINISHED'}
     _check_changed("rig")
     assert tuple(bpy.data.objects["rig:ctrl"].location) == (0, 0, 5)
+
+
+def _pose_mode(arm, bone):
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='POSE')
+    for pb in arm.pose.bones:
+        pb.select = pb.name == bone
+    arm.data.bones.active = arm.data.bones[bone]
+
+
+def _curves(ob, bone):
+    return sorted((fc.data_path.rsplit(".", 1)[-1], fc.array_index) for fc in kit.fcurves(ob)
+                  if f'"{bone}"' in fc.data_path)
+
+
+def test_referenced_joint_takes_keys():
+    _sources()
+    bpy.ops.wm.read_homefile(use_empty=True)
+    _reference()
+    bpy.ops.wm.save_as_mainfile(filepath=str(SHOT))
+    bpy.ops.wm.open_mainfile(filepath=str(SHOT))
+    arm = bpy.data.objects["rig:skel"]
+    assert arm.animation_data.action.library is not None, "the file's animation comes in linked"
+    # S on a joint: every keyable channel
+    _pose_mode(arm, "spine")
+    arm.pose.bones["spine"].rotation_euler.x = 0.5
+    bpy.context.scene.frame_set(5)
+    assert time_keys.set_key(bpy.context) > 0
+    assert arm.animation_data.action.library is None
+    assert ("rotation_euler", 0) in _curves(arm, "spine") and ("location", 0) in _curves(arm, "spine")
+    assert ("rotation_euler", 0) in _curves(arm, "root"), "the file's keys kept"
+    # Key Selected with only Rotate X chosen, on another joint
+    _pose_mode(arm, "head")
+    cb.set_selected_channels(["rx"])
+    assert bpy.ops.allset.cb_key_selected() == {'FINISHED'}
+    cb.set_selected_channels([])
+    assert _curves(arm, "head") == [("rotation_euler", 0)], _curves(arm, "head")
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # a referenced locator
+    loc = bpy.data.objects["rig:ctrl"]
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    loc.select_set(True)
+    bpy.context.view_layer.objects.active = loc
+    assert time_keys.set_key(bpy.context) > 0
+    # the keys stay after saving and opening
+    bpy.ops.wm.save_mainfile()
+    bpy.ops.wm.open_mainfile(filepath=str(SHOT))
+    arm = bpy.data.objects["rig:skel"]
+    assert ("rotation_euler", 0) in _curves(arm, "spine") and _curves(arm, "head") == [("rotation_euler", 0)]

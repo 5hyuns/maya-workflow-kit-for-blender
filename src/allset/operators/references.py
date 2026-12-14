@@ -153,6 +153,26 @@ def reload(ref):
     return lib.filepath
 
 
+def editable_action(anim_id):
+    """Before a key is set on a referenced node whose animation comes from the referenced file (a linked action,
+    which Blender can't key): the node gets its own copy of that animation, the source's keys kept, so the key goes
+    in (Maya keys referenced nodes, joints too). True when a copy was made."""
+    anim_id = getattr(anim_id, "id_data", anim_id)
+    ad = getattr(anim_id, "animation_data", None)
+    act = ad.action if ad is not None else None
+    if act is None or anim_id.library is not None or (act.library is None and act.override_library is None):
+        return False
+    slot = ad.action_slot
+    ident = slot.identifier if slot is not None else ""
+    local = act.copy()
+    if local.library is not None:
+        return False
+    ad.action = local
+    if ident and ident in local.slots:
+        ad.action_slot = local.slots[ident]
+    return True
+
+
 def _source_name(idb):
     ov = idb.override_library
     if ov is not None and ov.reference is not None:
