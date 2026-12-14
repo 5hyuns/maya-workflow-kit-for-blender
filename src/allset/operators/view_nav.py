@@ -174,9 +174,26 @@ def start_track(context, chord=False, button='MIDDLEMOUSE'):
 # drag) or in the middle of the drag; the axis is the direction the mouse moves after Shift went down, and letting go
 # of Shift tumbles / tracks freely again. This watcher sits in front of Blender's tumble / track: on the Shift press it
 # starts the kit's one-axis drag from there and passes the press on, which ends Blender's ("View3D Rotate / Move
-# Modal" CONFIRM on Shift). The one-axis drag starts Blender's again when Shift is let go.
+# Modal" CONFIRM on Shift). The one-axis drag starts Blender's again when Shift is let go. Those CONFIRM items are on
+# only while a watcher runs: a drag of Blender's navigation gizmo (no watcher) goes on when Shift is pressed.
 SHIFT_KEYS = {'LEFT_SHIFT', 'RIGHT_SHIFT'}
 SHIFT_WATCHED = {"VIEW3D_OT_rotate", "VIEW3D_OT_move"}
+
+
+def _shift_confirm(on):
+    from .. import keymap
+    keymap.nav_shift_confirm(on)
+
+
+def _shift_confirm_off_later():
+    """Switch the Shift CONFIRM items off once no watcher runs. Later, not at once: the Shift press that ends a watcher
+    still has to end Blender's tumble / track behind it."""
+    def off():
+        wm = bpy.context.window_manager
+        if not any(op.bl_idname == "ALLSET_OT_nav_shift_watch"
+                   for w in (wm.windows if wm is not None else ()) for op in live_refs.running_modals(w)):
+            _shift_confirm(False)
+    bpy.app.timers.register(off, first_interval=0.0)
 
 
 class ALLSET_OT_nav_shift_watch(bpy.types.Operator):
@@ -190,16 +207,22 @@ class ALLSET_OT_nav_shift_watch(bpy.types.Operator):
 
     def invoke(self, context, event):
         context.window_manager.modal_handler_add(self)
+        _shift_confirm(True)
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event):
         window = context.window
         if window is not None and not any(op.bl_idname in SHIFT_WATCHED for op in live_refs.running_modals(window)):
+            _shift_confirm_off_later()
             return {'FINISHED', 'PASS_THROUGH'}      # the tumble / track ended (button let go, chord, cancel)
         if event.type in SHIFT_KEYS and event.value == 'PRESS':
             bpy.ops.allset.view_axis_lock('INVOKE_DEFAULT', mode=self.mode, button=self.button)
+            _shift_confirm_off_later()
             return {'FINISHED', 'PASS_THROUGH'}
         return {'PASS_THROUGH'}
+
+    def cancel(self, context):
+        _shift_confirm_off_later()
 
 
 def start_chord_dolly(context):

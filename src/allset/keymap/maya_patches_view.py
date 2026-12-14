@@ -70,7 +70,8 @@ def patch_camera(kd):
         kd.add(km, "CONFIRM", make_event(held, "RELEASE", any=True))
     # Maya: Shift held at any time during an Alt+LMB tumble / Alt+MMB track keeps the rest of the drag on one axis
     # (#737). A watcher in front of Blender's tumble / track starts the kit's one-axis drag on the Shift press, and
-    # Blender's ends on it here; letting go of Shift goes back to Blender's free tumble / track.
+    # Blender's ends on it here; letting go of Shift goes back to Blender's free tumble / track. The items are on only
+    # while that watcher runs (keymap.nav_shift_confirm): Shift leaves a navigation gizmo drag running.
     for km in ("View3D Rotate Modal", "View3D Move Modal"):
         for shift in ("LEFT_SHIFT", "RIGHT_SHIFT"):
             kd.add(km, "CONFIRM", make_event(shift, any=True))

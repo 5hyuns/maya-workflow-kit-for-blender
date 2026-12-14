@@ -90,10 +90,12 @@ def test_snapped_view_still_tumbles():
         kit.disable()
 
 
-def shift_confirms(name):
+def shift_confirms(name, active=None):
+    """The Shift CONFIRM items of a modal map; ``active``: only those switched on (True) / off (False)."""
     km = bpy.context.window_manager.keyconfigs.active.keymaps.get(name)
     return sorted((kmi.type, kmi.value) for kmi in km.keymap_items
-                  if kmi.active and kmi.propvalue == "CONFIRM" and kmi.type.endswith("SHIFT"))
+                  if kmi.propvalue == "CONFIRM" and kmi.type.endswith("SHIFT")
+                  and (active is None or kmi.active == active))
 
 
 SHIFT_PRESS = [("LEFT_SHIFT", "PRESS"), ("RIGHT_SHIFT", "PRESS")]
@@ -109,6 +111,14 @@ def test_shift_mid_drag_ends_blender_tumble_and_track():
     try:
         assert shift_confirms("View3D Rotate Modal") == SHIFT_PRESS, shift_confirms("View3D Rotate Modal")
         assert shift_confirms("View3D Move Modal") == SHIFT_PRESS, shift_confirms("View3D Move Modal")
+        # on only while the kit's Alt+LMB / Alt+MMB drag watcher runs: a navigation gizmo drag goes on with Shift
+        for name in ("View3D Rotate Modal", "View3D Move Modal"):
+            assert shift_confirms(name, active=True) == [], (name, shift_confirms(name, active=True))
+        m("keymap").nav_shift_confirm(True)
+        for name in ("View3D Rotate Modal", "View3D Move Modal"):
+            assert shift_confirms(name, active=True) == SHIFT_PRESS, (name, shift_confirms(name, active=True))
+        m("keymap").nav_shift_confirm(False)
+        assert shift_confirms("View3D Rotate Modal", active=False) == SHIFT_PRESS
         prefs.tumble_snap = True
         assert shift_confirms("View3D Rotate Modal") == [], shift_confirms("View3D Rotate Modal")
         assert shift_confirms("View3D Move Modal") == SHIFT_PRESS
