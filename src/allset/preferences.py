@@ -236,8 +236,8 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
     tumble_snap: bpy.props.BoolProperty(
         name="Snap Tumble to Axis Views",
         description="Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other "
-                    "axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB "
-                    "pressed together still tumbles along one axis",
+                    "axis view, like Blender's view snapping, instead of keeping the tumble on one axis; let go of "
+                    "Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis",
         default=False, update=_update_blender_keys)
 
     # Channel Box virtual slider.

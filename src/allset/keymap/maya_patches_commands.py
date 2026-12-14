@@ -441,8 +441,9 @@ def patch_blender_render(kd):
 #               Mode and Pose Mode (Modify > Reset Transformations stays).
 #   TUMBLE_SNAP Shift pressed during an Alt+LMB tumble = Blender's view snapping to the nearest axis view, Shift let go
 #               = free tumble again (#737; its own preference "Snap Tumble to Axis Views", not under "Keep Blender
-#               Keys"). Blender snaps on Alt, which is the Maya tumble key itself (#288). Alt+Shift+LMB pressed
-#               together stays Maya's one-axis tumble: that drag is the kit's own modal, not Blender's rotate.
+#               Keys"), in place of Maya's one-axis tumble on that Shift. Blender snaps on Alt, which is the Maya
+#               tumble key itself (#288). Alt+Shift+LMB pressed together stays Maya's one-axis tumble: that drag is
+#               the kit's own modal, not Blender's rotate.
 BLENDER_KEYS = ("TAB", "LOCAL_VIEW", "TUMBLE_SNAP")
 
 
@@ -458,5 +459,6 @@ def patch_blender_keys(kd, keys=()):
         _add(kd, "3D View", "view3d.localview", make_event("E", alt=True))
     if "TUMBLE_SNAP" in keys:
         for shift in ("LEFT_SHIFT", "RIGHT_SHIFT"):
+            kd.remove("View3D Rotate Modal", "CONFIRM", type=shift, any=True)     # not the one-axis tumble
             kd.add("View3D Rotate Modal", "AXIS_SNAP_ENABLE", make_event(shift, any=True))
             kd.add("View3D Rotate Modal", "AXIS_SNAP_DISABLE", make_event(shift, "RELEASE", any=True))

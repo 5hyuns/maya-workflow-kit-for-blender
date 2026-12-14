@@ -88,3 +88,35 @@ def test_snapped_view_still_tumbles():
         assert nav.tumble_locked(v, True)
     finally:
         kit.disable()
+
+
+def shift_confirms(name):
+    km = bpy.context.window_manager.keyconfigs.active.keymaps.get(name)
+    return sorted((kmi.type, kmi.value) for kmi in km.keymap_items
+                  if kmi.active and kmi.propvalue == "CONFIRM" and kmi.type.endswith("SHIFT"))
+
+
+SHIFT_PRESS = [("LEFT_SHIFT", "PRESS"), ("RIGHT_SHIFT", "PRESS")]
+
+
+def test_shift_mid_drag_ends_blender_tumble_and_track():
+    """Maya keeps the rest of an Alt+LMB tumble / Alt+MMB track on one axis when Shift goes down in the middle of
+    it: Blender's tumble / track end on Shift (the kit's one-axis drag carries on from there). With the snap
+    preference on, Shift snaps the tumble instead; the track keeps the one-axis Shift."""
+    populate()
+    kit.enable()
+    prefs = m("preferences").get()
+    try:
+        assert shift_confirms("View3D Rotate Modal") == SHIFT_PRESS, shift_confirms("View3D Rotate Modal")
+        assert shift_confirms("View3D Move Modal") == SHIFT_PRESS, shift_confirms("View3D Move Modal")
+        prefs.tumble_snap = True
+        assert shift_confirms("View3D Rotate Modal") == [], shift_confirms("View3D Rotate Modal")
+        assert shift_confirms("View3D Move Modal") == SHIFT_PRESS
+        prefs.tumble_snap = False
+        assert shift_confirms("View3D Rotate Modal") == SHIFT_PRESS
+        assert "allset.nav_shift_watch" in {c.bl_idname for c in m("operators.view").classes}
+    finally:
+        prefs.tumble_snap = False
+        kit.disable()
+    for name in ("View3D Rotate Modal", "View3D Move Modal"):
+        assert shift_confirms(name) == [], (name, shift_confirms(name))

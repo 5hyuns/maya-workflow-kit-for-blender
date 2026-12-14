@@ -399,6 +399,8 @@ STRINGS = {
     'Backface Culling': '背面剔除',
     'Backface culling': '背面剔除',
     'New scenes start with Backface Culling on in every 3D View': '新场景在每个 3D 视图中都开启背面剔除',
+    'Navigation Shift Watch': '导航 Shift 监视',
+    'Keep a running tumble / track on one axis while Shift is held': '按住 Shift 时，让进行中的翻滚 / 平移只沿一个轴',
     'Background': '背景',
     'Backward': '向后',
     'Bake': '烘焙',
@@ -8151,7 +8153,7 @@ STRINGS = {
     'Exponentially': '指数',
     'Linearly': '线性',
     'Snap Tumble to Axis Views': '翻滚时吸附到轴向视图',
-    "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": '在 Alt+LMB 翻滚时按下 Shift，视图会吸附到最近的顶视图、前视图、侧视图等轴向视图（与 Blender 的视图吸附相同）；松开 Shift 即恢复自由翻滚。同时按下 Alt+Shift+LMB 时仍然只沿一个轴翻滚',
+    "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping, instead of keeping the tumble on one axis; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": '在 Alt+LMB 翻滚时按下 Shift，视图会吸附到最近的顶视图、前视图、侧视图等轴向视图（与 Blender 的视图吸附相同，代替只沿一个轴翻滚）；松开 Shift 即恢复自由翻滚。同时按下 Alt+Shift+LMB 时仍然只沿一个轴翻滚',
     'Tumble Snap Watch': '翻滚吸附监视',
     'Note a tumble that Shift snapped to an axis view': '记录被 Shift 吸附到轴向视图的翻滚',
 }

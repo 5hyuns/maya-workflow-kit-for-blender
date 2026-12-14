@@ -1,6 +1,7 @@
 """#737: with "Snap Tumble to Axis Views" on, Shift pressed during an Alt+LMB tumble snaps the persp view to the
 nearest axis view (Blender's view snapping); the snapped view is not held still by the ortho tumble lock, so the next
-Alt+LMB drag tumbles out of it. With the preference off, Shift during the tumble does not snap (Maya)."""
+Alt+LMB drag tumbles out of it. With the preference off, Shift during the tumble does not snap: it keeps the
+tumble on one axis (Maya)."""
 
 import os
 import sys
@@ -96,7 +97,8 @@ for _f in tumble_with_shift():
 @step
 def s_off_no_snap():
     rv3d = view()[1].data
-    check("Alt+LMB starts a tumble", rotating())
+    check("preference off: Shift mid-tumble is Maya's one-axis tumble",
+          any(o.bl_idname == 'ALLSET_OT_view_axis_lock' for o in win().modal_operators))
     check(f"preference off: Shift mid-tumble does not snap ({rv3d.view_perspective}, "
           f"side={rv3d.is_orthographic_side_view})",
           rv3d.view_perspective == 'PERSP' and not rv3d.is_orthographic_side_view)

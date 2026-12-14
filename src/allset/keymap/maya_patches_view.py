@@ -68,6 +68,12 @@ def patch_camera(kd):
         kd.add(km, "CONFIRM", make_event(other, any=True))
         kd.add(km, "CONFIRM", make_event(other, "DOUBLE_CLICK", any=True))     # a quick second press
         kd.add(km, "CONFIRM", make_event(held, "RELEASE", any=True))
+    # Maya: Shift held at any time during an Alt+LMB tumble / Alt+MMB track keeps the rest of the drag on one axis
+    # (#737). A watcher in front of Blender's tumble / track starts the kit's one-axis drag on the Shift press, and
+    # Blender's ends on it here; letting go of Shift goes back to Blender's free tumble / track.
+    for km in ("View3D Rotate Modal", "View3D Move Modal"):
+        for shift in ("LEFT_SHIFT", "RIGHT_SHIFT"):
+            kd.add(km, "CONFIRM", make_event(shift, any=True))
     # through a camera the chord dolly is Blender's zoom: it ends when either button is let go
     for button in ("LEFTMOUSE", "MIDDLEMOUSE"):
         kd.add("View3D Zoom Modal", "CONFIRM", make_event(button, "RELEASE", any=True))

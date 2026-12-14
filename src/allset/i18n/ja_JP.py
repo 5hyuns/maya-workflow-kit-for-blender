@@ -399,6 +399,8 @@ STRINGS = {
     'Backface Culling': '背面カリング',
     'Backface culling': '背面カリング',
     'New scenes start with Backface Culling on in every 3D View': '新しいシーンはすべての 3D ビューで背面カリングをオンにして始まります',
+    'Navigation Shift Watch': 'ナビゲーションの Shift 監視',
+    'Keep a running tumble / track on one axis while Shift is held': 'Shift を押している間、実行中のタンブル / トラックを 1 軸に保ちます',
     'Background': '背景',
     'Backward': '後方',
     'Bake': 'ベイク',
@@ -8150,7 +8152,7 @@ STRINGS = {
     'Exponentially': '指数的',
     'Linearly': '線形',
     'Snap Tumble to Axis Views': 'タンブルを軸ビューにスナップ',
-    "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": 'Alt+LMB でタンブル中に Shift を押すと、ビューが最も近い上面・前面・側面などの軸ビューにスナップします（Blender のビュースナップと同じ）。Shift を離すと自由なタンブルに戻ります。Alt+Shift+LMB を同時に押したときは、これまでどおり 1 軸だけのタンブルです',
+    "Shift pressed during an Alt+LMB tumble snaps the view to the nearest top, front, side or other axis view, like Blender's view snapping, instead of keeping the tumble on one axis; let go of Shift to tumble freely again. Alt+Shift+LMB pressed together still tumbles along one axis": 'Alt+LMB でタンブル中に Shift を押すと、ビューが最も近い上面・前面・側面などの軸ビューにスナップします（Blender のビュースナップと同じ。1 軸だけのタンブルの代わりになります）。Shift を離すと自由なタンブルに戻ります。Alt+Shift+LMB を同時に押したときは、これまでどおり 1 軸だけのタンブルです',
     'Tumble Snap Watch': 'タンブルスナップの監視',
     'Note a tumble that Shift snapped to an axis view': 'Shift で軸ビューにスナップしたタンブルを記録',
 }
