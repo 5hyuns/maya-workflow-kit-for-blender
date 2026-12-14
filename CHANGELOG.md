@@ -26,6 +26,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Orient and parent constraint Interp Type** (#168): with Average, a target whose parent is turned is read the way
   Maya reads it, so the blend between targets goes the same way round as in Maya. No Flip on an owner whose rotate
   order is not xyz picks the same side as Maya.
+- **Orient Joint** (#161): an end joint keeps its frame unless the secondary axis is set with auto orient, like Maya
+  (joints made with the Joint Tool still end lined up with the world). A joint that sits on the line to its parent
+  takes its second axis from its own frame instead of its parent's.
 
 ## [0.30.0] — 2026-12-10
 
