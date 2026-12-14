@@ -2,22 +2,23 @@
 """Maya ikRPsolver on a kit IK handle (Issue #162).
 
 Maya 2026:
-- a new RP handle gets a **default pole vector**: with the chain at its preferred angles, the joint whose offset from
-  the start joint has the largest |p × d| (d = start -> end; ties keep the first), pv = d × (p × d) normalised (= that
-  joint's offset perpendicular to the chain), length 2 × jointDisplayScale, stored in the handle's parent space
-  (world); a straight chain (every |p × d|² < 1e-10) falls back to e_k ⊥ d, k = the smallest |component| of d in the
-  start joint's frame, pv = d × n;
-- for an RP handle on exactly 3 joints whose middle joint has
-  preferredAngle ≈ 0, jointOrient ≈ 0 (≤ 3e-5° bends, ≥ 1e-4° doesn't) and rotate 0 and a straight chain, ``ikHandle``
-  first writes preferredAngle (0, 90, 0) on the middle joint, so the pv comes from that bent pose (along X with equal
-  bones: (1.414, 0, 1.414)) and the chain bends that way; every other straight chain (4+ joints, a jointOrient on the
-  middle joint) gets the fallback pv and a 3+ bone chain stays straight;
-- the solve plane: v = pv perpendicular to u = root -> goal, turned about u by +twist (right-handed); Pole Vector
-  constraint = pv follows (target − start joint).
+- a new RP handle gets a **default pole vector**, worked out with every joint of the chain (the start joint too) at
+  its preferred angle: d = start -> end joint, p = the in-between joint with the largest |p × d| (from the start
+  joint), pv = d × (p × d) — that joint's offset across the chain — taken in the start joint's parent space and
+  carried to world like a normal (the inverse transpose: the same as world unless that parent is scaled unevenly);
+  length 2 × jointDisplayScale. A chain that is straight in that pose takes ``straight_fallback`` in the start
+  joint's frame (also at its preferred angle), pv = d × n;
+- on exactly 3 joints, when every component of the middle joint's jointOrient, rotate and preferredAngle is under
+  1e-6 rad and the two bones bend by less than 1 − cos θ = 1e-5, ``ikHandle`` first writes preferredAngle (0, 90, 0)
+  on the middle joint, so the pv comes from that bent pose; longer straight chains get the fallback and stay straight;
+- the solve plane: v = pv perpendicular to u = start -> goal, turned about u by +twist (right-handed); the elbow is on
+  the v side. Pole Vector constraint: pv = target − start joint.
 
-Blender (4.5): the IK constraint's pole target at root + R(u, twist)·pv with
-pole_angle = −signed_angle(base bone X -> rest bend direction about the rest chain axis) gives Maya's elbow for
-reachable goals (out of reach Blender's IK keeps a sliver of bend). A straight chain
+Blender: the IK constraint's pole target at root + R(u, twist)·pv. Blender's IK turns the chain about root -> target
+so that the base bone's X axis points at the pole, then by pole_angle; ``pole_angle`` turns the rest bend there
+instead, which puts a 2-bone elbow in Maya's plane (Blender's IK keeps a 2-bone chain in one plane: Maya's elbow
+for a chain that bends about a joint axis, as Orient Joint leaves it, though for some goals Blender's IK bends it to
+the other side of that plane; out of reach Blender's IK keeps a sliver of bend). A straight chain
 needs a starting bend (Blender's IK starts from the pose): the in-between joints get their preferred angle, else 1°
 toward the pole (0.01 rad is enough, less is not).
 
@@ -61,25 +62,34 @@ def _signed(a, b, axis):
     return ang if axis.dot(a.cross(b)) >= 0.0 else -ang
 
 
-def chain_points(arm, bones, preferred=True):
-    """World positions of the chain joints (start, in-between, end) with the in-between joints at their preferred
-    angles (Maya computes the default pole vector that way) — FK from the start joint's pose."""
+def _preferred_rot(pb):
+    """The joint's preferred angle as a rotation (pose Euler XYZ in bone axes, degrees; none = no turn)."""
+    from mathutils import Euler
     from .rig_maya import PREFERRED_PROP
-    root = bones[0]
-    m = arm.matrix_world @ root.matrix
-    pts = [m.translation.copy()]
-    for prev, b in zip(bones, bones[1:]):
-        local = prev.bone.matrix_local.inverted() @ b.bone.matrix_local
-        # Maya sets every DOF to its preferred angle (default 0 = the rest)
-        rot = Matrix.Identity(4) if preferred else b.matrix_basis.to_3x3().to_4x4()
-        if preferred and PREFERRED_PROP in b:
-            from mathutils import Euler
-            rot = Euler([math.radians(a) for a in b[PREFERRED_PROP]], 'XYZ').to_matrix().to_4x4()
-        m = m @ local @ rot
-        pts.append(m.translation.copy())
-    end = bones[-1]
-    pts.append((m @ Vector((0.0, end.bone.length, 0.0))).copy())
-    return pts
+    a = pb.get(PREFERRED_PROP)
+    if a is None or len(a) != 3:
+        return Matrix.Identity(4)
+    return Euler([math.radians(x) for x in a], 'XYZ').to_matrix().to_4x4()
+
+
+def parent_matrix(arm, root):
+    """World matrix of the start joint's parent space (parent joint's pose, else the skeleton object)."""
+    if root.parent is None:
+        return arm.matrix_world.copy()
+    return arm.matrix_world @ root.parent.matrix @ root.parent.bone.matrix_local.inverted()
+
+
+def preferred_pose(arm, bones):
+    """World matrices of the chain's bones with every joint, the start joint too, turned to its preferred angle
+    (its location kept), and the end joint's world position."""
+    m = parent_matrix(arm, bones[0])
+    mats, prev = [], None
+    for b in bones:
+        rest = b.bone.matrix_local if prev is None else prev.bone.matrix_local.inverted() @ b.bone.matrix_local
+        m = m @ rest @ Matrix.Translation(b.matrix_basis.translation) @ _preferred_rot(b)
+        mats.append(m)
+        prev = b
+    return mats, m @ Vector((0.0, bones[-1].bone.length, 0.0))
 
 
 def straight_fallback(d_local):
@@ -93,61 +103,85 @@ def straight_fallback(d_local):
     return e * d_local.length_squared - d_local * d_local[k]
 
 
-def default_pole_vector(points, length, start_frame=None):
-    """The default pole vector (world, like Maya) for the chain ``points`` (start .. end): the in-between joint with the
-    largest |p × d|, its offset perpendicular to d; a straight chain: the A2 fallback in ``start_frame`` (the start
-    joint's Maya axes in world, a 3x3; world axes when None)."""
+# a chain counts as straight when every in-between joint is off the start -> end line by < 1e-6 |d| (relative:
+# Blender keeps bone ends in float32)
+STRAIGHT_REL = 1e-6
+
+
+def default_pole_vector(points, length, start_frame=None, parent=None):
+    """The pole vector a new RP handle gets (world, like Maya) for the chain ``points`` (start .. end, world,
+    preferred pose): d × (p × d) for the in-between joint p farthest off the line (the first of equals), in the start
+    joint's ``parent`` space (a 3x3, world when None) and carried to world as a normal; a straight chain:
+    ``straight_fallback`` in ``start_frame`` (the start joint's Maya axes in world, a 3x3; world axes when None)."""
     p0 = points[0]
-    d = points[-1] - p0
+    m = parent.to_3x3() if parent is not None else Matrix.Identity(3)
+    inv = m.inverted()
+    d = inv @ (points[-1] - p0)
     best, best_n2 = None, 0.0
     for p in points[1:-1]:
-        n = (p - p0).cross(d)
-        if best is None or n.length_squared > best_n2 + 1e-10:
+        n = (inv @ (p - p0)).cross(d)
+        if best is None or n.length_squared > best_n2 * (1.0 + 1e-9):
             best, best_n2 = n, n.length_squared
-    if best is None or best_n2 < 1e-12 * max(d.length_squared, 1e-12) ** 2:
-        frame = start_frame if start_frame is not None else Matrix(_M2B).transposed()
-        n = frame @ straight_fallback(frame.inverted() @ d)
-        v = d.cross(n)
+    if best is not None and best_n2 >= (STRAIGHT_REL * d.length_squared) ** 2:
+        v = inv.transposed() @ d.cross(best)
     else:
-        v = d.cross(best)
+        dw = points[-1] - p0
+        frame = start_frame if start_frame is not None else Matrix(_M2B).transposed()
+        v = dw.cross(frame @ straight_fallback(frame.inverted() @ dw))
     return v.normalized() * length
 
 
-# R4: Maya writes the middle joint's preferred angle (0, 90, 0) — 90° about its Maya Y = the bone's Z
-# (joint_frames.JOINT_AXES), as pose Euler XYZ in bone axes like rig_maya.PREFERRED_PROP — when the 3-joint chain is
-# straight. Straightness: the kit takes 1e-3 of the chain length; jointOrient: 1e-6 rad (5.7e-5°).
+# ikHandle on 3 joints writes preferredAngle (0, 90, 0) on the middle joint: 90° about the joint's Maya Y (the bone's Z
+# when the joint's Maya frame is the bone's, joint_frames.JOINT_AXES), stored like rig_maya.PREFERRED_PROP (pose
+# Euler XYZ in bone axes)
 AUTO_PREFERRED = (0.0, 0.0, 90.0)
-STRAIGHT_TOL = 1e-3
-JO_TOL = 1e-6
+AUTO_SMALL = 1e-6           # rad: each component of the middle joint's jointOrient, rotate, preferred angle
+AUTO_BEND = 1e-5            # 1 − cos θ between the two bones
 
 
-def maya_axes(arm, bone):
-    """World rotation (3x3) of the joint's Maya axes at rest (joint_frames.maya_frame for a Bone)."""
+def maya_axes(arm, bone, world=None):
+    """World rotation (3x3) of the joint's Maya axes (joint_frames.maya_frame for a Bone): at rest, or for the bone's
+    world matrix ``world``."""
     from .joints import JOINT_AXES, MAYA_FRAME
-    f = (arm.matrix_world.to_3x3().normalized() @ bone.matrix_local.to_3x3().normalized()) @ JOINT_AXES
+    if world is None:
+        world = arm.matrix_world @ bone.matrix_local
+    f = world.to_3x3().normalized() @ JOINT_AXES
     q = bone.get(MAYA_FRAME)
     return f @ Quaternion(q).to_matrix() if q is not None and len(q) == 4 else f
 
 
+def auto_preferred_angle(bone):
+    """Maya's preferredAngle (0, 90, 0) for ``bone``'s joint as the kit stores it (degrees, pose Euler XYZ)."""
+    from .joints import JOINT_AXES, MAYA_FRAME
+    q = bone.get(MAYA_FRAME)
+    if q is None or len(q) != 4:
+        return list(AUTO_PREFERRED)
+    axis = JOINT_AXES @ Quaternion(q).to_matrix() @ Vector((0.0, 1.0, 0.0))
+    return [math.degrees(a) for a in Quaternion(axis, math.radians(90.0)).to_euler('XYZ')]
+
+
+def _small(rot3):
+    return all(abs(a) < AUTO_SMALL for a in rot3.to_euler('XYZ'))
+
+
 def auto_preferred(arm, bones):
-    """True when Maya's ikHandle would write preferredAngle (0, 90, 0) on the middle joint (R4)."""
+    """True when Maya's ikHandle would write preferredAngle (0, 90, 0) on the middle joint."""
     from .rig_maya import PREFERRED_PROP
     if len(bones) != 2:
         return False
-    mid = bones[1]
-    if PREFERRED_PROP in mid and any(abs(a) > 1e-5 for a in mid[PREFERRED_PROP]):
+    root, mid = bones
+    pa = mid.get(PREFERRED_PROP)
+    if pa is not None and any(abs(math.radians(a)) >= AUTO_SMALL for a in pa):
         return False
-    if mid.matrix_basis.to_quaternion().angle > 1e-9:
+    if not _small(mid.matrix_basis.to_3x3().normalized()):
         return False
-    rel = maya_axes(arm, bones[0].bone).inverted() @ maya_axes(arm, mid.bone)
-    if rel.to_quaternion().angle > JO_TOL:
+    if not _small(maya_axes(arm, root.bone).inverted() @ maya_axes(arm, mid.bone)):     # jointOrient
         return False
-    p0, p1, p2 = bones[0].bone.head_local, mid.bone.head_local, mid.bone.tail_local
-    d = p2 - p0
-    if d.length < 1e-12:
+    a = mid.bone.head_local - root.bone.head_local
+    b = mid.bone.tail_local - mid.bone.head_local
+    if a.length < 1e-12 or b.length < 1e-12:
         return False
-    off = (p1 - p0).cross(d.normalized()).length
-    return off <= STRAIGHT_TOL * d.length
+    return 1.0 - a.normalized().dot(b.normalized()) < AUTO_BEND
 
 
 def pole_angle(arm, bones, bend):
@@ -201,14 +235,6 @@ def _prebend(arm, bones, bend):
             b.rotation_euler = q.to_euler(b.rotation_mode)
 
 
-def _start_frame(arm, root):
-    """The start joint's Maya axes in world with its current pose (Maya evaluates at the start joint's rotation)."""
-    rest = maya_axes(arm, root.bone)
-    pose = (arm.matrix_world.to_3x3().normalized() @ root.matrix.to_3x3().normalized()
-            @ root.bone.matrix_local.to_3x3().normalized().inverted() @ arm.matrix_world.to_3x3().normalized().inverted())
-    return pose @ rest
-
-
 def _has_preferred(bones):
     from .rig_maya import PREFERRED_PROP
     return any(PREFERRED_PROP in b and any(abs(a) > 1e-9 for a in b[PREFERRED_PROP]) for b in bones[1:])
@@ -219,6 +245,18 @@ def _maya_unit(context=None):
     return units.maya_unit(scene) if scene is not None else 1.0
 
 
+def initial_pole_vector(arm, bones, length):
+    """What Maya's ikHandle does to the chain ``bones``: writes the automatic preferred angle when it applies, then
+    returns the default pole vector (world, ``length`` long)."""
+    if auto_preferred(arm, bones):
+        from .rig_maya import PREFERRED_PROP
+        bones[1][PREFERRED_PROP] = auto_preferred_angle(bones[1].bone)
+    mats, end = preferred_pose(arm, bones)
+    pts = [m.translation.copy() for m in mats] + [end]
+    start = maya_axes(arm, bones[0].bone, mats[0])
+    return default_pole_vector(pts, length, start, parent_matrix(arm, bones[0]))
+
+
 def setup(context, arm, ik_bone, con, handle, display_scale=1.0):
     """Maya RP handle: default pole vector + Twist channels on ``handle``, the hidden pole helper, pole_angle, and a
     starting bend for a straight chain. Returns the helper."""
@@ -226,12 +264,7 @@ def setup(context, arm, ik_bone, con, handle, display_scale=1.0):
     bones = chain(ik_bone, con)
     k = _maya_unit(context)
     context.view_layer.update()
-    if auto_preferred(arm, bones):
-        from .rig_maya import PREFERRED_PROP
-        bones[1][PREFERRED_PROP] = list(AUTO_PREFERRED)        # Maya ikHandle (R4)
-    pts = chain_points(arm, bones)
-    start = _start_frame(arm, bones[0])
-    pv = default_pole_vector(pts, 2.0 * display_scale * k, start)
+    pv = initial_pole_vector(arm, bones, 2.0 * display_scale * k)
     for i, name in enumerate(PV):
         handle[name] = float(to_maya(pv)[i] / k)
         handle.id_properties_ui(name).update(default=0.0)

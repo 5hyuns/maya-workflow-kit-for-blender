@@ -29,6 +29,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Orient Joint** (#161): an end joint keeps its frame unless the secondary axis is set with auto orient, like Maya
   (joints made with the Joint Tool still end lined up with the world). A joint that sits on the line to its parent
   takes its second axis from its own frame instead of its parent's.
+- **Default pole vector of an RP IK handle** (#162): it is worked out with the start joint at its preferred angle
+  too, so a start joint turned by hand no longer changes it, and in the start joint's parent space, so an unevenly
+  scaled skeleton gets the same pole vector as in Maya. A straight 2-bone chain gets the preferred angle 90° about
+  its middle joint's own Y axis, and only when that joint has no joint orient, rotation or preferred angle, like
+  Maya.
 
 ## [0.30.0] — 2026-12-10
 
