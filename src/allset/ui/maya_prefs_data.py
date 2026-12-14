@@ -80,6 +80,7 @@ PAGES = (
             ("pref", "maya_uv_manipulator", "UV Editor manipulator"),
             ("pref", "lock_ortho_tumble", "Lock tumble in orthographic views"),
             ("pref", "tumble_snap", "Snap tumble to axis views (Shift while tumbling)"),
+            ("pref", "viewport_background", "Background (new scenes, Alt+B)"),
         ]),
     ]),
     ("KINEMATICS", "Kinematics", 1, "Kinematics: Kinematics Display Preferences", [

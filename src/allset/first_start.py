@@ -61,6 +61,8 @@ def new_maya_scene(options=None):
         switch._prepare_layout(win, win.workspace, fresh=True)
     from .operators import poly_display
     poly_display.new_scene_display()       # Preferences > Display > Polygons (#731)
+    from .operators import key_batch3
+    key_batch3.new_scene_background()      # Preferences > Display > View > Background, Alt+B (#738)
     return res
 
 

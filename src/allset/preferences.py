@@ -122,6 +122,18 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         name="Backface culling", default=False,
         description="New scenes start with Backface Culling on in every 3D View")
 
+    # Preferences > Display > View > Background (operators/key_batch3.new_scene_background): the background a new Maya
+    # scene starts with in every 3D View. Alt+B sets it too: Maya keeps its background between sessions (#738).
+    viewport_background: bpy.props.EnumProperty(
+        name="Background",
+        items=(("GREY", "Grey", "Flat grey (the start background)"),
+               ("LIGHT", "Light Grey", "Flat light grey"),
+               ("GRADIENT", "Gradient", "Blue-grey at the top to black at the bottom"),
+               ("BLACK", "Black", "Flat black")),
+        default="GREY",
+        description="Background of the 3D Views in new scenes. Alt+B (Cycle Background Color) sets it as well, so "
+                    "the background you cycle to stays for the next scenes, like Maya")
+
     # In-View Editor (ui/in_view_settings.py): the drag speed set with the pie in its title (1 = full speed) and
     # how far its title was dragged from its place beside the manipulator / object (px at UI scale 1). Used only
     # while in_view_speed_pie / in_view_title_move are on; kept while they are off.
