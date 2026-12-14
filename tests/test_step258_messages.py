@@ -1,6 +1,6 @@
 """#152: Maya's messages on wrong selections instead of Python errors or silence.
 
-Maya's messages + the step-258 additions (constraints with one
+Maya's messages, also for constraints with one
 object, Set Blend Shape Target Weight Keys on a skeleton, nothing selected for Remesh / Reduce). Maya's Errors are the
 kit's ERROR reports: a menu item called from Python raises ``RuntimeError("Error: <Maya text>")`` (no traceback).
 Cases where Maya works silently must work without an error.
