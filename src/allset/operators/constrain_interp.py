@@ -11,7 +11,6 @@ constraint with offset, applied first]; the matrix part has w >= 0, the Euler pa
 - Cache (4): uses interpCache, which only ``cmds.orientConstraint(createCache=...)`` writes (the kit has no cache: 0 =
   No Flip);
 - fewer than 2 targets with No Flip / Cache = Average; total weight <= 1e-10 = restRotate (the output at creation).
-Worst 2e-6 deg against 22 Maya rows for every type.
 
 The kit (Blender constraints only blend by influence = a shortest slerp):
 - Shortest: the group's rotation members get influence w_i / W_total (member 0 = 1) — Blender alone, exact.
@@ -326,7 +325,7 @@ def _weights(owner, group):
 
 
 def _offset_quat(owner, node, offset):
-    """Maya targetOffsetRotate of a parent-constraint target as q_Euler (``offset_euler`` in the owner's order, C8)."""
+    """Maya targetOffsetRotate of a parent-constraint target as q_Euler (``offset_euler`` in the owner's order)."""
     x_t, x_o = _axes(node), _axes(owner)
     m = x_t.inverted() @ offset @ x_o
     order = owner.rotation_mode if owner.rotation_mode in ORDERS else 'XYZ'
