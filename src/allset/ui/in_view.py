@@ -333,8 +333,13 @@ def _plain_middle(context, event):
 
 
 def _middle_drag_here(context, event):
-    """A plain middle press in a view that shows the In-View Editor."""
-    return _plain_middle(context, event) and current_layout(context)[1] is not None
+    """A middle press in a view that shows the In-View Editor: plain, or with Ctrl / Shift held for a finer / coarser
+    drag (#721: like Maya, Ctrl+middle drag anywhere in the view changes the row at a tenth of the rate). Alt and the
+    emulated Alt drag stay the view's."""
+    if event.alt:
+        return False
+    from ..operators import view
+    return not view.emulated_alt_drag(context) and current_layout(context)[1] is not None
 
 
 def mmb_drag(context, event):
