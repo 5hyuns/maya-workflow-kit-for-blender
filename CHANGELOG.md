@@ -24,6 +24,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Height Baseline on Disc, Gear and Super Shape** (#752): their input nodes have Height Baseline like Maya's (-1 puts the
   bottom of the shape on the origin, 1 the top; the Disc moves along its Z side). The Channel Box leaves out Helix
   Direction and Super Shape Shape, which Maya keeps in the Attribute Editor.
+- **Edge loops on n-gon rims and open borders** (#753): double-clicking an edge, and Select > Convert Selection >
+  To Edge Loop, go on only through vertices with four edges like Maya, so on the rim of an n-gon cap (a Cylinder or
+  Cone with Subdivisions Caps 0) they keep just that edge instead of running round the cap. Double-clicking an edge
+  on an open border now selects the whole border, round the corners, like To Edge Loop.
 
 ## [0.31.0] — 2026-12-15
 

@@ -299,6 +299,50 @@ def select_run(bm):
     return len(elems)
 
 
+def maya_loop(a):
+    """Maya's edge loop of the edge ``a`` (#753): an open-border edge takes its whole border round the corners; any
+    other edge goes on only through vertices with four edges (Blender's loop also runs round an n-gon's rim)."""
+    return border_loop(a) if a.is_boundary else edge_loop(a)
+
+
+def edge_selection(context):
+    """{object name: indices of the selected edges} of the meshes in Edit Mode."""
+    return {ob.name: {e.index for e in bmesh.from_edit_mesh(ob.data).edges if e.select}
+            for ob in context.objects_in_mode_unique_data if ob.type == 'MESH'}
+
+
+def set_edge_selection(bm, indices):
+    for f in bm.faces:
+        f.select_set(False)
+    for e in bm.edges:
+        e.select_set(False)
+    for v in bm.verts:
+        v.select_set(False)
+    bm.edges.ensure_lookup_table()
+    for i in indices:
+        bm.edges[i].select_set(True)
+    bm.select_flush_mode()
+
+
+def loops_like_maya(context, before, add):
+    """After Blender's loop pick: the picked edge's loop (the active edge of the mesh whose selection changed) becomes
+    Maya's loop, added to ``before`` when ``add``."""
+    for ob in context.objects_in_mode_unique_data:
+        if ob.type != 'MESH' or ob.name not in before:
+            continue
+        bm = bmesh.from_edit_mesh(ob.data)
+        now = {e.index for e in bm.edges if e.select}
+        act = bm.select_history.active
+        if now == before[ob.name] or not isinstance(act, bmesh.types.BMEdge) or not act.select:
+            continue
+        loop = {e.index for e in maya_loop(act)}
+        final = (before[ob.name] | loop) if add else loop
+        if final != now:
+            set_edge_selection(bm, final)
+            bm.select_history.add(act)
+            bmesh.update_edit_mesh(ob.data, loop_triangles=False, destructive=False)
+
+
 def shell_mode(select_mode):
     """True when a plain double-click picks the shell: vertex or face select mode without edges."""
     vert, edge, face = select_mode
@@ -374,7 +418,12 @@ class ALLSET_OT_loop_pick(bpy.types.Operator):
                 return bpy.ops.mesh.select_linked_pick('INVOKE_DEFAULT', deselect=self.deselect, delimit=set())
             if self.deselect:
                 return bpy.ops.mesh.loop_select('INVOKE_DEFAULT', extend=False, deselect=True, toggle=False)
-            return bpy.ops.mesh.loop_select('INVOKE_DEFAULT', **loop_select_args(self.between or self.extend))
+            add = self.between or self.extend
+            before = edge_selection(context)
+            res = bpy.ops.mesh.loop_select('INVOKE_DEFAULT', **loop_select_args(add))
+            if 'FINISHED' in res and context.tool_settings.mesh_select_mode[1]:
+                loops_like_maya(context, before, add)
+            return res
         except RuntimeError:
             return {'PASS_THROUGH'}
 

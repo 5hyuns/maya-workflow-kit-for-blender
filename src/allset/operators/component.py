@@ -442,11 +442,19 @@ class ALLSET_OT_select_loops(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
-        starts = {}
         if self.border and not self.ring:
+            # To Edge Loop: Maya's loop of each selected edge (#753; Blender's loop also runs round an n-gon's rim)
+            from .loop_pick import maya_loop, set_edge_selection
             for ob in context.objects_in_mode_unique_data:
+                if ob.type != 'MESH':
+                    continue
                 bm = bmesh.from_edit_mesh(ob.data)
-                starts[ob.name] = [e.index for e in bm.edges if e.select and e.is_boundary]
+                picked = [e for e in bm.edges if e.select]
+                if not picked:
+                    continue
+                set_edge_selection(bm, {x.index for e in picked for x in maya_loop(e)})
+                bmesh.update_edit_mesh(ob.data)
+            return {'FINISHED'}
         # Blender 5.0: mesh.loop_multi_select(ring); 5.1+: mesh.select_edge_loop_multi /
         # select_edge_ring_multi (VIEW3D_MT_edit_mesh_select_loops).
         from .. import compat
@@ -455,13 +463,6 @@ class ALLSET_OT_select_loops(bpy.types.Operator):
         else:
             op = bpy.ops.mesh.select_edge_ring_multi if self.ring else bpy.ops.mesh.select_edge_loop_multi
             res = op()
-        for ob in context.objects_in_mode_unique_data:
-            if starts.get(ob.name):
-                bm = bmesh.from_edit_mesh(ob.data)
-                bm.edges.ensure_lookup_table()
-                for e in border_run(bm.edges[i] for i in starts[ob.name]):
-                    e.select_set(True)
-                bmesh.update_edit_mesh(ob.data)
         return res
 
 
