@@ -37,10 +37,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Linear Align** (#757): Modify > Linear Align and the UV Toolkit button put the selected UVs on one straight
   line through the middle of them like Maya (the direction of the two UVs farthest apart, turned toward U to whole
   degrees, half-way between the UVs farthest out on either side), instead of Blender's Straighten between the end UVs.
-- **Smooth Keep Border**: Mesh > Smooth now keeps the vertices of an open mesh border where they are while Keep
-  Border is on (the default), like Maya; before, they always slid along the border, which pulled in the rims of an
-  open cylinder. Off, they slide along the border; with only some faces smoothed, the border of those faces counts as
-  border too (mesh corners included).
+- **Smooth Keep Border** (#758): Mesh > Smooth now keeps the vertices of an open mesh border where they are while
+  Keep Border is on (the default), like Maya; before, they always slid along the border, which pulled in the rims of
+  an open cylinder. Off, they slide along the border; with only some faces smoothed, the border of those faces counts
+  as border too (mesh corners included).
 
 ## [0.31.0] — 2026-12-15
 
