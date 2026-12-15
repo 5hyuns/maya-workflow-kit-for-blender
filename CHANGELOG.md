@@ -18,6 +18,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Show > Show All. Edit > Settings lists the slider speeds, Hyperbolic, the manipulator choices and Reset to Default
   in Maya's order, Edit > Channel Names is a submenu, and the Edit and Show menus list Maya's other rows (greyed out
   where the kit has no matching command).
+- **Attribute Editor menus follow Maya 2026**: List starts with Pin Tab (on, the Attribute Editor keeps its node and
+  tab; off, it follows the selection), and Load Selected Attributes and the Dynamics / Kinematics / Deformers / Lights /
+  Shading submenus are greyed until the tab is pinned, like Maya. The Show menu lists Maya's rows in Maya's order, and
+  the Presets button names the node type of the tab shown (Save mesh Preset...).
 
 ### Fixed
 - **Channel Box scroll bar** (#747): while the Channel Box's rows don't all fit above the Layer Editor, a scroll bar
