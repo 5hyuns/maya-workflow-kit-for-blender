@@ -46,6 +46,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   `blendShape` paintTargetWeights / weights, and the weights of each deformer such as `cluster` or `deltaMush`).
   A row starts painting that attribute on the object; a deformer without weights yet starts at weight 1. Before, it
   only had Paint Skin Weights, also on meshes without a skin.
+- **Marking menu dividers**: the Mapping, Polygon Display, Polygon Display All and Transform Constraints submenus of
+  the Shift+right-click and Ctrl+Shift+right-click menus have Maya's divider lines between their groups of rows.
 
 ## [0.31.0] — 2026-12-15
 

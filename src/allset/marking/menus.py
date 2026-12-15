@@ -489,7 +489,8 @@ _PD = {
 
 
 def _poly_display(*labels, radial=None):
-    return ("Polygon Display", Sub(radial=radial, items=[(label, _PD[label]) for label in labels]))
+    return ("Polygon Display", Sub(radial=radial, items=[DIVIDER if label == DIVIDER else (label, _PD[label])
+                                                         for label in labels]))
 
 
 def _culling(on):
@@ -500,13 +501,17 @@ def _culling(on):
 POLY_DISPLAY_ALL = ("Polygon Display All", Sub(items=[
     ("Backface Culling on for All Polys", _culling(True)),
     ("Backface Culling off for All Polys", _culling(False)),
+    DIVIDER,
     ("Toggle All Geometry Border Edges", None),
     ("Toggle All Texture Border Edges", _item("Display/Polygons/Texture Border Edges")),
+    DIVIDER,
     ("Toggle All Face Normals", _item("Display/Polygons/Face Normals")),
     ("Toggle All Vertex Normals", _item("Display/Polygons/Vertex Normals")),
+    DIVIDER,
     ("Toggle All Face Centers", _item("Display/Polygons/Face Centers")),
     ("Toggle All Hidden Triangles", None),
     ("Toggle All Vertices", None),
+    DIVIDER,
     ("Reset Display for All Polys", _item("Display/Polygons/Reset Display")),
 ]))
 
@@ -522,8 +527,10 @@ def _mapping():
         ("Planar Map Y", _planar_axis('Y')),
         ("Planar Map Z", _planar_axis('Z')),
         ("Planar Map", _item("UV/Planar")),
+        DIVIDER,
         ("Cylindrical Map", _item("UV/Cylindrical")),
         ("Spherical Map", _item("UV/Spherical")),
+        DIVIDER,
         ("Automatic Map", _item("UV/Automatic")),
         ("Camera-Based Map", _item("UV/Camera-based")),
         ("Normal-Based Map", _item("UV/Normal-Based")),
@@ -589,9 +596,9 @@ SHIFT_OBJECT = MarkingMenu(
         ("Connect Tool", CONNECT_TOOL),
         ("Quad Draw Tool", _item("Mesh Tools/Quad Draw")),
         DIVIDER,
-        _poly_display("Toggle Backface Culling", "Toggle Border Edges", "Toggle Texture Border Edges",
-                      "Toggle Face Normals", "Toggle Vertex Normals", "Toggle Face Centers", "Toggle Hidden Triangles",
-                      "Toggle Vertices", "Reset Polygon Display"),
+        _poly_display("Toggle Backface Culling", DIVIDER, "Toggle Border Edges", "Toggle Texture Border Edges",
+                      DIVIDER, "Toggle Face Normals", "Toggle Vertex Normals", DIVIDER, "Toggle Face Centers",
+                      "Toggle Hidden Triangles", "Toggle Vertices", DIVIDER, "Reset Polygon Display"),
     ],
     options=['Append to Polygon Tool', 'Combine', 'Connect Tool', 'Crease Tool', 'Insert Edge Loop Tool', 'Mirror',
              'Multi-Cut', 'Offset Edge Loop Tool', 'Project Curve on mesh', 'Quad Draw Tool', 'Quadrangulate',
@@ -631,8 +638,8 @@ SHIFT_VERTEX = MarkingMenu(
         DIVIDER,
         ("Apply Color", _item("Mesh Display/Apply Color")),
         DIVIDER,
-        _poly_display("Toggle Backface Culling", "Toggle Vertices", "Toggle Vertex Normals", "Toggle Vertex Numbers",
-                      "Reset Polygon Display"),
+        _poly_display("Toggle Backface Culling", DIVIDER, "Toggle Vertices", "Toggle Vertex Normals",
+                      "Toggle Vertex Numbers", DIVIDER, "Reset Polygon Display"),
     ],
     options=['Apply Color', 'Chamfer Vertex', 'Circularize Vertices', 'Connect Components', 'Connect Tool',
              'Crease Tool', 'Extrude Vertex', 'Multi-Cut', 'Transform Component'])
@@ -676,8 +683,8 @@ SHIFT_EDGE = MarkingMenu(
         ("Transform Component", TRANSFORM_COMPONENT),
         ("Connect Tool", CONNECT_TOOL),
         DIVIDER,
-        _poly_display("Toggle Backface Culling", "Toggle Border Edges", "Toggle Texture Border Edges",
-                      "Toggle Hidden Triangle Edges", "Reset Polygon Display",
+        _poly_display("Toggle Backface Culling", DIVIDER, "Toggle Border Edges", "Toggle Texture Border Edges",
+                      DIVIDER, "Toggle Hidden Triangle Edges", DIVIDER, "Reset Polygon Display",
                       radial={"S": ("Toggle Soft Edge Display", SOFT_EDGE_DISPLAY)}),
     ],
     options=['Add Divisions To Edge', 'Bevel Edge', 'Bridge', 'Circularize Components', 'Connect Components',
@@ -726,8 +733,8 @@ SHIFT_FACE = MarkingMenu(
         DIVIDER,
         _mapping(),
         DIVIDER,
-        _poly_display("Toggle Backface Culling", "Toggle Face Centers", "Toggle Face Normals", "Toggle Face Numbers",
-                      "Toggle Hidden Triangles", "Reset Polygon Display"),
+        _poly_display("Toggle Backface Culling", DIVIDER, "Toggle Face Centers", "Toggle Face Normals",
+                      "Toggle Face Numbers", "Toggle Hidden Triangles", DIVIDER, "Reset Polygon Display"),
     ],
     options=['Add Divisions To Faces', 'Assign Invisible Faces', 'Bevel Face', 'Bridge Faces',
              'Circularize Components', 'Connect Components', 'Connect Tool', 'Duplicate Face', 'Extract Faces',
@@ -874,7 +881,7 @@ def _constraints():
                                                  ("Edge Loop", None), ("Edge Ring", None), ("Shell", None),
                                                  ("UV Edge Loop", None)])),
             ("Transform Constraints", Sub(items=[("Off", tc('NONE')), ("Edge Slide", tc('EDGE')),
-                                                 ("Surface Slide", tc('SURFACE')),
+                                                 ("Surface Slide", tc('SURFACE')), DIVIDER,
                                                  ("Along Normals", tc('NORMAL'))]))]
 
 
