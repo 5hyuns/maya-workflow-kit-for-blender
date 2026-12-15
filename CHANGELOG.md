@@ -28,6 +28,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   To Edge Loop, go on only through vertices with four edges like Maya, so on the rim of an n-gon cap (a Cylinder or
   Cone with Subdivisions Caps 0) they keep just that edge instead of running round the cap. Double-clicking an edge
   on an open border now selects the whole border, round the corners, like To Edge Loop.
+- **Insert Key keeps the curve's shape**: like Maya, the inserted key and the keys on either side get Fixed tangents,
+  so moving other keys afterwards no longer reshapes the span around the new key (Insert Key and the Graph Editor's
+  Insert Keys Tool).
 
 ## [0.31.0] — 2026-12-15
 
