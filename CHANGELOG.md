@@ -13,6 +13,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Tool Box quick layout buttons take any saved layout**: right-click one of the three quick layout buttons for
   Maya's saved layouts and yours, like Maya's Tool Box: the one you pick goes on that button and is shown, and the
   button keeps it. Save Current Layout... in that menu saves the layout shown and puts it on the button.
+- **Channel Box menus follow Maya 2026**: Channels has Copy / Paste Selected Attribute Values (paste puts the copied
+  values on every selected object that has those attributes, whatever channels are selected); Show All moves to
+  Show > Show All. Edit > Settings lists the slider speeds, Hyperbolic, the manipulator choices and Reset to Default
+  in Maya's order, Edit > Channel Names is a submenu, and the Edit and Show menus list Maya's other rows (greyed out
+  where the kit has no matching command).
 
 ### Fixed
 - **Channel Box scroll bar** (#747): while the Channel Box's rows don't all fit above the Layer Editor, a scroll bar
