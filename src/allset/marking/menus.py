@@ -161,6 +161,23 @@ class NodeList(Sub):
         self.kind = kind        # TRAVERSAL / INPUTS / OUTPUTS
 
 
+class PaintList(NodeList):
+    """Paint: Paint Select, 3D Paint, then one submenu per paintable node of the object (``with_nodes``), like Maya's
+    RMB Paint submenu."""
+
+    def __init__(self):
+        super().__init__("PAINT")
+        self.items = _paint_head()
+
+
+def _paint_head(obj=""):
+    return [("Paint Select", _paint(obj, 'SELECT')), ("3D Paint", _paint(obj, 'TEXTURE'))]
+
+
+def _paint(obj, kind, key=""):
+    return ("allset.mm_paint", {"object": obj, "kind": kind, "key": key})
+
+
 class MaterialList(NodeList):
     """Assign Existing Material: the scene's materials as a submenu, filled when the menu opens (``with_materials``),
     like Maya's cascade (a Blender popup after the click showed nothing while dragging through the menu)."""
@@ -213,7 +230,7 @@ def _object_items(mesh=True):
         ("DG Traversal", NodeList("TRAVERSAL")),
         ("Inputs", NodeList("INPUTS")),
         ("Outputs", NodeList("OUTPUTS")),
-        *([("Paint", Sub(items=[("Paint Skin Weights", ("paint.weight_paint_toggle", {}))]))] if mesh else []),
+        *([("Paint", PaintList())] if mesh else []),
         ("Metadata", unavailable()),
         ("Actions", Sub(items=[
             ("Template", _on_object("Display/Object Display/Template")),
@@ -374,9 +391,22 @@ def _traversal_sub(nodes):
     return Sub(items=items)
 
 
+def _paint_sub(nodes):
+    """Maya's RMB Paint: Paint Select, 3D Paint, then a submenu per paint type (``mesh``, ``skinCluster``,
+    ``nonLinear`` ...; sorted by name) with one row per paintable attribute ``<node>-<attribute>``."""
+    obj = nodes["object"]
+    groups = {}
+    for ptype, node, owner, key, attrs in nodes["paint"]:
+        groups.setdefault(ptype, []).extend((f"{node}-{a}", _paint(owner, kind, key)) for a, kind in attrs)
+    items = _paint_head(obj) + [(t, Sub(items=groups[t])) for t in sorted(groups, key=str.lower)]
+    return Sub(items=items)
+
+
 def fill(kind, nodes):
     """The filled submenu of NodeList ``kind`` from ``nodes``."""
-    nodes = {"inputs": [], "outputs": [], "history": [], "future": [], "inputs_named": [], **nodes}
+    nodes = {"inputs": [], "outputs": [], "history": [], "future": [], "inputs_named": [], "paint": [], **nodes}
+    if kind == "PAINT":
+        return _paint_sub(nodes)
     if kind == "TRAVERSAL":
         return _traversal_sub(nodes)
     return _history_sub(nodes, kind == "OUTPUTS")

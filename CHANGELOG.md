@@ -41,6 +41,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Keep Border is on (the default), like Maya; before, they always slid along the border, which pulled in the rims of
   an open cylinder. Off, they slide along the border; with only some faces smoothed, the border of those faces counts
   as border too (mesh corners included).
+- **Right-click Paint submenu**: the Paint submenu in a mesh's right-click list now follows Maya: Paint Select and
+  3D Paint, then one submenu per paintable node sorted by type (`mesh` vertex colours, `skinCluster` paintWeights,
+  `blendShape` paintTargetWeights / weights, and the weights of each deformer such as `cluster` or `deltaMush`).
+  A row starts painting that attribute on the object; a deformer without weights yet starts at weight 1. Before, it
+  only had Paint Skin Weights, also on meshes without a skin.
 
 ## [0.31.0] — 2026-12-15
 

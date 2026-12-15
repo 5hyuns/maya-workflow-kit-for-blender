@@ -3644,6 +3644,7 @@
    "Snap to view planes": "Snap to view planes"
   },
   "Marking menus/Object": {
+   "3D Paint": "3D Paint",
    "<object>...": "<object>...",
    "Actions": "Actions",
    "Assign Existing Material": "Assign Existing Material",
@@ -3667,7 +3668,7 @@
    "Object Mode": "Object Mode",
    "Outputs": "Outputs",
    "Paint": "Paint",
-   "Paint Skin Weights": "Paint Skin Weights",
+   "Paint Select": "Paint Select",
    "Scene Assembly": "Scene Assembly",
    "Select": "Select",
    "Select All": "Select All",
@@ -5685,13 +5686,19 @@
    "UV Sets": "UV Sets"
   },
   "Labels/marking/rmb_nodes": {
+   "3D Paint": "3D Paint",
    "All Nodes": "All Nodes",
    "List History": "List History",
    "No items to show.": "No items to show.",
    "Node List": "Node List",
    "Node State": "Node State",
    "Normal": "Normal",
-   "Select Node": "Select Node"
+   "Paint": "Paint",
+   "Paint Select": "Paint Select",
+   "Select Node": "Select Node",
+   "Skin Weights": "Skin Weights",
+   "Vertex Color": "Vertex Color",
+   "Weights": "Weights"
   },
   "Labels/operators/anim_layers": {
    "Create Animation Layer": "Create Animation Layer",
@@ -12774,6 +12781,7 @@
   },
   "Tooltips/marking/rmb_nodes": {
    "Nodes below this line": "Nodes below this line",
+   "Paint on the object like Maya's right-click Paint menu: select by painting, texture paint, vertex colours or a\nnode's weights": "Paint on the object like Maya's right-click Paint menu: select by painting, texture paint, vertex colours or a\nnode's weights",
    "Select, enable or disable every input / output node of the object (Maya Select / Enable / Disable All)": "Select, enable or disable every input / output node of the object (Maya Select / Enable / Disable All)",
    "Show this node in the Channel Box and the Attribute Editor (Maya: select the node); option box = the\nAttribute Editor": "Show this node in the Channel Box and the Attribute Editor (Maya: select the node); option box = the\nAttribute Editor",
    "The object's input / output nodes with their state (Maya All Inputs... / All Outputs...)": "The object's input / output nodes with their state (Maya All Inputs... / All Outputs...)"
