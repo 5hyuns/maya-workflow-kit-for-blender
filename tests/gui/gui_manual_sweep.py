@@ -3890,6 +3890,12 @@ def _m65_4_redo_check():
     rec = iv().cb_record(bpy.context, ob)
     b.verts[rec.cap_verts[0]].co.x += 0.1 * k()      # a vertex of the extruded faces moved by hand
     bmesh.update_edit_mesh(ob.data)
+
+
+@named("m65_4_hand_check")
+def _m65_4_hand_check():
+    # the next step: the rows are a redraw's answer, which the mesh's geometry update drops before the next redraw
+    ob = OB()
     check(f"[M65-4] after moving its vertices by hand the rows are gone ({iv().cb_record(bpy.context, ob)})",
           iv().cb_record(bpy.context, ob) is None)
 
