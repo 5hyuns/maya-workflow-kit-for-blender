@@ -5,6 +5,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Added
+- **Your own saved layouts**: Panels > Saved Layouts > Save Current Layout... keeps the panels shown (their
+  arrangement, the editor in each pane and the pane sizes) under a name. Your layouts are listed under Panels > Saved
+  Layouts after Maya's, in every scene, with Delete Saved Layout to remove one; they are kept in the extension's user
+  folder (`saved_layouts.json`).
+- **Tool Box quick layout buttons take any saved layout**: right-click one of the three quick layout buttons for
+  Maya's saved layouts and yours, like Maya's Tool Box: the one you pick goes on that button and is shown, and the
+  button keeps it. Save Current Layout... in that menu saves the layout shown and puts it on the button.
+
 ## [0.31.0] — 2026-12-15
 
 **Game Exporter presets, add-on tabs on the shelf, Shift while tumbling and the reports since 0.30.0:** Mesh > Remesh
