@@ -2798,7 +2798,7 @@ STRINGS = {
     'Smooth UVs': '平滑 UV',
     'Keep Border': '保持边界',
     'The UVs are smoothed like the points (off: they are split evenly)': 'UV 与顶点一样被平滑（关闭：均匀细分）',
-    'With Smooth UVs, the UV corners of the mesh border stay where they are': '平滑 UV 时，网格边界上的 UV 角点保持原位',
+    'Vertices on the mesh border stay where they are (off: they slide along it); with Smooth UVs the UV corners of the mesh border stay too': '网格边界上的顶点保持原位（关闭：沿边界滑动）；平滑 UV 时网格边界上的 UV 角点也保持原位',
     'With Smooth UVs: None lets the UV points on map borders slide along them, Internal and All keep them where they are': '平滑 UV 时：无 让贴图边界上的 UV 点沿边界滑动，内部 和 全部 让它们保持原位',
     'Whole face': '整个面',
     'World U': '世界 U',

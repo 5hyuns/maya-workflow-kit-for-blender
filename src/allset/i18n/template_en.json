@@ -7703,7 +7703,7 @@
    "Subdivision levels": "Subdivision levels",
    "The UVs are smoothed like the points (off: they are split evenly)": "The UVs are smoothed like the points (off: they are split evenly)",
    "Vertices on the border of the smoothed faces stay where they are (off: they slide along it)": "Vertices on the border of the smoothed faces stay where they are (off: they slide along it)",
-   "With Smooth UVs, the UV corners of the mesh border stay where they are": "With Smooth UVs, the UV corners of the mesh border stay where they are",
+   "Vertices on the mesh border stay where they are (off: they slide along it); with Smooth UVs the UV corners of the mesh border stay too": "Vertices on the mesh border stay where they are (off: they slide along it); with Smooth UVs the UV corners of the mesh border stay too",
    "With Smooth UVs: None lets the UV points on map borders slide along them, Internal and All keep them where they are": "With Smooth UVs: None lets the UV points on map borders slide along them, Internal and All keep them where they are",
    "polySmoothFace": "polySmoothFace"
   },

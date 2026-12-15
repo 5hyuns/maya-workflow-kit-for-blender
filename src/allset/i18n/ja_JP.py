@@ -2798,7 +2798,7 @@ STRINGS = {
     'Smooth UVs': 'UV のスムーズ',
     'Keep Border': '境界を保持',
     'The UVs are smoothed like the points (off: they are split evenly)': 'UV も頂点と同じようにスムーズします (オフ: 均等に分割)',
-    'With Smooth UVs, the UV corners of the mesh border stay where they are': 'UV のスムーズ時、メッシュ境界の UV の角をその場に残します',
+    'Vertices on the mesh border stay where they are (off: they slide along it); with Smooth UVs the UV corners of the mesh border stay too': 'メッシュ境界の頂点をその場に残します (オフ: 境界に沿って動きます)。UV のスムーズ時はメッシュ境界の UV の角も残します',
     'With Smooth UVs: None lets the UV points on map borders slide along them, Internal and All keep them where they are': 'UV のスムーズ時: なし ではマップ境界上の UV 点が境界に沿ってスライドし、内部 と すべて ではその場に残ります',
     'Whole face': 'フェース全体',
     'World U': 'ワールド U',
