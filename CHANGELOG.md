@@ -21,6 +21,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Primitive nodes in the Channel Box** (#747): like Maya, the INPUTS rows of polyCylinder1 and the other creation
   nodes leave out Axis X / Y / Z (and a NURBS surface's Pivot); NURBS Circle lists Normal and Center first. The
   Attribute Editor still has them all.
+- **Height Baseline on Disc, Gear and Super Shape**: their input nodes have Height Baseline like Maya's (-1 puts the
+  bottom of the shape on the origin, 1 the top; the Disc moves along its Z side). The Channel Box leaves out Helix
+  Direction and Super Shape Shape, which Maya keeps in the Attribute Editor.
 
 ## [0.31.0] — 2026-12-15
 

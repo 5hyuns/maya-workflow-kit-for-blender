@@ -67,7 +67,7 @@ NODES = {
     "polyGear": [_a("sides", "Sides", 16, "int", 3), _a("radius", "Radius", 1.0, "length", 0.001),
                  _a("internalRadius", "Internal Radius", 0.3, "length", 0.0),
                  _a("height", "Height", 1.0, "length", 0.001),
-                 _a("heightDivisions", "Height Divisions", 10, "int", 1),
+                 _a("heightDivisions", "Height Divisions", 10, "int", 1), ps.BASELINE,
                  _a("gearSpacing", "Gear Spacing", 0.6, "float", 0.0),
                  _a("gearOffset", "Gear Offset", 0.2, "length", 0.0),
                  _a("gearTip", "Gear Tip", 0.5, "float", 0.0), _a("gearMiddle", "Gear Middle", 1.2, "float", 0.0),
@@ -330,6 +330,7 @@ def poly_gear(a):
     n, H, h = a["sides"], a["heightDivisions"], a["height"]
     ir, tw, tp = a["internalRadius"], math.radians(a["twist"]), a["taper"]
     outline = _gear_outline(a)
+    lift = ps._baseline(a, h / 2)
     m = len(outline)
     inner = []
     for q in range(2 * n):
@@ -341,7 +342,7 @@ def poly_gear(a):
         s = 1 + (scale - 1) * f
         rot = tw * f
         cs, sn = math.cos(rot), math.sin(rot)
-        y = h / 2 - h * f
+        y = h / 2 - h * f + lift
         return [((x * cs - z * sn) * s, y, (x * sn + z * cs) * s) for x, z in pts]
 
     verts = []
@@ -350,7 +351,7 @@ def poly_gear(a):
     solid = ir <= 0.0
     if solid:
         inner_ids = [[len(verts)] * (2 * n), [len(verts) + 1] * (2 * n)]
-        verts += [(0.0, h / 2, 0.0), (0.0, -h / 2, 0.0)]
+        verts += [(0.0, h / 2 + lift, 0.0), (0.0, -h / 2 + lift, 0.0)]
         levels_in = None
     else:
         base = len(verts)

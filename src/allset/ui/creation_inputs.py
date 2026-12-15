@@ -33,11 +33,14 @@ def node_rows(node_type):
 # Maya's Channel Box: a curve creation node lists Normal and Center first; the other creation nodes leave Axis and
 # Pivot out (the Attribute Editor still has them) (#747)
 CB_AXES_FIRST = {"makeNurbCircle", "makeNurbsSquare"}
+# rows Maya keeps in the Attribute Editor only
+CB_LEFT_OUT = {"polyHelix": {"direction"}, "polySuperShape": {"shape"}}
 
 
 def cb_rows(node_type):
     """Attribute names the Channel Box lists for a creation node, in Maya's Channel Box order."""
-    names = [a[0] for a in prim_shapes.NODES[node_type]]
+    out = CB_LEFT_OUT.get(node_type, ())
+    names = [a[0] for a in prim_shapes.NODES[node_type] if a[0] not in out]
     if node_type in CB_AXES_FIRST:
         return [n for n in names if n in AXIS_ATTRS] + [n for n in names if n not in AXIS_ATTRS]
     return [n for n in names if n not in AXIS_ATTRS]
