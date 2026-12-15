@@ -5684,6 +5684,7 @@ STRINGS = {
     'Leave the tool for the Select tool (Maya Esc / Q)': 'ツールを終了して選択ツールへ (Maya Esc / Q)',
     'Let this edit-mode box / lasso drag also select hidden components (Maya marquee)': 'この編集モードのボックス / なげなわドラッグで隠れたコンポーネントも選択 (Maya 矩形選択)',
     'Line the selected objects up along world X at the middle of their bounding boxes\n(Maya Modify > Snap Align Objects > Align Objects, default options)': '選択オブジェクトを、バウンディングボックスの中央で ワールド X に沿って並べる\n(Maya の 修正 > オブジェクトをスナップ整列 > オブジェクトの整列、工場出荷時のオプション)',
+    'Move the selected UV shells by whole tiles into the 0-1 tile, keeping their size (Maya Gather Shells)': '選択した UV シェルをタイル単位で 0-1 タイルへ移動し、サイズはそのまま (Maya シェルを集める)',
     'Line the selected shells up to the right, widest first, touching (Maya Distribute Shells)': '選択シェルを、幅の広いものから順に、接するように右へ並べる (Maya シェルを分散)',
     'Line the selection up with the last selected object along this axis (Maya Align Tool handle)': 'この軸に沿って選択を最後に選択したオブジェクトに揃える (Maya 整列ツールのハンドル)',
     'Line up the selected border UVs between the two end ones (Maya Straighten Border; gaps of up to 5 UVs are\nfilled)': '選択した境界 UV を両端の 2 つの間に一直線に並べる (Maya 境界を直線化。最大 5 UV の隙間は\n埋められます)',

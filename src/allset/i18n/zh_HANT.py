@@ -5684,6 +5684,7 @@ STRINGS = {
     'Leave the tool for the Select tool (Maya Esc / Q)': '離開此工具，切換到選擇工具 (Maya Esc / Q)',
     'Let this edit-mode box / lasso drag also select hidden components (Maya marquee)': '讓此次編輯模式框選 / 套索拖動也選擇隱藏的組件 (Maya 框選)',
     'Line the selected objects up along world X at the middle of their bounding boxes\n(Maya Modify > Snap Align Objects > Align Objects, default options)': '沿世界 X 軸在邊界框中間處對齊選定對象\n(Maya 修改 > 捕捉對齊對象 > 對齊物體，預設選項)',
+    'Move the selected UV shells by whole tiles into the 0-1 tile, keeping their size (Maya Gather Shells)': '將選定的 UV 殼按整塊圖塊移入 0-1 圖塊，保持大小 (Maya 聚集殼)',
     'Line the selected shells up to the right, widest first, touching (Maya Distribute Shells)': '將選定的殼向右排成一行，最寬的在前，彼此相接 (Maya 分佈殼)',
     'Line the selection up with the last selected object along this axis (Maya Align Tool handle)': '沿此軸將所選項與最後選定的對象對齊 (Maya 對齊工具控制柄)',
     'Line up the selected border UVs between the two end ones (Maya Straighten Border; gaps of up to 5 UVs are\nfilled)': '將選定的邊界 UV 排列在兩端 UV 之間 (Maya 拉直邊界；最多 5 個 UV 的間隙\n會被填補)',

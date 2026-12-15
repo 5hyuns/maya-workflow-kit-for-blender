@@ -380,7 +380,7 @@ MAP = {
     f"{UV}/Modify/Match UVs": ("uv.remove_doubles", {"threshold": 0.01}),     # Match UVs Options default
     f"{UV}/Modify/Rotate": ("transform.rotate", {"value": -math.pi / 2}),
     f"{UV}/Modify/Unitize": "allset.uv_unitize",
-    f"{UV}/Modify/Gather Shells": "uv.pack_islands",
+    f"{UV}/Modify/Gather Shells": "allset.uv_gather",
     f"{UV}/Modify/Layout": "allset.uv_layout",
     f"{UV}/Modify/Orient Shells": "allset.uv_orient_shells",
     f"{UV}/Modify/Orient Shells to Edges": "allset.uv_orient_edges",

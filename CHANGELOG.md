@@ -31,6 +31,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Insert Key keeps the curve's shape** (#755): like Maya, the inserted key and the keys on either side get Fixed tangents,
   so moving other keys afterwards no longer reshapes the span around the new key (Insert Key and the Graph Editor's
   Insert Keys Tool).
+- **UV Gather Shells** (#756): Modify > Gather Shells and the UV Toolkit button move each selected shell (every shell
+  when none is selected) by whole tiles into the 0-1 tile, keeping its size, rotation and place inside the tile, like
+  Maya, instead of packing and scaling the shells.
 
 ## [0.31.0] — 2026-12-15
 
