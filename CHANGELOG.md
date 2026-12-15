@@ -34,6 +34,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Gather Shells** (#756): Modify > Gather Shells and the UV Toolkit button move each selected shell (every shell
   when none is selected) by whole tiles into the 0-1 tile, keeping its size, rotation and place inside the tile, like
   Maya, instead of packing and scaling the shells.
+- **UV Linear Align** (#757): Modify > Linear Align and the UV Toolkit button put the selected UVs on one straight
+  line through the middle of them like Maya (the direction of the two UVs farthest apart, turned toward U to whole
+  degrees, half-way between the UVs farthest out on either side), instead of Blender's Straighten between the end UVs.
 
 ## [0.31.0] — 2026-12-15
 
