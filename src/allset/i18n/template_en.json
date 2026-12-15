@@ -9376,6 +9376,7 @@
   "Labels/ui/channel_box": {
    "A value for every selected channel: Enter sets it": "A value for every selected channel: Enter sets it",
    "Channel Box Wheel Navigation": "Channel Box Wheel Navigation",
+   "Drag to scroll the Channel Box, or click above or below the bar to move one page": "Drag to scroll the Channel Box, or click above or below the bar to move one page",
    "Name": "Name",
    "Select this channel: click, Ctrl toggle, Shift range, drag over the rows": "Select this channel: click, Ctrl toggle, Shift range, drag over the rows",
    "Selected": "Selected",

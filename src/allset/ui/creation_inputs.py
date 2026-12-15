@@ -30,6 +30,19 @@ def node_rows(node_type):
     return [n for n in names if n not in AXIS_ATTRS] + [n for n in names if n in AXIS_ATTRS]
 
 
+# Maya's Channel Box: a curve creation node lists Normal and Center first; the other creation nodes leave Axis and
+# Pivot out (the Attribute Editor still has them) (#747)
+CB_AXES_FIRST = {"makeNurbCircle", "makeNurbsSquare"}
+
+
+def cb_rows(node_type):
+    """Attribute names the Channel Box lists for a creation node, in Maya's Channel Box order."""
+    names = [a[0] for a in prim_shapes.NODES[node_type]]
+    if node_type in CB_AXES_FIRST:
+        return [n for n in names if n in AXIS_ATTRS] + [n for n in names if n not in AXIS_ATTRS]
+    return [n for n in names if n not in AXIS_ATTRS]
+
+
 def format_attr(node, name, value, scene):
     kind = prim_history.entry_kind(node["type"], name)
     if kind == "ENUM":
@@ -127,7 +140,7 @@ def draw_cb(layout, context, ob):
     if not opened:
         return True
     props = context.scene.allset_creation
-    for name in node_rows(node["type"]):
+    for name in cb_rows(node["type"]):
         row = lines.row()
         if row is None:
             continue

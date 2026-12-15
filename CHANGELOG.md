@@ -14,6 +14,14 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Maya's saved layouts and yours, like Maya's Tool Box: the one you pick goes on that button and is shown, and the
   button keeps it. Save Current Layout... in that menu saves the layout shown and puts it on the button.
 
+### Fixed
+- **Channel Box scroll bar** (#747): while the Channel Box's rows don't all fit above the Layer Editor, a scroll bar
+  shows on their right like Maya's: drag it, or click above or below it to move one page (the wheel still scrolls).
+  It replaces the small arrows on the name line.
+- **Primitive nodes in the Channel Box** (#747): like Maya, the INPUTS rows of polyCylinder1 and the other creation
+  nodes leave out Axis X / Y / Z (and a NURBS surface's Pivot); NURBS Circle lists Normal and Center first. The
+  Attribute Editor still has them all.
+
 ## [0.31.0] — 2026-12-15
 
 **Game Exporter presets, add-on tabs on the shelf, Shift while tumbling and the reports since 0.30.0:** Mesh > Remesh

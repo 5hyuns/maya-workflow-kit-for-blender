@@ -8180,6 +8180,7 @@ STRINGS = {
     "Save the panels shown (their arrangement, editors and sizes) under a name: it is listed under Panels > Saved\nLayouts and in the Tool Box quick layout buttons' right-click menu, in every scene": '表示中のパネル (配置、エディタ、サイズ) に名前を付けて保存します。パネル > 保存済みレイアウトと\nツールボックスのクイックレイアウトボタンの右クリックメニューに、どのシーンでも表示されます',
     'Set Quick Layout': 'クイックレイアウトの設定',
     'Right-click: put another saved layout on this button, or save the current one': '右クリック: このボタンに別の保存済みレイアウトを割り当てるか、現在のレイアウトを保存します',
+    'Drag to scroll the Channel Box, or click above or below the bar to move one page': 'ドラッグしてチャンネルボックスをスクロールします。バーの上または下をクリックすると 1 ページ移動します',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

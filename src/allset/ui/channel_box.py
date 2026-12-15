@@ -23,7 +23,7 @@ cb_drag.py, cb_menus.py and cb_panel.py. Every name those modules define can sti
 
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, BoolVectorProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
 from .. import depsgraph_filter, live_refs
 from .. import update_summary
@@ -36,9 +36,9 @@ from .cb_nodes import (is_bone, is_root_joint, root_translate, set_root_translat
                        field_lead, _end_field_reads, region_drawn, lead, targets, target_count, full_path,
                        COMPONENT_TYPES, component_mode)
 from .cb_pane import (CB_SHARE, CB_SHARE_MAX, CB_LINES, cb_share, _hover, _round_half_up, row_pitch, _redraw, ROW_SCALE,
-                      _scroll, _reveal, _last, _filled, WHEEL_LINES, BUTTON_LINES, Lines, reveal, as_lines,
+                      _scroll, _reveal, _last, _filled, WHEEL_LINES, BAR_CELLS, Lines, reveal, as_lines,
                       window_lines, _unit, _split_off, pane_room, _is_cb_dock, in_channel_part, over_pane, scroll_lines,
-                      ALLSET_OT_cb_scroll, _scroll_row, fill_pane, PANE_TOP)
+                      ALLSET_OT_cb_scroll, fill_pane, PANE_TOP)
 from .cb_keys import (MAIN, MAIN_BY_KEY, _LOCK_PROP, HIDDEN_PROP, NONKEYABLE_PROP, CUSTOM_PREFIX, HISTORY_PREFIX,
                       MODEL_PREFIX, INPUT_PREFIX, CON_PREFIX, SHAPE_PREFIX, BLEND_PREFIX, model_key, model_parts,
                       _flag_list, _set_flag_list, is_hidden, is_keyable, is_locked, set_locked, custom_keys,
@@ -404,6 +404,11 @@ def _make_proxy_annotations():
                                       description="The lead's name: Enter renames it")
     ann["entry_text"] = StringProperty(name="Value", get=_entry_text_get, set=_entry_text_set,
                                        description="A value for every selected channel: Enter sets it")
+    # the scroll bar's cells (cb_pane.draw_bar): read-only, a press on them is taken by the mouse watcher
+    ann["scrollbar"] = BoolVectorProperty(size=BAR_CELLS, get=lambda _self: (False,) * BAR_CELLS,
+                                          set=lambda _self, _value: None, options={'SKIP_SAVE'},
+                                          description="Drag to scroll the Channel Box, or click above or below "
+                                                      "the bar to move one page")
     ann["rows"] = CollectionProperty(type=ALLSET_PG_cb_row)
     ann["rows_sig"] = StringProperty(options={'HIDDEN'})
     return ann
