@@ -395,15 +395,17 @@ def uv_chain(ids, island, where):
 
 def straight_line(points, uv):
     """Where the UVs ``points`` (a line, in order) go: on a line along the nearer of U and V to the direction from the
-    first to the last, through the middle of those two, as long as the UV line was, each UV as far along as its mesh
-    edges are."""
+    first to the last, through the middle of those two, as long as the distance between those two (a bent line comes
+    out shorter than it was, like Maya), each UV as far along as its mesh edges are."""
     p = [pt[0][uv].uv.copy() for pt in points]
     steps = [(points[k + 1][0].vert.co - points[k][0].vert.co).length for k in range(len(points) - 1)]
     total = sum(steps)
     if total <= 1e-12:
         return None
-    length = sum((p[k + 1] - p[k]).length for k in range(len(p) - 1)) or total     # UVs on one spot: 3D length
     chord = p[-1] - p[0]
+    length = chord.length
+    if length <= 1e-12:          # a closed line or UVs on one spot: the UV line's own length, else the 3D length
+        length = sum((p[k + 1] - p[k]).length for k in range(len(p) - 1)) or total
     if abs(chord.x) >= abs(chord.y):
         d = Vector((math.copysign(1.0, chord.x), 0.0))
     else:

@@ -131,6 +131,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Edit Mesh > Collapse puts the vertex where Maya does**: a face collapses edge by edge along its vertex order (on
   a quad the point lands nearer its last corners, not in the middle), several faces one after another in face order,
   and a chain of edges one edge after the other. Before, every group went to its centre.
+- **UV Straighten Shell keeps a bent loop's straight length**: the straightened line is as long as its two end UVs
+  were apart, like Maya, so a loop that curved in UV space comes out shorter than it ran (before, it kept its curved
+  length and the strip came out longer).
 
 ## [0.31.0] — 2026-12-15
 
