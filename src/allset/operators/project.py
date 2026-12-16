@@ -197,7 +197,9 @@ def fix_render_output(blend_path, root):
 def _on_save_pre(filepath, *_args):
     if not isinstance(filepath, str) or not filepath:
         return
-    from . import autosave
+    from . import autosave, references
+    for ref in [c for c in bpy.data.collections if c.library is None and c.get("allset_reference")]:
+        references.keep_added(ref)      # Blender doesn't save attributes added to overrides (autosave too)
     if autosave.saving():       # an autosave copy leaves the open scene as it is
         return
     root = current_root() or detect_root(filepath)
@@ -208,6 +210,9 @@ def _on_save_pre(filepath, *_args):
 @persistent
 def _on_load_post(filepath, *_args):
     relink_all()
+    from . import references
+    for ref in [c for c in bpy.data.collections if c.library is None and c.get("allset_reference")]:
+        references.restore_added(ref)
     path = filepath if isinstance(filepath, str) else bpy.data.filepath
     root = detect_root(path)
     if root and _norm(root) != _norm(current_root()):

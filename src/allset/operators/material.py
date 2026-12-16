@@ -350,9 +350,26 @@ def _face_mode(context):
     return context.mode == 'EDIT_MESH' and context.tool_settings.mesh_select_mode[2]
 
 
-def assign_object(ob, mat):
-    """The whole object gets ``mat``; returns its slot index (0)."""
+def referenced_data(ob):
+    """True when ``ob``'s data comes from a referenced file (linked or a library override), whose material list
+    Blender keeps from the source."""
     data = ob.data
+    return data is not None and (data.library is not None or data.override_library is not None)
+
+
+def assign_object(ob, mat):
+    """The whole object gets ``mat``; returns its slot index (0). A referenced object (Maya keeps the assignment as a
+    reference edit) gets ``mat`` in each of its slots, linked to the object (kept in the scene, the source's
+    material list stays); None when its source data has no slot to take one."""
+    data = ob.data
+    if referenced_data(ob):
+        if not ob.material_slots:
+            return None
+        for slot in ob.material_slots:
+            slot.link = 'OBJECT'
+            slot.material = mat
+        ob.active_material_index = 0
+        return 0
     if ob.type == 'MESH':
         if ob.mode == 'EDIT':
             bm = bmesh.from_edit_mesh(data)
@@ -440,14 +457,26 @@ def assign(context, mat, obs):
     faces = _face_mode(context)
     for ob in obs:
         index = assign_faces(ob, mat) if faces and ob.type == 'MESH' and ob.mode == 'EDIT' else None
-        done[ob.name] = assign_object(ob, mat) if index is None else index
+        index = assign_object(ob, mat) if index is None else index
+        if index is not None:
+            done[ob.name] = index
     return done
+
+
+def report_skipped(op, obs, done):
+    """Warn about the referenced objects that took no material (their source data has no material slot)."""
+    left = [ob.name for ob in obs if ob.name not in done]
+    if left:
+        op.report({'WARNING'}, "Can't assign a material to " + ", ".join(left[:3]) + (" ..." if len(left) > 3 else "")
+                  + ": its referenced mesh has no material slot (give it a material in the source file)")
 
 
 def _show_in_ae(context, done):
     """Point the Attribute Editor's tab at the assigned material (Maya shows a new
     material in the AE, AEpopupWhenCreatingShaders)."""
     from ..ui import attribute_editor
+    if not done:
+        return
     ob = context.active_object
     if ob is None or ob.name not in done:
         ob = bpy.data.objects.get(next(iter(done)))
@@ -471,7 +500,9 @@ def create_and_assign(op, context):
         op.report({'WARNING'}, "Select objects or faces to assign a material to")
         return {'CANCELLED'}
     mat = new_material()
-    _show_in_ae(context, assign(context, mat, obs))
+    done = assign(context, mat, obs)
+    report_skipped(op, obs, done)
+    _show_in_ae(context, done)
     return {'FINISHED'}
 
 
@@ -531,7 +562,7 @@ class ALLSET_OT_assign_material(bpy.types.Operator):
         if mat is None or not obs:
             self.report({'WARNING'}, "Select objects or faces and a material")
             return {'CANCELLED'}
-        assign(context, mat, obs)
+        report_skipped(self, obs, assign(context, mat, obs))
         return {'FINISHED'}
 
 

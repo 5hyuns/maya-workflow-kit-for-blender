@@ -35,6 +35,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   `<reference node>group` or the Group Name you type), Load Settings (Load no references brings it in unloaded) and
   the namespace (the file name or a string). Create Reference and Ctrl+R use the saved values; the Maya options
   Blender has no counterpart for are listed greyed out.
+- **Edits on referenced objects are kept like Maya's reference edits**: List Reference Edits also lists a new
+  parent, the keys and an assigned material. Assign New / Existing Material works on a referenced object (it used
+  to stop with an error) and the material stays after saving and reloading the reference; a referenced mesh
+  whose source has no material slot gets a warning instead. An attribute added to a referenced object or joint
+  (Add Attribute) keeps its value, limits and keys after saving, opening and reloading (it used to be lost).
 - **UV > Planar, Cylindrical and Spherical keep their projection node** (#748): the Channel Box INPUTS shows
   polyPlanarProj1 / polyCylProj1 / polySphProj1 with Maya's rows in Maya's order (Projection Center, Image Center,
   Rotate, Projection Width and Height or the sweeps, Image Scale, Rotation Angle), filled in from the selection; a
