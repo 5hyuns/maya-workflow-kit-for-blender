@@ -24,7 +24,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the Presets button names the node type of the tab shown (Save mesh Preset...).
 
 ### Fixed
-- **Smooth Skin Weights and Hammer Skin Weights**: Smooth Skin Weights works on every joint of the skin at once, like
+- **Smooth Skin Weights and Hammer Skin Weights** (#759): Smooth Skin Weights works on every joint of the skin at once, like
   Maya (it used to smooth only the active vertex group, so the weights often didn't change or no longer added up to
   1). Both commands now give the same result, like Maya's: each selected vertex takes its neighbours' average, vertex
   after vertex and Maximum iterations times over (5; in Smooth Skin Weights' option box), so a block of selected
