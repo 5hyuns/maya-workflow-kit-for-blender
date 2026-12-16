@@ -3650,6 +3650,8 @@ STRINGS = {
     'Remove Tab': '移除選項卡',
     'Remove Target': '移除目標',
     'Remove Unused Influences': '移除未使用的影響物',
+    'Blend the skin weights of the selected vertices with their neighbours\', every joint at once (Maya Skin > Smooth\nSkin Weights)': '將選取頂點的蒙皮權重與相鄰頂點混合，一次處理所有關節 (Maya 蒙皮 > 平滑蒙皮\n權重)',
+    'How many times the selected vertices are averaged with their neighbours': '選取頂點與相鄰頂點求平均的次數',
     'Remove from Asset': '從資產中移除',
     'Remove from Character Set': '從角色集中移除',
     'Remove joint colors': '移除關節顏色',

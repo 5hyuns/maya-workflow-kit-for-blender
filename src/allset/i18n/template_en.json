@@ -7986,9 +7986,12 @@
    "Add Influence": "Add Influence",
    "Default weight": "Default weight",
    "Hammer Skin Weights": "Hammer Skin Weights",
+   "How many times the selected vertices are averaged with their neighbours": "How many times the selected vertices are averaged with their neighbours",
    "Lock weights": "Lock weights",
+   "Maximum iterations": "Maximum iterations",
    "Remove Influence": "Remove Influence",
-   "Remove Unused Influences": "Remove Unused Influences"
+   "Remove Unused Influences": "Remove Unused Influences",
+   "Smooth Skin Weights": "Smooth Skin Weights"
   },
   "Labels/operators/skin_method": {
    "Maya skinCluster Skinning Method": "Maya skinCluster Skinning Method",
@@ -13647,6 +13650,7 @@
   },
   "Tooltips/operators/skin_influences": {
    "Add the selected joints to the selected skinned mesh; the weights are recomputed by distance (Maya Skin >\nEdit Influences > Add Influence)": "Add the selected joints to the selected skinned mesh; the weights are recomputed by distance (Maya Skin >\nEdit Influences > Add Influence)",
+   "Blend the skin weights of the selected vertices with their neighbours', every joint at once (Maya Skin > Smooth\nSkin Weights)": "Blend the skin weights of the selected vertices with their neighbours', every joint at once (Maya Skin > Smooth\nSkin Weights)",
    "Give the selected vertices the average skin weights of their neighbours (Maya Skin > Hammer Skin Weights)": "Give the selected vertices the average skin weights of their neighbours (Maya Skin > Hammer Skin Weights)",
    "Remove influences that weigh nothing on any vertex (Maya Skin > Edit Influences > Remove Unused\nInfluences)": "Remove influences that weigh nothing on any vertex (Maya Skin > Edit Influences > Remove Unused\nInfluences)",
    "Remove the selected joints from the selected skinned mesh; the weights are renormalised (Maya Skin > Edit\nInfluences > Remove Influence)": "Remove the selected joints from the selected skinned mesh; the weights are renormalised (Maya Skin > Edit\nInfluences > Remove Influence)"

@@ -489,7 +489,7 @@ MAP = {
     "Skin/Copy Vertex Weights": "allset.copy_vertex_weights",
     "Skin/Paste Vertex Weights": "allset.paste_vertex_weights",
     "Skin/Edit Influences/Set Max Influences...": "allset.set_max_influences",   # #164
-    "Skin/Smooth Skin Weights": "object.vertex_group_smooth",
+    "Skin/Smooth Skin Weights": "allset.smooth_skin_weights",
     "Skin/Prune Small Weights": "allset.prune_small_weights",         # 0.01, all joints, renormalised
     "Skin/Normalize Weights/Normalize Weights": "object.vertex_group_normalize_all",
     # --- Constrain (Rigging, Animation): Maya selects targets first, the

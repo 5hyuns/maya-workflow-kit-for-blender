@@ -3650,6 +3650,8 @@ STRINGS = {
     'Remove Tab': 'タブを削除',
     'Remove Target': 'ターゲットを除去',
     'Remove Unused Influences': '未使用のインフルエンスを除去',
+    'Blend the skin weights of the selected vertices with their neighbours\', every joint at once (Maya Skin > Smooth\nSkin Weights)': '選択した頂点のスキン ウェイトを隣の頂点となじませます。すべてのジョイントを一度に扱います (Maya の スキン > スキン ウェイトの\nスムーズ)',
+    'How many times the selected vertices are averaged with their neighbours': '選択した頂点を隣の頂点と平均する回数',
     'Remove from Asset': 'アセットから除去',
     'Remove from Character Set': 'キャラクターセットから除去',
     'Remove joint colors': 'ジョイントの色を除去',
