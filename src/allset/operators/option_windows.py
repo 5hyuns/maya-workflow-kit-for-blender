@@ -119,6 +119,8 @@ def _extend():
     WINDOWS.extend(option_windows_trax.WINDOWS)    # Trax Editor Create Clip
     from . import option_windows_match
     WINDOWS.extend(option_windows_match.WINDOWS)    # Modify > Match Transformations
+    from . import option_windows_select
+    WINDOWS.extend(option_windows_select.WINDOWS)    # Select > Contiguous Edges
 
 
 _extend()

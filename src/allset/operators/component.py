@@ -442,10 +442,35 @@ class ALLSET_OT_select_loops(bpy.types.Operator):
         name="Contiguous", options={'SKIP_SAVE'},
         description="Go on through each vertex along the straightest edge while it bends little "
                     "(Maya Select > Contiguous Edges)")
+    # Select Contiguous Edges Options
+    max_2d: bpy.props.FloatProperty(
+        name="Maximum 2D angle", options={'SKIP_SAVE'}, default=30.0, min=0.0, max=180.0, precision=4,
+        description="Go on only while the next edge turns at most this much seen along the vertex normal (degrees)")
+    max_3d: bpy.props.FloatProperty(
+        name="Maximum 3D angle", options={'SKIP_SAVE'}, default=90.0, min=0.0, max=180.0, precision=4,
+        description="Go on only while the next edge turns at most this much in space (degrees)")
+    limit: bpy.props.BoolProperty(
+        name="Limit number of edges selected", options={'SKIP_SAVE'},
+        description="Stop after Edges either side edges on each side of each selected edge")
+    either_side: bpy.props.IntProperty(
+        name="Edges either side", options={'SKIP_SAVE'}, default=10, min=1, soft_max=50, max=100000,
+        description="Edges at most added on each side of each selected edge")
 
     @classmethod
     def poll(cls, context):
         return context.mode == 'EDIT_MESH'
+
+    def draw(self, context):
+        col = self.layout.column()
+        if self.contiguous and not self.ring:
+            col.prop(self, "max_2d")
+            col.prop(self, "max_3d")
+            col.prop(self, "limit")
+            sub = col.column()
+            sub.enabled = self.limit
+            sub.prop(self, "either_side")
+        else:
+            col.prop(self, "ring")
 
     def execute(self, context):
         if self.contiguous and not self.ring:
@@ -458,7 +483,8 @@ class ALLSET_OT_select_loops(bpy.types.Operator):
                 if not picked:
                     continue
                 bm.normal_update()
-                set_edge_selection(bm, {e.index for e in contiguous_edges(picked)})
+                set_edge_selection(bm, {e.index for e in contiguous_edges(
+                    picked, self.max_2d, self.max_3d, self.either_side if self.limit else 0)})
                 bmesh.update_edit_mesh(ob.data)
             return {'FINISHED'}
         if self.border and not self.ring:

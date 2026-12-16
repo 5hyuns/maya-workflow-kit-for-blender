@@ -108,3 +108,97 @@ def test_menu_item_runs_it():
     menu_map = import_module(kit.MODULE + ".ui.menu_map")
     op, kw = menu_map.MAP["Select/Contiguous Edges"]
     assert op == "allset.select_loops" and kw.get("contiguous") is True, (op, kw)
+
+
+# --- Select Contiguous Edges Options -------------------------------------------------------------------------
+
+LONG = ("polyPlane", {"width": 20.0, "height": 2.0, "subdivisionsWidth": 20, "subdivisionsHeight": 2})
+
+
+def middle_of_long(e):
+    m = mid(e)
+    return abs(m.x - 0.5) < 1e-4 and abs(m.z) < 1e-4
+
+
+def _contiguous_with(ob, test, **kw):
+    bm = bmesh.from_edit_mesh(ob.data)
+    for el in (*bm.faces, *bm.edges, *bm.verts):
+        el.select_set(False)
+    next(e for e in bm.edges if test(e)).select_set(True)
+    bmesh.update_edit_mesh(ob.data)
+    bpy.ops.allset.select_loops(ring=False, contiguous=True, **kw)
+    return [(e.verts[0].co + e.verts[1].co) / 2 for e in bmesh.from_edit_mesh(ob.data).edges if e.select]
+
+
+def test_option_window():
+    ow = import_module(kit.MODULE + ".operators.option_windows")
+    menu_sets = import_module(kit.MODULE + ".ui.menu_sets")
+    w = ow.find_path("Select/Contiguous Edges")
+    assert w is not None and w.title == "Select Contiguous Edges Options" and w.action == "Select", w
+    assert menu_sets.option_kind("Select/Contiguous Edges") == "window"
+    assert w.defaults() == {"max_2d": 30.0, "max_3d": 90.0, "limit": False, "either_side": 10}, w.defaults()
+    assert w.enabled({"limit": False}, "either_side") is False and w.enabled({"limit": True}, "either_side") is True
+    assert w.enabled({"limit": False}, "max_2d") is True
+
+
+def test_limit_edges_either_side():
+    ob = mesh(*LONG)
+    assert len(_contiguous_with(ob, middle_of_long)) == 20          # the whole middle row
+    for n in (1, 3, 8):
+        got = _contiguous_with(ob, middle_of_long, limit=True, either_side=n)
+        assert len(got) == 2 * n + 1, (n, len(got))
+        assert all(abs(m.z) < 1e-4 and abs(m.x - 0.5) <= n + 1e-4 for m in got), n
+    # near the end of the row: the other side stops at the border
+    got = _contiguous_with(ob, lambda e: abs(mid(e).x - 8.5) < 1e-4 and abs(mid(e).z) < 1e-4, limit=True, either_side=3)
+    assert len(got) == 5, len(got)
+    # off: Edges either side is ignored
+    assert len(_contiguous_with(ob, middle_of_long, limit=False, either_side=2)) == 20
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def test_angles_from_the_options():
+    for turn, max_2d, goes_on in ((40, 30.0, False), (40, 45.0, True), (20, 10.0, False), (20, 25.0, True)):
+        ob = mesh(*PLANE, move=lambda v, t=turn: (math.cos(math.radians(t)), v[1], math.sin(math.radians(t)))
+                  if abs(v[0] - 1) < 1e-6 and abs(v[2]) < 1e-6 else v)
+        got = _contiguous_with(ob, middle_left, max_2d=max_2d)
+        bent = [m for m in got if m.x > 0.1 and abs(m.y) < 1e-4]       # the middle row's bent right edge
+        assert bool(bent) == goes_on, (turn, max_2d, len(got))
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for fold, max_3d, goes_on in ((60, 90.0, True), (60, 45.0, False), (120, 90.0, False), (120, 150.0, True)):
+        def move(v, a=math.radians(fold)):
+            x, y, z = v
+            return (math.cos(a) * x, math.sin(a) * x, z) if x > 1e-6 else v
+        ob = mesh(*PLANE, move=move)
+        got = _contiguous_with(ob, middle_left, max_3d=max_3d)
+        folded = [m for m in got if abs(m.y) > 0.1 and abs(m.z) < 1e-4]     # the middle row's folded right edge
+        assert bool(folded) == goes_on, (fold, max_3d, len(got))
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def test_never_forks():
+    # wide open angles: from an inner edge that meets the border, the selection goes one way round the border only,
+    # one edge at a time, and comes back round to where it started
+    ob = mesh("polyPlane", {"width": 4.0, "height": 4.0, "subdivisionsWidth": 4, "subdivisionsHeight": 4})
+    got = _contiguous_with(ob, lambda e: abs(mid(e).x + 1.0) < 1e-4 and abs(mid(e).z - 1.5) < 1e-4,
+                           max_2d=180.0, max_3d=180.0, limit=True, either_side=3)
+    # the picked edge, 3 edges down its column and 3 edges along the border from the top end (one way only)
+    border = [m for m in got if abs(abs(m.z) - 2.0) < 1e-4 or abs(abs(m.x) - 2.0) < 1e-4]
+    assert len(got) == 7 and len(border) == 3, (len(got), len(border))
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def test_plain_click_uses_saved_options():
+    ow = import_module(kit.MODULE + ".operators.option_windows")
+    ob = mesh(*LONG)
+    bm = bmesh.from_edit_mesh(ob.data)
+    for el in (*bm.faces, *bm.edges, *bm.verts):
+        el.select_set(False)
+    next(e for e in bm.edges if middle_of_long(e)).select_set(True)
+    bmesh.update_edit_mesh(ob.data)
+    ow.store("contiguous_edges", {"max_2d": 30.0, "max_3d": 90.0, "limit": True, "either_side": 2})
+    try:
+        assert bpy.ops.allset.menu_item(item="Select/Contiguous Edges") == {'FINISHED'}
+        assert sum(e.select for e in bmesh.from_edit_mesh(ob.data).edges) == 5
+    finally:
+        ow.store("contiguous_edges", None)
+    bpy.ops.object.mode_set(mode='OBJECT')

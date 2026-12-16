@@ -105,6 +105,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   edge while it bends little, seen along the surface and in space. It goes over a sphere's poles and a cap's centre
   to the opposite edge and round a cube's bent sides, and stops at a cube's corners, a mesh corner and a ring
   tilted toward a pole. Before, it took Blender's edge loop.
+  Its option box opens Maya's Select Contiguous Edges Options window: Maximum 2D angle (30) and Maximum 3D angle
+  (90) set how much the next edge may bend, and Limit number of edges selected with Edges either side (10) stops the
+  selection that many edges past each selected edge. The selection never forks: where two edges are equally
+  straight it takes one, and it stops at an edge already selected. The menu item and the Ctrl+right-click marking
+  menu's To Contiguous Edges use the saved values.
 - **Shrink on edges** (#765): Select > Shrink (`<`) with edges selected lets go of each edge that has a vertex
   with an unselected edge, and of the edges on an open border of the mesh, like Maya. With a whole plane selected
   the inner edges stay; before, border edges could stay.

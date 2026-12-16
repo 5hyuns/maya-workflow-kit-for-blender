@@ -307,13 +307,13 @@ def maya_loop(a):
     return border_loop(a) if a.is_boundary else edge_loop(a)
 
 
-CONTIGUOUS_MAX_2D = 30.0   # turn seen in the vertex's tangent plane, degrees
-CONTIGUOUS_MAX_3D = 90.0   # turn in space, degrees
+CONTIGUOUS_MAX_2D = 30.0   # turn seen in the vertex's tangent plane, degrees (option box Maximum 2D angle)
+CONTIGUOUS_MAX_3D = 90.0   # turn in space, degrees (option box Maximum 3D angle)
 
 
-def _turns(edge, vert):
-    """(turn in the tangent plane, edge, far vertex) for each other edge of ``vert`` that turns at most
-    CONTIGUOUS_MAX_3D from ``edge``, coming in along ``edge``."""
+def _turns(edge, vert, max_3d=CONTIGUOUS_MAX_3D):
+    """(turn in the tangent plane, side, edge, far vertex) for each other edge of ``vert`` that turns at most
+    ``max_3d`` degrees from ``edge``, coming in along ``edge``; side > 0 = it turns left round the vertex normal."""
     din = vert.co - edge.other_vert(vert).co
     n = vert.normal
     pin = din - n * din.dot(n)
@@ -323,33 +323,37 @@ def _turns(edge, vert):
             continue
         w = f.other_vert(vert)
         dout = w.co - vert.co
-        if din.length < 1e-12 or dout.length < 1e-12 or math.degrees(din.angle(dout)) > CONTIGUOUS_MAX_3D + 1e-3:
+        if din.length < 1e-12 or dout.length < 1e-12 or math.degrees(din.angle(dout)) > max_3d + 1e-3:
             continue
         pout = dout - n * dout.dot(n)
         t = 0.0 if pin.length < 1e-12 or pout.length < 1e-12 else math.degrees(pin.angle(pout))
-        out.append((t, f, w))
+        out.append((t, din.cross(dout).dot(n), f, w))
     return out
 
 
-def contiguous_edges(edges):
-    """Maya's Select > Contiguous Edges from ``edges``: through each vertex the walk goes on along the straightest
-    other edge (all of them when two or more are equally straight), as long as it turns at most 30 degrees seen in
-    the vertex's tangent plane and at most 90 degrees in space. It goes over a pole with an even number of edges
-    and round a cube's bent rows, and stops at a cube corner, a mesh corner and a ring tilted toward a pole."""
+def contiguous_edges(edges, max_2d=CONTIGUOUS_MAX_2D, max_3d=CONTIGUOUS_MAX_3D, either_side=0):
+    """Maya's Select > Contiguous Edges from ``edges``: from each end of each edge the selection goes on, one edge
+    at a time, along the straightest other edge of the vertex it reaches, as long as that edge turns at most
+    ``max_2d`` degrees seen in the vertex's tangent plane and at most ``max_3d`` degrees in space; it never forks
+    (of two equally straight edges it takes the one turning left) and stops at an edge already selected, or after
+    ``either_side`` edges when that is set. With the defaults it goes over a pole with an even number of edges and
+    round a cube's bent rows, and stops at a cube corner, a mesh corner and a ring tilted toward a pole."""
     res = set(edges)
-    todo = [(e, v) for e in edges for v in e.verts]
-    while todo:
-        e, v = todo.pop()
-        turns = _turns(e, v)
-        if not turns:
-            continue
-        best = min(t for t, _f, _w in turns)
-        if best > CONTIGUOUS_MAX_2D + 1e-3:
-            continue
-        for t, f, w in turns:
-            if t <= best + 1e-3 and f not in res:
-                res.add(f)
-                todo.append((f, w))
+    for start in edges:
+        for vert in start.verts:
+            edge, count = start, 0
+            while not either_side or count < either_side:
+                turns = _turns(edge, vert, max_3d)
+                if not turns:
+                    break
+                best = min(t[0] for t in turns)
+                if best > max_2d + 1e-3:
+                    break
+                _t, _side, edge, vert = max((t for t in turns if t[0] <= best + 1e-3), key=lambda t: t[1])
+                if edge in res:
+                    break
+                res.add(edge)
+                count += 1
     return res
 
 
