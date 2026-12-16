@@ -101,7 +101,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   only had Paint Skin Weights, also on meshes without a skin.
 - **Marking menu dividers**: the Mapping, Polygon Display, Polygon Display All and Transform Constraints submenus of
   the Shift+right-click and Ctrl+Shift+right-click menus have Maya's divider lines between their groups of rows.
-- **Select > Contiguous Edges like Maya**: through each vertex the selection goes on along the straightest other
+- **Select > Contiguous Edges like Maya** (#764): through each vertex the selection goes on along the straightest other
   edge while it bends little, seen along the surface and in space. It goes over a sphere's poles and a cap's centre
   to the opposite edge and round a cube's bent sides, and stops at a cube's corners, a mesh corner and a ring
   tilted toward a pole. Before, it took Blender's edge loop.
