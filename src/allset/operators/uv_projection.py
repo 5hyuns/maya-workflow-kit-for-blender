@@ -14,7 +14,7 @@ import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
-from .. import compat, undo_steps
+from .. import compat, i18n, undo_steps
 from . import units
 from .uv_islands import _edit_meshes, _with_faces, restore_selection, selection_state
 
@@ -250,10 +250,11 @@ def _uv_state(me):
 
 
 def note_object_state(ob):
-    """Remember the UVs a UV > Automatic left on ``ob`` (object mode): its node stays while they are unchanged."""
+    """Remember the UVs a UV projection (Automatic, Planar, Cylindrical, Spherical) left on ``ob`` (object mode): its
+    node stays while they are unchanged."""
     from . import extrude
     rec = extrude.RECORDS.get(ob.name)
-    if rec is not None and rec.spec is AUTOPROJ:
+    if rec is not None and rec.spec.pre_uv:
         rec.object_state = _uv_state(ob.data)
 
 
@@ -501,6 +502,90 @@ def round_project(faces, uv, matrix, spherical=False, unit=1.0):
     return project(SPHERICAL if spherical else CYLINDRICAL, faces, uv, matrix, params, unit), params
 
 
+# --- polyPlanarProj / polyCylProj / polySphProj history nodes (Issue #748) ----------------------------------------
+# Like Maya, a Planar / Cylindrical / Spherical projection leaves a node whose Channel Box INPUTS rows (Maya's rows in
+# Maya's order) change the projection: typing a value projects the same faces again from the mesh before it. Like the
+# kit's other nodes it is the last kit operation on the mesh (operators/extrude_record.py).
+
+PROJ_LABELS = {
+    "projection_center_x": i18n.mark("Projection Center X"), "projection_center_y": i18n.mark("Projection Center Y"),
+    "projection_center_z": i18n.mark("Projection Center Z"),
+    "rotate_x": i18n.mark("Rotate X"), "rotate_y": i18n.mark("Rotate Y"), "rotate_z": i18n.mark("Rotate Z"),
+    "projection_width": i18n.mark("Projection Width"), "projection_height": i18n.mark("Projection Height"),
+    "projection_horizontal_sweep": i18n.mark("Projection Horizontal Sweep"),
+    "projection_vertical_sweep": i18n.mark("Projection Vertical Sweep"),
+    "image_center_x": i18n.mark("Image Center X"), "image_center_y": i18n.mark("Image Center Y"),
+    "image_scale_u": i18n.mark("Image Scale U"), "image_scale_v": i18n.mark("Image Scale V"),
+    "rotation_angle": i18n.mark("Rotation Angle"),
+}
+PROJ_DEFAULTS = dict({f"projection_center_{a}": 0.0 for a in "xyz"}, **{f"rotate_{a}": 0.0 for a in "xyz"},
+                     projection_width=1.0, projection_height=1.0, projection_horizontal_sweep=HORIZONTAL_SWEEP,
+                     projection_vertical_sweep=VERTICAL_SWEEP, **_IMAGE_START)
+_SHAPE_ROWS = {PLANAR: ("projection_width", "projection_height"),
+               CYLINDRICAL: ("projection_horizontal_sweep", "projection_height"),
+               SPHERICAL: ("projection_horizontal_sweep", "projection_vertical_sweep")}
+
+
+def proj_rows(kind):
+    """The node's Channel Box rows in Maya's order."""
+    return (*_COMMON_FIELDS[:3], "image_center_x", "image_center_y", *_COMMON_FIELDS[3:], *_SHAPE_ROWS[kind],
+            "image_scale_u", "image_scale_v", "rotation_angle")
+
+
+def _proj_build(kind):
+    def build(bm, params, unit, ob=None):
+        faces = [f for f in bm.faces if f.select and not f.hide]
+        if not faces:
+            return []
+        project(kind, faces, bm.loops.layers.uv.verify(), ob.matrix_world, params, unit)
+        return list({v for f in faces for v in f.verts})
+    return build
+
+
+def _proj_spec(kind, node, edit_op):
+    from . import extrude
+    rows = proj_rows(kind)
+    return extrude.add_spec(extrude.Spec(
+        kind + "PROJ", node, rows, {f: PROJ_LABELS[f] for f in rows}, {f: PROJ_DEFAULTS[f] for f in rows},
+        {f: "NONE" for f in rows}, None, edit_op, _proj_build(kind), in_view=False, object_check=object_state_ok,
+        object_note=note_object_state, pre_uv=True, with_object=True))
+
+
+PROJ_SPECS = {PLANAR: _proj_spec(PLANAR, "polyPlanarProj", "uv_planar_edit"),
+              CYLINDRICAL: _proj_spec(CYLINDRICAL, "polyCylProj", "uv_cylindrical_edit"),
+              SPHERICAL: _proj_spec(SPHERICAL, "polySphProj", "uv_spherical_edit")}
+
+
+def _proj_edit_operators():
+    from .poly_nodes import edit_operator
+    return (edit_operator(PROJ_SPECS[PLANAR], "UV > Planar"),
+            edit_operator(PROJ_SPECS[CYLINDRICAL], "UV > Cylindrical"),
+            edit_operator(PROJ_SPECS[SPHERICAL], "UV > Spherical"))
+
+
+PROJ_EDIT_OPERATORS = _proj_edit_operators()
+
+
+def record_projection(context, kind, params_of):
+    """Project the selected faces (from object mode: every face of the selected meshes) with ``kind``'s node:
+    ``params_of(ob, faces, unit)`` -> its start attributes. Returns how many meshes got one."""
+    from . import extrude
+    unit = units.maya_unit(context.scene)
+    made = []
+    object_mode = context.mode == 'OBJECT'
+    with _ObjectFaces(context) as obs:
+        for ob in obs:
+            bm = bmesh.from_edit_mesh(ob.data)
+            faces = [f for f in bm.faces if f.select and not f.hide]
+            if faces and extrude.record_new(context, ob, bm, PROJ_SPECS[kind], params_of(ob, faces, unit),
+                                            unit) is not None:
+                made.append(ob)
+    if object_mode:
+        for ob in made:
+            note_object_state(ob)
+    return len(made)
+
+
 class _RoundProjection:
     bl_options = {'REGISTER', 'UNDO'}
     spherical = False
@@ -508,17 +593,11 @@ class _RoundProjection:
     poll = classmethod(lambda cls, context: _mesh_poll(context))
 
     def execute(self, context):
-        done = 0
-        with _ObjectFaces(context) as obs:
-            for ob in obs:
-                bm = bmesh.from_edit_mesh(ob.data)
-                faces = [f for f in bm.faces if f.select and not f.hide]
-                if not faces:
-                    continue
-                uv = bm.loops.layers.uv.verify()
-                done += bool(round_project(faces, uv, ob.matrix_world, self.spherical,
-                                           units.maya_unit(context.scene))[0])
-                bmesh.update_edit_mesh(ob.data)
+        spherical = self.spherical
+        done = record_projection(
+            context, SPHERICAL if spherical else CYLINDRICAL,
+            lambda ob, faces, unit: round_start([ob.matrix_world @ v.co for f in faces for v in f.verts],
+                                                spherical, unit))
         if not done:
             self.report({'WARNING'}, "Select faces (or a mesh) to project.")
             return {'CANCELLED'}

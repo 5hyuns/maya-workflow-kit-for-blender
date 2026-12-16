@@ -22,6 +22,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   tab; off, it follows the selection), and Load Selected Attributes and the Dynamics / Kinematics / Deformers / Lights /
   Shading submenus are greyed until the tab is pinned, like Maya. The Show menu lists Maya's rows in Maya's order, and
   the Presets button names the node type of the tab shown (Save mesh Preset...).
+- **UV > Planar, Cylindrical and Spherical keep their projection node** (#748): the Channel Box INPUTS shows
+  polyPlanarProj1 / polyCylProj1 / polySphProj1 with Maya's rows in Maya's order (Projection Center, Image Center,
+  Rotate, Projection Width and Height or the sweeps, Image Scale, Rotation Angle), filled in from the selection; a
+  value typed there projects the same faces again. Like the kit's other modeling nodes, only the last one can be
+  changed.
 
 ### Fixed
 - **Component mode keys redraw the view at once** (#749): F9 (and any key you give Vertex mode) shows the vertices
