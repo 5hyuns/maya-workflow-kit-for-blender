@@ -22,7 +22,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   tab; off, it follows the selection), and Load Selected Attributes and the Dynamics / Kinematics / Deformers / Lights /
   Shading submenus are greyed until the tab is pinned, like Maya. The Show menu lists Maya's rows in Maya's order, and
   the Presets button names the node type of the tab shown (Save mesh Preset...).
-- **Outliner menus follow Maya 2026**: the Show menu has Maya's Objects submenu, where a checked type is shown alone
+- **Outliner menus follow Maya 2026** (#762): the Show menu has Maya's Objects submenu, where a checked type is shown alone
   (check several to show all of them; Clear Below or Show > Show All shows every type again), and Show Selected
   Type(s) shows only the types of the selected objects; while a type is picked the set rows leave too. Display lists
   Maya's rows in Maya's order with Sort Order (Scene Hierarchy / Alphabetical Within Type), and the right-click menu
@@ -35,7 +35,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   `<reference node>group` or the Group Name you type), Load Settings (Load no references brings it in unloaded) and
   the namespace (the file name or a string). Create Reference and Ctrl+R use the saved values; the Maya options
   Blender has no counterpart for are listed greyed out.
-- **Edits on referenced objects are kept like Maya's reference edits**: List Reference Edits also lists a new
+- **Edits on referenced objects are kept like Maya's reference edits** (#763): List Reference Edits also lists a new
   parent, the keys and an assigned material. Assign New / Existing Material works on a referenced object (it used
   to stop with an error) and the material stays after saving and reloading the reference; a referenced mesh
   whose source has no material slot gets a warning instead. An attribute added to a referenced object or joint
@@ -94,7 +94,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Keep Border is on (the default), like Maya; before, they always slid along the border, which pulled in the rims of
   an open cylinder. Off, they slide along the border; with only some faces smoothed, the border of those faces counts
   as border too (mesh corners included).
-- **Right-click Paint submenu**: the Paint submenu in a mesh's right-click list now follows Maya: Paint Select and
+- **Right-click Paint submenu** (#761): the Paint submenu in a mesh's right-click list now follows Maya: Paint Select and
   3D Paint, then one submenu per paintable node sorted by type (`mesh` vertex colours, `skinCluster` paintWeights,
   `blendShape` paintTargetWeights / weights, and the weights of each deformer such as `cluster` or `deltaMush`).
   A row starts painting that attribute on the object; a deformer without weights yet starts at weight 1. Before, it
