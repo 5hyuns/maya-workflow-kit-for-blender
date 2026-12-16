@@ -55,7 +55,8 @@ def test_planar_rows_and_start_values():
         "image_scale_v", "rotation_angle"), rec.spec.fields
     assert [rec.spec.labels[f] for f in rec.spec.fields[:5]] == [
         "Projection Center X", "Projection Center Y", "Projection Center Z", "Image Center X", "Image Center Y"]
-    assert not rec.spec.in_view
+    # the projection manipulator shows (T), not the In-View Editor box
+    assert rec.spec.in_view and not rec.spec.box
     p = rec.params
     # X axis: centre of the selection, projection turned a quarter about Y, the longer side (2) both ways
     for k, v in (("projection_center_x", 1.0), ("projection_center_y", 2.0), ("projection_center_z", 3.0),

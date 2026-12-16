@@ -10427,6 +10427,10 @@
    "Tool": "Tool",
    "Weight": "Weight"
   },
+  "Labels/ui/projection_manipulator": {
+   "Maya Projection Manipulator": "Maya Projection Manipulator",
+   "Projection Manipulator": "Projection Manipulator"
+  },
   "Labels/ui/range_bar": {
    "First frame of the playback range (Maya's Range Slider)": "First frame of the playback range (Maya's Range Slider)",
    "Last frame of the playback range (Maya's Range Slider)": "Last frame of the playback range (Maya's Range Slider)",
@@ -14369,6 +14373,10 @@
   },
   "Tooltips/ui/pose_editor": {
    "Maya's Pose Editor (a marked Properties Tool tab in its own window)": "Maya's Pose Editor (a marked Properties Tool tab in its own window)"
+  },
+  "Tooltips/ui/projection_manipulator": {
+   "Drag a handle of the UV projection manipulator (Maya polyPlanarProj / polyCylProj / polySphProj)": "Drag a handle of the UV projection manipulator (Maya polyPlanarProj / polyCylProj / polySphProj)",
+   "One handle or the outline of the Maya UV projection manipulator.": "One handle or the outline of the Maya UV projection manipulator."
   },
   "Tooltips/ui/range_bar": {
    "Maya Range Slider: drag the playback range, or one of its ends; double-click toggles the whole\nanimation range": "Maya Range Slider: drag the playback range, or one of its ends; double-click toggles the whole\nanimation range"

@@ -26,7 +26,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   polyPlanarProj1 / polyCylProj1 / polySphProj1 with Maya's rows in Maya's order (Projection Center, Image Center,
   Rotate, Projection Width and Height or the sweeps, Image Scale, Rotation Angle), filled in from the selection; a
   value typed there projects the same faces again. Like the kit's other modeling nodes, only the last one can be
-  changed.
+  changed. The projection manipulator shows right after the projection (and on T while the projected faces stay
+  selected): the projection's outline with handles for its size (corners scale both values together), Planar's centre
+  handle and the Cylindrical / Spherical turn rings; a click on its red cross switches to move arrows, plane handles
+  and a ring that turns the projection about the view axis, like Maya. Dragging a handle updates the UVs as you drag.
 
 ### Fixed
 - **Component mode keys redraw the view at once** (#749): F9 (and any key you give Vertex mode) shows the vertices

@@ -542,13 +542,28 @@ def _proj_build(kind):
     return build
 
 
+def _proj_preview(kind):
+    def preview(ob, rec, params, unit):
+        """A manipulator drag: only the projected faces' UVs change, so write them in place (edit mode)."""
+        bm = bmesh.from_edit_mesh(ob.data)
+        faces = [f for f in bm.faces if f.select and not f.hide]
+        if not faces:
+            return False
+        project(kind, faces, bm.loops.layers.uv.verify(), ob.matrix_world, params, unit)
+        bmesh.update_edit_mesh(ob.data, loop_triangles=False, destructive=False)
+        return True
+    return preview
+
+
 def _proj_spec(kind, node, edit_op):
     from . import extrude
     rows = proj_rows(kind)
+    # like Maya: only the projection manipulator shows (ui/projection_manipulator.py), no In-View Editor box
     return extrude.add_spec(extrude.Spec(
         kind + "PROJ", node, rows, {f: PROJ_LABELS[f] for f in rows}, {f: PROJ_DEFAULTS[f] for f in rows},
-        {f: "NONE" for f in rows}, None, edit_op, _proj_build(kind), in_view=False, object_check=object_state_ok,
-        object_note=note_object_state, pre_uv=True, with_object=True))
+        {f: "NONE" for f in rows}, None, edit_op, _proj_build(kind), in_view=True, box=False,
+        object_check=object_state_ok, object_note=note_object_state, pre_uv=True, with_object=True,
+        preview=_proj_preview(kind)))
 
 
 PROJ_SPECS = {PLANAR: _proj_spec(PLANAR, "polyPlanarProj", "uv_planar_edit"),
@@ -583,6 +598,10 @@ def record_projection(context, kind, params_of):
     if object_mode:
         for ob in made:
             note_object_state(ob)
+        active = context.view_layer.objects.active
+        if active in made:      # like Maya, the node's manipulator shows right away (T in object mode)
+            extrude.SHOWN.clear()
+            extrude.SHOWN["ob"] = active.name
     return len(made)
 
 

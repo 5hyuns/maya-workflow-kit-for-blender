@@ -65,6 +65,7 @@ from .extrude_manipulator import (ALLSET_GGT_extrude, ALLSET_GT_extrude_handle, 
                                   CUBE_HALF, HANDLES, LOCAL_ROT, PLANE_AT, PLANE_HALF, SCALE_PX, SIZE, VIEW_RING_R,
                                   _no_tooltip, flags, handle_fields, handle_role, handle_shapes, handles_hit,
                                   manip_frame, space_button, tc_state, turnable, unit_px)
+from . import projection_manipulator
 from .cb_model_node import (ALLSET_OT_model_channel_entry, ALLSET_PG_history, HISTORY_TIP,  # noqa: F401
                             cb_record, draw_cb_node)
 
@@ -937,7 +938,7 @@ classes = (ALLSET_OT_model_channel_entry, ALLSET_PG_history, ALLSET_GT_in_view_r
            ALLSET_GGT_in_view, ALLSET_GT_extrude_handle, ALLSET_GT_tc_space, ALLSET_GGT_extrude,
            ALLSET_OT_inview_drag, ALLSET_OT_inview_fan, ALLSET_OT_inview_move, ALLSET_OT_inview_type,
            ALLSET_OT_inview_choice,
-           ALLSET_OT_extrude_drag, ALLSET_OT_tc_space, *in_view_modifiers.classes)
+           ALLSET_OT_extrude_drag, ALLSET_OT_tc_space, *in_view_modifiers.classes, *projection_manipulator.classes)
 
 
 def register():
