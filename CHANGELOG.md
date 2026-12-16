@@ -5,12 +5,21 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-17
+
+**UV projection nodes and manipulator, saved layouts of your own, Maya's menus in the Channel Box, Attribute Editor,
+Outliner and Reference Editor, and the reports since 0.31.0:** each component mode keeps its own selection, Vertex
+mode redraws at once, a drag over the mesh with the Move / Rotate / Scale Tool draws a marquee, the Channel Box gets a
+scroll bar, and edge loops, Contiguous Edges, Grow / Shrink, Select Similar, Smooth, Collapse, Spin Edge, Slide Edge,
+Target Weld, Extrude, Extract, Duplicate, the UV tools, Insert Key and skin weight smoothing give Maya's results in
+more cases.
+
 ### Added
-- **Your own saved layouts**: Panels > Saved Layouts > Save Current Layout... keeps the panels shown (their
+- **Your own saved layouts** (pull request #746 by @johnturello-source): Panels > Saved Layouts > Save Current Layout... keeps the panels shown (their
   arrangement, the editor in each pane and the pane sizes) under a name. Your layouts are listed under Panels > Saved
   Layouts after Maya's, in every scene, with Delete Saved Layout to remove one; they are kept in the extension's user
   folder (`saved_layouts.json`).
-- **Tool Box quick layout buttons take any saved layout**: right-click one of the three quick layout buttons for
+- **Tool Box quick layout buttons take any saved layout** (#746): right-click one of the three quick layout buttons for
   Maya's saved layouts and yours, like Maya's Tool Box: the one you pick goes on that button and is shown, and the
   button keeps it. Save Current Layout... in that menu saves the layout shown and puts it on the button.
 - **Channel Box menus follow Maya 2026**: Channels has Copy / Paste Selected Attribute Values (paste puts the copied
