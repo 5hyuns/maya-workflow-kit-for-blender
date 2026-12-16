@@ -142,6 +142,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   slide along the rim), a border path also slides outward, the outside corner of a bent path moves between both of
   its side edges, the two sides of a bent path no longer swap at the corner, and Absolute takes one distance for each
   connected path instead of one for the whole selection.
+- **Target Weld with selected vertices follows Maya**: dragging a vertex onto the target also merges every selected
+  vertex into it, whether the dragged vertex is selected or not; a middle-button drag puts them all half-way between
+  the dragged vertex and the target (before, at the average of all of them); and nothing is selected afterwards.
 
 ## [0.31.0] — 2026-12-15
 
