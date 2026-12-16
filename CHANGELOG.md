@@ -115,6 +115,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the inner edges stay; before, border edges could stay.
 - **Ctrl+double-click on an edge** (#766) removes the same edge loop a double-click selects: on an n-gon cap's
   rim only the clicked edge comes off, not the whole rim.
+- **Grow / Shrink Along Loop like Maya**: Grow Along Loop on edges takes one step of Contiguous Edges from each end,
+  so an edge ending at a pole goes on to the edge straight across it. Shrink Along Loop on faces lets go of a face
+  with fewer than two selected neighbours (the tip of a strip) and of a face whose one side is selected and the
+  opposite side is not; an open border of the mesh never makes an end, and the triangles round a pole stay while
+  two of their neighbours are selected. Shrink after Grow Along Loop from one face gives back that face.
 
 ## [0.31.0] — 2026-12-15
 
