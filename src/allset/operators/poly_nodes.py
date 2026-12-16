@@ -368,12 +368,7 @@ class ALLSET_OT_extract(bpy.types.Operator):
             for f in bm.faces:
                 f[mark] = int(f.select)
             bmesh.update_edit_mesh(ob.data)
-        pieces = show_pieces(context, duplicate_face._separate_copies(context, obs), params, last=True)
-        # like Maya, what is left of the mesh is selected with the pieces; the last piece is the lead (active)
-        for grp in {p.parent for p in pieces if p.parent is not None}:
-            for child in grp.children:
-                if child.type == 'MESH' and child.visible_get():
-                    child.select_set(True)
+        show_pieces(context, duplicate_face._separate_copies(context, obs), params)
         return {'FINISHED'}
 
 
@@ -395,18 +390,26 @@ def _extract_pieces(bm):
     return count
 
 
-def show_pieces(context, pieces, params, last=False):
+def show_pieces(context, pieces, params):
     """Separated Extract / Duplicate pieces: each keeps a polyChipOff node placing its faces by ``params`` (object
-    mode), and like Maya the node's manipulator and In-View Editor show on the active piece (``last``: the last piece
-    becomes the active one)."""
+    mode). Like Maya, the rest of each separated mesh is selected with the pieces, the last piece is the lead
+    (active), and the node's manipulator and In-View Editor show on it."""
     unit = units.maya_unit(context.scene)
     made = [p for p in pieces if extrude.record_object(context, p, PIECE, params, unit) is not None]
+    from . import pick_order
+    for p in pieces:            # the rest first, then the pieces: Maya's pick order, so the last piece stays the lead
+        p.select_set(False)
+    for grp in {p.parent for p in pieces if p.parent is not None}:
+        for child in grp.children:
+            if child.type == 'MESH' and child.visible_get() and child not in pieces:
+                child.select_set(True)
+    pick_order.ordered(context)
+    for p in pieces:
+        p.select_set(True)
     if made:
         view_layer = context.view_layer
-        if last:
-            view_layer.objects.active = made[-1]
-        elif view_layer.objects.active not in made:
-            view_layer.objects.active = made[0]
+        view_layer.objects.active = made[-1]
+        pick_order.ordered(context)
         extrude.SHOWN.clear()
         extrude.SHOWN["ob"] = view_layer.objects.active.name
     return made
