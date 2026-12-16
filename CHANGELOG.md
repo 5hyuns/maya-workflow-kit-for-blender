@@ -108,6 +108,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Shrink on edges** (#765): Select > Shrink (`<`) with edges selected lets go of each edge that has a vertex
   with an unselected edge, and of the edges on an open border of the mesh, like Maya. With a whole plane selected
   the inner edges stay; before, border edges could stay.
+- **Ctrl+double-click on an edge** (#766) removes the same edge loop a double-click selects: on an n-gon cap's
+  rim only the clicked edge comes off, not the whole rim.
 
 ## [0.31.0] — 2026-12-15
 

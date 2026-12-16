@@ -115,7 +115,8 @@ def test_mesh_keymap_ctrl_double_click():
 def test_ctrl_double_click_deselects_shell_and_loop():
     import inspect
     src = inspect.getsource(loop_pick.ALLSET_OT_loop_pick._pick)
-    assert "deselect=self.deselect" in src and "deselect=True" in src, src
+    # shells: Blender's pick deselects; edges: Maya's loop of the picked edge comes off (loops_off_like_maya)
+    assert "deselect=self.deselect" in src and "loops_off_like_maya(context, before)" in src, src
 
 
 def _face_row(bm, k):

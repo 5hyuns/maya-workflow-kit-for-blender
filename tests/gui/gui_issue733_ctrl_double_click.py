@@ -192,4 +192,46 @@ def s_edge_ctrl_double_click():
           and any(all(abs(v.co.y - y) < 1e-4 for v in e.verts) for e in off))
 
 
+
+# --- edges on an n-gon cap's rim: Maya's loop of a rim edge is that edge alone ------------------------------------
+
+@step
+def s_rim_scene():
+    ob, bm = edit()
+    bmesh.ops.delete(bm, geom=list(bm.verts), context='VERTS')
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=2.0, radius2=2.0, depth=4.0)
+    bmesh.update_edit_mesh(ob.data)
+    select_all((False, True, False))
+    area, region = view3d()
+    with bpy.context.temp_override(window=win(), area=area, region=region):
+        area.spaces.active.region_3d.view_rotation = (0.8660254, 0.5, 0.0, 0.0)   # front, looking down 30 degrees
+        bpy.ops.view3d.view_selected()
+    ob, bm = edit()
+    top = max(v.co.z for v in bm.verts)
+    rim = [e for e in bm.edges if all(abs(v.co.z - top) < 1e-4 for v in e.verts)]
+    e = min(rim, key=lambda e: sum(v.co.y for v in e.verts))
+    C["rim"] = len(rim)
+    C["rim_edge"] = sorted(tuple(round(c, 4) for c in v.co) for v in e.verts)
+    C["rim_mid"] = (e.verts[0].co + e.verts[1].co) / 2
+
+
+@step
+def s_rim_hover():
+    hover(C["rim_mid"])         # a step after the view change, so the view's matrices are the new ones
+
+
+@step
+def s_rim_ctrl_click():
+    mods_click()
+
+
+@step
+def s_rim_ctrl_double_click():
+    got = invoke(deselect=True)
+    _ob, bm = edit()
+    off = [sorted(tuple(round(c, 4) for c in v.co) for v in e.verts) for e in bm.edges if not e.select]
+    check(f"Ctrl+double-click a cap rim edge removes Maya's loop of it, the edge alone ({got}, off {len(off)}, "
+          f"rim {C['rim']})", off == [C["rim_edge"]])
+
+
 run()
