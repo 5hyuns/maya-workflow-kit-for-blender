@@ -256,7 +256,7 @@ MAP = {
     "Select/Components/Vertex": ("allset.component_mode", {"type": 'VERT'}),
     "Select/Components/Edge": ("allset.component_mode", {"type": 'EDGE'}),
     "Select/Components/Face": ("allset.component_mode", {"type": 'FACE'}),
-    "Select/Contiguous Edges": ("allset.select_loops", {"ring": False}),
+    "Select/Contiguous Edges": ("allset.select_loops", {"ring": False, "contiguous": True}),
     # To Vertices / Edges / Faces = the components the
     # selection touches (Ctrl+F9-F11's operator), the other conversions operators/select_convert.py.
     "Select/Convert Selection/To Vertices": ("allset.convert_selection", {"type": 'VERT'}),

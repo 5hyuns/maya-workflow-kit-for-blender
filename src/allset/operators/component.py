@@ -438,12 +438,29 @@ class ALLSET_OT_select_loops(bpy.types.Operator):
         name="Whole Border", options={'SKIP_SAVE'},
         description="A selected open-border edge takes in its whole border, round the corners too "
                     "(Maya Convert Selection > To Edge Loop)")
+    contiguous: bpy.props.BoolProperty(
+        name="Contiguous", options={'SKIP_SAVE'},
+        description="Go on through each vertex along the straightest edge while it bends little "
+                    "(Maya Select > Contiguous Edges)")
 
     @classmethod
     def poll(cls, context):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
+        if self.contiguous and not self.ring:
+            from .loop_pick import contiguous_edges, set_edge_selection
+            for ob in context.objects_in_mode_unique_data:
+                if ob.type != 'MESH':
+                    continue
+                bm = bmesh.from_edit_mesh(ob.data)
+                picked = [e for e in bm.edges if e.select]
+                if not picked:
+                    continue
+                bm.normal_update()
+                set_edge_selection(bm, {e.index for e in contiguous_edges(picked)})
+                bmesh.update_edit_mesh(ob.data)
+            return {'FINISHED'}
         if self.border and not self.ring:
             # To Edge Loop: Maya's loop of each selected edge (#753; Blender's loop also runs round an n-gon's rim)
             from .loop_pick import maya_loop, set_edge_selection

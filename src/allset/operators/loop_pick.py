@@ -27,6 +27,8 @@ working; the first click of the pair has already selected (Shift: toggled on) th
 which makes it the last one in the select history.
 """
 
+import math
+
 import bmesh
 import bpy
 from bpy.props import BoolProperty
@@ -303,6 +305,52 @@ def maya_loop(a):
     """Maya's edge loop of the edge ``a`` (#753): an open-border edge takes its whole border round the corners; any
     other edge goes on only through vertices with four edges (Blender's loop also runs round an n-gon's rim)."""
     return border_loop(a) if a.is_boundary else edge_loop(a)
+
+
+CONTIGUOUS_MAX_2D = 30.0   # turn seen in the vertex's tangent plane, degrees
+CONTIGUOUS_MAX_3D = 90.0   # turn in space, degrees
+
+
+def _turns(edge, vert):
+    """(turn in the tangent plane, edge, far vertex) for each other edge of ``vert`` that turns at most
+    CONTIGUOUS_MAX_3D from ``edge``, coming in along ``edge``."""
+    din = vert.co - edge.other_vert(vert).co
+    n = vert.normal
+    pin = din - n * din.dot(n)
+    out = []
+    for f in vert.link_edges:
+        if f is edge:
+            continue
+        w = f.other_vert(vert)
+        dout = w.co - vert.co
+        if din.length < 1e-12 or dout.length < 1e-12 or math.degrees(din.angle(dout)) > CONTIGUOUS_MAX_3D + 1e-3:
+            continue
+        pout = dout - n * dout.dot(n)
+        t = 0.0 if pin.length < 1e-12 or pout.length < 1e-12 else math.degrees(pin.angle(pout))
+        out.append((t, f, w))
+    return out
+
+
+def contiguous_edges(edges):
+    """Maya's Select > Contiguous Edges from ``edges``: through each vertex the walk goes on along the straightest
+    other edge (all of them when two or more are equally straight), as long as it turns at most 30 degrees seen in
+    the vertex's tangent plane and at most 90 degrees in space. It goes over a pole with an even number of edges
+    and round a cube's bent rows, and stops at a cube corner, a mesh corner and a ring tilted toward a pole."""
+    res = set(edges)
+    todo = [(e, v) for e in edges for v in e.verts]
+    while todo:
+        e, v = todo.pop()
+        turns = _turns(e, v)
+        if not turns:
+            continue
+        best = min(t for t, _f, _w in turns)
+        if best > CONTIGUOUS_MAX_2D + 1e-3:
+            continue
+        for t, f, w in turns:
+            if t <= best + 1e-3 and f not in res:
+                res.add(f)
+                todo.append((f, w))
+    return res
 
 
 def edge_selection(context):

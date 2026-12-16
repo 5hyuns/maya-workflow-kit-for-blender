@@ -7686,6 +7686,8 @@ STRINGS = {
     'Grow the component selection by one step (Maya Select > Grow, >): vertices and faces take in every vertex\nor face that shares a face with the selection, edges every edge that shares a vertex with a selected edge': '將組件選擇擴大一步 (Maya Select > Grow，>)：頂點和面加入與選擇共享面的所有頂點或面，邊加入與選定邊共享頂點的所有邊',
     'Shrink the component selection by one step (Maya Select > Shrink, <): the border of the selected region goes,\nand so do selected vertices and faces on an open border of the mesh': '將組件選擇縮小一步 (Maya Select > Shrink，<)：去掉選定區域的邊界，網格開放邊界上的選定頂點和面也去掉',
     'A selected open-border edge takes in its whole border, round the corners too (Maya Convert Selection > To Edge Loop)': '選定的開放邊界邊會選中整個邊界，包括轉角 (Maya Convert Selection > To Edge Loop)',
+    'Contiguous': '連續',
+    'Go on through each vertex along the straightest edge while it bends little (Maya Select > Contiguous Edges)': '在每個頂點處，只要彎折較小，就沿最直的邊繼續選取 (Maya Select > Contiguous Edges)',
     'New Material': '新建材質',
     'Blender has one material, the Principled BSDF: the Standard Surface Material button makes a new one.': 'Blender 只有一種材質，即原理化 BSDF：標準曲面材質按鈕會新建一個。',
     "Create a new material (Blender's Principled BSDF) and assign it to the selected objects or faces\n(Maya Assign New Material, Shift+T)": '新建材質 (Blender 的原理化 BSDF) 並指定給選取的物件或面\n(Maya Assign New Material，Shift+T)',

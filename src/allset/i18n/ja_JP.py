@@ -7685,6 +7685,8 @@ STRINGS = {
     'Grow the component selection by one step (Maya Select > Grow, >): vertices and faces take in every vertex\nor face that shares a face with the selection, edges every edge that shares a vertex with a selected edge': 'コンポーネントの選択を 1 段階拡大 (Maya の Select > Grow、>): 頂点とフェースは選択とフェースを共有する頂点・フェースをすべて、エッジは選択エッジと頂点を共有するエッジをすべて追加',
     'Shrink the component selection by one step (Maya Select > Shrink, <): the border of the selected region goes,\nand so do selected vertices and faces on an open border of the mesh': 'コンポーネントの選択を 1 段階縮小 (Maya の Select > Shrink、<): 選択範囲の境界を外し、メッシュの開いた境界上の選択頂点・フェースも外す',
     'A selected open-border edge takes in its whole border, round the corners too (Maya Convert Selection > To Edge Loop)': '選択した開いた境界のエッジから、角も回って境界全体を選択 (Maya の Convert Selection > To Edge Loop)',
+    'Contiguous': '連続',
+    'Go on through each vertex along the straightest edge while it bends little (Maya Select > Contiguous Edges)': '各頂点で、曲がりが小さい間は最もまっすぐなエッジに沿って選択を続ける (Maya の Select > Contiguous Edges)',
     'New Material': '新規マテリアル',
     'Blender has one material, the Principled BSDF: the Standard Surface Material button makes a new one.': 'Blender のマテリアルはプリンシプル BSDF の 1 種類: スタンダードサーフェスマテリアルボタンで新規マテリアルを作成します。',
     "Create a new material (Blender's Principled BSDF) and assign it to the selected objects or faces\n(Maya Assign New Material, Shift+T)": '新規マテリアル (Blender のプリンシプル BSDF) を作成し、選択したオブジェクトまたはフェースに割り当て\n(Maya の Assign New Material、Shift+T)',
