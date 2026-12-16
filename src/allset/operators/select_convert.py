@@ -548,6 +548,9 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
         if from_uvs and targets:
             uv_tools.sync_on(ts)
         if len(targets) == 1:
+            if not from_uvs:
+                from . import mode_selection
+                mode_selection.remember(context, mode)  # #750: the mode converted from keeps its selection, like Maya
             ts.mesh_select_mode = _MODES[targets.pop()]
         uv_tools.match_sticky(ts)
         for ob, bm, _uv, res in results:
