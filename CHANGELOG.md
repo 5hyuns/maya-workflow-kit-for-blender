@@ -28,6 +28,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Maya's rows in Maya's order with Sort Order (Scene Hierarchy / Alphabetical Within Type), and the right-click menu
   follows Maya's order (Sets has Create Partition; Add / Remove Selection to Set are always there). The kit's own
   Display items (Blender's columns, Blender Collections) come last.
+- **Right-click a row in the Reference Editor** for Maya's File / Reference / Proxy / View menus; the row you
+  right-click becomes the selected reference, so Reload, Unload, Replace and the other commands act on it.
 - **UV > Planar, Cylindrical and Spherical keep their projection node** (#748): the Channel Box INPUTS shows
   polyPlanarProj1 / polyCylProj1 / polySphProj1 with Maya's rows in Maya's order (Projection Center, Image Center,
   Rotate, Projection Width and Height or the sweeps, Image Scale, Rotation Angle), filled in from the selection; a
