@@ -32,6 +32,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   other mode's picks turned into vertices, edges or faces, and a mode used for the first time starts with nothing
   picked. Convert Selection (Ctrl+F9 / F10 / F11 and the Ctrl+right-click menu) still converts. Multi-Component mode
   (F7) converts as before.
+- **Dragging over a mesh with the Move, Rotate or Scale Tool draws a marquee** (#754): with an edge selected, a drag
+  that started on the mesh but off the manipulator moved the edge; it now draws a selection marquee, like Maya. The
+  manipulator handles move, rotate and scale as before.
 - **Smooth Skin Weights and Hammer Skin Weights** (#759): Smooth Skin Weights works on every joint of the skin at once, like
   Maya (it used to smooth only the active vertex group, so the weights often didn't change or no longer added up to
   1). Both commands now give the same result, like Maya's: each selected vertex takes its neighbours' average, vertex
