@@ -23,7 +23,7 @@ import os
 
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import BoolProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from .. import results
 from ..names import PRODUCT
@@ -770,6 +770,40 @@ def reference(path, ns, context, editable=True):
     return group
 
 
+# Maya Reference Options > Load Settings; a new reference without references of its own is loaded unless "Load no
+# references"
+LOAD_SETTINGS = (('SAVED', "Load saved reference load state", ""), ('ALL', "Load all references", ""),
+                 ('TOP', "Load top-level references only", ""), ('NONE', "Load no references", ""))
+_LOAD_LABELS = {label: key for key, label, _d in LOAD_SETTINGS}
+
+
+def _reference_options(values):
+    """create_reference properties from the Reference Options window's values."""
+    out = {}
+    for key in ("lock", "group", "editable"):
+        if key in values:
+            out[key] = bool(values[key])
+    if "group_name" in values:
+        out["group_name"] = str(values["group_name"])
+    if values.get("load") in _LOAD_LABELS:
+        out["load"] = _LOAD_LABELS[values["load"]]
+    if values.get("namespace_from") == "this string:" and str(values.get("namespace", "")).strip():
+        out["namespace"] = str(values["namespace"]).strip()
+    return out
+
+
+def make_group(group, name, context):
+    """Maya's Group option: an Empty in the scene (not in the reference: it stays when the reference is unloaded)
+    with the reference's top objects parented under it. The group sits at the origin, so their world positions
+    stay."""
+    empty = bpy.data.objects.new(name, None)
+    context.scene.collection.objects.link(empty)
+    for ob in group.all_objects:
+        if ob.parent is None and ob.library is None:
+            ob.parent = empty
+    return empty
+
+
 class ALLSET_OT_create_reference(bpy.types.Operator):
     """Reference another scene: its objects come in linked and editable (library override), names prefixed
     with the namespace (Maya File > Create Reference; .blend files only)"""
@@ -783,8 +817,21 @@ class ALLSET_OT_create_reference(bpy.types.Operator):
     editable: BoolProperty(name="Editable (Library Override)", default=True,
                            description="Make the referenced objects editable; off = linked only, like an "
                                        "unloaded reference you can't change")
+    lock: BoolProperty(name="Lock", default=False, description="Lock the new reference: its nodes can't be edited")
+    group: BoolProperty(name="Group", default=False,
+                        description="Parent the reference's top objects under a new group (an Empty named "
+                                    "<reference node>group, or the Group Name)")
+    group_name: StringProperty(name="Group Name", description="Name of the group; empty = <reference node>group")
+    load: EnumProperty(name="Load Settings", default='SAVED', items=LOAD_SETTINGS,
+                       description="Load no references = the new reference comes in unloaded")
 
     def invoke(self, context, event):
+        # Ctrl+R and the menu run with the Reference Options window's saved values (Maya)
+        from . import option_windows
+        stored = option_windows.saved("create_reference") or {}
+        for prop, value in _reference_options(stored).items():
+            if not self.properties.is_property_set(prop):
+                setattr(self, prop, value)
         folder = scenes_dir(context)
         if folder and os.path.isdir(folder) and not self.filepath:
             self.filepath = os.path.join(folder, "")
@@ -810,6 +857,15 @@ class ALLSET_OT_create_reference(bpy.types.Operator):
             self.report({'ERROR'}, f"Could not reference {path}: {exc}")
             return {'CANCELLED'}
         group[references.NODE], group[references.ORDER] = node, order
+        if self.group:
+            if not self.editable:
+                self.report({'WARNING'}, "Group needs an editable reference: the linked objects can't be parented")
+            else:
+                make_group(group, self.group_name.strip() or f"{node}group", context)
+        if self.lock:
+            references.set_locked(group, True)
+        if self.load == 'NONE':
+            references.set_loaded(group, False, context.view_layer)
         if hasattr(context.window_manager, "allset_ref_current"):
             context.window_manager.allset_ref_current = group.name
         results.result(self, f"Referenced {os.path.basename(path)} as {group.name}: "

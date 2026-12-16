@@ -30,6 +30,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Display items (Blender's columns, Blender Collections) come last.
 - **Right-click a row in the Reference Editor** for Maya's File / Reference / Proxy / View menus; the row you
   right-click becomes the selected reference, so Reload, Unload, Replace and the other commands act on it.
+- **Create Reference options like Maya's**: the File > Create Reference option box opens the Reference Options
+  window: Lock (the new reference comes in locked), Group (its top objects go under a new group, named
+  `<reference node>group` or the Group Name you type), Load Settings (Load no references brings it in unloaded) and
+  the namespace (the file name or a string). Create Reference and Ctrl+R use the saved values; the Maya options
+  Blender has no counterpart for are listed greyed out.
 - **UV > Planar, Cylindrical and Spherical keep their projection node** (#748): the Channel Box INPUTS shows
   polyPlanarProj1 / polyCylProj1 / polySphProj1 with Maya's rows in Maya's order (Projection Center, Image Center,
   Rotate, Projection Width and Height or the sweeps, Image Scale, Rotation Angle), filled in from the selection; a

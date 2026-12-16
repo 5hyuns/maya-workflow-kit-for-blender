@@ -464,8 +464,9 @@ def draw_fields(window, layout, holder):
         elif f.kind == "enum":
             # an enum without a label is Maya's combo beside the row above (Joint Tool " + "): a drop-down, as
             # expanded buttons without a label Blender stacks it as empty bars
+            # (a field marked ``dropdown`` is Maya's drop-down even with a label and few items)
             cell.row().prop(holder, f.name, text=f.label.rstrip(":") or " ",
-                           expand=bool(f.label) and len(f.items) <= 4)
+                           expand=bool(f.label) and len(f.items) <= 4 and not getattr(f, "dropdown", False))
         elif f.kind == "curve":
             cell.prop_search(holder, f.name, bpy.data, 'objects', text=f.label.rstrip(':'))
         elif f.kind == "ramp":
