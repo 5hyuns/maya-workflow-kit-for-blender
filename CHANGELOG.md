@@ -134,6 +134,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Straighten Shell keeps a bent loop's straight length**: the straightened line is as long as its two end UVs
   were apart, like Maya, so a loop that curved in UV space comes out shorter than it ran (before, it kept its curved
   length and the strip came out longer).
+- **Extrude on vertices selects the whole new cone**: after Edit Mesh > Extrude with vertices selected, the tips and
+  every new vertex (the base ring and the Divisions rings) are selected, like Maya, so moving the selection moves the
+  cone. Before, only the tips were selected.
 
 ## [0.31.0] — 2026-12-15
 
