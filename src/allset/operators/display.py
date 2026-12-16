@@ -313,6 +313,12 @@ class ALLSET_OT_component_mode(bpy.types.Operator):
         ts.mesh_select_mode = _SELECT_MODE[self.type]
         from .uv_tools import match_sticky
         match_sticky(ts)
+        # #749: a switch that changes no selection flag (e.g. to Vertex: the vertices of picked faces are picked
+        # already) gets no redraw from Blender; the views show the new mode at once, like Maya
+        for window in context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type in {'VIEW_3D', 'IMAGE_EDITOR'}:
+                    area.tag_redraw()
         return {'FINISHED'}
 
 

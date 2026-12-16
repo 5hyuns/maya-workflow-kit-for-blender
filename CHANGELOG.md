@@ -24,6 +24,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the Presets button names the node type of the tab shown (Save mesh Preset...).
 
 ### Fixed
+- **Component mode keys redraw the view at once** (#749): F9 (and any key you give Vertex mode) shows the vertices
+  right away after faces or edges were picked; the view used to keep drawing the old mode until the camera moved or
+  something was selected.
 - **Smooth Skin Weights and Hammer Skin Weights** (#759): Smooth Skin Weights works on every joint of the skin at once, like
   Maya (it used to smooth only the active vertex group, so the weights often didn't change or no longer added up to
   1). Both commands now give the same result, like Maya's: each selected vertex takes its neighbours' average, vertex
