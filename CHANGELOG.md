@@ -137,6 +137,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Extrude on vertices selects the whole new cone**: after Edit Mesh > Extrude with vertices selected, the tips and
   every new vertex (the base ring and the Divisions rings) are selected, like Maya, so moving the selection moves the
   cone. Before, only the tips were selected.
+- **Slide Edge follows Maya beside caps, on borders, at corners and on separate paths**: a loop on the rim of an
+  n-gon cap no longer turns around the rim when slid towards the cap (it stays; only the ends of a partial rim path
+  slide along the rim), a border path also slides outward, the outside corner of a bent path moves between both of
+  its side edges, the two sides of a bent path no longer swap at the corner, and Absolute takes one distance for each
+  connected path instead of one for the whole selection.
 
 ## [0.31.0] — 2026-12-15
 
