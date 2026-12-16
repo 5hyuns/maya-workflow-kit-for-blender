@@ -7897,6 +7897,10 @@
   "Labels/operators/select_priority": {
    "Select (Maya Priority)": "Select (Maya Priority)"
   },
+  "Labels/operators/select_similar": {
+   "Select Similar": "Select Similar",
+   "Similarity Tolerance": "Similarity Tolerance"
+  },
   "Labels/operators/sets": {
    "Add": "Add",
    "Add Selected Objects": "Add Selected Objects",
@@ -12403,7 +12407,9 @@
    "Maximum 2D angle": "Maximum 2D angle",
    "Maximum 3D angle": "Maximum 3D angle",
    "Select": "Select",
-   "Select Contiguous Edges Options": "Select Contiguous Edges Options"
+   "Select Contiguous Edges Options": "Select Contiguous Edges Options",
+   "Select Similar Options": "Select Similar Options",
+   "Similarity Tolerance": "Similarity Tolerance"
   },
   "Option windows/option_windows_spec": {
    "Axis": "Axis",
@@ -13685,6 +13691,9 @@
   },
   "Tooltips/operators/select_priority": {
    "Click selection with Maya's priority: IK handles, joints and curves win over meshes": "Click selection with Maya's priority: IK handles, joints and curves win over meshes"
+  },
+  "Tooltips/operators/select_similar": {
+   "Select the components shaped like the selected ones (Maya Select Similar)": "Select the components shaped like the selected ones (Maya Select Similar)"
   },
   "Tooltips/operators/sets": {
    "Edit a set: add / remove the selected objects, rename, delete, show its members": "Edit a set: add / remove the selected objects, rename, delete, show its members",

@@ -1117,7 +1117,7 @@ EDIT_MODE = {
     "Select/Inverse": ("run", ("mesh.select_all", {"action": 'INVERT'})),
     "Select/Deselect All": ("run", "allset.select_none"),       # SelectNone: select -cl + object mode
     "Select/Hierarchy": ("none",),
-    "Select/Similar": ("run", "mesh.select_similar"),           # SelectSimilar on components
+    "Select/Similar": ("run", "allset.select_similar"),         # SelectSimilar on components
     "Edit/Delete": ("run", "allset.delete_components"),        # the Delete key
     "Edit/Cut": ("run", "allset.delete_components"),           # deletes the components; nothing goes to the clipboard
     "Edit/Group": ("object", _create('EMPTY_GROUP')),          # Group on components = an empty group null1

@@ -120,6 +120,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   with fewer than two selected neighbours (the tip of a strip) and of a face whose one side is selected and the
   opposite side is not; an open border of the mesh never makes an end, and the triangles round a pole stay while
   two of their neighbours are selected. Shrink after Grow Along Loop from one face gives back that face.
+- **Select > Similar on components like Maya**: faces with the same area and perimeter are selected (a plane's
+  quads all match, a stretched row does not), vertices with the same edge lengths and angles around them (a plane's
+  inner vertices, corners or border vertices), and edges of the same length whose ends are alike. Before, vertices
+  were matched by their normal only, so every vertex of a flat plane was selected. Its option box opens Maya's
+  Select Similar Options window with Similarity Tolerance (0.0010); the menu item uses the saved value.
 
 ## [0.31.0] — 2026-12-15
 
