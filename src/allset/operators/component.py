@@ -516,6 +516,19 @@ def shrink_off_border(bm, mode):
     bm.select_flush_mode()
 
 
+def shrink_edges(bm):
+    """Maya's Shrink on edges: a selected edge goes when one of its vertices has an unselected edge, and so does a
+    selected edge on an open border of the mesh (the mesh border counts as outside the selection)."""
+    sel = [e for e in bm.edges if e.select]
+    go = [e for e in sel if e.is_boundary or any(not o.select for v in e.verts for o in v.link_edges)]
+    for e in go:
+        e.select_set(False)
+    for e in sel:
+        if e.select:
+            e.select_set(True)      # deselecting a neighbour also cleared the vertices this edge still uses
+    bm.select_flush_mode()
+
+
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
 class ALLSET_OT_grow_selection(bpy.types.Operator):
     """Grow the component selection by one step (Maya Select > Grow, >): vertices and faces take in every vertex
@@ -546,6 +559,13 @@ class ALLSET_OT_shrink_selection(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
+        if tuple(context.scene.tool_settings.mesh_select_mode) == _MODES['EDGE']:
+            for ob in context.objects_in_mode_unique_data:
+                if ob.type == 'MESH':
+                    bm = bmesh.from_edit_mesh(ob.data)
+                    shrink_edges(bm)
+                    bmesh.update_edit_mesh(ob.data)
+            return {'FINISHED'}
         res = bpy.ops.mesh.select_less()
         kind = next((k for k in ('VERT', 'FACE') if tuple(context.scene.tool_settings.mesh_select_mode) == _MODES[k]),
                     None)

@@ -105,6 +105,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   edge while it bends little, seen along the surface and in space. It goes over a sphere's poles and a cap's centre
   to the opposite edge and round a cube's bent sides, and stops at a cube's corners, a mesh corner and a ring
   tilted toward a pole. Before, it took Blender's edge loop.
+- **Shrink on edges** (#765): Select > Shrink (`<`) with edges selected lets go of each edge that has a vertex
+  with an unselected edge, and of the edges on an open border of the mesh, like Maya. With a whole plane selected
+  the inner edges stay; before, border edges could stay.
 
 ## [0.31.0] — 2026-12-15
 
