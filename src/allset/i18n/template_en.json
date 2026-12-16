@@ -5570,9 +5570,6 @@
    "Run Command": "Run Command",
    "Script Editor": "Script Editor"
   },
-  "Labels/compat": {
-   "Sort Alphabetically": "Sort Alphabetically"
-  },
   "Labels/first_start": {
    "Make Blender Maya": "Make Blender Maya",
    "Maya Layout in This File": "Maya Layout in This File",
@@ -10071,6 +10068,7 @@
   "Labels/ui/maya_outliner": {
    "Blender Collections": "Blender Collections",
    "Children (DAG Hierarchy)": "Children (DAG Hierarchy)",
+   "Clear Below": "Clear Below",
    "Column Icons": "Column Icons",
    "Display": "Display",
    "Help": "Help",
@@ -10083,6 +10081,9 @@
    "Shapes": "Shapes",
    "Show": "Show",
    "Show All": "Show All",
+   "Show Selected Type(s)": "Show Selected Type(s)",
+   "Show Type": "Show Type",
+   "Sort Order": "Sort Order",
    "Visibility Column": "Visibility Column"
   },
   "Labels/ui/maya_prefs": {
@@ -10246,6 +10247,8 @@
   },
   "Labels/ui/outliner_tree_edit": {
    "Add Selection to Set": "Add Selection to Set",
+   "Asset": "Asset",
+   "Create Partition": "Create Partition",
    "Create Quick Select Set...": "Create Quick Select Set...",
    "Create Set": "Create Set",
    "Delete": "Delete",
@@ -10255,13 +10258,17 @@
    "Hide In Outliner": "Hide In Outliner",
    "Left": "Left",
    "Name": "Name",
+   "No Applicable Sets": "No Applicable Sets",
    "Outliner": "Outliner",
    "Outliner Menu": "Outliner Menu",
    "Pick Walk": "Pick Walk",
+   "Reference": "Reference",
    "Remove Selection from Set": "Remove Selection from Set",
    "Rename": "Rename",
+   "Render Setup": "Render Setup",
    "Reveal Selected": "Reveal Selected",
    "Right": "Right",
+   "Scene Assembly": "Scene Assembly",
    "Set Active Camera": "Set Active Camera",
    "Sets": "Sets",
    "Shapes": "Shapes",
@@ -14266,9 +14273,13 @@
    "Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)": "Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)"
   },
   "Tooltips/ui/maya_outliner": {
+   "Maya Display > Sort Order: the scene hierarchy (creation order) or by name": "Maya Display > Sort Order: the scene hierarchy (creation order) or by name",
    "Maya Outliner Display menu": "Maya Outliner Display menu",
    "Maya Outliner Show menu: object type filters": "Maya Outliner Show menu: object type filters",
+   "Maya Show > Objects: a checked type is shown alone": "Maya Show > Objects: a checked type is shown alone",
    "Show Blender's collections in this Outliner with Blender's own rows and header; Maya Outliner goes back to the\nMaya Outliner": "Show Blender's collections in this Outliner with Blender's own rows and header; Maya Outliner goes back to the\nMaya Outliner",
+   "Show only the types of the selected objects in this Outliner (Maya Show > Show Selected Type(s))": "Show only the types of the selected objects in this Outliner (Maya Show > Show Selected Type(s))",
+   "Show only this type of object in this Outliner; again to stop showing it (Maya Show > Objects)": "Show only this type of object in this Outliner; again to stop showing it (Maya Show > Objects)",
    "The Maya Outliner's search field: Blender's header has one row, so the kit tree draws Maya's search row above\nits rows (``outliner_tree``) and a click on it opens the real field here": "The Maya Outliner's search field: Blender's header has one row, so the kit tree draws Maya's search row above\nits rows (``outliner_tree``) and a click on it opens the real field here"
   },
   "Tooltips/ui/maya_prefs": {
@@ -14336,7 +14347,8 @@
    "Pick walk from the selection, like Maya's Outliner arrow keys: Up = parent, Down = child, Left / Right =\nprevious / next sibling": "Pick walk from the selection, like Maya's Outliner arrow keys: Up = parent, Down = child, Left / Right =\nprevious / next sibling",
    "Rename the row: double-click its name, or Enter for the selected row": "Rename the row: double-click its name, or Enter for the selected row",
    "Show every object type in this Outliner (Maya Show > Show All)": "Show every object type in this Outliner (Maya Show > Show All)",
-   "The Outliner row name field (opened by allset.outliner_tree_rename only)": "The Outliner row name field (opened by allset.outliner_tree_rename only)"
+   "The Outliner row name field (opened by allset.outliner_tree_rename only)": "The Outliner row name field (opened by allset.outliner_tree_rename only)",
+   "The right-click Display submenu: Maya's Display menu without its first two items (they head the menu)": "The right-click Display submenu: Maya's Display menu without its first two items (they head the menu)"
   },
   "Tooltips/ui/panel_cameras": {
    "Look through this camera in this view": "Look through this camera in this view",

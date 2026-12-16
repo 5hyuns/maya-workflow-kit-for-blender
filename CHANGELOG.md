@@ -22,6 +22,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   tab; off, it follows the selection), and Load Selected Attributes and the Dynamics / Kinematics / Deformers / Lights /
   Shading submenus are greyed until the tab is pinned, like Maya. The Show menu lists Maya's rows in Maya's order, and
   the Presets button names the node type of the tab shown (Save mesh Preset...).
+- **Outliner menus follow Maya 2026**: the Show menu has Maya's Objects submenu, where a checked type is shown alone
+  (check several to show all of them; Clear Below or Show > Show All shows every type again), and Show Selected
+  Type(s) shows only the types of the selected objects; while a type is picked the set rows leave too. Display lists
+  Maya's rows in Maya's order with Sort Order (Scene Hierarchy / Alphabetical Within Type), and the right-click menu
+  follows Maya's order (Sets has Create Partition; Add / Remove Selection to Set are always there). The kit's own
+  Display items (Blender's columns, Blender Collections) come last.
 - **UV > Planar, Cylindrical and Spherical keep their projection node** (#748): the Channel Box INPUTS shows
   polyPlanarProj1 / polyCylProj1 / polySphProj1 with Maya's rows in Maya's order (Projection Center, Image Center,
   Rotate, Projection Width and Height or the sweeps, Image Scale, Rotation Angle), filled in from the selection; a
