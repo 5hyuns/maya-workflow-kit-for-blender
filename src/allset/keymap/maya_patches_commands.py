@@ -360,8 +360,9 @@ def patch_key_batch_2(kd):
     for km in SELECT_MM_KEYMAPS:
         for mods, binding in SELECT_MM_KEYS:
             _add(kd, km, "allset.tap_hold", make_event("Q", **mods), {"binding": binding})
-    _add(kd, "Mesh", "mesh.edge_rotate", make_event("LEFT_ARROW", ctrl=True, alt=True), {"use_ccw": True})
-    _add(kd, "Mesh", "mesh.edge_rotate", make_event("RIGHT_ARROW", ctrl=True, alt=True), {"use_ccw": False})
+    # Spin Edge Backward / Forward (Forward = counter-clockwise seen from the faces' normal side, like Maya)
+    _add(kd, "Mesh", "mesh.edge_rotate", make_event("LEFT_ARROW", ctrl=True, alt=True), {"use_ccw": False})
+    _add(kd, "Mesh", "mesh.edge_rotate", make_event("RIGHT_ARROW", ctrl=True, alt=True), {"use_ccw": True})
     _add(kd, "3D View", "allset.repeat_at_mouse", make_event("G", shift=True), shadows=REPEAT_SHADOWS)
     _add(kd, "Object Mode", "allset.camera_from_view", make_event("C", shift=True, ctrl=True))
 

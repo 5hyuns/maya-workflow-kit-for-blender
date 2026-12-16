@@ -386,7 +386,7 @@ MAP = {
     "Edit Mesh/Bevel": ("v3d", "allset.bevel", {}),           # polyBevel3 at once, editable (#16)
     "Edit Mesh/Smart Bevel": ("v3d", "allset.smart_bevel", {}),   # Maya 2027 polySmartBevel (#303)
     "Edit Mesh/Bridge": "allset.bridge",      # two loops bridge, one closed border loop is filled (#337)
-    "Edit Mesh/Collapse": "mesh.edge_collapse",
+    "Edit Mesh/Collapse": "allset.collapse",     # polyCollapseFacet / polyCollapseEdge points
     "Edit Mesh/Connect": "allset.connect",      # = Mesh Tools > Connect
     "Edit Mesh/Extrude": ("v3d", "allset.extrude", {}),       # polyExtrudeFace
     "Edit Mesh/Smart Extrude": ("v3d", "allset.smart_extrude", {}),
@@ -397,8 +397,9 @@ MAP = {
     "Edit Mesh/Chamfer Vertices": "allset.chamfer_vertices",     # polyChamfer, its box after T
     "Edit Mesh/Delete Edge/Vertex": "allset.delete_edge_vertex",
     "Edit Mesh/Flip Triangle Edge": "mesh.edge_rotate",
-    "Edit Mesh/Spin Edge Backward": ("mesh.edge_rotate", {"use_ccw": True}),
-    "Edit Mesh/Spin Edge Forward": ("mesh.edge_rotate", {"use_ccw": False}),
+    # Maya's Forward turns the edge counter-clockwise seen from the faces' normal side
+    "Edit Mesh/Spin Edge Backward": ("mesh.edge_rotate", {"use_ccw": False}),
+    "Edit Mesh/Spin Edge Forward": ("mesh.edge_rotate", {"use_ccw": True}),
     "Edit Mesh/Duplicate": ("v3d", "allset.duplicate_face", {}),     # polyChipOff, Duplicate on
     "Edit Mesh/Extract": "allset.extract",      # polyChipOff, Duplicate off
     "Edit Mesh/Poke": "mesh.poke",

@@ -5576,6 +5576,7 @@ STRINGS = {
     'Delete the selected objects and everything below them (Maya Edit > Delete)': '删除选定对象及其下的所有对象 (Maya 编辑 > 删除)',
     'Delete this in-between target (Maya blendShapeDeleteInBetweenTarget)': '删除此中间目标 (Maya blendShapeDeleteInBetweenTarget)',
     'Delete this pose (its corrective shape stays, at weight 0) or, with no pose picked, the pose interpolator': '删除此姿势 (其修正形状保留，权重为 0)；未选取姿势时删除姿势插值器',
+    'Collapse the selected faces or edges: each connected group becomes one vertex (Maya Edit Mesh > Collapse)': '塌陷选定的面或边：每个相连的组变成一个顶点 (Maya 编辑网格 > 塌陷)',
     'Detach the selected components: vertices split per face, edges split open, faces become their own\nshell (Maya Edit Mesh > Detach)': '分离选定组件：顶点按面拆分，边被拆开，面成为独立的\n壳 (Maya 编辑网格 > 分离)',
     'Disconnect the texture from this attribute; the nodes stay (Maya Break Connection)': '断开纹理与此属性的连接；节点保留 (Maya 断开连接)',
     'Display / hide the original (undeformed) shape of the selected deformed objects (Maya Deform > Display /\nHide Intermediate Objects)': '显示 / 隐藏选定变形对象的原始 (未变形) 形状 (Maya 变形 > 显示 /\n隐藏中间物体)',

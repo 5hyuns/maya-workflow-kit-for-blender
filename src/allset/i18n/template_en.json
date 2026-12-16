@@ -6269,6 +6269,7 @@
    "Rotate": "Rotate"
   },
   "Labels/operators/edit_mesh_items": {
+   "Collapse": "Collapse",
    "Detach": "Detach",
    "Divisions": "Divisions",
    "Edge Flow": "Edge Flow",
@@ -13119,6 +13120,7 @@
    "Rotate the selected components while keeping every vertex on one of its edges (Maya Ctrl+Shift+drag with the\nRotate tool)": "Rotate the selected components while keeping every vertex on one of its edges (Maya Ctrl+Shift+drag with the\nRotate tool)"
   },
   "Tooltips/operators/edit_mesh_items": {
+   "Collapse the selected faces or edges: each connected group becomes one vertex (Maya Edit Mesh > Collapse)": "Collapse the selected faces or edges: each connected group becomes one vertex (Maya Edit Mesh > Collapse)",
    "Detach the selected components: vertices split per face, edges split open, faces become their own\nshell (Maya Edit Mesh > Detach)": "Detach the selected components: vertices split per face, edges split open, faces become their own\nshell (Maya Edit Mesh > Detach)",
    "Move the selected edges so they follow the curvature of the surrounding surface\n(Maya Edit Mesh > Edit Edge Flow)": "Move the selected edges so they follow the curvature of the surrounding surface\n(Maya Edit Mesh > Edit Edge Flow)",
    "Sweep the selected faces around one of their edges (the active edge) (Maya Edit Mesh > Wedge)": "Sweep the selected faces around one of their edges (the active edge) (Maya Edit Mesh > Wedge)"

@@ -5576,6 +5576,7 @@ STRINGS = {
     'Delete the selected objects and everything below them (Maya Edit > Delete)': '選択オブジェクトとその下のすべてを削除 (Maya の 編集 > 削除)',
     'Delete this in-between target (Maya blendShapeDeleteInBetweenTarget)': 'この中間ターゲットを削除 (Maya blendShapeDeleteInBetweenTarget)',
     'Delete this pose (its corrective shape stays, at weight 0) or, with no pose picked, the pose interpolator': 'このポーズを削除 (修正シェイプはウェイト 0 で残ります)。ポーズを選んでいなければポーズインターポレータを削除',
+    'Collapse the selected faces or edges: each connected group becomes one vertex (Maya Edit Mesh > Collapse)': '選択したフェースまたはエッジを集約: つながった各グループが 1 つの頂点に (Maya の メッシュの編集 > 集約)',
     'Detach the selected components: vertices split per face, edges split open, faces become their own\nshell (Maya Edit Mesh > Detach)': '選択コンポーネントを切り離し: 頂点はフェースごとに分割、エッジは開いて分割、フェースは独立した\nシェルに (Maya の メッシュの編集 > 切り離し)',
     'Disconnect the texture from this attribute; the nodes stay (Maya Break Connection)': 'このアトリビュートからテクスチャを切断。ノードは残ります (Maya 接続の切断)',
     'Display / hide the original (undeformed) shape of the selected deformed objects (Maya Deform > Display /\nHide Intermediate Objects)': '選択した変形オブジェクトの元の (変形前の) シェイプを表示 / 非表示 (Maya の デフォーム > 中間オブジェクトを表示 /\n非表示)',

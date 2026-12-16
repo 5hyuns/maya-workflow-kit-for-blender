@@ -125,6 +125,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   inner vertices, corners or border vertices), and edges of the same length whose ends are alike. Before, vertices
   were matched by their normal only, so every vertex of a flat plane was selected. Its option box opens Maya's
   Select Similar Options window with Similarity Tolerance (0.0010); the menu item uses the saved value.
+- **Edit Mesh > Spin Edge Forward / Backward turn the right way**: Forward turns the edge counter-clockwise seen from
+  the faces' normal side and Backward clockwise, like Maya (they were the other way round between quads). The same for
+  Ctrl+Alt+Right / Left and Spin Forward / Backward in the Shift+right-click edge marking menu.
+- **Edit Mesh > Collapse puts the vertex where Maya does**: a face collapses edge by edge along its vertex order (on
+  a quad the point lands nearer its last corners, not in the middle), several faces one after another in face order,
+  and a chain of edges one edge after the other. Before, every group went to its centre.
 
 ## [0.31.0] — 2026-12-15
 

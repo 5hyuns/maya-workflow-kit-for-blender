@@ -654,13 +654,13 @@ SHIFT_EDGE = MarkingMenu(
         "N": ("Merge/Collapse Edges", Sub(radial={
             "NE": ("Merge Border Edges", "mesh.remove_doubles"),
             "S": ("Target Weld Tool", TARGET_WELD),
-            "E": ("Collapse Edge", "mesh.edge_collapse"),
+            "E": ("Collapse Edge", "allset.collapse"),
             "N": ("Merge Edges To Center", MERGE_CENTER),
         }, options={"Merge Border Edges", "Target Weld Tool"})),
         "NE": ("Flip/Spin Edge", Sub(radial={
             "N": ("Flip Triangle Edge", "mesh.edge_rotate"),
-            "E": ("Spin Forward", ("mesh.edge_rotate", {"use_ccw": False})),
-            "W": ("Spin Backward", ("mesh.edge_rotate", {"use_ccw": True})),
+            "E": ("Spin Forward", ("mesh.edge_rotate", {"use_ccw": True})),
+            "W": ("Spin Backward", ("mesh.edge_rotate", {"use_ccw": False})),
         })),
         "W": ("Multi-Cut", MULTI_CUT),
         "NW": ("Paint Select Edges", PAINT_SELECT),
