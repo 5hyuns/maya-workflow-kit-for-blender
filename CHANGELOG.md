@@ -145,6 +145,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Target Weld with selected vertices follows Maya**: dragging a vertex onto the target also merges every selected
   vertex into it, whether the dragged vertex is selected or not; a middle-button drag puts them all half-way between
   the dragged vertex and the target (before, at the average of all of them); and nothing is selected afterwards.
+- **Extract selects like Maya**: after Edit Mesh > Extract the rest of the mesh is selected together with the
+  extracted pieces, and the last piece is the active one. When the cut leaves the mesh in one piece (every face
+  picked), nothing is separated: the faces stay selected in face mode with the Extract node, and a warning says so.
 
 ## [0.31.0] — 2026-12-15
 
