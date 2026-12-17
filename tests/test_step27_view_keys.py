@@ -58,7 +58,10 @@ def test_manip_size_steps_without_touching_preferences():
     assert manipulator.SIZE[0] < 1.0
     for _ in range(30):
         bpy.ops.allset.manip_size(factor=1.25)
-    assert round(original * manipulator.SIZE[0]) == 200, "clamped to Blender's range"
+    assert round(original * manipulator.SIZE[0]) > 10000, "keeps growing, no upper limit (like Maya)"
+    for _ in range(80):
+        bpy.ops.allset.manip_size(factor=0.8)
+    assert round(original * manipulator.SIZE[0]) == 10, "never below 10 px"
     assert view_prefs.gizmo_size == original, "the preference is never written"
     kit.disable()
     try:

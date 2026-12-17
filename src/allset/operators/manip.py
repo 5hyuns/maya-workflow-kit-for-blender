@@ -1224,8 +1224,8 @@ class ALLSET_OT_manip_size(bpy.types.Operator):
     bl_label = "Manipulator Size"
     bl_options = {'INTERNAL'}
 
-    # Maya's = / - keys grow / shrink the manipulator; here 1.25x steps within
-    # Blender's gizmo size range 10-200 px. This scales the kit's
+    # Maya's = / - keys grow / shrink the manipulator with no upper limit; here 1.25x steps, never below
+    # 10 px. This scales the kit's
     # Move / Rotate / Scale manipulator (ui/manipulator.SIZE): Blender's gizmo_size preference is never written, so
     # Blender's own gizmos keep their size.
     factor: bpy.props.FloatProperty(name="Factor", default=1.25, min=0.1, max=10.0,
@@ -1235,9 +1235,9 @@ class ALLSET_OT_manip_size(bpy.types.Operator):
         from ..ui import manipulator
         base = context.preferences.view.gizmo_size
         size = round(base * manipulator.SIZE[0])
-        new = max(10, min(200, round(size * self.factor)))
+        new = max(10, round(size * self.factor))
         if new == size:
-            new = max(10, min(200, size + (1 if self.factor > 1 else -1)))
+            new = max(10, size + (1 if self.factor > 1 else -1))
         manipulator.SIZE[0] = new / max(base, 1)
         results.result(self, f"Manipulator size {new} px")
         # the UV Editor's manipulator has the same size (ui/uv_manipulator.length_px), in any window
