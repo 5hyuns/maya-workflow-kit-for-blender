@@ -11,7 +11,8 @@ from bpy.props import BoolProperty
 from . import poly_draw, preselect, quad_draw_symmetry
 from .. import results
 from .quad_draw_geometry import clear_dots
-from .quad_draw_state import (STATE, TOOL, _geometry_reset, _overlay_save_runtime, _overlay_values, _redraw,
+from .quad_draw_state import (STATE, TOOL, _geometry_reset, _original_values, _overlay_save_runtime, _overlay_values,
+                              _redraw,
                               _restore_inactive_overlays, _set_overlay_values, _watch, component_at, edit_object,
                               sync_overlays, tool_active, topology_preview)
 from .quad_draw_hover import _component_points
@@ -136,7 +137,7 @@ class ALLSET_OT_restore_modeling_display(bpy.types.Operator):
             bpy.ops.wm.tool_set_by_id(name='builtin.select_box', space_type='VIEW_3D')
         space = context.space_data
         ptr = space.as_pointer()
-        original = STATE['overlays'].pop(ptr, _overlay_values(space))
+        original = STATE['overlays'].pop(ptr, _original_values(space))
         _overlay_save_runtime.pop(ptr, None)
         _set_overlay_values(space, (False, original[1], original[2]))
         context.area.tag_redraw()
@@ -155,7 +156,7 @@ def _retopology_on(context):
         space = area.spaces.active
         ptr = space.as_pointer()
         if ptr not in STATE['overlays']:
-            STATE['overlays'][ptr] = _overlay_values(space)
+            STATE['overlays'][ptr] = _original_values(space)
     sync_overlays()
 
 

@@ -437,6 +437,35 @@ def _overlay_values(space):
     return ov.show_retopology, ov.show_faces, ov.retopology_offset
 
 
+def _original_values(space):
+    """The view's own values, captured when the tool takes the view over."""
+    return _native(*_overlay_values(space))
+
+
+TOOL_OFFSET = 0.0        # the Retopology offset the tool draws with (_apply_overlay)
+NATIVE_OFFSET = 0.01     # Blender's own Retopology offset
+
+
+def _native(on, faces, offset):
+    """A view written while Quad Draw was on still shows the tool's overlay (Retopology on at the tool's offset):
+    the file Blender writes when it quits (File > Recover > Last Session) is written without the save handlers
+    (#776). Such a view's own values are Retopology off."""
+    if on and offset == TOOL_OFFSET:
+        return False, faces, NATIVE_OFFSET
+    return on, faces, offset
+
+
+@bpy.app.handlers.persistent
+def _overlay_load_post(*_args):
+    """Views of a loaded file that still show the tool's overlay get their own display back (#776)."""
+    owned = set(STATE['overlays'])
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'VIEW_3D' and space.as_pointer() not in owned:
+                    _set_overlay_values(space, _original_values(space))
+
+
 def _set_overlay_values(space, values):
     ov = space.overlay
     for name, value in zip(('show_retopology', 'show_faces', 'retopology_offset'), values):
@@ -487,7 +516,7 @@ def _overlay_owner_active(ptr):
 
 def _apply_overlay(space, original):
     faces = original[1] and not poly_draw.settings().qd_mesh_color_on
-    _set_overlay_values(space, (True, faces, 0.0))
+    _set_overlay_values(space, (True, faces, TOOL_OFFSET))
 
 
 def sync_overlays(context=None):
@@ -502,7 +531,7 @@ def sync_overlays(context=None):
         ptr = space.as_pointer()
         if ptr not in STATE['overlays']:
             # A saved workspace can resume Quad Draw without invoking Start.
-            STATE['overlays'][ptr] = _overlay_values(space)
+            STATE['overlays'][ptr] = _original_values(space)
             ob = edit_object(context)
             name = ob.name if ob else None
             if STATE['ob'] != name:

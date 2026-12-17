@@ -45,7 +45,7 @@ from .quad_draw_surface import (_screen_xy, _surface_point, _ui_scale, _weld_px,
                                 project_point, reference_objects, surface_hit, surface_offset)
 from .quad_draw_state import (BRUSH_PX, DRAG_PX, STATE, TOOL, _begin_symmetry, _close_symmetry,  # noqa: F401
                               _commit_weld, _draw_pixel, _draw_view, _drop_dots, _file_reset, _geometry_reset,
-                              _mouse, _overlay_save_post, _overlay_save_pre, _overlay_save_runtime, _overlay_space,
+                              _mouse, _overlay_load_post, _overlay_save_post, _overlay_save_pre, _overlay_save_runtime, _overlay_space,
                               _overlay_values, _redraw, _reference_visible, _restore_inactive_overlays,
                               _restore_overlays, _restore_topology_state, _set_overlay_values, _sync_symmetry,
                               _view_ok, _watch, apply_fill, clear_topology_preview, component_at, edit_object,
@@ -457,6 +457,7 @@ def register_handlers():
     if _geometry_reset not in bpy.app.handlers.undo_pre:bpy.app.handlers.undo_pre.append(_geometry_reset)
     if _geometry_reset not in bpy.app.handlers.redo_pre:bpy.app.handlers.redo_pre.append(_geometry_reset)
     if _file_reset not in bpy.app.handlers.load_pre:bpy.app.handlers.load_pre.append(_file_reset)
+    if _overlay_load_post not in bpy.app.handlers.load_post:bpy.app.handlers.load_post.append(_overlay_load_post)
     for name, fn in (('save_pre', _overlay_save_pre), ('save_post', _overlay_save_post), ('save_post_fail', _overlay_save_post)):
         handlers = getattr(bpy.app.handlers, name, None)
         if handlers is not None and fn not in handlers:
@@ -470,7 +471,8 @@ def unregister_handlers():
         handlers = getattr(bpy.app.handlers, name, ())
         if fn in handlers:
             handlers.remove(fn)
-    for handlers,fn in ((bpy.app.handlers.undo_pre,_geometry_reset),(bpy.app.handlers.redo_pre,_geometry_reset),(bpy.app.handlers.load_pre,_file_reset)):
+    for handlers,fn in ((bpy.app.handlers.undo_pre,_geometry_reset),(bpy.app.handlers.redo_pre,_geometry_reset),(bpy.app.handlers.load_pre,_file_reset),
+                       (bpy.app.handlers.load_post,_overlay_load_post)):
         if fn in handlers:handlers.remove(fn)
     for handlers in (bpy.app.handlers.undo_post,bpy.app.handlers.redo_post):
         if _restore_topology_state in handlers:handlers.remove(_restore_topology_state)
