@@ -129,7 +129,7 @@ def test_alt_rmb_passes_on_where_blender_zooms():
     for type, mode in (('GRAPH_EDITOR', 'FCURVES'), ('DOPESHEET_EDITOR', 'DOPESHEET'), ('NLA_EDITOR', None)):
         area, space = _editor(type, mode)
         ctx = SimpleNamespace(area=area, region=WINDOW, space_data=space)
-        assert view.ALLSET_OT_nav_2d.invoke(SimpleNamespace(), ctx, _ev(R)) == {'PASS_THROUGH'}, type
+        assert view.ALLSET_OT_nav_2d.invoke(SimpleNamespace(lock=False), ctx, _ev(R)) == {'PASS_THROUGH'}, type
 
 
 def _items(km_name, type):

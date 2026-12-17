@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Maya navigation in the 2D editors: Alt+RMB dolly in the UV / Image Editor (``allset.dolly_2d``) and Alt+MMB pan /
 Alt+LMB+MMB zoom in the Graph Editor, Dope Sheet, NLA, Node Editor and UV Editor (``allset.nav_2d``, one rule per
-editor in ``NAV2D_RULES``). Entry points ``nav2d_rule``, ``nav2d_mode``, ``nav2d_zoom_delta``, ``dolly_2d_step``;
+editor in ``NAV2D_RULES``; Shift+Alt+RMB / MMB along the axis the drag starts in, ``axis_locked_step``). Entry
+points ``nav2d_rule``, ``nav2d_mode``, ``nav2d_zoom_delta``, ``dolly_2d_step``;
 the chord buttons and the Invert Zoom reading come from view_nav.
 """
 
 import bpy
 
-from .view_nav import CHORD_BUTTONS, DOLLY_PX_PER_DOUBLING, chord_held, drag_jump, invert_zoom
+from .view_nav import CHORD_BUTTONS, DOLLY_PX_PER_DOUBLING, choose_axis, chord_held, drag_jump, invert_zoom, \
+    locked_offset
 
 # --- Alt+RMB dolly in the UV / Image Editor (B4) ---------------------------------
 # Maya dollies 2D panels with Alt+RMB too. IC's image.view_zoom reads the drag axis
@@ -169,11 +171,28 @@ def view2d_range(region):
     return edge(cx, lo[0], 0), edge(cy, lo[1], 1), edge(cx, hi[0], 0), edge(cy, hi[1], 1)
 
 
+def axis_locked_step(state, dpx, dpy):
+    """Shift+Alt drag (#760): the part of a mouse step of (dpx, dpy) px kept once the drag has picked its axis, like
+    Maya's Shift+Alt+RMB zoom / Shift+Alt+MMB pan in one direction. ``state`` = [axis or None, total dx, total dy]
+    since the press, updated in place; nothing moves until the drag has gone far enough to pick 'H' or 'V'."""
+    state[1] += dpx
+    state[2] += dpy
+    if state[0] is None:
+        state[0] = choose_axis(state[1], state[2])
+        if state[0] is None:
+            return 0, 0
+        return locked_offset(state[0], state[1], state[2])      # the way travelled so far, on that axis
+    return locked_offset(state[0], dpx, dpy)
+
+
 class ALLSET_OT_nav_2d(bpy.types.Operator):
-    """Pan a 2D editor with Alt+MMB, zoom it with Alt+LMB+MMB (Maya)"""
+    """Pan a 2D editor with Alt+MMB, zoom it with Alt+LMB+MMB (Maya); with Shift, along one axis only"""
     bl_idname = "allset.nav_2d"
     bl_label = "Pan / Zoom 2D View"
     bl_options = {'GRAB_CURSOR', 'BLOCKING', 'INTERNAL'}
+
+    lock: bpy.props.BoolProperty(name="One Axis", default=False, options={'SKIP_SAVE'},
+                                 description="Pan or zoom along the axis the drag starts in only")
 
     @classmethod
     def poll(cls, context):
@@ -183,8 +202,9 @@ class ALLSET_OT_nav_2d(bpy.types.Operator):
         rule = nav2d_rule(context.area, context.region, context.space_data)
         if rule is None or event.type not in {*CHORD_BUTTONS, 'RIGHTMOUSE'}:
             return {'PASS_THROUGH'}
-        if event.type == 'RIGHTMOUSE' and rule[0] != 'WIDTH':
+        if event.type == 'RIGHTMOUSE' and rule[0] != 'WIDTH' and not self.lock:
             return {'PASS_THROUGH'}             # Blender's own Alt+RMB zoom there
+        self._lock = [None, 0, 0] if self.lock else None
         self._rule, self._pan_on = rule
         self._held = frozenset({event.type})
         self._lmb_pans = self._mmb_pans = True
@@ -261,6 +281,9 @@ class ALLSET_OT_nav_2d(bpy.types.Operator):
         if event.type == 'MOUSEMOVE':
             dpx, dpy = event.mouse_x - self._last[0], event.mouse_y - self._last[1]
             self._last = (event.mouse_x, event.mouse_y)
+            lock = getattr(self, "_lock", None)
+            if lock is not None:
+                dpx, dpy = axis_locked_step(lock, dpx, dpy)
             if dpx or dpy:
                 if self._mode == 'PAN':
                     self._pan(context, dpx, dpy)

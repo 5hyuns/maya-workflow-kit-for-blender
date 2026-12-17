@@ -8705,7 +8705,9 @@
   },
   "Labels/operators/view_nav_2d": {
    "Dolly 2D": "Dolly 2D",
-   "Pan / Zoom 2D View": "Pan / Zoom 2D View"
+   "One Axis": "One Axis",
+   "Pan / Zoom 2D View": "Pan / Zoom 2D View",
+   "Pan or zoom along the axis the drag starts in only": "Pan or zoom along the axis the drag starts in only"
   },
   "Labels/operators/visibility": {
    "Action": "Action",
@@ -13984,7 +13986,7 @@
    "Turn a running tumble / track into a dolly when the other mouse button is pressed too": "Turn a running tumble / track into a dolly when the other mouse button is pressed too"
   },
   "Tooltips/operators/view_nav_2d": {
-   "Pan a 2D editor with Alt+MMB, zoom it with Alt+LMB+MMB (Maya)": "Pan a 2D editor with Alt+MMB, zoom it with Alt+LMB+MMB (Maya)",
+   "Pan a 2D editor with Alt+MMB, zoom it with Alt+LMB+MMB (Maya); with Shift, along one axis only": "Pan a 2D editor with Alt+MMB, zoom it with Alt+LMB+MMB (Maya); with Shift, along one axis only",
    "Zoom the UV / Image Editor in / out with a left / right drag (Maya Alt+RMB dolly)": "Zoom the UV / Image Editor in / out with a left / right drag (Maya Alt+RMB dolly)"
   },
   "Tooltips/operators/visibility": {

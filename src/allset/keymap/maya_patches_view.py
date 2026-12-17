@@ -99,6 +99,10 @@ def patch_camera(kd):
     # there); the item passes Alt+RMB on to view2d.zoom in the other View2D editors
     _add(kd, "View2D", "allset.nav_2d", make_event("RIGHTMOUSE", alt=True), first=True,
          shadows=("View2D", "View2D Buttons List"))
+    # Shift+Alt+RMB zoom / Shift+Alt+MMB pan along the axis the drag starts in (Graph Editor, Dope Sheet, NLA, #760)
+    for button in ("RIGHTMOUSE", "MIDDLEMOUSE"):
+        _add(kd, "View2D", "allset.nav_2d", make_event(button, alt=True, shift=True), {"lock": True}, first=True,
+             shadows=("View2D", "View2D Buttons List"))
     kd.remove("3D View", "view3d.view_center_pick", type="F", shift=True)
     _add(kd, "3D View", "allset.frame_all_views", make_event("F", shift=True), {"selected": True})
     # Maya fit (factor 0.95, sidebar excluded) for F and Ctrl+Shift+F (with children);
