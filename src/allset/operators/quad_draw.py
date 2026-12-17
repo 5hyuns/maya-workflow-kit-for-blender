@@ -92,6 +92,7 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
         self._moved = False
         self._grab = None
         self._relax=None
+        self._soft=None
         if not _begin_symmetry(self,context,ob,coordinate_only=True):return {'CANCELLED'}
         # Maya's Keyboard/Mouse Shortcuts
         if event.ctrl and event.shift and self.middle:
@@ -136,6 +137,8 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
                 self._new_dot = True
             else:
                 self._new_dot = False
+                from . import quad_draw_soft
+                self._soft = quad_draw_soft.start(context, ob, self._grab[1], self._refs)   # #775
         # Hover owns a snapshot of the pre-press coordinates. The modal consumes mouse
         # moves, so the hover operator cannot refresh that marker while dragging.
         STATE["preview"] = None
@@ -219,6 +222,10 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
         for i, w in zip(idx, news):
             bm.verts[i].co = inv @ w
         changed=[bm.verts[i] for i in idx]
+        soft=getattr(self,'_soft',None)
+        if soft is not None:
+            from . import quad_draw_soft
+            changed+=soft.move(context,bm,quad_draw_soft.mean_move(starts,news))
         if sym is not None:
             sym.move(changed)
             changed += [sym.pairs[v] for v in changed if v in sym.pairs and sym.pairs[v].is_valid]
@@ -418,6 +425,8 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
         session=getattr(self,'_relax',None)
         if session is not None:session.restore()
         _close_relax(self)
+        soft=getattr(self,'_soft',None);self._soft=None
+        if soft is not None and ob is not None:soft.restore(bmesh.from_edit_mesh(ob.data))
         sym=getattr(self,'_sym',None)
         if sym is not None:
             sym.rollback();self._sym=None
