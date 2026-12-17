@@ -12,6 +12,15 @@ from . import framing, units
 # --- framing ------------------------------------------------------------------
 
 
+def fit_factor(context=None):
+    """The Fit Factor preference (Preferences > Cameras > View Fit, #767), else framing.FIT."""
+    try:
+        from .. import preferences
+        return float(preferences.get(context).fit_factor)
+    except (AttributeError, KeyError, TypeError):
+        return framing.FIT
+
+
 def view3d_window_regions(window):
     """(area, region) for every 3D view WINDOW region (quad views: all four)."""
     for area in window.screen.areas:
@@ -120,7 +129,7 @@ def visible_bounds(area, region):
 
 
 def frame_region(context, area, region, selected=True, children=False):
-    """Frame in one 3D view region the Maya way (fit 0.95 of the part not under the
+    """Frame in one 3D view region the Maya way (the Fit Factor preference, 0.95, of the part not under the
     sidebar/toolbar). Falls back to Blender's view_selected / view_all."""
     rv3d, v3d = region.data, area.spaces.active
     points = None
@@ -149,7 +158,7 @@ def frame_region(context, area, region, selected=True, children=False):
     rect = visible_bounds(area, region)
     loc, dist = framing.fit(points, rv3d.view_rotation, rv3d.window_matrix.copy(),
                             rv3d.view_distance, rv3d.view_perspective == 'ORTHO',
-                            (region.width, region.height), rect,
+                            (region.width, region.height), rect, factor=fit_factor(context),
                             min_half=framing.MIN_HALF * units.maya_unit(context.scene),
                             per_box=_per_box(context, selected))
     rv3d.view_location = loc
@@ -175,7 +184,8 @@ def camera_projection(context, cam):
 
 
 def frame_camera(context, cam, points, area=None, region=None, per_box=False):
-    """Move ``cam`` so ``points`` fill 0.95 of what the view shows, keeping its orientation (Maya framing in a
+    """Move ``cam`` so ``points`` fill the Fit Factor (0.95) of what the view shows, keeping its orientation (Maya
+    framing in a
     camera view dollies / tracks the camera; an orthographic camera changes its width). ``region``: the camera view
     that frames, whose whole visible part is filled like Maya's panel, also the room an Overscan above 1 leaves
     around the gate (Resolution / Film Gate shown); without one the camera's frame is filled. A locked camera (Maya
@@ -197,7 +207,7 @@ def frame_camera(context, cam, points, area=None, region=None, per_box=False):
     centre = sum((Vector(p) for p in points), Vector()) / len(points)
     forward = rot @ Vector((0.0, 0.0, -1.0))
     dist0 = max((centre - loc0).dot(forward), 1e-3)
-    loc, dist = framing.fit(points, rot, win, dist0, ortho, size, rect,
+    loc, dist = framing.fit(points, rot, win, dist0, ortho, size, rect, factor=fit_factor(context),
                             min_half=framing.MIN_HALF * units.maya_unit(context.scene), per_box=per_box)
     if ortho:
         cam.data.ortho_scale *= dist / dist0

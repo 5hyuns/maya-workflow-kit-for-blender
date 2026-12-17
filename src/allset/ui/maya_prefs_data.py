@@ -149,6 +149,7 @@ PAGES = (
     ]),
     ("CAMERAS", "Cameras", 1, "Camera: Default Camera Preferences", [
         ("Cameras", [("missing", "Near / far clip plane", "New kit cameras use near / far clip 0.1 / 10000 units")]),
+        ("View Fit", [("pref", "fit_factor", "Fit factor")]),
     ]),
     ("COLOR_MANAGEMENT", "Color Management", 1, "Color Management: Color Management Preferences", [
         ("Color Management", [

@@ -299,6 +299,12 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
     snap_time_to_selection: bpy.props.BoolProperty(
         name="Snap Time To Selection",
         description="Selecting keys in the Graph Editor moves the current time to the earliest selected key")
+    # Preferences > Cameras > View Fit (#767): the share of the 3D View that Frame Selected (F) / Frame All (A)
+    # fill, like Maya's Fit factor (operators/framing.py)
+    fit_factor: bpy.props.FloatProperty(
+        name="Fit Factor", default=0.95, min=0.01, max=1.0, subtype='FACTOR',
+        description="How much of the view Frame Selected (F) and Frame All (A) fill with what they frame "
+                    "(1 = the whole view, like Maya's Fit factor)")
     # Graph Editor View > Auto Frame / Auto Frame Time / Curve Name (defaults: on / off / Never;
     # ui/graph_view.py).
     graph_auto_frame: bpy.props.BoolProperty(

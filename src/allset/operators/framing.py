@@ -15,7 +15,7 @@ orthographic: its extent scales with the distance).
 
 from mathutils import Matrix, Vector
 
-FIT = 0.95       # Maya fit factor
+FIT = 0.95       # Maya fit factor (the default of the Fit Factor preference, view_frame.fit_factor)
 MIN_HALF = 0.5   # half size around a single point (locator, light), Maya units
 
 
