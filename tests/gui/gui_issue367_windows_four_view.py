@@ -65,7 +65,7 @@ def _watch():
             if a is not None:
                 C["pieces"].append(a.type)
     if len(fv().block(screen)) != 4 and not getattr(fv(), "busy", lambda w: False)(win()):
-        C["split"].append([(a.type, fv().rect(a)) for a in screen.areas if a.type in {'VIEW_3D', 'INFO', 'PROPERTIES'}
+        C["split"].append([(a.type, fv().rect(a)) for a in screen.areas if a.type in {'VIEW_3D', 'INFO', 'TEXT_EDITOR', 'PROPERTIES'}
                            and a.as_pointer() not in toolbox_ptrs()])
     return 0.005
 
@@ -163,6 +163,7 @@ def _rest_over(carve):
         a = next((x for x in win().screen.areas if x.as_pointer() == ptr), None)
         if a is not None:
             C["pieces"].append(a.type)
+            C.setdefault("headers", []).append(getattr(a.spaces.active, "show_region_header", None))
             r = next((x for x in a.regions if x.type == 'WINDOW'), None)
             if r is not None and r.width > 4:            # rest the mouse over the piece (a gizmo would get a tooltip)
                 ev('MOUSEMOVE', 'NOTHING', x=r.x + r.width // 2, y=r.y + r.height // 2)
@@ -190,6 +191,7 @@ def s_slow_done():
     w = win()
     wp.remember("editor:FCURVES", (w.x + area.x + 200, w.y + area.y + 150, 420, 260))
     C["pieces"] = []
+    C["headers"] = []
     C["before"] = {x.as_pointer() for x in bpy.context.window_manager.windows}
     with override(area):
         bpy.ops.allset.open_editor(ui_type='FCURVES')
@@ -205,6 +207,9 @@ def s_graph_slow_done():
     new = [w for w in bpy.context.window_manager.windows if w.as_pointer() not in C["before"]]
     check(f"Graph Editor carve: the pieces are never 3D Views ({sorted(set(C['pieces']))})",
           C["pieces"] and 'VIEW_3D' not in C["pieces"])
+    check(f"#785: the pieces are blank panels, no Info report lines ({sorted(set(C['pieces']))}, "
+          f"headers {sorted(set(map(str, C['headers'])))})",
+          set(C["pieces"]) == {'TEXT_EDITOR'} and not any(C["headers"]))
     check(f"Blender is fine, the Graph Editor window opened ({len(new)})", len(new) == 1)
     for w in new:
         with bpy.context.temp_override(window=w):

@@ -16,7 +16,7 @@ gives a new window exactly the size and place of the area it copies; Python can'
   again, which copies that piece into the new window, and reverses the splits, so the main layout is as it was. A remembered rect is first fitted inside that area: the kit can only place a window over
   the window it opens from, which also brings a window that was on another monitor or off the
   screen back into view.
-- the pieces split off become an Info editor at once (``PIECE``): a piece joined back is never a 3D View (a gizmo
+- the pieces split off become a blank editor at once (``PIECE``): a piece joined back is never a 3D View (a gizmo
   tooltip waiting on a freed 3D View region crashed Blender). In the four view a window that fits in the panel it is
   opened from is carved out of that panel alone (the other panels don't change; a Space tap waits until the panel is
   whole again, ``four_view.busy``); a bigger one (its remembered size) is carved out of the whole view folded into one
@@ -327,6 +327,8 @@ class _Carve:
             if new is None:
                 continue
             new.ui_type = self.piece_type
+            if self.piece_type == PIECE:
+                _blank(new)
             self.made.append(new.as_pointer())
             self.joins.append((piece.as_pointer(), new.as_pointer()))
             # the smaller part is the new area: left / bottom below the middle, right / top above it
@@ -423,7 +425,16 @@ def _join_back(window, joins):
 
 
 TICK_FAST = 0.02
-PIECE = 'INFO'           # what a carved piece becomes at once (never a 3D View, see the module docstring)
+# what a carved piece becomes at once (never a 3D View, see the module docstring): an empty Text Editor without its
+# header and footer draws as a plain panel for the tick it is on screen (an Info piece showed its report lines, #785)
+PIECE = 'TEXT_EDITOR'
+
+
+def _blank(area):
+    space = area.spaces.active
+    for attr in ("show_region_header", "show_region_footer"):
+        if hasattr(space, attr):
+            setattr(space, attr, False)
 STRICT = set()           # kinds that open nothing rather than a copy of the whole calling area (set by their modules)
 _pending = {}            # kind -> _Carve running
 _ready = {}              # kind -> pointer of the carved piece while the operator runs again (None = plain)
