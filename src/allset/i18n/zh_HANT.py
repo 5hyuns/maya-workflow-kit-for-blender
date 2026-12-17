@@ -5447,6 +5447,7 @@ STRINGS = {
     "Answer Maya's Save Changes dialog": '回答 Maya 的儲存更改對話框',
     'Apply the Set Weights mode and intensity to the active layer on the selected vertices (all when none)': '對選定頂點 (未選定時為全部頂點) 的目前層應用設置權重的模式和強度',
     'Arrange the selected loop of components evenly on a circle (Maya Edit Mesh > Circularize)': '將選定的組件環均勻排列在圓上 (Maya 編輯網格 > 圓形化)',
+    'Split the selected faces into triangles (none selected: every face); on an object, a live Triangulate node': '把選中的面拆分為三角形 (未選中時為所有面)；對物體則為即時的 Triangulate 節點',
     'Close every hole whose border edges are selected with one face; with nothing selected, every hole of the\nmesh (Maya Mesh > Fill Hole)': '用一個面封閉每個已選中邊界邊的洞；未選中任何邊時封閉\n網格的所有洞 (Maya 網格 > 填充洞)',
     'Assign a material of the scene (Maya Assign Existing Material)': '指定場景中的材質 (Maya 指定現有材質)',
     'Assign a new key to this command: press it (with Ctrl / Alt / Shift); a key in use asks first, Esc cancels': '為此命令指定新按鍵：按下按鍵 (可配合 Ctrl / Alt / Shift)；已被使用的按鍵會先詢問，Esc 取消',

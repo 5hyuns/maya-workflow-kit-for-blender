@@ -8313,6 +8313,9 @@
    "Trim After": "Trim After",
    "Trim Before": "Trim Before"
   },
+  "Labels/operators/triangulate": {
+   "Triangulate": "Triangulate"
+  },
   "Labels/operators/turntable": {
    "Create Turntable": "Create Turntable",
    "Direction": "Direction",
@@ -13826,6 +13829,9 @@
    "Place a new instance of this source clip at the current time (Maya Library > Insert Clip)": "Place a new instance of this source clip at the current time (Maya Library > Insert Clip)",
    "Trax track commands": "Trax track commands",
    "Turn the current character's (or the selected objects') keys into a clip on the Trax tracks": "Turn the current character's (or the selected objects') keys into a clip on the Trax tracks"
+  },
+  "Tooltips/operators/triangulate": {
+   "Split the selected faces into triangles (none selected: every face); on an object, a live Triangulate node": "Split the selected faces into triangles (none selected: every face); on an object, a live Triangulate node"
   },
   "Tooltips/operators/turntable": {
    "Turn a new camera once around the selected objects and look through it (Maya Visualize > Turntable)": "Turn a new camera once around the selected objects and look through it (Maya Visualize > Turntable)"

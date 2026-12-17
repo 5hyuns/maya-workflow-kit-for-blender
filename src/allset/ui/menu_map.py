@@ -376,7 +376,7 @@ MAP = {
     "Mesh/Reduce": "allset.reduce",         # a Decimate modifier with Maya's polyReduce In-View Editor
     "Mesh/Remesh": "allset.remesh",         # real triangles, an editable polyRemesh node (operators/poly_remesh.py)
     "Mesh/Smooth": "allset.smooth",            # real polySmoothFace geometry
-    "Mesh/Triangulate": _mod('TRIANGULATE'),
+    "Mesh/Triangulate": "allset.triangulate",   # selected faces in component mode, a live node on an object (#778)
     "Mesh/Quadrangulate": "mesh.tris_convert_to_quads",
     "Mesh/Mirror": "allset.mirror",                       # applied, world plane; □ = Mirror Options
     "Mesh/Transfer Attributes": "allset.transfer_attributes",   # live, source = other selected (#554)

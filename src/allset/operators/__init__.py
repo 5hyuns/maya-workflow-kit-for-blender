@@ -279,6 +279,8 @@ from . import graph_bookmarks  # noqa: E402  Graph Editor List > Bookmarks
 classes += graph_bookmarks.classes
 from . import fill_bridge  # noqa: E402  Mesh > Fill Hole / Edit Mesh > Bridge with Maya's selection rules (#337)
 classes += fill_bridge.classes
+from . import triangulate  # noqa: E402  Mesh > Triangulate on the selected faces like Maya (#778)
+classes += triangulate.classes
 from . import distance_tool  # noqa: E402  Create > Measure Tools > Distance Tool (#370)
 classes += distance_tool.classes
 from . import attr_clipboard  # noqa: E402  Mesh > Clipboard Actions, Edit > Transfer Attribute Values
