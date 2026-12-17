@@ -207,13 +207,13 @@ def test_rotate_clockwise_turns_clockwise():
     a, r = _uv_area()
     _label, action = mm.SHIFT_UV.radial["S"][1].radial["E"]
     op, props = action
-    assert op == "transform.rotate"
+    assert op == "allset.uv_rotate" and props == {"clockwise": True}, action
     bm = bmesh.from_edit_mesh(ob.data)
     uv = bm.loops.layers.uv.active
     corner = next(l for f in bm.faces for l in f.loops if round(l.vert.co.x) == 4 and round(l.vert.co.y) == 4)
     vi = corner.vert.index
     with bpy.context.temp_override(area=a, region=r):
-        bpy.ops.transform.rotate(**props)
+        bpy.ops.allset.uv_rotate(**props)
     bm = bmesh.from_edit_mesh(ob.data)
     uv = bm.loops.layers.uv.active
     corner = next(l for f in bm.faces for l in f.loops if l.vert.index == vi)

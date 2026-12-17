@@ -5448,6 +5448,7 @@ STRINGS = {
     'Apply the Set Weights mode and intensity to the active layer on the selected vertices (all when none)': '对选定顶点 (未选定时为全部顶点) 的当前层应用设置权重的模式和强度',
     'Arrange the selected loop of components evenly on a circle (Maya Edit Mesh > Circularize)': '将选定的组件环均匀排列在圆上 (Maya 编辑网格 > 圆形化)',
     'Split the selected faces into triangles (none selected: every face); on an object, a live Triangulate node': '把选中的面拆分为三角形 (未选中时为所有面)；对物体则为实时的 Triangulate 节点',
+    'Turn the selected UVs by 90 degrees at once': '把选中的 UV 一次旋转 90 度',
     'Close every hole whose border edges are selected with one face; with nothing selected, every hole of the\nmesh (Maya Mesh > Fill Hole)': '用一个面封闭每个已选中边界边的洞；未选中任何边时封闭\n网格的所有洞 (Maya 网格 > 填充洞)',
     'Assign a material of the scene (Maya Assign Existing Material)': '指定场景中的材质 (Maya 指定现有材质)',
     'Assign a new key to this command: press it (with Ctrl / Alt / Shift); a key in use asks first, Esc cancels': '为此命令指定新按键：按下按键 (可配合 Ctrl / Alt / Shift)；已被使用的按键会先询问，Esc 取消',

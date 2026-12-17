@@ -12,7 +12,6 @@ Kept free of Blender UI so the marking-menu engine can draw the same
 definitions.
 """
 
-import math
 
 RADIALS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 DIVIDER = "-"
@@ -1300,7 +1299,6 @@ UV_EDITOR_RMB = MarkingMenu(
 
 # Shift+RMB in the UV Editor: Maya's UV Editor editing marking menus, one per component: UVs, UV shells, faces,
 # edges and vertices. Items run the UV Editor menu commands (same undo step and option box).
-UV_QUARTER_TURN = math.pi / 2       # transform.rotate in the UV Editor: a positive angle turns clockwise
 
 
 def _uve(path):
@@ -1312,8 +1310,8 @@ def _align(axis, where):
 
 
 _ROTATE = Sub(radial={
-    "E": ("Rotate Clockwise", ("transform.rotate", {"value": UV_QUARTER_TURN})),
-    "W": ("Rotate Counterclockwise", ("transform.rotate", {"value": -UV_QUARTER_TURN})),
+    "E": ("Rotate Clockwise", ("allset.uv_rotate", {"clockwise": True})),
+    "W": ("Rotate Counterclockwise", ("allset.uv_rotate", {"clockwise": False})),
 })
 _LAYOUT = Sub(radial={
     "SW": ("Layout UV", _uve("Modify/Layout")),

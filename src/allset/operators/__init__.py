@@ -281,6 +281,8 @@ from . import fill_bridge  # noqa: E402  Mesh > Fill Hole / Edit Mesh > Bridge w
 classes += fill_bridge.classes
 from . import triangulate  # noqa: E402  Mesh > Triangulate on the selected faces like Maya (#778)
 classes += triangulate.classes
+from . import uv_rotate  # noqa: E402  UV Rotate: 90 degrees at once (#784)
+classes += uv_rotate.classes
 from . import distance_tool  # noqa: E402  Create > Measure Tools > Distance Tool (#370)
 classes += distance_tool.classes
 from . import attr_clipboard  # noqa: E402  Mesh > Clipboard Actions, Edit > Transfer Attribute Values

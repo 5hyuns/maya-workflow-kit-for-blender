@@ -8518,6 +8518,10 @@
    "Spherical": "Spherical",
    "polyAutoProj": "polyAutoProj"
   },
+  "Labels/operators/uv_rotate": {
+   "Clockwise": "Clockwise",
+   "Rotate UVs": "Rotate UVs"
+  },
   "Labels/operators/uv_select_178": {
    "Faces": "Faces",
    "Filter Selection": "Filter Selection",
@@ -13902,6 +13906,9 @@
    "Project UVs from a cylinder around the scene's up axis, centred on the selection (Maya UV > Cylindrical):\nthe selected faces, or every face of the selected meshes in object mode": "Project UVs from a cylinder around the scene's up axis, centred on the selection (Maya UV > Cylindrical):\nthe selected faces, or every face of the selected meshes in object mode",
    "Project UVs from a sphere around the scene's up axis, centred on the selection (Maya UV > Spherical):\nthe selected faces, or every face of the selected meshes in object mode": "Project UVs from a sphere around the scene's up axis, centred on the selection (Maya UV > Spherical):\nthe selected faces, or every face of the selected meshes in object mode",
    "Project UVs from several planes at once (Maya UV > Automatic): the selected faces, or every face of the\nselected meshes in object mode": "Project UVs from several planes at once (Maya UV > Automatic): the selected faces, or every face of the\nselected meshes in object mode"
+  },
+  "Tooltips/operators/uv_rotate": {
+   "Turn the selected UVs by 90 degrees at once": "Turn the selected UVs by 90 degrees at once"
   },
   "Tooltips/operators/uv_select_178": {
    "Maya UV Editor Edit > Unpin All: every pinned UV of the meshes unpinned": "Maya UV Editor Edit > Unpin All: every pinned UV of the meshes unpinned",

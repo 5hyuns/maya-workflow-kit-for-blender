@@ -8,7 +8,6 @@ with a notice) cover these menus too. Menu structure: Maya 2026's editor menus
 ; Blender counterparts checked in 5.2.
 """
 
-import math
 
 _MANUAL = "https://docs.blender.org/manual/en/5.2/"
 _API = "https://docs.blender.org/api/5.2/"
@@ -378,7 +377,7 @@ MAP = {
     f"{UV}/Modify/Flip": "allset.uv_flip",      # Flip UVs Options defaults: Horizontal, Pivot, Cut UV Perimeter
     f"{UV}/Modify/Linear Align": "allset.uv_linear_align",
     f"{UV}/Modify/Match UVs": ("uv.remove_doubles", {"threshold": 0.01}),     # Match UVs Options default
-    f"{UV}/Modify/Rotate": ("transform.rotate", {"value": -math.pi / 2}),
+    f"{UV}/Modify/Rotate": ("allset.uv_rotate", {"clockwise": False}),     # 90 degrees counterclockwise at once
     f"{UV}/Modify/Unitize": "allset.uv_unitize",
     f"{UV}/Modify/Gather Shells": "allset.uv_gather",
     f"{UV}/Modify/Layout": "allset.uv_layout",

@@ -5448,6 +5448,7 @@ STRINGS = {
     'Apply the Set Weights mode and intensity to the active layer on the selected vertices (all when none)': '選択頂点 (なければすべて) のアクティブレイヤに、ウェイト設定のモードと強度を適用',
     'Arrange the selected loop of components evenly on a circle (Maya Edit Mesh > Circularize)': '選択したコンポーネントのループを円上に均等に配置 (Maya の メッシュの編集 > 円形化)',
     'Split the selected faces into triangles (none selected: every face); on an object, a live Triangulate node': '選択したフェースを三角形に分割 (何も選択していなければすべてのフェース)。オブジェクトではライブの Triangulate ノード',
+    'Turn the selected UVs by 90 degrees at once': '選択した UV を一度に 90 度回転',
     'Close every hole whose border edges are selected with one face; with nothing selected, every hole of the\nmesh (Maya Mesh > Fill Hole)': '境界エッジを選択した穴をそれぞれ 1 枚のフェースで閉じる。何も選択していなければ\nメッシュのすべての穴 (Maya の メッシュ > 穴を埋める)',
     'Assign a material of the scene (Maya Assign Existing Material)': 'シーンのマテリアルを割り当て (Maya 既存のマテリアルの割り当て)',
     'Assign a new key to this command: press it (with Ctrl / Alt / Shift); a key in use asks first, Esc cancels': 'このコマンドに新しいキーを割り当て: キーを押します (Ctrl / Alt / Shift と一緒に)。使用中のキーは先に確認します。Esc でキャンセル',
