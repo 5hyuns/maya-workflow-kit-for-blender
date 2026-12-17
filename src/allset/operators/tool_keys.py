@@ -308,6 +308,26 @@ class ALLSET_OT_menu_set(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _left_in_edit(context):
+    """Objects in Edit Mode while the active object is not (#782): the view still shows their components."""
+    vl = getattr(context, "view_layer", None)
+    if vl is None or context.mode != 'OBJECT':
+        return []
+    return [o for o in vl.objects if o.mode == 'EDIT' and o is not vl.objects.active]
+
+
+def _leave_edit(context, other):
+    """Object Mode on every object in Edit Mode, through one of them; the active object stays the active one."""
+    vl = context.view_layer
+    active = vl.objects.active
+    vl.objects.active = other
+    try:
+        result = bpy.ops.object.mode_set(mode='OBJECT')
+    finally:
+        vl.objects.active = active
+    return 'FINISHED' in result
+
+
 class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
     """Toggle object / component selection (Maya F8, SelectToggleMode) with Maya's in-view message"""
     bl_idname = "allset.toggle_sel_mode"
@@ -320,7 +340,7 @@ class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        if bpy.ops.object.editmode_toggle.poll():
+        if bpy.ops.object.editmode_toggle.poll() or _left_in_edit(context):
             return True
         from . import maya_errors       # a hidden active object: run, to say why nothing happens (#187)
         vl = getattr(context, "view_layer", None)
@@ -335,6 +355,13 @@ class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
 
     def execute(self, context):
         ob = context.view_layer.objects.active
+        left = _left_in_edit(context)
+        if left:
+            # #782: objects still show their components while the active object is outside Edit Mode; Blender's
+            # toggle would take the active object in too, so one press leaves components on every object, like Maya
+            if not _leave_edit(context, left[0]):
+                return {'CANCELLED'}
+            return self._done(context)
         from . import maya_errors
         if maya_errors.refuse_hidden(self, ob):        # Blender can't edit a hidden object (#187)
             return {'CANCELLED'}
@@ -355,6 +382,9 @@ class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
             result = bpy.ops.object.editmode_toggle()
         if 'FINISHED' not in result:
             return {'CANCELLED'}
+        return self._done(context)
+
+    def _done(self, context):
         from ..ui import view_message
         # Maya F8: a topCenter message naming the new mode and the key back.
         if context.mode in {'OBJECT', 'POSE'}:
