@@ -312,6 +312,64 @@ def face_edge_pick(context, region, event):
     return True
 
 
+def xray_face_pick(context, region, event):
+    """#780: in face mode with X-ray (wireframe) a click picks the face the preselection highlight shows: the
+    nearest one under the mouse, like Maya. Blender picks by face centre dot, and two faces whose dots fall on the
+    same pixel (the caps of a cylinder seen down its axis in an orthographic view) go to either one. Maya's click
+    modifiers: none = replace, Shift = toggle, Ctrl = deselect, Ctrl+Shift = add. True when it handled the click;
+    a click on no face (or on the manipulator) stays Blender's."""
+    if event.alt or tuple(context.tool_settings.mesh_select_mode) != (False, False, True):
+        return False
+    rv3d = context.region_data
+    from . import preselect
+    if rv3d is None or not preselect._xray(context.space_data):
+        return False
+    tool = preselect.tool_id(context)
+    if tool not in {"builtin.select", "builtin.select_box", "builtin.select_circle", "builtin.select_lasso"} \
+            and tool not in preselect.TRANSFORM_TOOLS:
+        return False
+    target = preselect.pick(context, region, rv3d, (event.mouse_region_x, event.mouse_region_y))
+    if target is None or target[1] != 'FACE':
+        return False
+    ob = next((o for o in context.objects_in_mode_unique_data if o.as_pointer() == target[0]), None)
+    if ob is None or ob.type != 'MESH':
+        return False
+    import bmesh
+    bm = bmesh.from_edit_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    if target[2] >= len(bm.faces):
+        return False
+    face = bm.faces[target[2]]
+    shift, ctrl = event.shift, event.ctrl
+    if not shift and not ctrl:
+        for other in context.objects_in_mode_unique_data:
+            if other.type != 'MESH':
+                continue
+            obm = bm if other == ob else bmesh.from_edit_mesh(other.data)
+            if other != ob and not other.data.total_face_sel and not other.data.total_vert_sel:
+                continue
+            for seq in (obm.faces, obm.edges, obm.verts):
+                for el in seq:
+                    el.select = False
+            obm.select_history.clear()
+            if other != ob:
+                bmesh.update_edit_mesh(other.data, loop_triangles=False, destructive=False)
+    on = (not face.select) if shift and not ctrl else not (ctrl and not shift)
+    face.select_set(on)
+    bm.select_history.discard(face)
+    if on:
+        bm.select_history.add(face)
+    if not on:
+        for f in bm.faces:                  # a deselected face's shared edges / vertices stay for its selected neighbours
+            if f.select:
+                f.select_set(True)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(ob.data, loop_triangles=False, destructive=False)
+    if on and context.view_layer.objects.active != ob:
+        context.view_layer.objects.active = ob
+    return True
+
+
 class ALLSET_OT_select_priority(bpy.types.Operator):
     """Click selection with Maya's priority: IK handles, joints and curves win over meshes"""
     bl_idname = "allset.select_priority"
@@ -345,6 +403,8 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
                 if event.value == 'PRESS':           # Tweak tool: a drag from here moves the selection
                     return self._finish_pick(context, event, True)
                 return {'FINISHED'} if changed else {'CANCELLED'}
+            if region is not None and region.type == 'WINDOW' and xray_face_pick(context, region, event):
+                return self._finish_pick(context, event, True)
             return {'PASS_THROUGH'}
         if (context.mode not in {'OBJECT', 'POSE', 'EDIT_ARMATURE'} or space is None or space.type != 'VIEW_3D' or region is None
                 or region.type != 'WINDOW' or toolbox.is_toolbox(space)):
