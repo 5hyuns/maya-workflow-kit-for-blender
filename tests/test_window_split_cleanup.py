@@ -29,7 +29,9 @@ def test_cleanup_reverses_the_splits_and_keeps_neighboring_panels():
         window.screen.areas.remove(target)
         return {'FINISHED'}
 
-    fake_bpy = SimpleNamespace(context=SimpleNamespace(temp_override=lambda **kw: nullcontext()),
+    fake_bpy = SimpleNamespace(context=SimpleNamespace(),
+                               types=SimpleNamespace(Context=SimpleNamespace(
+                                   temp_override=lambda ctx, **kw: nullcontext())),
                                ops=SimpleNamespace(screen=SimpleNamespace(area_join=join)))
     with patch.object(wp, 'bpy', fake_bpy), patch.object(wp.live_refs, 'window', return_value=window):
         assert wp._close_later(7, [(1, 2), (1, 3)]) is None

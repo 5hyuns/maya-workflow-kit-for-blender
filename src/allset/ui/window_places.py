@@ -371,6 +371,12 @@ class _Carve:
         return None
 
 
+def _override(**kw):
+    """``bpy.context.temp_override`` looked up on the class: right after a window copy turns into an Asset
+    Browser, its File Browser area is the context and answers the name ``temp_override`` with None (#771)."""
+    return bpy.types.Context.temp_override(bpy.context, **kw)
+
+
 def _close_later(win_ptr, joins, folded=0, busy=False):
     window = live_refs.window(win_ptr)
     if window is None:
@@ -391,7 +397,7 @@ def _unfold_now(window, panel_ptr):
     panel = _area(window, panel_ptr)
     whole = four_view.state(window.screen).get("rect")
     try:
-        with bpy.context.temp_override(window=window):
+        with _override(window=window):
             four_view.unfold(bpy.context, window, panel, whole)
     except (ReferenceError, RuntimeError):
         four_view._folded.discard(window.as_pointer())
@@ -403,7 +409,7 @@ def _join_back(window, joins):
         keep, remove = _area(window, keep_ptr), _area(window, remove_ptr)
         if keep is None or remove is None:
             return
-        with bpy.context.temp_override(window=window, screen=window.screen):
+        with _override(window=window, screen=window.screen):
             try:
                 outcome = bpy.ops.screen.area_join(
                     source_xy=(keep.x + keep.width // 2, keep.y + keep.height // 2),
