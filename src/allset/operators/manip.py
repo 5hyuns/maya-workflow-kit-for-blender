@@ -1224,11 +1224,11 @@ class ALLSET_OT_manip_size(bpy.types.Operator):
     bl_label = "Manipulator Size"
     bl_options = {'INTERNAL'}
 
-    # Maya's = / - keys grow / shrink the manipulator with no upper limit; here 1.25x steps, never below
+    # Maya's = / - keys double / halve the manipulator with no upper limit; here too, never below
     # 10 px. This scales the kit's
     # Move / Rotate / Scale manipulator (ui/manipulator.SIZE): Blender's gizmo_size preference is never written, so
     # Blender's own gizmos keep their size.
-    factor: bpy.props.FloatProperty(name="Factor", default=1.25, min=0.1, max=10.0,
+    factor: bpy.props.FloatProperty(name="Factor", default=2.0, min=0.1, max=10.0,
                                     options={'SKIP_SAVE'})
 
     def execute(self, context):

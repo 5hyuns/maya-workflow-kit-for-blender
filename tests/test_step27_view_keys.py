@@ -23,17 +23,17 @@ def _items(km, type, **mods):
 
 def test_keys_bound():
     assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'EQUAL')] == \
-        [("allset.manip_size", 1.25)]
+        [("allset.manip_size", 2.0)]
     assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'EQUAL', shift=True)] == \
-        [("allset.manip_size", 1.25)]
+        [("allset.manip_size", 2.0)]
     assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'MINUS')] == \
-        [("allset.manip_size", 0.8)]
+        [("allset.manip_size", 0.5)]
     # a Maya keyboard's numpad + / - are the same keys (Blender's numpad zoom goes, Shift = dolly stays)
-    assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'NUMPAD_PLUS')] ==         [("allset.manip_size", 1.25)]
-    assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'NUMPAD_MINUS')] ==         [("allset.manip_size", 0.8)]
+    assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'NUMPAD_PLUS')] ==         [("allset.manip_size", 2.0)]
+    assert [(k.idname, round(k.properties.factor, 2)) for k in _items("3D View", 'NUMPAD_MINUS')] ==         [("allset.manip_size", 0.5)]
     assert [k.idname for k in _items("3D View", 'NUMPAD_PLUS', shift=True)] == ["view3d.dolly"]
     # the same = / - over the UV Editor (#675); its numpad keys keep Blender's zoom
-    for type_, shift, factor in (('EQUAL', False, 1.25), ('EQUAL', True, 1.25), ('MINUS', False, 0.8)):
+    for type_, shift, factor in (('EQUAL', False, 2.0), ('EQUAL', True, 2.0), ('MINUS', False, 0.5)):
         assert [(k.idname, round(k.properties.factor, 2)) for k in _items("Image", type_, shift=shift)] ==             [("allset.manip_size", factor)], (type_, shift)
     assert [k.idname for k in _items("Image", 'NUMPAD_PLUS')] == ["image.view_zoom_in"]
     assert [k.idname for k in _items("3D View", 'HOME')] == ["allset.view_home"]

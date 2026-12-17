@@ -228,9 +228,9 @@ ENTRIES = {
     "SmoothingLevelIncrease": _e("KIT", (OBJ, "allset.smooth_level", {"delta": 1}),
                                  note="스무스 프리뷰 단계 0–4"),
     "SmoothingLevelDecrease": _e("KIT", (OBJ, "allset.smooth_level", {"delta": -1})),
-    "IncreaseManipulatorSize": _e("KIT", (V3D, "allset.manip_size", {"factor": 1.25}),
-                                  note="gizmo_size ×1.25, 끄면 원래 값"),
-    "DecreaseManipulatorSize": _e("KIT", (V3D, "allset.manip_size", {"factor": 0.8})),
+    "IncreaseManipulatorSize": _e("KIT", (V3D, "allset.manip_size", {"factor": 2.0}),
+                                  note="킷 매니퓰레이터 ×2 (상한 없음, 하한 10 px), 끄면 원래 값"),
+    "DecreaseManipulatorSize": _e("KIT", (V3D, "allset.manip_size", {"factor": 0.5})),
     "Parent": _e("KIT", (OBJ, "allset.parent", {}),
                  note="월드 유지, parent inverse 단위행렬 (환경설정 Parent Mode=Blender 로 IC 방식); "
                       "포즈·아마추어 편집 모드 = `allset.parent_joint` (조인트, 제자리)"),
