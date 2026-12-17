@@ -581,6 +581,19 @@ def _proj_edit_operators():
 PROJ_EDIT_OPERATORS = _proj_edit_operators()
 
 
+def _join_inside(faces):
+    """Like Maya's projections, the projected faces become one shell (#779): cuts (seams) between two of them go;
+    cuts on the border of the projected faces stay. True when a cut went."""
+    inside = set(faces)
+    gone = False
+    for f in faces:
+        for e in f.edges:
+            if e.seam and all(g in inside for g in e.link_faces):
+                e.seam = False
+                gone = True
+    return gone
+
+
 def record_projection(context, kind, params_of):
     """Project the selected faces (from object mode: every face of the selected meshes) with ``kind``'s node:
     ``params_of(ob, faces, unit)`` -> its start attributes. Returns how many meshes got one."""
@@ -594,6 +607,8 @@ def record_projection(context, kind, params_of):
             faces = [f for f in bm.faces if f.select and not f.hide]
             if faces and extrude.record_new(context, ob, bm, PROJ_SPECS[kind], params_of(ob, faces, unit),
                                             unit) is not None:
+                if _join_inside(faces):
+                    bmesh.update_edit_mesh(ob.data)
                 made.append(ob)
     if object_mode:
         for ob in made:
