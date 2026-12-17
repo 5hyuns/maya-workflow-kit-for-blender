@@ -521,6 +521,60 @@ def merge_takes(path, parts, clips):
     return names
 
 
+def _keyed_location_axes(ob):
+    """The location axes (0 X, 1 Y, 2 Z) of ``ob`` that an action plays: its own action or one of its NLA strips'
+    (the kit's animation layers)."""
+    from .. import compat
+    ad = ob.animation_data
+    if ad is None:
+        return set()
+    curves = list(compat.id_fcurves(ob))
+    for track in ad.nla_tracks:
+        for strip in track.strips:
+            if strip.action is not None:
+                curves += compat.action_fcurves(strip.action, getattr(strip, "action_slot", None))
+    return {fc.array_index for fc in curves if fc.data_path == "location"}
+
+
+class _MoveToOrigin:
+    """Move to Origin: while a file is written, the pivot (origin) of the top of each exported hierarchy sits at the
+    world origin; rotation and scale stay. A location axis with keys keeps its keys and is not moved, like Maya's
+    Game Exporter. The scene is put back afterwards."""
+
+    def __init__(self, context, objects, on):
+        self.context, self.objects, self.on = context, list(objects), on
+        self.saved = []
+
+    def __enter__(self):
+        if not self.on:
+            return self
+        exported = set(self.objects)
+        for ob in self.objects:
+            if ob.parent is not None and ob.parent in exported:
+                continue
+            top = ob
+            while top.parent is not None:
+                top = top.parent
+            offset = -top.matrix_world.translation
+            # the world offset in the space ``location`` moves in (parent and parent inverse)
+            frame = ob.matrix_world @ ob.matrix_basis.inverted_safe()
+            local = frame.to_3x3().inverted_safe() @ offset
+            keyed = _keyed_location_axes(ob)
+            self.saved.append((ob, tuple(ob.location)))
+            for i in range(3):
+                if i not in keyed:
+                    ob.location[i] += local[i]
+        self.context.view_layer.update()
+        return self
+
+    def __exit__(self, *exc):
+        while self.saved:
+            ob, loc = self.saved.pop()
+            ob.location = loc
+        if self.on:
+            self.context.view_layer.update()
+
+
 class _Scope:
     """What a kit export leaves out (file_io ``_FileDialog``): Export All = no startup
     cameras, never control shapes; Export Selection with Include Children = the selection with its hierarchy."""
@@ -579,7 +633,8 @@ def export(context, s):
                         bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True)
             parts = []
             try:
-                with _Scope(context, selection, value(s, "include_children")):
+                with _Scope(context, selection, value(s, "include_children")), \
+                        _MoveToOrigin(context, _exported(context, selection, obs), s.move_to_origin):
                     for i, clip in enumerate(clips):
                         part = path if i == 0 else os.path.splitext(path)[0] + f".clip{i}.tmp.fbx"
                         if i:
@@ -596,6 +651,11 @@ def export(context, s):
     # persp / top / front / side), like the Animation Clips tab
     with _Scope(context, selection, False):
         return _export_models(context, s, folder, selection, k)
+
+
+def _exported(context, selection, obs):
+    """The objects an Animation Clips write takes: the selection (with the hierarchy the scope added) or all."""
+    return list(context.selected_objects) if selection else obs
 
 
 def _export_models(context, s, folder, selection, k):
@@ -625,7 +685,8 @@ def _export_models(context, s, folder, selection, k):
                 for o in [r, *r.children_recursive]:
                     if o in obs and o.name in view_layer.objects:
                         o.select_set(True)
-            file_io.write(context, 'FBX', path, "export_scene.fbx", args, True, k)
+            with _MoveToOrigin(context, list(context.selected_objects), s.move_to_origin):
+                file_io.write(context, 'FBX', path, "export_scene.fbx", args, True, k)
         finally:
             for o in context.selected_objects:
                 o.select_set(False)
@@ -918,7 +979,7 @@ def draw(layout, context):
     for name in ("skinning", "blendshapes", "smoothing_groups", "tangents", "triangulate", "move_to_origin",
                  "embed_media", "include_children", "include_cameras", "include_lights"):
         sub = grid.row()
-        sub.enabled = name not in {"blendshapes", "move_to_origin"}
+        sub.enabled = name != "blendshapes"
         sub.prop(s, tab_prop(s, name))
     # Maya: the "Up Axis" label, then Y / Z
     _row(col, "Up Axis").row().prop(s, "up_axis", expand=True)
