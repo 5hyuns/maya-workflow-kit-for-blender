@@ -26,8 +26,7 @@ BIND_METHODS = (("CLOSEST_DISTANCE", "Closest distance", "Default bind (like May
                  "skeleton (and the end joints) take weight"),
                 ("HEAT_MAP", "Heat Map", "Blender's automatic weights (bone heat)"))
 DROPOFF = 4.0
-# Maya treats a vertex within 1e-4 of joints as on them: those share it equally
-# (the kit used 1e-9 before)
+# a vertex within 1e-4 of joints counts as on them: those joints share it equally
 ON_JOINT = 1e-4
 SKINNING = (("CLASSIC_LINEAR", "Classic linear", "Weights blend the joint matrices (the default, like Maya)"),
             ("DUAL_QUATERNION", "Dual quaternion", "Volume-preserving blend (Blender Preserve Volume)"),
