@@ -195,6 +195,77 @@ def _end_move_skinned(context, idname):
         pass
 
 
+# Maya's Select / Lasso / Paint Select are one tool for every panel: picking one in the 3D View or the UV Editor (a
+# Tool Box button, Q, a menu) picks it in the other too (#786)
+SYNC_SELECT_TOOLS = ("builtin.select_box", "builtin.select_lasso", "builtin.select_circle")
+SYNC_3D_MODES = ('OBJECT', 'EDIT_MESH')
+_syncing = [False]
+
+
+def _is_uv_editor(area):
+    from . import shelf
+    return area is not None and area.ui_type == 'UV' and not shelf.is_kit_row(area.spaces.active)
+
+
+def _sync_targets(context, space_type):
+    """(window, area, region) of every editor that shares the tool picked in ``space_type``: UV Editors for a 3D View
+    pick, 3D Views for a UV Editor pick."""
+    if space_type == 'VIEW_3D':
+        if context.mode not in SYNC_3D_MODES:
+            return []
+        want = 'IMAGE_EDITOR'
+    elif space_type == 'IMAGE_EDITOR':
+        if not _is_uv_editor(getattr(context, "area", None)):
+            return []
+        if context.mode not in SYNC_3D_MODES:
+            return []
+        want = 'VIEW_3D'
+    else:
+        return []
+    out = []
+    for window in context.window_manager.windows:
+        screen = window.screen
+        if screen is None:
+            continue
+        for area in screen.areas:
+            if area.type != want or (want == 'IMAGE_EDITOR' and not _is_uv_editor(area)):
+                continue
+            region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+            if region is not None:
+                out.append((window, area, region))
+    return out
+
+
+def _active_tool_id(context, space_type):
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+    try:
+        tool = ToolSelectPanelHelper._tool_active_from_context(context, space_type)
+    except (AttributeError, RuntimeError, TypeError, ReferenceError):
+        return None
+    return getattr(tool, "idname", None) or ""
+
+
+def _sync_select_tool(original, context, space_type, idname):
+    if idname not in SYNC_SELECT_TOOLS or _syncing[0]:
+        return
+    target = 'IMAGE_EDITOR' if space_type == 'VIEW_3D' else 'VIEW_3D'
+    _syncing[0] = True
+    try:
+        done = set()
+        for window, area, region in _sync_targets(context, space_type):
+            key = window.workspace.as_pointer()      # the active tool is kept per workspace and mode
+            if key in done:
+                continue
+            try:
+                with context.temp_override(window=window, area=area, region=region):
+                    if _active_tool_id(bpy.context, target) == idname or original(bpy.context, target, idname):
+                        done.add(key)
+            except (RuntimeError, TypeError, AttributeError, ReferenceError):
+                pass
+    finally:
+        _syncing[0] = False
+
+
 def _make_activate_by_id(original, on=lambda: True):
     def activate_by_id(context, space_type, idname, *, as_fallback=False):
         if not on():
@@ -205,9 +276,13 @@ def _make_activate_by_id(original, on=lambda: True):
             leave_weight_paint(context)
         if space_type == 'VIEW_3D' and not as_fallback:
             _end_move_skinned(context, idname)
+        before = _active_tool_id(context, space_type) if idname in SYNC_SELECT_TOOLS else None
         done = original(context, space_type, idname, as_fallback=as_fallback)
         if done and space_type == 'VIEW_3D' and note_tool_click(context, idname):
             _show_tool_settings_later(getattr(context, "window", None))
+        # only a change: Blender sets the mode's tool again on every mode change (object.mode_set), which is no pick
+        if done and not as_fallback and before is not None and before != idname:
+            _sync_select_tool(original, context, space_type, idname)
         return done
     activate_by_id._allset_wrapped = True
     return activate_by_id
