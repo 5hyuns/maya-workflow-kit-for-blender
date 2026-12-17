@@ -482,7 +482,8 @@ ENTRIES = {
     "polyTexturePlacementPanel:DisplayUVShaded": _e("KIT", ("UV Editor", "allset.uv_display", {"mode": "SHADED"}),
                                                    note="UV 면 표시 켬"),
     # --- already Blender's (IC) in the editor the kit opens ---
-    "polyTexturePlacementPanel:SelectUVTool": _e("IC", ("UV Editor", "wm.tool_set_by_id", {"name": "builtin.select_box"})),
+    "polyTexturePlacementPanel:SelectUVTool": _e("KIT", ("UV Editor", "wm.tool_set_by_id", {"name": "builtin.select_box"}),
+                                                  note="Q = marquee Select every time (IC Q cycles the select tools, #786)"),
     "polyTexturePlacementPanel:MoveUVTool": _e("IC", ("UV Editor", "wm.tool_set_by_id", {"name": "builtin.move"})),
     "polyTexturePlacementPanel:RotateUVTool": _e("IC", ("UV Editor", "wm.tool_set_by_id", {"name": "builtin.rotate"})),
     "polyTexturePlacementPanel:ScaleUVTool": _e("IC", ("UV Editor", "wm.tool_set_by_id", {"name": "builtin.scale"})),

@@ -21,3 +21,11 @@ def test_qwer_still_pick_the_uv_tools():
     for key, name in want.items():
         names = [k.properties.name for k in _tool_items("UV Editor", key)]
         assert name in names, (key, names)
+
+
+def test_q_gives_the_marquee_select_tool_every_time():
+    """#786: like Maya's UV Editor, Q always gives the marquee Select tool; IC's Q cycled box / circle / lasso / tweak."""
+    items = _tool_items("UV Editor", "Q")
+    assert len(items) == 1, [k.properties.name for k in items]
+    assert items[0].properties.name == "builtin.select_box"
+    assert not items[0].properties.cycle
