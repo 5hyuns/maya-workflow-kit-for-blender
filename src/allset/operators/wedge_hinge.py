@@ -31,6 +31,7 @@ _kept = {}
 # object name -> [face count, set of face indices picked as faces before edge mode came on, selected face total]
 _faces = {}
 _modes = {}           # object name -> select mode seen on the last draw
+_kept_with = {}       # object name -> [face count, set of the faces selected beside the kept edges, face total]
 EDGE_MODE = (False, True, False)
 _handles = []
 LINE_PX = 4.0
@@ -42,9 +43,11 @@ def clear(ob=None):
         _kept.clear()
         _faces.clear()
         _modes.clear()
+        _kept_with.clear()
     else:
         _kept.pop(ob.name, None)
         _faces.pop(ob.name, None)
+        _kept_with.pop(ob.name, None)
 
 
 def _keep_faces(ob, bm):
@@ -121,6 +124,31 @@ def remember(context):
                               for e in picked]
         else:
             _kept.pop(ob.name, None)
+        _kept_with.pop(ob.name, None)
+
+
+def follow_kept(ob, bm, select_mode):
+    """Drop the kept edges once the face selection beside them is replaced (#781): like Maya, a new face pick
+    (click or drag without Shift) or a deselect ends the edge pick; Shift adding faces keeps it. The faces selected
+    on the first draw after ``remember`` are the ones beside it. Run on each viewport draw in a mode that shows
+    faces."""
+    if ob.name not in _kept:
+        _kept_with.pop(ob.name, None)
+        return
+    if not select_mode[2]:
+        _kept_with.pop(ob.name, None)                         # faces not shown: look again when they are
+        return
+    total = ob.data.total_face_sel
+    seen = _kept_with.get(ob.name)
+    if seen is not None and seen[0] == len(bm.faces) and seen[2] == total:
+        return                                                # nothing picked or dropped since the last look
+    bm.faces.index_update()
+    now = {f.index for f in bm.faces if f.select}
+    if seen is not None and (seen[0] != len(bm.faces) or not seen[1] <= now):
+        del _kept[ob.name]
+        _kept_with.pop(ob.name, None)
+        return
+    _kept_with[ob.name] = [len(bm.faces), now, total]
 
 
 def _border(edge, faces):
@@ -220,6 +248,7 @@ def draw_hinge():
             bm = bmesh.from_edit_mesh(ob.data)
             follow_active(ob, bm, select_mode)
             follow_faces(ob, bm, select_mode)
+            follow_kept(ob, bm, select_mode)
             e = shown_hinge(ob, bm, select_mode)
             if e is not None:
                 mw = ob.matrix_world
