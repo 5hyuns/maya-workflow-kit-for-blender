@@ -11,7 +11,7 @@ import math
 
 import bmesh
 import bpy
-from bpy.props import BoolProperty, FloatProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty
 
 from .. import undo_steps
 
@@ -27,6 +27,41 @@ def soften_harden(bm, angle, edges=None):
     for e in (bm.edges if edges is None else edges):
         for f in e.link_faces:
             f.smooth = True
+
+
+def _uv_border(e, uv):
+    """An edge on a UV border: an open edge, or its faces' UVs differ at one of its ends (a UV seam)."""
+    if len(e.link_faces) != 2:
+        return True
+    if uv is None:
+        return False
+    a, b = e.link_loops[0], e.link_loops[1]
+    # a's loop runs v1 -> v2 and b's v2 -> v1 (consistent normals); compare the UVs at the same vertex
+    pairs = ((a, b.link_loop_next), (a.link_loop_next, b)) if a.vert != b.vert else ((a, b), (a.link_loop_next, b.link_loop_next))
+    return any((p[uv].uv - q[uv].uv).length > 1e-6 for p, q in pairs)
+
+
+def texture_borders(bm, edges=None):
+    """Maya Soften/Harden Edges, Method Texture Borders: on a whole mesh every edge turns soft (the faces shade smooth)
+    and the UV border edges hard; on picked edges only the UV border edges among them turn hard."""
+    uv = bm.loops.layers.uv.active
+    if edges is None:
+        for e in bm.edges:
+            e.smooth = not _uv_border(e, uv)
+        for f in bm.faces:
+            f.smooth = True
+        return
+    for e in edges:
+        if _uv_border(e, uv):
+            e.smooth = False
+
+
+def apply(bm, angle, edges=None, method='ANGLE'):
+    """Soften / harden by the option box's Method."""
+    if method == 'TEXTURE_BORDERS':
+        texture_borders(bm, edges)
+    else:
+        soften_harden(bm, angle, edges)
 
 
 # Blender's Shade Auto Smooth adds a "Smooth by Angle" Geometry Nodes modifier (pinned last in the stack) that sets
@@ -82,7 +117,7 @@ def _set_flags(bm, flags):
         f.smooth = s
 
 
-def giving_way(ob, bm, angle, edges=None):
+def giving_way(ob, bm, angle, edges=None, method='ANGLE'):
     """The Smooth by Angle modifiers (shown in the viewport) that would turn one of ``edges`` (None = every edge)
     back after Soften / Harden on ``bm``; empty when the result shows as it is. ``bm`` keeps its flags."""
     mods = [md for md in smooth_by_angle_mods(ob) if md.show_viewport]
@@ -91,7 +126,7 @@ def giving_way(ob, bm, angle, edges=None):
     bm.edges.index_update()
     targets = [e.index for e in (bm.edges if edges is None else edges)]
     before = _flags(bm)
-    soften_harden(bm, angle, edges)
+    apply(bm, angle, edges, method)
     want = _flags(bm)
     for md in mods:
         smooth_by_angle(bm, *smooth_by_angle_inputs(md))
@@ -100,14 +135,14 @@ def giving_way(ob, bm, angle, edges=None):
     return [] if all(shown[0][i] == want[0][i] for i in targets) else mods
 
 
-def soften_harden_edit(ob, bm, angle, edges=None):
+def soften_harden_edit(ob, bm, angle, edges=None, method='ANGLE'):
     """Soften / harden ``edges`` (None = every edge) of ``bm`` (the mesh of ``ob``) so the result shows. A Smooth by
     Angle modifier that would turn one of those edges back gives way: what it shows is written into every edge first
     (the other edges keep their look), then it is removed."""
-    for md in giving_way(ob, bm, angle, edges):
+    for md in giving_way(ob, bm, angle, edges, method):
         smooth_by_angle(bm, *smooth_by_angle_inputs(md))
         ob.modifiers.remove(md)
-    soften_harden(bm, angle, edges)
+    apply(bm, angle, edges, method)
 
 
 def _picked(bm, whole):
@@ -129,6 +164,10 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
     # take back only part of them
     bl_options = {'REGISTER'}
 
+    method: EnumProperty(name="Method", default='ANGLE', items=(
+        ('ANGLE', "Angle", "Soften edges whose faces meet at less than the angle, harden the rest"),
+        ('TEXTURE_BORDERS', "Texture Borders",
+         "Harden the UV border edges; on whole meshes every other edge turns soft")))
     angle: FloatProperty(name="Angle", default=30.0, min=0.0, max=180.0,
                          description="Default 30: faces at a smaller angle shade smooth across the edge")
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -141,11 +180,21 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self)
+            return context.window_manager.invoke_props_dialog(self, width=320)
         return self.execute(context)
+
+    def draw(self, _context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.column().prop(self, "method", expand=True)       # Maya: radio buttons, one under the other
+        row = layout.row()
+        row.enabled = self.method == 'ANGLE'
+        row.prop(self, "angle")
 
     def label(self):
         """The undo step name: the Maya menu item this angle is."""
+        if self.method == 'TEXTURE_BORDERS':
+            return self.bl_label
         return {180.0: "Soften Edge", 0.0: "Harden Edge"}.get(round(self.angle, 4), self.bl_label)
 
     def execute(self, context):
@@ -159,7 +208,7 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
             for ob in obs:
                 if ob.mode == 'EDIT':
                     bm = bmesh.from_edit_mesh(ob.data)
-                    soften_harden(bm, self.angle, _picked(bm, self.whole))
+                    apply(bm, self.angle, _picked(bm, self.whole), self.method)
                     if self.whole:
                         _deselect(bm)
                     bmesh.update_edit_mesh(ob.data)
@@ -168,14 +217,14 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
                     # Smooth / Shade Flat remove Smooth by Angle too)
                     for md in smooth_by_angle_mods(ob):
                         ob.modifiers.remove(md)
-                    self._mesh_edit(ob, lambda bm: soften_harden(bm, self.angle))
+                    self._mesh_edit(ob, lambda bm: apply(bm, self.angle, None, self.method))
         if undo_steps.depth() == 0:      # a Maya menu command pushes its step itself when it finished
             undo_steps.push(self.label())
         return {'FINISHED'}
 
     def _gives_way(self, ob):
         bm = bmesh.from_edit_mesh(ob.data)
-        return bool(giving_way(ob, bm, self.angle, _picked(bm, self.whole)))
+        return bool(giving_way(ob, bm, self.angle, _picked(bm, self.whole), self.method))
 
     @staticmethod
     def _mesh_edit(ob, fn):
@@ -211,7 +260,7 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
                 bpy.ops.object.mode_set(mode='OBJECT')
 
         def change(ob, bm):
-            soften_harden_edit(ob, bm, self.angle, _picked(bm, self.whole))
+            soften_harden_edit(ob, bm, self.angle, _picked(bm, self.whole), self.method)
             if self.whole:
                 _deselect(bm)
         for ob in objects:

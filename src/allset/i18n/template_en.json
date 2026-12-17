@@ -8137,7 +8137,9 @@
   "Labels/operators/soften_harden_edges": {
    "Angle": "Angle",
    "Default 30: faces at a smaller angle shade smooth across the edge": "Default 30: faces at a smaller angle shade smooth across the edge",
-   "Soften/Harden Edges": "Soften/Harden Edges"
+   "Method": "Method",
+   "Soften/Harden Edges": "Soften/Harden Edges",
+   "Texture Borders": "Texture Borders"
   },
   "Labels/operators/surfaces_maya": {
    "At path": "At path",

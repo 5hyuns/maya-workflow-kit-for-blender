@@ -420,8 +420,8 @@ MAP = {
     "Mesh Display/Set to Face": "allset.set_to_face_normal",
     "Mesh Display/Set Vertex Normal": "allset.set_vertex_normal",
     # Maya polySoftEdge: edges selected = those, object = every edge
-    "Mesh Display/Harden Edge": ("allset.soften_harden", {"angle": 0.0}),
-    "Mesh Display/Soften Edge": ("allset.soften_harden", {"angle": 180.0}),
+    "Mesh Display/Harden Edge": ("allset.soften_harden", {"angle": 0.0, "method": 'ANGLE'}),
+    "Mesh Display/Soften Edge": ("allset.soften_harden", {"angle": 180.0, "method": 'ANGLE'}),
     "Mesh Display/Paint Vertex Color Tool": "paint.vertex_paint_toggle",
     # --- Curves ---
     "Curves/Open/Close": "curve.cyclic_toggle",
