@@ -13,7 +13,7 @@ from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 
 from .. import results
-from . import joint_preview, naming, scene_axes, units
+from . import click_tool, joint_preview, naming, scene_axes, units
 from .joint_common import SKELETON_BASE, _cb, next_joint_name, stamp_last
 from .joint_frames import RADIUS, orient_new
 
@@ -54,6 +54,20 @@ def new_skeleton(context):
     context.view_layer.objects.active = ob
     bpy.ops.object.mode_set(mode='EDIT')
     return ob
+
+
+def edit_skeleton(context, ob):
+    """``ob`` in Edit Mode as the active object. A command run while the tool is on (a new mesh, a selection) leaves
+    another object active; the tool goes on with its own skeleton."""
+    if context.view_layer.objects.active == ob and ob.mode == 'EDIT':
+        return
+    if context.mode != 'OBJECT' and context.active_object is not None:
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for other in context.selected_objects:
+        other.select_set(False)
+    ob.select_set(True)
+    context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
 
 
 def add_joint(ob, point, parent_name=None, up=Vector((0.0, 0.0, 1.0)), length=1.0):
@@ -125,9 +139,9 @@ def finish(context, ob, names, top=None):
 
 
 def view_under(window, x, y):
-    """(area, WINDOW region) of the 3D View under window position x, y (not the Tool Box column)."""
+    """(area, WINDOW region) of the 3D View under window position x, y (not the Tool Box column or a toolbar)."""
     from ..ui import toolbox
-    if window is None:
+    if window is None or click_tool.over_tools(window, x, y):
         return None
     for area in window.screen.areas:
         if area.type != 'VIEW_3D' or toolbox.is_toolbox(area.spaces.active):
@@ -342,9 +356,8 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         if created:
             with context.temp_override(window=context.window, area=area, region=region):
                 self._ob = new_skeleton(context)
-        if self._ob.mode != 'EDIT':
-            with context.temp_override(window=context.window, area=area, region=region):
-                bpy.ops.object.mode_set(mode='EDIT')
+        with context.temp_override(window=context.window, area=area, region=region):
+            edit_skeleton(context, self._ob)
         parent = self._ob.data.edit_bones.get(self._parent) if self._parent else None
         tail = parent.tail.copy() if parent is not None and len(parent.children) == 0 else None
         name = add_joint(self._ob, point, self._parent, up=up, length=units.maya_unit(context.scene))
@@ -367,8 +380,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         override = dict(window=context.window, area=hit[0], region=hit[1]) if hit else dict(window=context.window)
         ob = self._ob
         with context.temp_override(**override):
-            if ob.mode != 'EDIT':
-                bpy.ops.object.mode_set(mode='EDIT')
+            edit_skeleton(context, ob)
             ebs = ob.data.edit_bones
             eb = ebs.get(name)
             if eb is not None:
@@ -405,6 +417,8 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         if self._ob is None:
             return
         try:
+            if not self._ob.visible_get():          # deleted or hidden
+                raise ReferenceError
             ebs = self._ob.data.edit_bones if self._ob.mode == 'EDIT' else None
         except ReferenceError:
             self._names, self._ob, self._parent, self._top = [], None, None, None
@@ -428,13 +442,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
             return False
         arm, name = hit
         with context.temp_override(window=context.window, area=area, region=region):
-            if context.mode != 'OBJECT' and context.active_object is not None:
-                bpy.ops.object.mode_set(mode='OBJECT')
-            for o in context.selected_objects:
-                o.select_set(False)
-            arm.select_set(True)
-            context.view_layer.objects.active = arm
-            bpy.ops.object.mode_set(mode='EDIT')
+            edit_skeleton(context, arm)
         self._ob, self._parent, self._top = arm, name, name
         area.tag_redraw()
         return True
@@ -469,6 +477,12 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
                 tool_keys._seen[context.mode] = tool
                 tool_keys._mode[0] = context.mode
             return result
+        if click_tool.pressed_tools(context, event):    # the Tool Box button does its own job on the finished chain
+            result = self._done(context)
+            # the new mode takes over the old tool now: later it would replace the one the button picks
+            from . import tool_keys
+            tool_keys._carry()
+            return result | {'PASS_THROUGH'}
         if event.type == 'ESC' and event.value == 'PRESS':
             if not self._names:
                 self._end(context)
@@ -511,6 +525,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         hit = self._any_view(context)
         override = dict(window=context.window, area=hit[0], region=hit[1]) if hit else dict(window=context.window)
         with context.temp_override(**override):
+            edit_skeleton(context, self._ob)
             return self._finish(context)
 
     def _finish(self, context):

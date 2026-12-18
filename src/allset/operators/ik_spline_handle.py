@@ -10,7 +10,7 @@ from bpy.props import BoolProperty
 from mathutils import Matrix, Vector
 
 from .. import results
-from . import naming
+from . import click_tool, naming
 from .joint_common import _cb
 
 SPLINE_SAMPLES = 200           # polyline samples for the IK Spline curve fit
@@ -271,6 +271,9 @@ class ALLSET_OT_ik_spline_handle(bpy.types.Operator):
         if event.type == 'ESC' and event.value == 'PRESS':
             context.workspace.status_text_set(None)
             return {'CANCELLED'}
+        if click_tool.another_tool(context, event):
+            context.workspace.status_text_set(None)
+            return {'CANCELLED', 'PASS_THROUGH'}
         if event.type != 'LEFTMOUSE':
             return {'PASS_THROUGH'}
         if event.value == 'RELEASE' and self._swallow:

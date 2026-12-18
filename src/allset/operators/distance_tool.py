@@ -17,7 +17,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 
 from .. import results
-from . import create, naming, units
+from . import click_tool, create, naming, units
 
 DD_BASE = "distanceDimension"
 START, END = "allset_dd_start", "allset_dd_end"
@@ -260,6 +260,9 @@ class ALLSET_OT_distance_click(bpy.types.Operator):
             first = bpy.data.objects.get(self._first)
             ob = self._place(context, event)
             if ob is None:
+                if click_tool.pressed_tools(context, event):
+                    self._end(context)     # another tool chosen in the Tool Box
+                    return {'FINISHED', 'PASS_THROUGH'}
                 return {'PASS_THROUGH'}    # a click outside the 3D Views (a menu, the Outliner)
             if first is None or first == ob:
                 self._first = ob.name      # the first locator is gone (or clicked again): start from this one

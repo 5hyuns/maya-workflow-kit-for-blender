@@ -11,7 +11,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 
 from .. import results
-from . import naming, units
+from . import click_tool, naming, units
 from .skin_cluster import _cb
 
 
@@ -192,6 +192,9 @@ class ALLSET_OT_ik_handle(bpy.types.Operator):
         if event.type == 'ESC' and event.value == 'PRESS':
             context.workspace.status_text_set(None)
             return {'CANCELLED'}
+        if click_tool.another_tool(context, event):
+            context.workspace.status_text_set(None)
+            return {'CANCELLED', 'PASS_THROUGH'}
         if event.type == 'LEFTMOUSE':
             if event.value == 'PRESS' and not (event.alt or event.ctrl or event.shift):
                 hit = self._pick(context, event)

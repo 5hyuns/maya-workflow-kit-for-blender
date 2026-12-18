@@ -27,7 +27,7 @@ from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
-from . import curve_snap, curves_maya, keystate, naming, units
+from . import click_tool, curve_snap, curves_maya, keystate, naming, units
 
 CV, EP, ARC3, ARC2 = "CV", "EP", "ARC3", "ARC2"
 LABELS = {CV: "CV Curve Tool", EP: "EP Curve Tool", ARC3: "Three Point Circular Arc", ARC2: "Two Point Circular Arc"}
@@ -41,7 +41,6 @@ STATUS = {
     ARC2: "Two Point Circular Arc: click the start and the end (Esc: stop, hold X / C / V: snap to grid / curve / point)",
 }
 SNAP_KEYS = {'X': "grid", 'C': "curve", 'V': "point"}     # Maya snap holds (curve_snap.GRID / CURVE / POINT)
-TOOL_KEYS = {'Q', 'W', 'E', 'R', 'Y', 'T'}
 POINT_RGB = (0.95, 0.35, 0.95)      # Maya draws pending CVs / EPs in magenta-ish component colour
 LINE_RGB = (0.8, 0.8, 0.8)
 POINT_PX = 7.0
@@ -335,7 +334,7 @@ class _CurveDrawTool:
         if event.type == 'ESC' and event.value == 'PRESS':
             self._end(context)
             return {'CANCELLED'}
-        if event.type in TOOL_KEYS and event.value == 'PRESS' and not (event.ctrl or event.alt or event.oskey):
+        if click_tool.another_tool(context, event):
             self._end(context)
             return {'CANCELLED', 'PASS_THROUGH'}
         if event.type == 'MOUSEMOVE' and (d.dragging or self._mmb):
