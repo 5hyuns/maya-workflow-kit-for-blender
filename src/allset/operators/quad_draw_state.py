@@ -200,6 +200,9 @@ def fill_plan(context, region, rv3d, mouse, ob):
     screen=_fill_projection[2]
     refs=reference_objects(context)
     def visible(i):
+        x,y=screen.xy[i]
+        if not (0<=x<=region.width and 0<=y<=region.height):  # points outside the view are never taken, like Maya
+            return False
         point=Vector(c.co[i])
         if multi_cut._occluded([(ob,c)],region,rv3d,point,False):
             return False

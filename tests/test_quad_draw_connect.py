@@ -26,11 +26,41 @@ def test_gap_uses_four_existing_boundary_vertices():
     assert len(ring)==4 and s.valid(ring)
 
 
-def test_nearby_dots_do_not_replace_the_two_opposing_edges():
-    co=CO+[(-.7,-.1,0),(-.6,1.1,0),(-.3,1.15,0),(-.2,-.1,0)]
+def test_four_dots_nearer_the_mouse_come_before_the_two_opposing_edges():
+    co=CO+[(-.7,.1,0),(-.7,.9,0),(-.3,.9,0),(-.3,.1,0)]
     s=screen(co)
-    ring=s.plan((-50,50))
-    assert set(ring)=={1,2,4,7},ring
+    assert set(s.plan((-50,50)))=={8,9,10,11}
+
+
+# an L-shaped border (0 1 2 along the top, 3 above 2) and one dot
+L_CO=[(0,1,0),(1,1,0),(2,1,0),(2,2,0),(0,0,0),(1,0,0),(2,0,0),(3,1,0),(3,2,0),(3,0,0)]
+L_FACES=[(4,5,1,0),(5,6,2,1),(6,9,7,2),(2,7,8,3)]
+
+
+def test_one_dot_at_a_bent_border_takes_the_four_points_nearest_the_mouse():
+    s=screen(L_CO+[(.9,2.2,0)],L_FACES)
+    assert set(s.plan((150,160)))=={1,2,3,10}
+    # the corner faces lie under the nearer points: they are passed over for the next one out
+    assert set(s.plan((55,125)))=={0,1,2,10}
+
+
+def test_three_points_in_a_row_are_fine_for_a_fill():
+    s=screen(L_CO+[(.9,2.2,0)],L_FACES)
+    ring=s.plan((55,125))
+    assert len(ring)==4 and s.valid(ring)
+    flat=fill.ScreenFill([(x*100,y*100) for x,y,_ in L_CO[:3]+[(1,2,0)]],[True]*4,[],[],[],world=L_CO[:3]+[(1,2,0)])
+    assert set(flat.plan((100,130)))=={0,1,2,3}
+
+
+def test_nothing_when_the_mouse_is_outside_every_quad():
+    s=screen(L_CO+[(.9,2.2,0)],L_FACES)
+    assert s.plan((20,190)) is None
+
+
+def test_a_slightly_concave_quad_is_made():
+    co=[(0,0,0),(2,0,0),(1.1,.9,0),(0,2,0)]
+    s=fill.ScreenFill([(x*100,y*100) for x,y,_ in co],[True]*4,[],[],[],world=co)
+    assert set(s.plan((60,60)))=={0,1,2,3}
 
 
 def test_no_triangle_or_quad_over_existing_face():
@@ -75,9 +105,9 @@ def test_pure_dots_still_make_quads_and_triangles():
     assert set(s.plan((50,30)))=={0,1,2}
 
 
-def test_quad_quality_prefers_regular_flow_over_a_tiny_skewed_proposal():
-    s=screen([(-1,-1,0),(1,-1,0),(1,1,0),(-1,1,0),(.1,.2,0)],[])
-    assert set(s.plan((0,0)))=={0,1,2,3}
+def test_a_far_dot_gives_way_to_the_nearer_one():
+    s=screen([(-1,-1,0),(1,-1,0),(1,1,0),(-1,1,0),(.6,.7,0)],[])
+    assert set(s.plan((-10,-10)))=={0,1,3,4}
 
 
 def test_preview_is_stable_under_subpixel_motion_but_clears_in_empty_space():

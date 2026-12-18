@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Screen-space Quad Draw proposals constrained by existing mesh topology."""
+"""Screen-space Quad Draw proposals constrained by existing mesh topology.
+
+Like Maya, the fill takes the four points nearest the mouse on screen whose quad holds the mouse and covers no
+existing face; three points in a row or a slightly concave corner are fine."""
 import itertools
 import math
 from collections import defaultdict
@@ -49,6 +52,22 @@ def overlaps(a,b):
         if any(inside(second,((p[0]+q[0])*.5,(p[1]+q[1])*.5)) for p,q in zip(first,first[1:]+first[:1])):
             return True
     return False
+
+
+def surface_normal(p, tiny):
+    """Unit normal of the triangle / quad ``p`` (n x 3 world points); None when it has no area, two corners meet or it
+    is folded whichever diagonal splits it."""
+    if np.any(np.sum((np.roll(p,-1,axis=0)-p)**2,axis=1)<=tiny):
+        return None
+    for start in range(len(p)-2):
+        q=np.roll(p,-start,axis=0)
+        normals=np.cross(q[1:-1]-q[0],q[2:]-q[0])
+        lengths=np.linalg.norm(normals,axis=1)
+        # three corners in a row leave one empty half: the other half gives the normal
+        normals=normals[lengths>tiny]/lengths[lengths>tiny][:,None]
+        if len(normals) and (len(normals)==1 or float(normals[0]@normals[1])>0):
+            return normals.mean(axis=0)
+    return None
 
 
 class ScreenFill:
@@ -120,20 +139,14 @@ class ScreenFill:
         if frozenset(ring) in self.face_sets:
             return False
         poly=[tuple(self.xy[i]) for i in ring]
-        if area(poly)<1e-4 or any(abs(orient(poly[k-1],poly[k],poly[(k+1)%len(poly)]))<1e-5 for k in range(len(poly))):
+        if area(poly)<1e-4:
             return False
         if self.world is not None:
             p=self.world[list(ring)]
-            normals=np.cross(p[1:-1]-p[0],p[2:]-p[0])
-            lengths=np.linalg.norm(normals,axis=1)
             span2=float(np.max(np.sum((np.roll(p,-1,axis=0)-p)**2,axis=1)))
-            if np.any(lengths<=max(span2*1e-10,np.finfo(float).tiny)):
+            normal=surface_normal(p,max(span2*1e-10,np.finfo(float).tiny))
+            if normal is None:
                 return False
-            normals/=lengths[:,None]
-            # A screen-space polygon can connect folded or opposite-facing sheets.
-            if len(normals)>1 and float(normals[0]@normals[1])<=0:
-                return False
-            normal=normals.mean(axis=0)
             for a,b in zip(ring,ring[1:]+ring[:1]):
                 neighbour=self.normals.get(tuple(sorted((a,b))))
                 if neighbour is not None and float(neighbour@normal)<-.05:
@@ -159,37 +172,6 @@ class ScreenFill:
                 return False
         return True
 
-    def quality(self, ring):
-        """Dimensionless corner/skew cost, with continuation of adjacent edge flow."""
-        p=self.xy[list(ring)]
-        edges=np.roll(p,-1,axis=0)-p
-        lengths=np.linalg.norm(edges,axis=1)
-        unit=edges/np.maximum(lengths[:,None],1e-9)
-        corner=np.abs(np.sum(unit*np.roll(unit,1,axis=0),axis=1)).mean()
-        aspect=math.log(max(float(lengths.max()/max(lengths.min(),1e-9)),1.0))
-        flow=[]
-        for k,a in enumerate(ring):
-            for b in self.adjacency.get(a,()):
-                if b not in ring:
-                    delta=self.xy[b]-self.xy[a]
-                    size=float(np.linalg.norm(delta))
-                    if size>1e-6:
-                        flow.append(1-max(abs(float(delta@unit[k]))/size,
-                                          abs(float(delta@unit[k-1]))/size))
-        cost=float(corner)+aspect*.2+(sum(flow)/len(flow)*.35 if flow else 0)
-        if self.world is not None:
-            # Foreshortening can make a long/deep folded candidate look square.
-            # Use dimensionless surface shape too; scene units and zoom do not
-            # change this evidence, and smooth curved patches remain inexpensive.
-            points=self.world[list(ring)]
-            edges3=np.roll(points,-1,axis=0)-points
-            lengths3=np.linalg.norm(edges3,axis=1)
-            unit3=edges3/np.maximum(lengths3[:,None],np.finfo(float).tiny)
-            corner3=np.abs(np.sum(unit3*np.roll(unit3,1,axis=0),axis=1)).mean()
-            aspect3=math.log(max(float(lengths3.max()/max(lengths3.min(),np.finfo(float).tiny)),1.0))
-            cost+=float(corner3)*.35+aspect3*.3
-        return cost
-
     def plan(self, mouse, visible=lambda i:True):
         from .preselect import segment_distance
         if len(self.xy)<3:
@@ -212,7 +194,7 @@ class ScreenFill:
         eligible=np.flatnonzero(self.allowed)
         if not len(eligible):
             return None
-        nearest=np.asarray([i for _,i,_ in self.tree.find_n((*mouse,0),min(8,len(eligible)))],dtype=int)
+        nearest=np.asarray([i for _,i,_ in self.tree.find_n((*mouse,0),min(10,len(eligible)))],dtype=int)
         proposals={frozenset(map(int,c)) for n in (4,3) for c in itertools.combinations(nearest,n)}
         edges=self.boundary
         if len(edges):
@@ -220,7 +202,7 @@ class ScreenFill:
             ok=self.allowed[edges[:,0]]&self.allowed[edges[:,1]]
             ids=np.flatnonzero(ok)
             close=edges[nearest_ids(distances,ids,12)]
-            # Opposing edges can be farther apart than the nearest eight vertices.
+            # Opposing edges can be farther apart than the nearest ten vertices.
             proposals.update(frozenset(map(int,(*a,*b))) for a,b in itertools.combinations(close,2))
             # Follow local border paths as well as proximity. A short nearby edge
             # should not hide the fourth corner of a larger hole. Bounded even at
@@ -239,26 +221,10 @@ class ScreenFill:
             poly=[tuple(self.xy[i]) for i in ring]
             if not inside(poly,mouse):
                 continue
-            shared=sum(self.counts.get(tuple(sorted((a,b))),0)==1 for a,b in zip(ring,ring[1:]+ring[:1]))
-            size=abs(area(poly))
-            # Closed holes and opposing edges give useful evidence, but cannot
-            # override a much more local dot-to-border quad (eyelids, lips).
-            radius2=float(distance[list(ring)].mean())
-            ordered.append((len(ring)!=4, shared, size, radius2,ring))
-        if not ordered:
-            self.previous=None
-            return None
-        local=min(row[3] for row in ordered if row[0]==min(r[0] for r in ordered))
-        ranked=[]
-        for triangle,shared,size,radius2,ring in ordered:
-            locality=math.log(max(radius2/max(local,1e-9),1))
-            # Two opposing shared edges stay stronger than incidental nearby
-            # dots, while distant three-edge proposals no longer swallow them.
-            context_bonus=(.55 if shared>=2 else .2 if shared else 0)
-            score=self.quality(ring)+1.3*locality-context_bonus-(.08 if ring==previous else 0)
-            ranked.append((triangle,score,size,ring))
+            # quads first; the four points nearest the mouse win
+            ordered.append((len(ring)!=4,float(np.sqrt(distance[list(ring)]).sum()),ring))
         visibility={}
-        for *_,ring in sorted(ranked):
+        for *_,ring in sorted(ordered):
             if not self.valid(ring):
                 continue
             for i in ring:
