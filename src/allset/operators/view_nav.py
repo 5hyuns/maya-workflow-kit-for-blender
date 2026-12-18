@@ -468,7 +468,7 @@ class ALLSET_OT_dolly(bpy.types.Operator):
     """Dolly the view in / out with a left / right drag (Maya Alt+RMB)"""
     bl_idname = "allset.dolly"
     bl_label = "Dolly"
-    bl_options = {'GRAB_CURSOR', 'BLOCKING'}
+    bl_options = {'BLOCKING'}     # the cursor follows the mouse, never wraps at the view's edge (Maya)
 
     # started from Alt+LMB+MMB: letting go of either button ends it
     chord: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})

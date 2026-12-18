@@ -44,7 +44,7 @@ class ALLSET_OT_dolly_2d(bpy.types.Operator):
     """Zoom the UV / Image Editor in / out with a left / right drag (Maya Alt+RMB dolly)"""
     bl_idname = "allset.dolly_2d"
     bl_label = "Dolly 2D"
-    bl_options = {'GRAB_CURSOR', 'BLOCKING'}
+    bl_options = {'BLOCKING'}     # the cursor follows the mouse, never wraps at the view's edge (Maya)
 
     @classmethod
     def poll(cls, context):
