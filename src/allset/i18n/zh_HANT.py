@@ -6905,6 +6905,7 @@ STRINGS = {
     'Grooming Tool': '梳理工具',
     'Not frozen, an instance shares its geometry: {names}': '未凍結，實例共用其幾何體: {names}',
     'A value for every selected channel: Enter sets it': '所有選中通道的值：按 Enter 設定',
+    'Picked: a typed value goes into every picked cell': '已選：輸入的值會寫入所有選中的儲存格',
     'Start Point': '起點',
     'End Point': '終點',
     'Let the joints of an IK chain turn even when the IK handle has keys; the handle stays where it is (Maya Skeleton > Enable IK/FK Control)': '即使 IK 控制柄有關鍵格，也可以旋轉 IK 鏈的關節；控制柄留在原處 (Maya 骨架 > 啟用 IK/FK 控制)',

@@ -9446,7 +9446,8 @@
   },
   "Labels/ui/cb_points": {
    "CVs": "CVs",
-   "CVs Shown": "CVs Shown"
+   "CVs Shown": "CVs Shown",
+   "Picked: a typed value goes into every picked cell": "Picked: a typed value goes into every picked cell"
   },
   "Labels/ui/cb_slider": {
    "Channel Box Virtual Slider": "Channel Box Virtual Slider"

@@ -10,7 +10,7 @@ import bpy
 from bpy.props import EnumProperty, StringProperty
 
 from ..operators import auto_key
-from . import cb_entry
+from . import cb_entry, cb_points
 
 from .cb_nodes import full_path, is_root_joint, lead, targets
 from .cb_pane import (_filled, _hover, _is_cb_dock, _redraw, _unit, bar_drag, bar_press, cb_share, in_channel_part,
@@ -251,6 +251,9 @@ def _hovered_cell(context):
     prop = getattr(context, "property", None)
     if not prop or not isinstance(prop[0], bpy.types.Scene):
         return None
+    point = cb_points.hovered_key(prop[1])      # a cell of the CVs table (#789)
+    if point is not None:
+        return point, "POINT"
     return cell_key(prop[1], prop[0])
 
 
@@ -345,6 +348,8 @@ class ALLSET_OT_cb_channel_drag(bpy.types.Operator):
                     redraw_selection()
             if event.type == 'RIGHTMOUSE' and event.value == 'PRESS' and self._inside(event):
                 hit = _hover.get(self._win)
+                if hit is not None and hit[1] == "POINT":
+                    hit = None
                 in_part = hit is not None or (self._cb_bottom is not None and event.mouse_y >= self._cb_bottom)
                 if in_part and not (event.shift or event.alt):
                     return self._on_rmb(context, hit, edit=event.ctrl, y=event.mouse_y)
@@ -352,6 +357,12 @@ class ALLSET_OT_cb_channel_drag(bpy.types.Operator):
                     and not (event.shift or event.ctrl or event.alt or event.oskey)):
                 return self._set_key()
             return {'PASS_THROUGH'}
+        if self._press == "POINT":
+            if event.type == 'MOUSEMOVE':
+                self._point_move(event)
+                return {'PASS_THROUGH'}
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+                return self._point_release(context, event)
         if event.type == 'MOUSEMOVE':
             if self._on_move(context, event):
                 # The field already applied this move. Passing it through can
@@ -361,6 +372,11 @@ class ALLSET_OT_cb_channel_drag(bpy.types.Operator):
             return {'PASS_THROUGH'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             return self._on_release(context, event)
+        if event.type == 'ESC' and event.value == 'PRESS' and self._press == "POINT":
+            cb_points.set_picked(self._point_base)
+            self._press = None
+            redraw_selection()
+            return {'RUNNING_MODAL'}
         if event.type == 'ESC' and event.value == 'PRESS':
             set_selected_channels(self._base)
             set_selection_column(self._column)
@@ -437,6 +453,8 @@ class ALLSET_OT_cb_channel_drag(bpy.types.Operator):
         if ob is None:
             return {'PASS_THROUGH'}
         key, part = hit
+        if part == "POINT":
+            return self._point_press(context, event, key)
         self._ob = ob
         self._y0 = event.mouse_y
         self._x0 = event.mouse_x
@@ -472,6 +490,63 @@ class ALLSET_OT_cb_channel_drag(bpy.types.Operator):
         self._press = part
         redraw_selection()
         # eaten: an embossed field would start its text edit here and swallow the drag
+        return {'RUNNING_MODAL'}
+
+    # --- the CVs table's cells (#789): Maya picks them like value cells, in blocks -----------------------------------
+
+    def _point_press(self, context, event, key):
+        cell = cb_points.parse_key(key)
+        self._y0, self._x0 = event.mouse_y, event.mouse_x
+        self._key = key
+        self._dragging = False
+        self._extended = None
+        self._ctrl = event.ctrl
+        self._mods = (event.shift, event.ctrl)
+        self._point_base = cb_points.picked_cells()
+        self._point_anchor = cell
+        if event.shift and cb_points.anchor() is not None:
+            self._point_anchor = cb_points.anchor()
+            cb_points.set_picked(cb_points.block(self._point_anchor, cell))
+        elif event.ctrl:
+            picked = self._point_base
+            cb_points.set_picked([c for c in picked if c != cell] if cell in picked else picked + [cell])
+            cb_points.set_anchor(cell)
+        else:
+            if not (cell in self._point_base and len(self._point_base) > 1):
+                # a cell of several picked ones keeps them (the typed value goes to all of them)
+                cb_points.set_picked([cell])
+            cb_points.set_anchor(cell)
+        self._press = "POINT"
+        redraw_selection()
+        return {'RUNNING_MODAL'}      # eaten: the field would start its text edit and swallow the drag
+
+    def _point_move(self, event):
+        hit = _hover.get(self._win)
+        cell = cb_points.parse_key(hit[0]) if hit is not None and hit[1] == "POINT" else None
+        if cell is None:
+            return
+        if not self._dragging and cell == self._point_anchor:
+            return
+        self._dragging = True
+        if cell == self._extended:
+            return
+        self._extended = cell
+        rng = cb_points.block(self._point_anchor, cell)
+        cb_points.set_picked((self._point_base + rng) if self._ctrl else rng)
+        redraw_selection()
+
+    def _point_release(self, context, event):
+        self._press = None
+        self._point_move(event)
+        shift, ctrl = self._mods
+        if not (shift or ctrl):
+            # Maya: a click, or the end of a drag over the cells, edits that cell; Enter writes into every picked one
+            last = self._extended
+            try:
+                edit_field(context, cb_points.point_key(*last) if last is not None else self._key)
+            except RuntimeError:
+                pass
+        redraw_selection()
         return {'RUNNING_MODAL'}
 
     def _key_at_offset(self, event):
@@ -543,6 +618,8 @@ class ALLSET_OT_cb_channel_drag(bpy.types.Operator):
 
 def field_owner(context, key):
     """(owner, property) of the Channel Box text field of channel ``key``."""
+    if cb_points.is_point_key(key):
+        return cb_points.field_of(key)
     cb = context.scene.allset_cb
     if key in MAIN_BY_KEY:
         return cb, key + "_text"

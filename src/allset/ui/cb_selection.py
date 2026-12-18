@@ -216,16 +216,18 @@ def _left_pad(text):
     return " " * max(0, int(room / space))
 
 
-def value_cell(layout, owner, prop, selected):
+def value_cell(layout, owner, prop, selected, column=True):
     """A Channel Box value field; selected (#375), Maya's blue value cell: a pressed toggle of the twin ``<prop>_on``
     showing the value (UILayout can't colour a text field), while the selection shows on the values
-    (selection_column). The drag watcher eats the press either way and edits ``prop`` (edit_field)."""
+    (selection_column; ``column=False``: the CVs table's cells, which have no name column). The drag watcher eats
+    the press either way and edits ``prop`` (edit_field)."""
     twin = prop + "_on"
-    if selected and _column["part"] == "VALUE" and twin in owner.bl_rna.properties:
+    if selected and (not column or _column["part"] == "VALUE") and twin in owner.bl_rna.properties:
         # one pressed toggle (two joined buttons draw a divider, and a narrow one drops its text); a toggle centres
         # its text, so trailing spaces push the value to the cell's left edge like the text field's
         val = getattr(owner, prop)
-        layout.prop(owner, twin, text=val + _left_pad(val), toggle=True, translate=False)
+        # (a CVs cell is a third of the row: its value stays centred)
+        layout.prop(owner, twin, text=val + (_left_pad(val) if column else ""), toggle=True, translate=False)
     else:
         layout.prop(owner, prop, text="")
 

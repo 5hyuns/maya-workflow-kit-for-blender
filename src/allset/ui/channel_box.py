@@ -147,6 +147,9 @@ def apply_entry(key, text, context=None):
     """Typed text on channel ``key``: absolute or relative (``+=``...) per object, on every
     selected object that has the channel; returns how many values changed."""
     context = context or bpy.context
+    from . import cb_points
+    if cb_points.is_point_key(key):            # a cell of the CVs table (#789)
+        return cb_points.apply_entry(key, text, context)
     scene = context.scene
     autokey = auto_key.enabled(scene)
     entries = []

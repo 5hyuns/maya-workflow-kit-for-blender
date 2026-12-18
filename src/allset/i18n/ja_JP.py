@@ -6802,6 +6802,7 @@ STRINGS = {
     'Grooming Tool': 'グルーミングツール',
     'Not frozen, an instance shares its geometry: {names}': 'フリーズしません。インスタンスはジオメトリを共有しています: {names}',
     'A value for every selected channel: Enter sets it': '選択したすべてのチャンネルの値: Enter で設定',
+    'Picked: a typed value goes into every picked cell': '選択中: 入力した値が選択したすべてのセルに入ります',
     'Start Point': '始点',
     'End Point': '終点',
     '3D View': '3D ビュー',

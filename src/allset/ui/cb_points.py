@@ -12,7 +12,14 @@ works like Maya's).
 
 A lattice in edit mode shows its selected points the same way, by their point number, with their positions in the
 lattice's own space (a unit cube, -0.5 .. 0.5: plain numbers, not lengths).
+
+Like Maya, the table's cells are picked like the Channel Box values (#789): a click, a drag over a block of cells,
+Ctrl adds / toggles, Shift picks the block from the last clicked cell; a typed value goes into every picked cell
+(``+=`` per cell), so a column of points is flattened by picking it and typing 0. ``allset.cb_channel_drag`` takes
+the mouse; a cell's key is ``PT:<point>:<axis>``.
 """
+
+import re
 
 import bmesh
 import bpy
@@ -24,6 +31,111 @@ MAX_POINTS = 64      # rows with text fields; more selected points get a "+N" li
 AXES = "xyz"
 
 _state = {"points": []}     # the drawn point indices, in vertex order (getters read them; module state, not ID data)
+
+# --- picked cells (#789) ---------------------------------------------------------------------------------------------
+
+POINT_PREFIX = "PT:"
+_PATH = re.compile(r"^allset_cb_points\.p(\d+)_([xyz])(?:_on)?$")
+_cells = {"picked": [], "anchor": None}      # (point, axis) picked; the last clicked cell
+
+
+def point_key(point, axis):
+    return f"{POINT_PREFIX}{point}:{axis}"
+
+
+def is_point_key(key):
+    return bool(key) and key.startswith(POINT_PREFIX)
+
+
+def parse_key(key):
+    """(point, axis) of a cell key, or None."""
+    if not is_point_key(key):
+        return None
+    point, _sep, axis = key[len(POINT_PREFIX):].partition(":")
+    return (int(point), axis) if point.isdigit() and axis in AXES else None
+
+
+def hovered_key(path):
+    """The cell key of a table field from its data path (``context.property``), or None."""
+    m = _PATH.match(path or "")
+    if m is None:
+        return None
+    slot = int(m.group(1))
+    pts = _state["points"]
+    return point_key(pts[slot], m.group(2)) if slot < len(pts) else None
+
+
+def picked_cells():
+    """The picked cells of the drawn points."""
+    shown = set(_state["points"])
+    return [c for c in _cells["picked"] if c[0] in shown]
+
+
+def set_picked(cells):
+    _cells["picked"] = list(dict.fromkeys(cells))
+
+
+def anchor():
+    return _cells["anchor"]
+
+
+def set_anchor(cell):
+    _cells["anchor"] = cell
+
+
+def block(first, last):
+    """The cells from ``first`` to ``last`` (either corner): the drawn rows between them × the axes between them."""
+    pts = _state["points"]
+    if first is None or last is None or first[0] not in pts or last[0] not in pts:
+        return [c for c in (first, last) if c is not None]
+    r0, r1 = sorted((pts.index(first[0]), pts.index(last[0])))
+    a0, a1 = sorted((AXES.index(first[1]), AXES.index(last[1])))
+    return [(pts[r], AXES[a]) for r in range(r0, r1 + 1) for a in range(a0, a1 + 1)]
+
+
+def field_of(key):
+    """(owner, property) of a cell's text field, or (None, None)."""
+    cell = parse_key(key)
+    if cell is None or cell[0] not in _state["points"]:
+        return None, None
+    return bpy.context.scene.allset_cb_points, f"p{_state['points'].index(cell[0])}_{cell[1]}"
+
+
+def apply_entry(key, text, context=None):
+    """Typed text on cell ``key``: into every picked cell when ``key`` is one of them (Maya), else into ``key``;
+    relative entry (``+=1``) per cell. Returns how many values changed."""
+    context = context or bpy.context
+    cell = parse_key(key)
+    if cell is None:
+        return 0
+    picked = picked_cells()
+    cells = picked if cell in picked else [cell]
+    pts = _state["points"]
+    changed = 0
+    ob = None
+    for point, axis in cells:
+        if point not in pts:
+            continue
+        ob, co, kind = _value(pts.index(point), axis)
+        if co is None:
+            continue
+        i = AXES.index(axis)
+        try:
+            co[i] = cb_entry.parse_entry(text, co[i], kind, context.scene)
+        except (ValueError, TypeError, SyntaxError, NameError):
+            continue
+        changed += 1
+    if changed and ob is not None:
+        _update(ob)
+    return changed
+
+
+def _update(ob):
+    if ob.type == 'LATTICE':
+        ob.data.update_tag()
+        ob.update_tag()
+    else:
+        bmesh.update_edit_mesh(ob.data, loop_triangles=True, destructive=False)
 
 
 def edit_mesh(ob):
@@ -124,18 +236,25 @@ def _set(slot, axis):
         except (ValueError, TypeError, SyntaxError, NameError):
             return
         co[i] = value
-        if ob.type == 'LATTICE':
-            ob.data.update_tag()
-            ob.update_tag()
-        else:
-            bmesh.update_edit_mesh(ob.data, loop_triangles=True, destructive=False)
+        _update(ob)
     return set_
 
 
+def _annotations():
+    ann = {}
+    for slot in range(MAX_POINTS):
+        for axis in AXES:
+            ann[f"p{slot}_{axis}"] = StringProperty(name=axis.upper(), get=_get(slot, axis), set=_set(slot, axis),
+                                                    options={'SKIP_SAVE'})
+            # a picked cell draws this pressed toggle (Maya's blue value cell; a text field can't be coloured)
+            ann[f"p{slot}_{axis}_on"] = BoolProperty(name=axis.upper(), get=lambda _self: True,
+                                                     set=lambda _self, _value: None, options={'SKIP_SAVE'},
+                                                     description="Picked: a typed value goes into every picked cell")
+    return ann
+
+
 class ALLSET_PG_cb_points(bpy.types.PropertyGroup):
-    __annotations__ = {f"p{slot}_{axis}": StringProperty(name=axis.upper(), get=_get(slot, axis),
-                                                         set=_set(slot, axis), options={'SKIP_SAVE'})
-                       for slot in range(MAX_POINTS) for axis in AXES}
+    __annotations__ = _annotations()
 
 
 class ALLSET_OT_cb_points_toggle(bpy.types.Operator):
@@ -182,6 +301,8 @@ def draw(lines, context, ob):
     from . import channel_box
     from ..operators import point_keys
     base = "points[{}].co_deform" if edit_lattice(ob) is not None else "vertices[{}].co"
+    from . import cb_selection
+    picked = set(picked_cells())
     states = point_keys.point_states(ob, [(base.format(i), a) for i in _state["points"] for a in range(3)],
                                      context.scene.frame_current)
     for slot, index in enumerate(_state["points"]):
@@ -196,7 +317,8 @@ def draw(lines, context, ob):
             # keyed / animated points draw in the key colour, like channel rows
             cell = cols.row(align=True)
             cell.alert = channel_box.state_alert(row_states[a])
-            cell.prop(props, f"p{slot}_{axis}", text="")
+            cb_selection.value_cell(cell, props, f"p{slot}_{axis}", (index, axis) in picked,
+                                    column=False)
         shown = next((s for s in ('KEYED', 'ANIMATED', 'MUTED') if s in row_states), None)
         r.label(text="", icon=channel_box._STATE_ICON.get(shown, 'BLANK1'))
     if len(pts) > MAX_POINTS:
@@ -219,6 +341,7 @@ def register():
 
 def unregister():
     _state["points"] = []
+    _cells.update(picked=[], anchor=None)
     del bpy.types.WindowManager.allset_cb_points
     del bpy.types.Scene.allset_cb_points
     for cls in reversed(classes):
