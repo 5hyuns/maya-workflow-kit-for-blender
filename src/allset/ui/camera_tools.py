@@ -15,6 +15,8 @@
   doesn't move (operators/pan_zoom.py). RMB keeps the marking menu, Alt+drags keep moving the camera.
 """
 
+import math
+
 import bpy
 from bpy.props import FloatProperty
 from mathutils import Matrix, Vector
@@ -105,6 +107,14 @@ def _persp_focal_set(self, value):
         space.lens = value * VIEW_SENSOR / MAYA_FILM_MM
 
 
+def _persp_angle_get(self):
+    return 2.0 * math.atan(MAYA_FILM_MM / 2.0 / _persp_focal_get(self))
+
+
+def _persp_angle_set(self, value):
+    _persp_focal_set(self, MAYA_FILM_MM / 2.0 / math.tan(value / 2.0))
+
+
 class ALLSET_PT_persp_camera(bpy.types.Panel):
     """The camera values of a Blender persp / ortho view (Maya perspShape)"""
     bl_idname = "ALLSET_PT_persp_camera"
@@ -119,6 +129,7 @@ class ALLSET_PT_persp_camera(bpy.types.Panel):
         layout.label(text="perspShape (this view's camera)")
         col = layout.column()
         col.use_property_split = True
+        col.prop(context.window_manager, "allset_persp_angle")
         col.prop(context.window_manager, "allset_persp_focal")
         if space is not None and space.type == 'VIEW_3D':
             col.prop(space, "clip_start", text="Near Clip Plane")
@@ -228,6 +239,9 @@ def register():
     bpy.types.WindowManager.allset_persp_focal = FloatProperty(
         name="Focal Length", description="Focal length of this view in mm (36 mm film back)",
         get=_persp_focal_get, set=_persp_focal_set, min=2.5, max=3500.0, precision=1)
+    bpy.types.WindowManager.allset_persp_angle = FloatProperty(
+        name="Angle of View", description="Horizontal angle of view of this view (36 mm film back)", subtype='ANGLE',
+        get=_persp_angle_get, set=_persp_angle_set, min=math.radians(1.0), max=math.radians(165.0), precision=3)
     for i, tool in enumerate(TOOLS):
         bpy.utils.register_tool(platform_tool(tool), after={"builtin.measure"}, separator=(i % len(_TOOLS) == 0))
     for tool in PAN_ZOOM_TOOLS:          # after the Dolly Tool, like Maya's Camera Tools menu
@@ -239,6 +253,7 @@ def unregister():
         bpy.utils.unregister_tool(tool)
     for tool in reversed(TOOLS):
         bpy.utils.unregister_tool(tool)
+    del bpy.types.WindowManager.allset_persp_angle
     del bpy.types.WindowManager.allset_persp_focal
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

@@ -28,6 +28,7 @@ import time
 
 import bpy
 
+from .selection_wire_show import antialiasing
 # the depth pass of Grid Behind Surfaces (re-exported: tests and handlers read them here)
 from .maya_grid_depth import (_DEPTH_HANDLERS, _clear_depth, _depth_batches, _depth_on_depsgraph,  # noqa: F401
                               _depth_on_frame, _draw_mesh_depth, depth_pass_on, opaque_material)
@@ -284,13 +285,14 @@ def _draw():
     gpu.state.blend_set('ALPHA')
     shader.bind()
     shader.uniform_float("viewportSize", (region.width, region.height))
-    shader.uniform_bool("lineSmooth", False)
+    shader.uniform_bool("lineSmooth", antialiasing(context))     # the view's Multisample Anti-aliasing
     for kind, (width, rgb) in styles(opts).items():
         if kind not in batches:
             continue
         shader.uniform_float("color", (*rgb, 1.0))
         shader.uniform_float("lineWidth", width)
         batches[kind].draw(shader)
+    shader.uniform_bool("lineSmooth", False)     # the shader is shared
     gpu.state.blend_set('NONE')
     gpu.state.depth_test_set('NONE')
     _times.append(time.perf_counter() - t0)

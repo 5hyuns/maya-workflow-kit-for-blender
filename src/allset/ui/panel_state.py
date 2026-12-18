@@ -73,7 +73,7 @@ TIPS = {
     "SHOW_IMAGE_PLANES": "Image planes (Blender image empties: shown or hidden in every view, like Alt+4)",
     "SELECTION_HILITE": "Selection highlighting in this view (the Maya selection wire, and Blender's outline "
                         "where it was on)",
-    "SELECTION_WIRE_AA": "Smooth Maya selection wires and tool handles in this viewport",
+    "SELECTION_WIRE_AA": "Smooth Maya selection wires, tool handles and grid lines in this viewport",
     "SHOW_NURBS_CURVES": "NURBS curves: curve objects in this view, and rig controls drawn as bone shapes "
                          "(their bones are shown or hidden in every view)",
     "SHOW_JOINTS": "Joints in this view. Rig controls drawn as bone shapes stay (they follow NURBS Curves); while "

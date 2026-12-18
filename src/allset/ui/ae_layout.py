@@ -112,6 +112,7 @@ MESH = [
 # --- camera (Maya Attribute Editor camera tab) -----------------------------------------
 CAMERA = [
     S("Camera Attributes", True,
+      ("prop", "data", "angle_x", "Angle of View"),
       ("prop", "data", "lens", "Focal Length"),
       ("prop", "data", "clip_start", "Near Clip Plane"),
       ("prop", "data", "clip_end", "Far Clip Plane")),
