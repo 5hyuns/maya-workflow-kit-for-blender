@@ -105,9 +105,9 @@ def test_folder_typed_in_the_file_name_opens_it():
     from types import SimpleNamespace
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "sub"))
-        params = SimpleNamespace(filename="sub/", directory=os.fsencode(d))
+        params = SimpleNamespace(filename="sub/", directory=os.fsencode(d), filter_glob=file_io.ALL_GLOB)
         ctx = SimpleNamespace(space_data=SimpleNamespace(type='FILE_BROWSER', params=params))
-        op = SimpleNamespace(filepath="", mode='IMPORT', export_type='FBX')
+        op = SimpleNamespace(filepath="", mode='IMPORT', import_type='AUTO', export_type='FBX')
         assert file_io._FileDialog.check(op, ctx) is True
         assert op.filepath == os.path.join(os.path.abspath(os.path.join(d, "sub")), "")
         params.filename, op.filepath = '"' + os.path.join(d, "sub") + '"', ""      # a pasted absolute path, quoted

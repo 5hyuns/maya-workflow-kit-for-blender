@@ -179,9 +179,28 @@ def export_blend(context, path, selection):
 
 # --- the dialog -------------------------------------------------------------------------------------
 
+def _glob(op):
+    """The file filter of Files of type (every format for Best Guess)."""
+    return ALL_GLOB if op.mode == 'IMPORT' and op.import_type == 'AUTO' else \
+        _BY_ID[op.import_type if op.mode == 'IMPORT' else op.export_type][3]
+
+
+def _browser_glob(context, glob):
+    """The open file browser lists the files of ``glob``: Blender copies the operator's filter only when the browser
+    opens, so a Files of type change sets the browser's own filter too (#788)."""
+    space = getattr(context, "space_data", None)
+    if space is not None and space.type == 'FILE_BROWSER' and space.params is not None \
+            and space.params.filter_glob != glob:
+        space.params.filter_glob = glob
+        try:
+            bpy.ops.file.refresh()      # the new filter alone does not list the folder again
+        except RuntimeError:
+            pass
+
+
 def _filter_update(self, context):
-    self.filter_glob = ALL_GLOB if self.mode == 'IMPORT' and self.import_type == 'AUTO' else \
-        _BY_ID[self.import_type if self.mode == 'IMPORT' else self.export_type][3]
+    self.filter_glob = _glob(self)
+    _browser_glob(context, self.filter_glob)
     if self.mode != 'IMPORT' and self.filepath and format_of(self.filepath) != self.export_type:
         self.filepath = bpy.path.ensure_ext(os.path.splitext(self.filepath)[0], _BY_ID[self.export_type][2])
 
@@ -237,6 +256,7 @@ class _FileDialog:
         """Keep the file name's extension in step with Files of type (Maya does the same). A folder typed or pasted
         into the file name field opens that folder."""
         space = context.space_data
+        _browser_glob(context, _glob(self))
         if space is not None and space.type == 'FILE_BROWSER' and space.params is not None:
             path = space.params.filename.strip().strip('"')
             if path and ('/' in path or '\\' in path or path in {'.', '..'}):
