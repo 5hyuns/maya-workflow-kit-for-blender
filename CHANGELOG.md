@@ -5,6 +5,73 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-19
+
+**Selection handles, hard and soft edge display, a Multi-Cut Tool closer to Maya's, and the reports since 0.32.0:** Quad
+Draw picks, fills and drags like Maya in more cases, moving a view that looks through a camera is no undo step, the
+selection tools are the same tool in the 3D View and the UV Editor, and Triangulate, the UV projections, UV Rotate,
+Soften/Harden Edges, the manipulator size and the Import / Export file list work like Maya's.
+
+### Added
+- **Selection handles** (#774): Display > Transform Display > Selection Handles shows a small cross on each selected
+  joint or object, and a click on it selects that joint or object even with a mesh in front. The Attribute Editor's
+  Display section has Display Handle and Selection Handle, the cross's place along the node's own axes, so a joint
+  inside a mesh can be picked outside of it. A marquee with a handle in it picks handles only, the one nearest to the
+  root of each skeleton. Select by handle object type in the Status Line switches picking them on and off.
+- **Display > Polygons > Soft/Hard Edges, Hard Edges (color) and Hard Edges** (#790): soft edges are dotted and hard edges
+  solid, or thick in a colour of their own, on each mesh: when it is selected, in wireframe shading, with Wireframe
+  on Shaded and in component mode. The marking menus' Toggle Soft Edge Display acts on the selected meshes; Reset
+  Display goes back to Standard Edges.
+- **Soften/Harden Edges options: Method** (#783): Angle or Texture Borders. Texture Borders turns every edge of a mesh soft
+  and its UV border edges hard; with edges picked, only the UV border edges among them turn hard.
+- **Game Exporter: Move to Origin** (#770): each exported hierarchy is written with its top pivot at the world origin;
+  the scene is left as it was.
+- **Preferences > Cameras > View Fit > Fit factor** (#767): how much of the view Frame Selected (F) and Frame All (A) fill
+  (0.95 to start with).
+- **Angle of View** (#722) in the camera's Attribute Editor and the view camera's panel.
+- **Channel Box CVs cells** (#789) are picked like channel values: click, drag over a rectangle, Shift-click for a block,
+  Ctrl-click to add or remove; a typed value goes into every picked cell.
+- **Shelf menu: Load Shelf... and Save All Shelves...** (#772): keep your shelves in a file and load them on another computer.
+- **Hotkey Editor**: the Select, Lasso and Paint Selection Tools can be bound to a key (#786).
+- **Graph Editor, Dope Sheet and Trax Editor** (#760): Shift+Alt+right-drag zooms and Shift+Alt+middle-drag pans along one axis.
+
+### Changed
+- **Multi-Cut Tool**: a cut across several faces is a straight line in the view, also from and to points inside faces;
+  placed points can be dragged again; Ctrl+Z / Shift+Z step through the clicks and drags, and choosing another tool
+  completes the cut. A slice starts off the mesh and cuts only the faces the line passes (the whole plane with Delete
+  Faces or Extract Faces). Slice Along Plane YZ / ZX / XY are buttons that slice through the middle of the mesh.
+- **Moving a view that looks through a camera is no undo step** (#775): after a tumble, track, dolly, wheel zoom, F or A,
+  Ctrl+Z takes back your last edit and the camera stays where you put it.
+- **Select, Lasso and Paint Selection are one tool for the 3D View and the UV Editor** (#786): picking one in either editor
+  picks it in the other too, and Q in the UV Editor always gives the Select Tool instead of going round Blender's.
+- **`=` and `-` double and halve the manipulator size** (#777), and it keeps growing past the former limit.
+- **File > New Scene** (#773) keeps the workspace you are in and the grid's numbers; a new scene in metres starts with the
+  camera in front of a new cube instead of inside it.
+- **Isolate Select**: Ctrl+1 with nothing selected isolates an empty view; Ctrl+1 again shows everything (#772).
+
+### Fixed
+- **Quad Draw** (#769, #775, #776): Shift+click fills the four points nearest the mouse; vertices a little below the live
+  surface are picked, welded and filled like the others (the edge beside them was taken before); a vertex drag with
+  Soft Selection moves the soft area over the live surface, also with symmetry; component mode stays solid in a file
+  that was written while the tool was on.
+- **Multi-Cut, Insert Edge Loop and Offset Edge Loop** (#791) cut the loop the preview shows, not an edge hidden behind the mesh.
+- **Mesh > Triangulate** (#778) splits only the selected faces in component mode.
+- **UV Editor**: Rotate Clockwise / Counterclockwise turn the UVs by 90 degrees at once (#784); Planar, Normal-Based,
+  Cylindrical and Spherical projections make the projected faces one shell (#779).
+- **Selecting faces**: in X-ray a click picks the face the highlight shows, not one behind it (#780); with Backface Culling
+  on, a marquee leaves out the faces, edges and vertices that face away (#787); the thick line on an edge beside a
+  newly picked face is gone (#781).
+- **Object / component toggle** (#782): one press leaves component mode also when other objects were still in it.
+- **X and J snapping** (#718): in the front, side and top views they snap to the grid's finest lines at every zoom, also with
+  the grid hidden.
+- **Joint, IK Handle, curve and distance tools** (#768) end when another tool is picked in the Tool Box, and making an object
+  during the Joint Tool no longer gives an error at the next click.
+- **Import / Export** (#788): the file list follows Files of type.
+- **Windows opened at their remembered place** (#771, #785): no console panels are left in the layout or flash up.
+- **Multisample Anti-aliasing** (#726) smooths the grid lines too.
+- **Alt+right-drag** (#772) no longer rescales the Channel Box and other panels, and the 3D View dolly no longer throws the
+  cursor to the other side of the view.
+
 ## [0.32.0] — 2026-12-17
 
 **UV projection nodes and manipulator, saved layouts of your own, Maya's menus in the Channel Box, Attribute Editor,
