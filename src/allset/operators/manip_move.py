@@ -11,8 +11,8 @@ pivot, applied with ``transform.translate`` EXEC from the saved state, no undo s
   kept on the handle's axis or plane;
 - C: the pivot goes onto the edge or curve drawn near the mouse; on an axis handle where that edge's line passes the
   axis, on a plane handle where it crosses the plane, as Blender's edge snap places it;
-- X / J: each move is rounded the way Blender's grid / increment snap rounds it (the grid step of the view, also in
-  an axis-aligned orthographic view where it follows the zoom; along the handle's own axes on a rotated frame).
+- X / J: each move is rounded the way Blender's grid / increment snap rounds it (the Maya grid's finest lines at every
+  zoom, ``grid_step``; along the handle's own axes on a rotated frame).
 
 The same snapping comes from the Status Line snap buttons (the scene snapping), and Ctrl inverts it while held, as
 in Blender's move; Shift slows the drag to a tenth (Blender's precision). A press with a snap kind or option only
@@ -299,11 +299,15 @@ def view_grid_step(scene, space, region, rv3d):
 
 
 def grid_step(context):
-    """The grid step Blender's grid / increment snap uses in this view (the overlay grid scaled by the scene unit;
-    in an axis-aligned orthographic view the level that follows the zoom), or None."""
+    """The step X / Snap to grids and J move in, or None: the Maya grid's finest lines at every zoom, in the
+    orthographic views and with the grid hidden too (#718). Where Blender's own grid is shown, its step (in an
+    axis-aligned orthographic view the level that follows the zoom)."""
     rv3d, space, region = context.region_data, context.space_data, context.region
     if rv3d is None or space is None or region is None:
         return None
+    if not (space.overlay.show_floor or space.overlay.show_ortho_grid):
+        from . import curve_draw
+        return curve_draw.grid_step(context.scene)
     if not rv3d.is_perspective and rv3d.is_orthographic_side_view:
         step = view_grid_step(context.scene, space, region, rv3d)
     else:
