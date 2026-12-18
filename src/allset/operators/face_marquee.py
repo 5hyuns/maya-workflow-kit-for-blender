@@ -306,6 +306,7 @@ def apply_rect(context, rect, mode):
     Returns True when a selection changed."""
     from .edge_marquee import _through, _view
     from .preselect import caches, project
+    from . import cull_pick
     view = _view(context)
     if view is None:
         return False
@@ -324,6 +325,9 @@ def apply_rect(context, rect, mode):
         n = len(bm.faces)
         hits = area_hits(xy, cv, cn, cf, n, rect, whole, front)
         hits &= np.fromiter((not f.hide for f in bm.faces), bool, n)
+        culled = cull_pick.hidden_for(context, ob, bm, 'FACE')     # #787: Backface Culling hides them
+        if culled is not None:
+            hits &= ~culled
         if not through:
             count = np.bincount(cf, minlength=n).astype(np.float64)
             centre = np.stack([np.bincount(cf, weights=c.co[cv][:, k], minlength=n) for k in range(3)], 1)

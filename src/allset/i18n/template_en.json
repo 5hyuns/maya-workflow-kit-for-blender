@@ -13810,7 +13810,7 @@
    "Maya symmetric modelling: edit-mode transforms move the mirrored components too": "Maya symmetric modelling: edit-mode transforms move the mirrored components too"
   },
   "Tooltips/operators/symmetry_select": {
-   "Marquee or lasso with Symmetry on: the components inside and their mirror partners (Shift toggles, Ctrl\nremoves, Ctrl+Shift adds)": "Marquee or lasso with Symmetry on: the components inside and their mirror partners (Shift toggles, Ctrl\nremoves, Ctrl+Shift adds)"
+   "Marquee or lasso with Symmetry or Backface Culling on: the components inside and their mirror partners,\nwithout the culled ones (Shift toggles, Ctrl removes, Ctrl+Shift adds)": "Marquee or lasso with Symmetry or Backface Culling on: the components inside and their mirror partners,\nwithout the culled ones (Shift toggles, Ctrl removes, Ctrl+Shift adds)"
   },
   "Tooltips/operators/taphold": {
    "Tap for the default action; hold and click for the menu (Maya)": "Tap for the default action; hold and click for the menu (Maya)"
