@@ -2,7 +2,7 @@
 """Display > Polygons, the items that are not check boxes.
 
 Maya sets polygon display on the meshes (polyOptions), so every panel shows it; Blender keeps it on each 3D View's
-shading / overlays, drawn on the meshes in edit mode. The kit's check items (Backface Culling, the edge display, Face
+shading / overlays, drawn on the meshes in edit mode. The kit's check items (Backface Culling, Crease Edges, Face
 Centers: ``("prop", "view3d. ...")`` in ``ui/menu_map``) and Reset Display set every 3D View and the four view's
 panels kept for later (``set_all``, #731); the check mark reads the 3D View the menu acts on
 (``ui/status_line_buttons.view3d_space``).
@@ -16,8 +16,8 @@ panels kept for later (``set_all``, #731); the check mark reads the 3D View the 
   at the first click outside it. Blender's own slider stops at 0.01 (soft min, 2 decimals); the kit's goes down to
   0.001 with 3 decimals (user request: small meshes need shorter normals).
 - Reset Display: Maya puts the polygon display options back to their defaults = the overlays this menu sets, back to
-  Blender 5.2's factory values, and the kit's face / vertex normals display (``ui/object_normals``) off on the meshes
-  the toggles act on.
+  Blender 5.2's factory values, and the kit's face / vertex normals display (``ui/object_normals``) off and the
+  edge display (``ui/edge_display``) Standard on the meshes the toggles act on.
 - Vertex Size... / Edge Width...: Blender theme preferences (3D Viewport > Vertex Size / Edge Width). The kit opens
   Preferences > Themes with its search field set to the setting (Blender 5.2 lists the theme sections folded), and
   never writes the preference itself (#43).
@@ -168,10 +168,11 @@ class ALLSET_OT_poly_display_reset(bpy.types.Operator):
             return {'CANCELLED'}
         for owner, prop, value in FACTORY:
             set_all(owner, prop, value)
-        from ..ui import object_normals
+        from ..ui import edge_display, object_normals
         for ob in object_normals.targets(context):
             for prop in object_normals.PROPS.values():
                 setattr(ob, prop, False)
+            setattr(ob, edge_display.PROP, 'STANDARD')
         if hasattr(context.window_manager, "allset_texture_border_edges"):
             context.window_manager.allset_texture_border_edges = False     # Texture Border Edges off (#729)
         results.result(self, "Polygon display reset")

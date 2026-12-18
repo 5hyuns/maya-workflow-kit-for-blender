@@ -37,7 +37,7 @@ def test_moves_keep_what_was_found():
     _fresh()
     bpy.data.objects["Cube"].allset_face_normals = True
     assert _found() == ["Cube"]
-    key = (bpy.context.scene.name, bpy.context.view_layer.name)
+    key = (bpy.context.scene.name, bpy.context.view_layer.name, "normals")
     bpy.context.view_layer.update()      # the switch's own update of that mesh comes first
     assert _found() == ["Cube"]
     kept = on._on[key]

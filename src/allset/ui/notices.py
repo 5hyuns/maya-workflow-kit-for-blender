@@ -293,8 +293,6 @@ NOTICES.update({
        for item in ("Vertices", "Edges", "Faces", "UVs")},
     "Display/Polygons/Tangents": (
         "Custom normals", "Blender draws no tangents; Overlays > Normals also shows the custom (split) normals."),
-    "Display/Polygons/Hard Edges": (
-        "Sharp edges", "Blender always draws every edge in edit mode: Hard Edges (color) colours the sharp ones."),
     "Display/Polygons/Border Edges": (
         "Select > Select Loops", "Blender draws border edges like the others: Select > Select Loops > Select "
         "Boundary Loop selects them."),

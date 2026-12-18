@@ -9545,6 +9545,12 @@
    "Show the layer's objects during playback (Maya P)": "Show the layer's objects during playback (Maya P)",
    "Visible": "Visible"
   },
+  "Labels/ui/edge_display": {
+   "Display Edges": "Display Edges",
+   "Edge Display": "Edge Display",
+   "Edges": "Edges",
+   "How this mesh's edges are drawn where its wire shows in the 3D View": "How this mesh's edges are drawn where its wire shows in the 3D View"
+  },
   "Labels/ui/editor_chrome": {
    "Auto Load Selected Objects": "Auto Load Selected Objects",
    "Characters": "Characters",
@@ -14191,6 +14197,9 @@
    "Select Crease Sets From Selection: make the set of the selected edges or vertices the current one": "Select Crease Sets From Selection: make the set of the selected edges or vertices the current one",
    "Select members: select the current crease set's edges and vertices": "Select members: select the current crease set's edges and vertices",
    "Set Edge Hardness from Crease Values: creased edges become hard (sharp)": "Set Edge Hardness from Crease Values: creased edges become hard (sharp)"
+  },
+  "Tooltips/ui/edge_display": {
+   "Maya Display > Polygons: how the edges of the meshes are drawn where their wire shows": "Maya Display > Polygons: how the edges of the meshes are drawn where their wire shows"
   },
   "Tooltips/ui/editor_icon_row": {
    "Maya editor button without a Blender counterpart (always greyed out)": "Maya editor button without a Blender counterpart (always greyed out)",

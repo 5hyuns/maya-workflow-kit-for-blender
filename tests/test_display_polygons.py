@@ -243,15 +243,11 @@ def test_menu_item_toggles_the_overlay():
     shading.show_backface_culling = False
 
 
-def test_standard_and_soft_hard_edges_are_a_radio_pair():
-    overlay = _view().overlay
-    bpy.ops.allset.menu_item(item=f"{POLYGONS}/Standard Edges")
-    assert overlay.show_edge_sharp is False
-    bpy.ops.allset.menu_item(item=f"{POLYGONS}/Soft/Hard Edges")
-    assert overlay.show_edge_sharp is True
-    lay = _Layout()
-    menu_sets.draw_item(lay, f"{POLYGONS}/Soft/Hard Edges", "Soft/Hard Edges")
-    assert lay.log[0][0] == "op" and lay.log[0][1] == "allset.menu_set_value", lay.log
+def test_edge_items_set_the_mesh_display():
+    for item, mode in (("Standard Edges", 'STANDARD'), ("Soft/Hard Edges", 'SOFT_HARD'),
+                       ("Hard Edges (color)", 'HARD_COLOR'), ("Hard Edges", 'HARD')):
+        assert menu_map.spec(f"{POLYGONS}/{item}") == ("op", "allset.poly_edge_display", {"mode": mode})
+        assert f"{POLYGONS}/{item}" not in notices.NOTICES
 
 
 def test_normals_size_is_a_window_until_ok():

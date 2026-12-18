@@ -84,12 +84,7 @@ def _on_object(path):
     return ("allset.mm_object_item", {"item": path})
 
 
-def _overlay(prop):
-    # Maya's Soft / Hard Edge display toggle = the 3D View's edit-mode overlay (check box).
-    return ("wm.context_toggle", {"data_path": f"space_data.overlay.{prop}"})
-
-
-SOFT_EDGE_DISPLAY = _overlay("show_edge_sharp")
+SOFT_EDGE_DISPLAY = ("allset.poly_edge_display", {"mode": 'TOGGLE_SOFT'})     # ui/edge_display.py
 # ArtPaintSelectTool: Maya paints a selection with a brush = Blender's circle select tool (edit mode).
 PAINT_SELECT = ("tool", "builtin.select_circle", True)
 CIRCULARIZE = _item("Edit Mesh/Circularize")

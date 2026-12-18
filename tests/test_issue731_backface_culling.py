@@ -47,10 +47,11 @@ def test_menu_item_sets_every_3d_view():
 
 
 def test_other_check_items_set_every_3d_view():
-    bpy.ops.allset.menu_item(item="Display/Polygons/Standard Edges")
-    assert {s.overlay.show_edge_sharp for s in _spaces()} == {False}
-    bpy.ops.allset.menu_item(item="Display/Polygons/Soft/Hard Edges")
-    assert {s.overlay.show_edge_sharp for s in _spaces()} == {True}
+    before = status_line.view3d_space(bpy.context).overlay.show_edge_crease
+    bpy.ops.allset.menu_item(item="Display/Polygons/Crease Edges")
+    assert {s.overlay.show_edge_crease for s in _spaces()} == {not before}
+    bpy.ops.allset.menu_item(item="Display/Polygons/Crease Edges")
+    assert {s.overlay.show_edge_crease for s in _spaces()} == {before}
 
 
 def test_kept_four_view_panels_get_it():

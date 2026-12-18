@@ -28,7 +28,7 @@ _handle = []
 _cache = {}     # (object pointer, kind) -> (geometry stamp, matrix, length, batch)
 _reported = []  # the first draw error, printed once
 _stamp = [0]    # bumped on every geometry update: a cached batch with an older stamp is rebuilt
-# (scene name, view layer name) -> names of the meshes with a normals display on. Found again only after something
+# (scene name, view layer name, kind) -> names of the meshes with a normals (or edge) display on. Found again only after something
 # other than a move (a switch set, objects added / removed, undo, a file load), not on every redraw of a busy scene.
 _on = {}
 
@@ -83,14 +83,25 @@ def _switched(_self, context):
 
 
 def meshes_on(view_layer, scene):
-    """The meshes of ``view_layer`` with a normals display on (names kept between redraws, see ``_on``)."""
-    key = (scene.name, view_layer.name)
+    """The meshes of ``view_layer`` with a normals display on."""
+    face, vert = PROPS["FACE"], PROPS["VERTEX"]
+    return named(view_layer, scene, "normals", lambda ob: getattr(ob, face, False) or getattr(ob, vert, False))
+
+
+def named(view_layer, scene, kind, wanted):
+    """The meshes of ``view_layer`` for which ``wanted`` is true (names kept between redraws under ``kind``, see
+    ``_on``; the edge display uses it too, ``ui/edge_display``)."""
+    key = (scene.name, view_layer.name, kind)
     names = _on.get(key)
     if names is None:
-        face, vert = PROPS["FACE"], PROPS["VERTEX"]
-        names = _on[key] = tuple(ob.name for ob in view_layer.objects
-                                 if ob.type == 'MESH' and (getattr(ob, face, False) or getattr(ob, vert, False)))
+        names = _on[key] = tuple(ob.name for ob in view_layer.objects if ob.type == 'MESH' and wanted(ob))
     objects = view_layer.objects
+    if len(names) > 64:         # a lookup by name walks the whole list: one walk for all of them
+        wanted_names = set(names)
+        out = [ob for ob in objects if ob.type == 'MESH' and ob.name in wanted_names]
+        if len(out) != len(names):  # one renamed or gone: look again next time
+            _on.pop(key, None)
+        return out
     out = []
     for name in names:
         ob = objects.get(name)

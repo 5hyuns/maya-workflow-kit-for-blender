@@ -36,7 +36,8 @@ Kit primitives keep Maya's hard edges as ``sharp_edge``, so
 Blender drew its theme sharp-edge colour (factory #00ffff) about 3 px wide around the kit's line (at UI 1.25,
 cross-section of a silhouette edge: 519a9a 00dfdf 008a8a with the kit's 64dbff only in the middle) and the selected
 edge looked like an orange sliver inside a thick cyan band. ``overlay.show_edge_sharp`` is now switched off with
-``show_faces`` (Maya has no sharp-edge colour). Blender's plain edit edge stays under the kit line.
+``show_faces``: hard edges get a look of their own only on a mesh with an edge display other than Standard
+(Display > Polygons, ``edge_display``). Blender's plain edit edge stays under the kit line.
 #624: the hilite wire was 1.5 px x UI scale (2 px at UI scale 1.25), twice as thick as the object-mode selection wire
 and Maya's one-pixel hilite. The hilite and selected edges now take the width of Blender's own edit edge
 (``line_width``: theme Edge Width x line pixel size, 1 px at UI scale 1.0 - 1.5): both lines rasterise the same
@@ -62,6 +63,7 @@ import bpy
 import numpy as np
 
 from .. import update_summary
+from . import edge_display
 from .selection_wire_show import antialiasing
 
 HILITE = "#64dcff"          # the object being edited, every edge
@@ -108,10 +110,10 @@ class MeshArrays:
     """Edit cage arrays: co (n, 3) float32 object space, edges (e, 2) int32, per element select / hide bools,
     polygons as loop_start / loop_total into corner_vert."""
     __slots__ = ("co", "edges", "vsel", "vhide", "esel", "ehide", "fsel", "fhide", "loop_start", "loop_total",
-                 "corner_vert")
+                 "corner_vert", "hard")
 
     def __init__(self, co, edges, vsel=None, vhide=None, esel=None, ehide=None, fsel=None, fhide=None,
-                 loop_start=None, loop_total=None, corner_vert=None):
+                 loop_start=None, loop_total=None, corner_vert=None, hard=None):
         self.co = np.asarray(co, dtype=np.float32).reshape(-1, 3)
         self.edges = np.asarray(edges, dtype=np.int32).reshape(-1, 2)
         n, e = len(self.co), len(self.edges)
@@ -125,6 +127,7 @@ class MeshArrays:
         self.loop_start = np.zeros(0, np.int32) if loop_start is None else np.asarray(loop_start, np.int32)
         self.loop_total = np.zeros(0, np.int32) if loop_total is None else np.asarray(loop_total, np.int32)
         self.corner_vert = np.zeros(0, np.int32) if corner_vert is None else np.asarray(corner_vert, np.int32)
+        self.hard = hard            # per edge, read only for a mesh with an edge display (ui/edge_display)
 
 
 def point_sizes(theme_size):
@@ -278,7 +281,8 @@ def read_evaluated(ob, depsgraph, faces=True):
         cv = _ints(me, ".corner_vert", l, lambda out: me.loops.foreach_get("vertex_index", out))
         return MeshArrays(co, ed, _attr(me, ".select_vert", n), _attr(me, ".hide_vert", n),
                           _attr(me, ".select_edge", e), _attr(me, ".hide_edge", e),
-                          _attr(me, ".select_poly", f), _attr(me, ".hide_poly", f), ls, lt, cv)
+                          _attr(me, ".select_poly", f), _attr(me, ".hide_poly", f), ls, lt, cv,
+                          edge_display.hard_edges(me) if edge_display.edit_mode_display(ob) != 'STANDARD' else None)
     finally:
         ev.to_mesh_clear()
 
@@ -449,7 +453,12 @@ def _batches(st, select_mode):
             out.append((kind, poly, batch_for_shader(poly, 'LINES', {"pos": m.co[idx.reshape(-1)]}), color, width))
     if st.wire is None:
         st.wire = []
-        lines(st.wire, m.edges[~m.ehide], srgb(HILITE) + (1.0,), LINE_PX)
+        if m.hard is not None:      # Display > Polygons > Soft/Hard Edges ...: drawn by edge_display
+            vis = ~m.ehide
+            st.wire.append(('EDGES', None, edge_display.edit_batches(m.co, m.edges[vis], m.hard[vis]),
+                            _linear(HILITE), LINE_PX))
+        else:
+            lines(st.wire, m.edges[~m.ehide], srgb(HILITE) + (1.0,), LINE_PX)
     key = (st.uv,) + tuple(bool(x) for x in select_mode)
     if st.batches is None or st.bkey != key:
         lay = layers(m, select_mode, st.uv, wire=False)
@@ -527,6 +536,8 @@ def _read(st, ob, depsgraph, bm, faces, uv):
         if n > BMESH_LIMIT:
             return False
         arrays, faces, current = read_bmesh(bm), True, {"v", "e", "f"}
+        if edge_display.edit_mode_display(ob) != 'STANDARD':
+            arrays.hard = edge_display.hard_edges_bmesh(bm)
     st.arrays, st.faces, st.uv, st.sel = arrays, faces, uv, current
     st.batches = st.bkey = st.wire = None
     st.counts = (n, len(bm.edges), len(bm.faces))
@@ -717,6 +728,11 @@ def _draw():
             with gpu.matrix.push_pop():
                 gpu.matrix.multiply_matrix(ob.matrix_world)
                 for kind, sh, batch, color, size in _batches(st, select_mode):
+                    if kind == 'EDGES':
+                        mvp = proj['LINES'] @ gpu.matrix.get_model_view_matrix()
+                        edge_display.draw_edit(context, batch, edge_display.edit_mode_display(ob), color, mvp,
+                                               size * line_px, smooth)
+                        continue
                     gpu.matrix.load_projection_matrix(proj[kind])
                     sh.bind()
                     sh.uniform_float("color", color)

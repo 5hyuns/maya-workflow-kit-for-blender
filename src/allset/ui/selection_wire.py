@@ -58,7 +58,7 @@ from .selection_wire_depth import (ARRAY_FROM, DEPTH_BIAS, DEPTH_BIAS_MAX_SPAN, 
                                    DEPTH_BIAS_THIN_RATIO, DEPTH_BIAS_THIN_SPAN, _NO_BOX, _PAIRS, _WORD_ONES, _all_rows,
                                    _biases_rows, _corner_array, _corners, _fold_rows, depth_bias)
 
-from . import selection_wire_over
+from . import edge_display, selection_wire_over
 from .. import update_summary
 
 TYPES = {'MESH', 'CURVE', 'SURFACE', 'FONT', 'META'}
@@ -540,7 +540,9 @@ def _draw():
     live_obs = live_wire_objects(context)
     objs, leads, uids = _highlight(context, roots_shown=True) if _enabled() else ([], [], [])
     dormant = dormant_objects(context) if _enabled() else []
-    if not objs and not dormant and not live_obs:
+    # meshes with an edge display of their own (Display > Polygons > Soft/Hard Edges ...) are drawn by edge_display
+    objs, leads, uids, dormant, edge_marked = edge_display.take(context, objs, leads, uids, dormant, live_obs)
+    if not objs and not dormant and not live_obs and not edge_marked:
         return
     import time
     import gpu
@@ -642,6 +644,10 @@ def _draw():
                                            for ob, e in zip(o_objs, o_entries)], uids=o_uids)
             selection_wire_over.draw(pm, o_objs, o_leads, o_entries, o_biases, (lead, other),
                                      smooth or selection_wire_over.blender_smooth(context))
+            sh.bind()
+        if edge_marked:
+            edge_display.draw_objects(context, edge_marked, depsgraph, pm, xray)
+            gpu.state.depth_mask_set(False)
             sh.bind()
         sh.uniform_float("bias", DEPTH_BIAS)  # preserve 0.7 Make Live pass behavior
         sh.uniform_float('color', _linear(live.COLOR))

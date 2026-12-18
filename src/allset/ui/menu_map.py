@@ -783,9 +783,10 @@ MAP.update({
     "Display/Object Display/Bounding Box": ("allset.object_display", {"kind": 'BBOX'}),
     "Display/Object Display/No Bounding Box": ("allset.object_display", {"kind": 'NO_BBOX'}),
     # Display > Polygons is Maya's submenu, no longer a leaf. Its check items are the overlays of the 3D View
-    # the menu acts on ("view3d.", ui/status_line_buttons.view3d_space), drawn on meshes in edit mode; Maya's Standard /
-    # Soft/Hard Edges pair = Blender's Sharp edge overlay off / on; Custom Polygon Display = Blender's edit-mode
-    # overlay popover (the item this menu used to be). The rest is greyed with a notice (ui/notices.py).
+    # the menu acts on ("view3d.", ui/status_line_buttons.view3d_space), drawn on meshes in edit mode; Standard / Soft/Hard
+    # / Hard Edges (color) / Hard Edges are kept on each mesh and drawn by the kit where its wire shows
+    # (ui/edge_display.py); Custom Polygon Display = Blender's edit-mode overlay popover (the item this menu used to
+    # be). The rest is greyed with a notice (ui/notices.py).
     "Display/Polygons/Backface Culling": ("prop", "view3d.shading.show_backface_culling", {}),
     # Face / Vertex Normals are kept on each mesh and drawn by the kit in every mode (ui/object_normals.py); they act
     # on every mesh, or on the selected ones with Limit to Selected (a check item kept between sessions)
@@ -793,9 +794,10 @@ MAP.update({
     "Display/Polygons/Vertex Normals": ("allset.poly_normals_display", {"kind": 'VERTEX'}),
     "Display/Polygons/Limit to Selected": ("prop", "addon_prefs.poly_display_limit_selected", {}),
     "Display/Polygons/Normals Size...": "allset.normals_size",
-    "Display/Polygons/Standard Edges": ("prop", "view3d.overlay.show_edge_sharp", {"value": False}),
-    "Display/Polygons/Soft/Hard Edges": ("prop", "view3d.overlay.show_edge_sharp", {"value": True}),
-    "Display/Polygons/Hard Edges (color)": ("prop", "view3d.overlay.show_edge_sharp", {}),
+    "Display/Polygons/Standard Edges": ("allset.poly_edge_display", {"mode": 'STANDARD'}),
+    "Display/Polygons/Soft/Hard Edges": ("allset.poly_edge_display", {"mode": 'SOFT_HARD'}),
+    "Display/Polygons/Hard Edges (color)": ("allset.poly_edge_display", {"mode": 'HARD_COLOR'}),
+    "Display/Polygons/Hard Edges": ("allset.poly_edge_display", {"mode": 'HARD'}),
     "Display/Polygons/Crease Edges": ("prop", "view3d.overlay.show_edge_crease", {}),
     # UV shell borders drawn thick by the kit (ui/uv_borders_3d.py), not Blender's seams (#729)
     "Display/Polygons/Texture Border Edges": ("prop", "window_manager.allset_texture_border_edges", {}),
