@@ -75,6 +75,8 @@ def apply_new_scene(scene, values, full, before=None):
                 us.system = 'IMPERIAL'
             us.system_rotation = 'DEGREES' if values["angular"] == "degrees" else 'RADIANS'
         set_time(scene, values["fps"])
+    from . import option_windows_display
+    option_windows_display.new_scene_grid(us.length_unit)
     if full:
         scene.frame_start, scene.frame_end = int(values["anim_start"]), int(values["anim_end"])
         scene.use_preview_range = True
@@ -276,6 +278,9 @@ def store(key, values):
     if values is None:
         data.pop(key, None)
     else:
+        from . import option_windows_display
+        if key == option_windows_display.KEY:
+            values = option_windows_display.with_unit(values, data.get(key))
         data[key] = {k: v for k, v in values.items() if window is None or k not in window.pref_fields}
     prefs.option_settings = json.dumps(data)
     # Python-set add-on preferences don't mark the preferences changed: Auto-Save Preferences would skip them

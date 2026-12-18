@@ -24,6 +24,34 @@ from . import app_template, preferences
 _armed = [False]
 
 
+def _maya_workspace(window):
+    """(saved workspace name, template name) of the Maya workspace ``window`` shows, or None for Maya Classic and
+    Blender's own workspaces."""
+    from . import switch
+    from .ui import user_workspaces
+    ws = window.workspace if window is not None else None
+    user, template = user_workspaces.user_name(ws), switch.template_of(ws)
+    if user is None and template in (None, switch.TEMPLATE_WORKSPACE):
+        return None
+    return user, template
+
+
+def _show_workspace(window, user, template):
+    """A new scene keeps the workspace you work in, like Maya (#773); the menu set and the dock tab stay too."""
+    from . import switch
+    from .ui import user_workspaces, workspaces
+    first = window.workspace
+    ws = None if user is not None else workspaces.find(template)      # the layout file has Maya's workspaces
+    if ws is None:
+        ws = user_workspaces.load(window, user) if user is not None else switch.append_workspace(window, template)
+        if ws is None:           # its file is gone: Maya Classic
+            return first
+        if switch.PREV_KEY not in ws:
+            ws[switch.PREV_KEY] = first.name
+    window.workspace = ws        # window.workspace itself may read the new one only after the next event
+    return ws
+
+
 def new_maya_scene(options=None):
     """Replace the open file with a new untitled file in the Maya layout (not from inside an operator), with the
     New Scene Options: ``options`` (the option window's values) or the saved ones and the New Scene Time."""
@@ -37,6 +65,7 @@ def new_maya_scene(options=None):
     before = option_windows.scene_units(old) if old is not None else None
     win = _window()
     from . import switch
+    kept = _maya_workspace(win)
     if win is not None and win.workspace is not None:
         # shown again by a switch to Blender (#185); from the Maya layout: the workspace before it (#307)
         name = win.workspace.name if not switch.is_maya_workspace(win.workspace) else win.workspace.get(switch.PREV_KEY)
@@ -49,16 +78,23 @@ def new_maya_scene(options=None):
         with bpy.context.temp_override(window=win, screen=win.screen):
             res = bpy.ops.wm.read_homefile(filepath=app_template.STARTUP, load_ui=True)
     # Maya's startup cameras persp / top / front / side head the new scene's DAG (#117)
-    from .operators import startup_cameras
+    from .operators import startup_cameras, units
     scene = bpy.context.scene or (bpy.data.scenes[0] if bpy.data.scenes else None)
     if scene is not None:
+        option_windows.apply_new_scene(scene, options, full, before)     # the unit first: the cameras stand in it
         startup_cameras.ensure(scene, scene.view_layers[0])
-        option_windows.apply_new_scene(scene, options, full, before)
+        if abs(units.maya_unit(scene) - 0.01) > 1e-9:       # the layout file's views are in centimetres (#773)
+            for ws in bpy.data.workspaces:
+                if switch.is_maya_workspace(ws):
+                    switch._fit_views(ws, scene)
     win = _window()
-    if win is not None and win.workspace is not None:
+    shown = win.workspace if win is not None else None
+    if shown is not None and kept is not None:
+        shown = _show_workspace(win, *kept)
+    if shown is not None:
         # sizes, shading, Outliner, icons final before the first frame, like a switch (else timers settle them
         # one after another over the first second)
-        switch._prepare_layout(win, win.workspace, fresh=True)
+        switch._prepare_layout(win, shown, fresh=True)
     from .operators import poly_display
     poly_display.new_scene_display()       # Preferences > Display > Polygons (#731)
     from .operators import key_batch3

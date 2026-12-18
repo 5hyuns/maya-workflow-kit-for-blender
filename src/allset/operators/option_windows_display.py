@@ -145,7 +145,31 @@ def keep_grid_numbers(unit_before, unit_after):
         return
     ratio = after / before
     now = grid_settings()
-    option_windows.store(KEY, {**(option_windows.saved(KEY) or {}),
+    option_windows.store(KEY, {**(option_windows.saved(KEY) or {}), UNIT: unit_after,
                                "size": now["size"] * ratio, "spacing": now["spacing"] * ratio})
     _CACHE.clear()
     units.sync_grid()                           # grid snapping follows the grown grid (#718)
+
+
+UNIT = "linear_unit"     # in the kept Grid Options: the linear unit their numbers were given in
+
+
+def with_unit(values, before):
+    """Grid Options about to be kept, with the unit their numbers were given in: a centimetre scene's, else the one
+    known from ``before`` (the options kept until now; none for a file that came with another unit)."""
+    if UNIT in values:
+        return values
+    scene = bpy.context.scene
+    unit = 'CENTIMETERS' if scene is not None and scene.unit_settings.length_unit == 'CENTIMETERS' \
+        else (before or {}).get(UNIT)
+    return {**values, UNIT: unit} if unit else values
+
+
+def new_scene_grid(unit):
+    """A new scene in linear unit ``unit`` shows the grid's numbers as they were given, like Maya: 1200 / 100 given in
+    centimetres are 1200 / 100 again after a scene worked in metres (#773)."""
+    from . import option_windows
+    kept = option_windows.saved(KEY)
+    before = 'CENTIMETERS' if kept is None else kept.get(UNIT)
+    if before:
+        keep_grid_numbers(before, unit)

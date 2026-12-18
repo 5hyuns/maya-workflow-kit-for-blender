@@ -1,5 +1,5 @@
 """#277: in a real UI: Windows > Workspaces > Save Current Workspace As saves a changed Maya layout (editor types and
-area sizes), a new scene lists it after Maya's workspaces and brings it back unchanged (the column fit leaves its
+area sizes), a new scene keeps it, lists it after Maya's and brings it back unchanged (the column fit leaves its
 sizes alone), Reset puts it back after a change, Delete removes it and shows Maya Classic."""
 
 import os
@@ -107,7 +107,8 @@ def s_new_scene():
 
 @step
 def s_new_scene_shown():
-    check(f"a new scene starts in Maya Classic ({win().workspace.name})", uw().user_name(win().workspace) is None)
+    check(f"a new scene keeps the saved workspace ({win().workspace.name})",     # like Maya (#773)
+          uw().user_name(win().workspace) == NAME and same_sizes(layout(), C["mine"]))
     ws_mod = import_module(MODULE + ".ui.workspaces")
     rows = [r[2] for r in ws_mod.entries()]
     check(f"the saved workspace is listed after Maya's ({rows})",
