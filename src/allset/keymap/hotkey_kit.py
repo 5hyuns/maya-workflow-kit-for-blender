@@ -64,6 +64,12 @@ COMMANDS = (
      {"data_path": "space_data.shading.show_xray"}),
     ("ViewportXRayJointsToggle", "X-Ray Joints (Toggle)", VIEWPORT, "toggle",
      {"data_path": "space_data.overlay.show_xray_bone"}),
+    # #786: Maya's select tools as commands to bind (Q / the Tool Box pick the same tools; in the 3D View and the UV
+    # Editor alike, ui/toolbox.py SYNC_SELECT_TOOLS)
+    ("SelectTool", "Select Tool", "Other items.Tools", "wm.tool_set_by_id", {"name": "builtin.select_box"}),
+    ("LassoTool", "Lasso Tool", "Other items.Tools", "wm.tool_set_by_id", {"name": "builtin.select_lasso"}),
+    ("ArtPaintSelectTool", "Paint Selection Tool", "Other items.Tools", "wm.tool_set_by_id",
+     {"name": "builtin.select_circle"}),
     # #541: open the editor's window, or close it when it is open in a window of its own (operators/window_toggle.py
     # holds the editors; this list is plain data)
     *((f"Toggle{label.replace(' ', '')}Window", f"{label} Window (Toggle)", WINDOWS, "allset.window_toggle",
