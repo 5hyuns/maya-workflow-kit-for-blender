@@ -5,7 +5,8 @@ and Blender's bones are off, so Blender's box and lasso selection can't see them
 Maya's rules: a marquee or lasso hits a joint when it touches one of its drawn lines (sphere rings or a bone to a
 child — a bone belongs to its parent joint); each skeleton keeps only its hit joint closest to the root; when any
 joint is hit the meshes in the same region are dropped (joints have the higher selection priority); Shift toggles,
-Ctrl removes, Ctrl+Shift adds, as for objects.
+Ctrl removes, Ctrl+Shift adds, as for objects. A region with a selection handle in it picks handles only, of joints
+and of objects (``ui/selection_handles.py``).
 
 ``allset.select_through`` (first in the select tools' drag keymaps) calls ``begin``: the selection is remembered and,
 once Blender's box / lasso modal has ended, the region it registered is checked against the drawn joints. When a joint
@@ -97,7 +98,8 @@ def begin(context):
             or not maya_joints.is_maya_view(space, getattr(getattr(context, "window", None), "workspace", None))):
         return False
     _flush()            # the drags before this one have ended: their joint rules first, in order
-    if not bpy.data.armatures:
+    from ..ui import selection_handles
+    if not bpy.data.armatures and not selection_handles.any_handles(context):
         return False    # no skeleton in the file: no joint to pick, Blender's result stands
     wm = context.window_manager
     last = wm.operators[-1].as_pointer() if len(wm.operators) else 0
@@ -242,14 +244,36 @@ def objects_instead(context, poly, mode, lasso):
         bpy.ops.view3d.select_lasso(path=[{"name": "", "loc": q, "time": 0.0} for q in poly], mode=mode)
 
 
+def _apply_handles(context, joints_, objects, mode, snap):
+    """The joints and objects whose selection handles a drag hit, with its mode. Returns their names."""
+    from . import joint_selection, select_priority
+    restore(context, snap)
+    shift, ctrl = modifiers(mode)
+    if mode == 'SET':
+        joint_selection.leave(context, clear_selection=True)
+        for ob in list(context.selected_objects):
+            ob.select_set(False)
+        shift = ctrl = True               # the first replaces, the others add
+    for ob in objects:
+        if context.mode == 'OBJECT':
+            select_priority.apply(context, ob, shift, ctrl)
+        else:                             # joints stay picked: the skeleton stays active
+            ob.select_set(shift and (ctrl or not ob.select_get()))
+    for ob, name in joints_:
+        joint_selection.select(context, ob, name, shift, ctrl)
+    return [ob.name for ob in objects] + [name for _ob, name in joints_]
+
+
 def apply(context, poly, mode, snap, waiting=False):
     """Maya's joint rules for a finished drag. Returns the joints selected (empty: Blender's result stands).
     ``waiting``: Blender's own result has not been evaluated yet (see ``joint_selection.select_groups``)."""
-    from ..ui import maya_joints
+    from ..ui import maya_joints, selection_handles
     from . import joint_selection
     space = context.space_data
-    picks = []
-    for ob in context.scene.objects:
+    picks, handles = selection_handles.region_pick(context, poly)
+    if handles:
+        return _apply_handles(context, picks, handles, mode, snap)
+    for ob in () if picks else context.scene.objects:
         if ob.type != 'ARMATURE' or ob.hide_select or not ob.visible_get() \
                 or not ob.visible_in_viewport_get(space):
             continue

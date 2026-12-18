@@ -883,8 +883,6 @@ PANEL_MENU = {
     _SL + "Select by hierarchy": (
         "Outliner / Select > Hierarchy", "Blender has no hierarchy pick mode: pick roots in the Outliner, Select > "
         "Hierarchy takes the children."),
-    _SL + "Select by handle object type": (
-        "none", "Blender has no selection handles: pick the object itself."),
     _SL + "Select by dynamic object type": (
         "Select by object type", "Blender's simulations are modifiers on meshes (cloth, fluid, particles): pick them "
         "with the mesh / point types."),

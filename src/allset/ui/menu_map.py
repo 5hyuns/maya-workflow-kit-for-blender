@@ -340,6 +340,7 @@ MAP = {
                            ("nParticles", 'NPARTICLES'), ("nRigids", 'NRIGIDS'))},
     # #165: joints = their skeleton's bone axes, objects = every selected one (operators/joint_display.py)
     "Display/Transform Display/Local Rotation Axes": "allset.local_rotation_axes",
+    "Display/Transform Display/Selection Handles": "allset.selection_handles",
     "Display/Frame All in All Views": ("allset.frame_all_views", {"selected": False}),
     "Display/Frame Selection in All Views": ("allset.frame_all_views", {"selected": True}),
     "Display/Frame Selection with Children in All Views": ("allset.frame_all_views",

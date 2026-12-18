@@ -281,8 +281,9 @@ class ALLSET_OT_pose_empty_click(bpy.types.Operator):
                     # head-tail lines missed custom-shape controls and dropped Pose ~60 ms after the pick)
                     if (obj is not None and obj.type == 'ARMATURE' and obj.mode == 'EDIT'
                             and not joint_selection.moving_skinned(ctx)):
-                        # Give joints priority even if a mesh is visible behind them.
-                        if not _click_hits_joint(ctx, obj, x, y):
+                        # Give joints and selection handles priority even if a mesh is visible behind them.
+                        from . import selection_handles
+                        if not _click_hits_joint(ctx, obj, x, y) and selection_handles.pick(ctx, (x, y)) is None:
                             other = _other_object_under_click(ctx, obj, x, y)
                             bpy.ops.object.mode_set(mode='OBJECT')
                             if other is not None:

@@ -3637,7 +3637,6 @@
    "Pause Viewport 2.0": "Pause Viewport 2.0",
    "Render Setup": "Render Setup",
    "Select by dynamic object type": "Select by dynamic object type",
-   "Select by handle object type": "Select by handle object type",
    "Select by hierarchy": "Select by hierarchy",
    "Show or hide the Character Controls": "Show or hide the Character Controls",
    "Snap to projected center": "Snap to projected center",
@@ -5301,7 +5300,6 @@
    "Blender has no repeating stamp brush: Layer is the closest (also sculpt Ctrl+9).": "Blender has no repeating stamp brush: Layer is the closest (also sculpt Ctrl+9).",
    "Blender has no scene time warp: remap time per action with an NLA strip's Scale / Repeat or a Time Offset modifier.": "Blender has no scene time warp: remap time per action with an NLA strip's Scale / Repeat or a Time Offset modifier.",
    "Blender has no selection by this type or constraint: Select All by Type, Select Linked and Select Similar are the closest.": "Blender has no selection by this type or constraint: Select All by Type, Select Linked and Select Similar are the closest.",
-   "Blender has no selection handles: pick the object itself.": "Blender has no selection handles: pick the object itself.",
    "Blender has no separate test size: these items set Output properties > Format > Resolution %, the size of every render.": "Blender has no separate test size: these items set Output properties > Format > Resolution %, the size of every render.",
    "Blender has no shader soloing: preview a node's result by linking it to the Material Output (Ctrl+Shift+click with Node Wrangler) or in Material Preview.": "Blender has no shader soloing: preview a node's result by linking it to the Material Output (Ctrl+Shift+click with Node Wrangler) or in Material Preview.",
    "Blender has no shelf button from a pick mask: right-click a select mode button > Add to Quick Favorites.": "Blender has no shelf button from a pick mask: right-click a select mode button > Add to Quick Favorites.",
@@ -10555,6 +10553,13 @@
    "Execute": "Execute",
    "Script Tab": "Script Tab"
   },
+  "Labels/ui/selection_handles": {
+   "Display Handle": "Display Handle",
+   "Selection Handle": "Selection Handle",
+   "Selection Handles": "Selection Handles",
+   "Show this node's selection handle: a small cross that selects it when clicked": "Show this node's selection handle: a small cross that selects it when clicked",
+   "Where the selection handle is, from the node along its own axes": "Where the selection handle is, from the node along its own axes"
+  },
   "Labels/ui/set_driven_key": {
    "Close": "Close",
    "Key": "Key",
@@ -14526,6 +14531,9 @@
    "Maya Script Editor Edit > Clear History / Clear Input / Clear All": "Maya Script Editor Edit > Clear History / Clear Input / Clear All",
    "Maya Script Editor tab: show this script (or make a new Python tab)": "Maya Script Editor tab: show this script (or make a new Python tab)",
    "Maya Script Editor: execute the selection, else the whole tab (Ctrl+Enter keeps the input, Execute / numpad\nEnter clears it)": "Maya Script Editor: execute the selection, else the whole tab (Ctrl+Enter keeps the input, Execute / numpad\nEnter clears it)"
+  },
+  "Tooltips/ui/selection_handles": {
+   "Maya Display > Transform Display > Selection Handles: show / hide the selection handle of each selected joint or\nobject. Click the handle to select it; its place is Selection Handle in the Attribute Editor (Display)": "Maya Display > Transform Display > Selection Handles: show / hide the selection handle of each selected joint or\nobject. Click the handle to select it; its place is Selection Handle in the Attribute Editor (Display)"
   },
   "Tooltips/ui/set_driven_key": {
    "Attribute rows: a click picks (Driven: Ctrl adds); selected rows are drawn pressed.": "Attribute rows: a click picks (Driven: Ctrl adds); selected rows are drawn pressed.",

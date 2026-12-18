@@ -53,9 +53,10 @@ def all_view3d_spaces():
 
 # --- selection masks -------------------------------------------
 
-# Maya object mask -> Blender SpaceView3D.show_object_select_<type>; None = no equivalent.
+# Maya object mask -> Blender SpaceView3D.show_object_select_<type>; None = no equivalent; HANDLES is the kit's own
+# switch (selection_handles).
 OBJECT_MASKS = (
-    ("HANDLES", "Select by handle object type", 'RESTRICT_SELECT_OFF', None),
+    ("HANDLES", "Select by handle object type", 'RESTRICT_SELECT_OFF', ()),
     ("JOINTS", "Select by joint object type (armatures)", 'OUTLINER_OB_ARMATURE', ("armature",)),
     ("CURVES", "Select by curve object type", 'OUTLINER_OB_CURVE', ("curve", "font", "curves")),
     ("SURFACES", "Select by surface object type (meshes, NURBS)", 'OUTLINER_OB_MESH',
@@ -71,10 +72,16 @@ _MASK_TYPES = {m[0]: m[3] for m in OBJECT_MASKS}
 
 
 def mask_on(space, group):
+    if group == 'HANDLES':
+        from . import selection_handles
+        return selection_handles.pickable()
     return all(getattr(space, f"show_object_select_{t}") for t in _MASK_TYPES[group])
 
 
 def set_mask(group, value):
+    if group == 'HANDLES':
+        from . import selection_handles
+        selection_handles.set_pickable(value)
     for space in all_view3d_spaces():
         for t in _MASK_TYPES[group]:
             setattr(space, f"show_object_select_{t}", value)
@@ -86,7 +93,7 @@ class ALLSET_OT_select_mask(bpy.types.Operator):
     bl_label = "Selection Mask"
     bl_options = {'INTERNAL'}
 
-    group: EnumProperty(items=[(m[0], m[0].title(), m[1]) for m in OBJECT_MASKS if m[3]])
+    group: EnumProperty(items=[(m[0], m[0].title(), m[1]) for m in OBJECT_MASKS if m[3] is not None])
 
     @classmethod
     @i18n.translated

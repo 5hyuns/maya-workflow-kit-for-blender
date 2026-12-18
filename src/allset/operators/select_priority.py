@@ -416,6 +416,18 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
         from . import joint_selection
         mouse = (event.mouse_region_x, event.mouse_region_y)
         radius = RADIUS_PX * scale
+        if context.mode != 'EDIT_ARMATURE' or joint_selection.joint_mode(context.active_object) == 'EDIT':
+            from ..ui import selection_handles
+            handle = selection_handles.pick(context, mouse)
+            if handle is not None:             # a selection handle wins over everything under the mouse (#774)
+                ob, name = handle
+                if name is not None:
+                    selected = joint_selection.select(context, ob, name, event.shift, event.ctrl)
+                else:
+                    joint_selection.leave(context, clear_selection=not (event.shift or event.ctrl))
+                    apply(context, ob, event.shift, event.ctrl)
+                    selected = ob.select_get()
+                return self._finish_pick(context, event, selected)
         # In component mode native bone picking keeps endpoint and connected-bone semantics.
         # A click away from the skeleton releases the edit-mode lock.
         if context.mode == 'EDIT_ARMATURE':

@@ -325,8 +325,8 @@ MENUS = {
 MENU_PREFIX, TOOLBAR_PREFIX = "Panel menu/", "Panel toolbar/"
 
 # The Status Line's greyed widgets (ui/status_line.py ``_grey``; tests/test_step177_panel_menus.py checks the drawn set).
-STATUS_LINE = ("Status Line/Select by hierarchy", "Status Line/Select by handle object type",
-               "Status Line/Select by dynamic object type", "Status Line/Snap to projected center",
+STATUS_LINE = ("Status Line/Select by hierarchy", "Status Line/Select by dynamic object type",
+               "Status Line/Snap to projected center",
                "Status Line/Snap to view planes", "Status Line/Render Setup",
                "Status Line/Pause Viewport 2.0", "Status Line/Show or hide the Character Controls")
 
