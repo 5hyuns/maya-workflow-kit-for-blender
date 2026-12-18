@@ -141,12 +141,11 @@ def frame_region(context, area, region, selected=True, children=False):
         points = frame_points(context, v3d, selected, children, exclude=cam)
         if not points:
             return False
+        from . import camera_nav_undo     # Maya: a camera move is no undo step (#775)
+        camera_nav_undo.begin(cam)
         if not frame_camera(context, cam, points, area, region, per_box=_per_box(context, selected)):
             return False
-        try:
-            bpy.ops.ed.undo_push(message="Frame Camera")
-        except RuntimeError:
-            pass
+        camera_nav_undo.end(cam)
         return True
     if rv3d is not None:
         points = frame_points(context, v3d, selected, children)

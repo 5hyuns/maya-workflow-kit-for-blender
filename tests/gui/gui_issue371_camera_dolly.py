@@ -1,7 +1,7 @@
 """#371 with simulated events: Alt+RMB dolly reacts to a left / right drag in a view that looks through a camera or a
 spot light, like in the perspective view (Maya: the same dolly in both; it moves the camera). A drag right (or down)
-moves the camera forward, a drag left moves it back, Ctrl+Z puts it back, and an orthographic camera changes its
-width instead."""
+moves the camera forward, a drag left moves it back, Ctrl+Z leaves it where the dolly put it (Maya: camera moves are
+no undo step; the edit before them goes back), and an orthographic camera changes its width instead."""
 
 import os
 import sys
@@ -78,6 +78,7 @@ def s_cam_wait():
     cam = bpy.data.objects[C["cam"]]
     check(f"the view looks through the camera ({rv3d().view_perspective})", rv3d().view_perspective == 'CAMERA')
     note(cam, "c0")
+    bpy.ops.ed.undo_push(message="camera")
     drag(120)                                   # horizontal only
 
 
@@ -109,6 +110,9 @@ def s_cam_down():
     along, _side = moved(cam, "c2")
     check(f"camera view: a drag down also moves the camera forward ({along:.3f})", along > 0.1)
     note(cam, "c3")
+    marker = bpy.data.objects.new("marker371", None)
+    bpy.context.scene.collection.objects.link(marker)
+    bpy.ops.ed.undo_push(message="edit")
     ev('Z', 'PRESS', ctrl=True)
     ev('Z', 'RELEASE', ctrl=True)
 
@@ -116,8 +120,10 @@ def s_cam_down():
 @step
 def s_cam_undo():
     cam = bpy.data.objects[C["cam"]]
-    back = (cam.matrix_world.translation - C["c2"]).length
-    check(f"Ctrl+Z puts the camera back where it was before the last dolly ({back:.4f} off)", back < 1e-3)
+    off = (cam.matrix_world.translation - C["c3"]).length
+    gone = "marker371" not in bpy.data.objects
+    check(f"Ctrl+Z takes back the edit (an empty added: gone {gone}) and leaves the camera where the dollies put "
+          f"it ({off:.4f} off)", off < 1e-3 and gone)
     x, y = C["x"], C["y"]
     ev('RIGHTMOUSE', 'PRESS', x=x, y=y, alt=True)
     ev('MOUSEMOVE', 'NOTHING', x=x + 60, y=y, alt=True)
@@ -131,7 +137,7 @@ def s_cam_undo():
 @step
 def s_cam_esc():
     cam = bpy.data.objects[C["cam"]]
-    back = (cam.matrix_world.translation - C["c2"]).length
+    back = (cam.matrix_world.translation - C["c3"]).length
     check(f"Esc during the dolly puts the camera back ({back:.4f} off)", back < 1e-3)
     sc = bpy.context.scene
     light = bpy.data.objects.new("spot371", bpy.data.lights.new("spot371", 'SPOT'))

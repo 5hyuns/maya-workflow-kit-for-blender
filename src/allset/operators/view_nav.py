@@ -151,6 +151,8 @@ def start_tumble(context, chord=False, button='LEFTMOUSE'):
     started = bpy.ops.view3d.rotate('INVOKE_DEFAULT')
     if 'RUNNING_MODAL' not in started:
         return
+    from . import camera_nav_undo
+    camera_nav_undo.watch(context)       # #775: through a camera no undo step (in front of Blender's, behind ours)
     if preferences.get(context).tumble_snap:
         bpy.ops.allset.tumble_snap_watch('INVOKE_DEFAULT')
     else:
@@ -164,6 +166,8 @@ def start_track(context, chord=False, button='MIDDLEMOUSE'):
     started = bpy.ops.view3d.move('INVOKE_DEFAULT')
     if 'RUNNING_MODAL' not in started:
         return
+    from . import camera_nav_undo
+    camera_nav_undo.watch(context)
     bpy.ops.allset.nav_shift_watch('INVOKE_DEFAULT', mode='TRACK', button=button)
     if chord:
         bpy.ops.allset.nav_chord('INVOKE_DEFAULT', held={'MIDDLEMOUSE'})
@@ -488,6 +492,8 @@ class ALLSET_OT_dolly(bpy.types.Operator):
             if ob is None:
                 return {'CANCELLED'}
             self._camera = CameraDolly(context, ob)
+            from . import camera_nav_undo
+            camera_nav_undo.begin(ob)
         handed = self.press_x >= 0 and self.press_y >= 0
         self._last = (self.press_x, self.press_y) if handed else (event.mouse_x, event.mouse_y)
         self._drag = [0, 0]
@@ -519,8 +525,10 @@ class ALLSET_OT_dolly(bpy.types.Operator):
                 rv3d.view_distance = distance
             context.area.tag_redraw()
         elif event.type in self._ends and event.value == 'RELEASE':
-            if self._camera is not None and self._camera.moved() and not context.mode.startswith('EDIT'):
-                bpy.ops.ed.undo_push(message="Dolly")      # one undo step for the camera move, like Alt+LMB
+            if self._camera is not None:
+                # Maya: a camera move is no undo step (#775); an undo of anything else leaves the camera here
+                from . import camera_nav_undo
+                camera_nav_undo.end(bpy.data.objects.get(self._camera.camera))
             return {'FINISHED'}
         elif event.type == 'ESC' and event.value == 'PRESS':
             if self._camera is not None:

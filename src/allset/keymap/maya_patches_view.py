@@ -63,6 +63,10 @@ def patch_camera(kd):
     # watcher starts on a release ends on the release of the button still held.
     kd.remove("3D View", "view3d.move", type="MIDDLEMOUSE", alt=True)
     _add(kd, "3D View", "allset.track_view", make_event("MIDDLEMOUSE", alt=True))
+    # #775: the wheel's zoom / pan of a view that looks through a camera moves the camera, with no undo step; the kit
+    # notes the move first (it passes the wheel on) so that an undo of anything else leaves the camera where it went
+    for wheel in ("WHEELINMOUSE", "WHEELOUTMOUSE"):
+        _add(kd, "3D View", "allset.camera_wheel_note", make_event(wheel, any=True), first=True)
     for km, other, held in (("View3D Rotate Modal", "MIDDLEMOUSE", "LEFTMOUSE"),
                             ("View3D Move Modal", "LEFTMOUSE", "MIDDLEMOUSE")):
         kd.add(km, "CONFIRM", make_event(other, any=True))

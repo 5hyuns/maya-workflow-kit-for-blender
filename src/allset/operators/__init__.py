@@ -217,6 +217,8 @@ from . import edge_marquee  # noqa: E402  #438: an edge marquee picks every edge
 classes += edge_marquee.classes
 from . import face_marquee  # noqa: E402  #661: a face marquee by Whole face / Center, centre dots
 classes += face_marquee.classes
+from . import camera_nav_undo  # noqa: E402  #775: moving a view that looks through a camera is no undo step
+classes += camera_nav_undo.classes
 classes += universal_manip.classes
 from . import dome_light  # noqa: E402  #201: Create > Lights > Dome Light = the World environment
 classes += dome_light.classes
@@ -307,6 +309,7 @@ def register():
     constrain_multi.register_props()
     constrain_interp.register_handlers()
     face_marquee.register_draw()
+    camera_nav_undo.register()
     blend_shapes_227.register_props()
     pose_space_227.register_props()
     motion_path_228.register_props()
@@ -404,6 +407,7 @@ def register():
 
 def unregister():
     face_marquee.unregister_draw()
+    camera_nav_undo.unregister()
     bookmarks.unregister_props()
     connect_tool.unregister_handlers()
     graph_sculpt.unregister()
