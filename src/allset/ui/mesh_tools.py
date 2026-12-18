@@ -110,14 +110,15 @@ class ALLSET_TL_cut_sew(bpy.types.WorkSpaceTool):
 
 
 MULTI_CUT_SHORTCUTS = (
-    ("Click edge / face / vertex", "place a cut point (drag: slide it along the edge)"),
+    ("Click edge / face / vertex", "place a cut point (drag: slide it)"),
+    ("Drag a placed point", "move it"),
     ("Shift", "snap the point to the Snap Step %"),
     ("Ctrl+click", "insert an edge loop (Ctrl+Shift: at the Snap Step)"),
     ("Ctrl+middle-click", "edge loop in the middle of the edge"),
-    ("Backspace", "remove the last point"),
+    ("Backspace / Delete", "remove the last point"),
     ("Enter / right-click", "complete the cut (the tool stays)"),
     ("Esc", "drop the points; with none, leave the tool"),
-    ("Drag across faces", "slice"),
+    ("Drag from off the mesh", "slice"),
 )
 
 
@@ -139,7 +140,7 @@ class ALLSET_TL_multi_cut(bpy.types.WorkSpaceTool):
     bl_label = "Multi-Cut"
     bl_description = ("Click edges, faces or vertices to place cut points, Enter or right-click to cut. "
                       "Ctrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, "
-                      "drag across faces = slice (Maya Multi-Cut)")
+                      "drag from off the mesh = slice (Maya Multi-Cut)")
     bl_icon = "ops.mesh.knife_tool"
     bl_cursor = 'KNIFE'                 # a knife pointer over the view, like Maya's Multi-Cut
     bl_widget = None
@@ -182,7 +183,9 @@ def draw_multi_cut(layout, s):
     row.enabled = s.extract_faces          # Maya greys the offset while Extract Faces is off
     row.prop(s, "extract_offset", text="")
     box.label(text="Slice Along Plane:")
-    box.row(align=True).prop(s, "slice_plane", expand=True)
+    row = box.row(align=True)
+    for plane in ('YZ', 'ZX', 'XY'):
+        row.operator("allset.multi_cut_slice_plane", text=plane).plane = plane
     _grey(layout, "Multi-Cut/Color Settings", "Color Settings")
     _grey(layout, "Multi-Cut/Live Constraint Options", "Live Constraint Options")
     box = layout.box()

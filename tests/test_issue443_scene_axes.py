@@ -154,9 +154,8 @@ def test_mirror_planes_are_scene_planes():
 
 def test_multi_cut_slice_planes_are_scene_planes():
     assert mc.PLANE_NORMALS["XY"] == Vector((0, 0, 1)) and mc.PLANE_NORMALS["ZX"] == Vector((0, 1, 0))
-    items = bpy.context.scene.allset_mesh_tools.bl_rna.properties["slice_plane"].enum_items
-    # a scene saved with the Y-up reading stored the ground as 2 and the front plane as 3: they keep their plane
-    assert (items["XY"].value, items["ZX"].value, items["YZ"].value, items["NONE"].value) == (2, 3, 1, 0)
+    items = bpy.ops.allset.multi_cut_slice_plane.get_rna_type().properties["plane"].enum_items
+    assert [i.identifier for i in items] == ["YZ", "ZX", "XY"]
 
 
 def test_shrink_wrap_along_y_is_the_scene_y():

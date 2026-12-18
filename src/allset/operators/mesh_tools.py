@@ -67,20 +67,13 @@ class ALLSET_PG_mesh_tools(bpy.types.PropertyGroup):
         description="Slice: only faces facing the camera are cut")
     delete_faces: BoolProperty(
         name="Delete Faces", default=False,
-        description="Slice: delete the faces on one side of the slice (the side to the right of the drag)")
+        description="Slice: delete the faces on one side of the slice (the side to the left of the drag)")
     extract_faces: BoolProperty(
         name="Extract Faces", default=False,
-        description="Slice: split the faces on one side off and move them by the offset")
+        description="Slice: split the faces on one side off and move them away from the slice")
     extract_offset: FloatVectorProperty(
         name="Extract Offset", size=3, default=(0.5, 0.5, 0.5),
-        description="Slice: how far extracted faces move (X / Y / Z, scene units)")
-    slice_plane: EnumProperty(
-        name="Slice Along Plane", default='NONE',
-        items=(('NONE', "Free", "Slice along the dragged line", 0),
-               # the numbers keep a scene saved with the older Y-up reading on the same plane (2 = the ground)
-               ('YZ', "YZ", "A click slices along the world YZ plane through the clicked point", 1),
-               ('ZX', "ZX", "A click slices along the world ZX plane through the clicked point", 3),
-               ('XY', "XY", "A click slices along the world XY plane (the ground) through the clicked point", 2)))
+        description="Slice: how far extracted faces move away from the slice, along X / Y / Z (scene units)")
 
 
 def settings(context):

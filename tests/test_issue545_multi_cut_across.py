@@ -1,5 +1,5 @@
 """Multi-Cut between points that share no face (GitHub #545): the cut runs across the faces in between, in the
-plane through both points that holds the sum of their normals; face points still need a shared face."""
+plane through both points that holds the sum of their normals, for edge, vertex and face points alike."""
 
 from importlib import import_module
 
@@ -138,13 +138,103 @@ def test_opposite_normals_still_cut():
     bm.free()
 
 
-def test_face_points_still_need_a_shared_face():
+def test_face_points_reach_across_faces():
     bm = _strip()
     a = _ep(bm, (-2, 0, .5), (-2, 0, -.5), 0.5)
     f0 = next(f for f in bm.faces if _vert(bm, (-2, 0, .5)) in f.verts)
     fp = ('FACE', f0.index, (-1.5, 0.0, 0.2))
     far = _ep(bm, (2, 0, .5), (2, 0, -.5), 0.5)
-    assert mc.accepts(bm, [a], fp)
-    assert not mc.accepts(bm, [a, fp], far), "a face point and a point on a face it doesn't touch"
-    assert mc.with_crossings(bm, [a, far])[1:-1], "edge points get the crossings in between"
+    assert mc.accepts(bm, [a], fp) and mc.accepts(bm, [a, fp], far)
+    mc.cut(bm, [a, fp, far])
+    assert _counts(bm) == (10 + 6, 13 + 10, 4 + 4), _counts(bm)
+    assert _has(bm, (-1.5, 0, .2)) and _has(bm, (-1, 0, .2 * 6 / 7)), "straight on from the face point"
+    bm.free()
+
+
+def test_a_cut_starts_at_a_corner_but_never_ends_inside_a_face():
+    bm = _strip()
+    f0 = next(f for f in bm.faces if _vert(bm, (-2, 0, .5)) in f.verts)
+    fp = ('FACE', f0.index, (-1.8, 0.0, 0.3))
+    edge = _ep(bm, (-1, 0, .5), (-1, 0, -.5), 0.5)
+    before = _counts(bm)
+    assert mc.cut(bm, [edge, fp]) == [] and _counts(bm) == before, "the last point inside a face: no cut"
+    assert mc.cut(bm, [fp]) == [] and _counts(bm) == before
+    assert mc.cut(bm, [fp, _vp(bm, (-2, 0, .5))]) == [] and _counts(bm) == before, "only back to the nearest corner"
+    edges = mc.cut(bm, [fp, edge])
+    assert len(edges) == 2 and _counts(bm) == (12, 16, 5), (len(edges), _counts(bm))
+    assert any({tuple(round(c, 4) for c in v.co) for v in e.verts} == {(-2, 0, .5), (-1.8, 0, .3)} for e in edges), \
+        "joined to the nearest corner"
+    bm.free()
+
+
+def test_one_edge_point_is_a_vertex_on_the_edge():
+    bm = _strip()
+    n = _counts(bm)
+    assert mc.cut(bm, [_ep(bm, (-1, 0, .5), (-1, 0, -.5), 0.25)]) == []
+    assert _counts(bm) == (n[0] + 1, n[1] + 1, n[2]) and _has(bm, (-1, 0, .25)), _counts(bm)
+    bm.free()
+
+
+def test_a_cut_never_crosses_itself():
+    bm = _strip()
+    left, right = ((-1, 0, .5), (-1, 0, -.5)), ((0, 0, .5), (0, 0, -.5))
+    pts = [_ep(bm, *left, 0.3), _ep(bm, *right, 0.3), _ep(bm, *right, 0.5)]
+    assert not mc.accepts(bm, pts, _ep(bm, *left, 0.1)), "back over the first cut"
+    assert mc.accepts(bm, pts, _ep(bm, *left, 0.8)), "beside it"
+    assert mc.accepts(bm, pts, pts[0]), "closing at the first point"
+    assert not mc.accepts(bm, pts, _ep(bm, (-2, 0, .5), (-2, 0, -.5), 0.0)), "also on the way across faces"
+    assert mc.route(bm, [*pts, _ep(bm, *left, 0.1)], [None] * 4) is None and mc.route(bm, pts, [None] * 3) == [[]] * 3
+    bm.free()
+
+
+def test_a_moved_point_never_takes_the_cut_over_a_later_part():
+    """The kept crossings of a later part are checked on every face it runs through, not only the first."""
+    bm = _strip()
+    c1, c2, c3, c4 = (((x, 0, .5), (x, 0, -.5)) for x in (-1, 0, 1, 2))
+    back = [_ep(bm, *c3, 0.8), _ep(bm, *c2, 0.8)]                   # the way from the far edge back to the second
+    pts = [_ep(bm, *c1, 0.3), _ep(bm, *c2, 0.3), _ep(bm, *c4, 0.8), _ep(bm, *c1, 0.8)]
+    via = [[], [], [_ep(bm, *c3, 0.5)], back]
+    assert mc.route(bm, pts, via) == via
+    moved = [_ep(bm, *c1, 0.9), *pts[1:]]
+    assert mc.route(bm, moved, [None, None, *via[2:]]) is None, "crossed on the last face of the kept part"
+    bm.free()
+
+
+def test_points_along_a_line_of_edges():
+    verts = [(x, 0.0, z) for z in (1, 0, -1) for x in (-1, 0, 1)]
+    bm = _mesh(verts, [(0, 3, 4, 1), (1, 4, 5, 2), (3, 6, 7, 4), (4, 7, 8, 5)])
+    a, b = _ep(bm, (0, 0, 1), (0, 0, 0), 0.5), _ep(bm, (0, 0, 0), (0, 0, -1), 0.5)
+    assert mc.across(bm, a, b, lambda co: Vector((0, -1, 0))) == [_vp(bm, (0, 0, 0))]
+    assert mc.cut(bm, [a, b]) == [] and _counts(bm) == (11, 14, 4), _counts(bm)
+    bm.free()
+
+
+def test_the_cut_across_faces_is_straight_in_the_view():
+    bm = _cube()
+    a, b = _ep(bm, (-1, 1, 1), (1, 1, 1), 0.3), _ep(bm, (1, -1, -1), (1, 1, -1), 0.45)
+    eye = Vector((5, 4, 6))
+    for sight in (lambda co: co - eye, lambda co: -eye):            # perspective, parallel
+        got = [mc._point_co(bm, p) for p in mc.across(bm, a, b, sight)]
+        A, B = mc._point_co(bm, a), mc._point_co(bm, b)
+        assert len(got) == 1, got
+        assert abs((got[0] - A).dot((B - A).cross(sight(A)))) < 1e-5 and tuple(got[0])[:2] == (1.0, 1.0), got
+    sight = lambda co: co - eye                                     # noqa: E731
+    via = mc.route(bm, [a, b], [None, None], sight)
+    path = mc.full_path([a, b], via)
+    assert len(path) == 3 and mc.route(bm, [a, b], via) == via, "found once, kept when the view turns"
+    mc.cut(bm, path)
+    assert _counts(bm) == (11, 17, 8), _counts(bm)
+    bm.free()
+
+
+def test_a_slice_cuts_only_the_faces_the_line_passes():
+    plane = Vector((0, 0, 0)), Vector((0, 0, 1))
+    for reach, want in ((-0.5, (12, 16, 5)), (-0.1, (12, 16, 5)), (-1.2, (10, 13, 4)), (5.0, (15, 22, 8))):
+        bm = _strip()
+        mc.slice_mesh(bm, *plane, within=lambda co, reach=reach: co.x <= reach)
+        assert _counts(bm) == want, (reach, _counts(bm))
+        bm.free()
+    bm = _strip()
+    mc.slice_mesh(bm, *plane, within=lambda co: -1.5 < co.x < 1.5)
+    assert _counts(bm) == (13, 18, 6), _counts(bm)
     bm.free()

@@ -7031,7 +7031,6 @@
    "Element": "Element",
    "Extract Faces": "Extract Faces",
    "Extract Offset": "Extract Offset",
-   "Free": "Free",
    "Ignore Backfaces": "Ignore Backfaces",
    "Insert Edge Loop": "Insert Edge Loop",
    "Maya crease value (Absolute) or the change (Relative)": "Maya crease value (Absolute) or the change (Relative)",
@@ -7042,11 +7041,10 @@
    "Object": "Object",
    "Position": "Position",
    "Preserve UVs": "Preserve UVs",
-   "Slice Along Plane": "Slice Along Plane",
-   "Slice: delete the faces on one side of the slice (the side to the right of the drag)": "Slice: delete the faces on one side of the slice (the side to the right of the drag)",
-   "Slice: how far extracted faces move (X / Y / Z, scene units)": "Slice: how far extracted faces move (X / Y / Z, scene units)",
+   "Slice: delete the faces on one side of the slice (the side to the left of the drag)": "Slice: delete the faces on one side of the slice (the side to the left of the drag)",
+   "Slice: how far extracted faces move away from the slice, along X / Y / Z (scene units)": "Slice: how far extracted faces move away from the slice, along X / Y / Z (scene units)",
    "Slice: only faces facing the camera are cut": "Slice: only faces facing the camera are cut",
-   "Slice: split the faces on one side off and move them by the offset": "Slice: split the faces on one side off and move them by the offset",
+   "Slice: split the faces on one side off and move them away from the slice": "Slice: split the faces on one side off and move them away from the slice",
    "Smoothing Angle": "Smoothing Angle",
    "Snap Step": "Snap Step",
    "Snap Step %": "Snap Step %",
@@ -7056,10 +7054,7 @@
    "Target Weld": "Target Weld",
    "The UVs move with the welded vertices, so the texture doesn't stretch (off: the UVs stay, and a merged vertex takes the average of their UVs)": "The UVs move with the welded vertices, so the texture doesn't stretch (off: the UVs stay, and a merged vertex takes the average of their UVs)",
    "Vertex": "Vertex",
-   "Where the loop cuts the clicked edge": "Where the loop cuts the clicked edge",
-   "XY": "XY",
-   "YZ": "YZ",
-   "ZX": "ZX"
+   "Where the loop cuts the clicked edge": "Where the loop cuts the clicked edge"
   },
   "Labels/operators/modify_maya": {
    "Align": "Align",
@@ -7160,7 +7155,11 @@
    "Exit Multi-Cut": "Exit Multi-Cut",
    "Multi-Cut": "Multi-Cut",
    "Multi-Cut Preview": "Multi-Cut Preview",
-   "Reset Multi-Cut": "Reset Multi-Cut"
+   "Reset Multi-Cut": "Reset Multi-Cut",
+   "Slice Along Plane": "Slice Along Plane",
+   "XY": "XY",
+   "YZ": "YZ",
+   "ZX": "ZX"
   },
   "Labels/operators/normals_maya": {
    "Average Normals": "Average Normals",
@@ -10190,7 +10189,7 @@
   },
   "Labels/ui/mesh_tools": {
    "3D Cut and Sew UV Tool": "3D Cut and Sew UV Tool",
-   "Click edges, faces or vertices to place cut points, Enter or right-click to cut. Ctrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag across faces = slice (Maya Multi-Cut)": "Click edges, faces or vertices to place cut points, Enter or right-click to cut. Ctrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag across faces = slice (Maya Multi-Cut)",
+   "Click edges, faces or vertices to place cut points, Enter or right-click to cut. Ctrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag from off the mesh = slice (Maya Multi-Cut)": "Click edges, faces or vertices to place cut points, Enter or right-click to cut. Ctrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag from off the mesh = slice (Maya Multi-Cut)",
    "Crease Tool": "Crease Tool",
    "Crease the selected edges (vertices in vertex mode): middle-drag left = less, right = more (Maya Crease Tool)": "Crease the selected edges (vertices in vertex mode): middle-drag left = less, right = more (Maya Crease Tool)",
    "Cut (x)": "Cut (x)",
@@ -13516,9 +13515,10 @@
   },
   "Tooltips/operators/multi_cut": {
    "Leave the Multi-Cut tool for the Select tool (Maya Esc / Q in the tool)": "Leave the Multi-Cut tool for the Select tool (Maya Esc / Q in the tool)",
-   "Maya Multi-Cut: click edges / faces / vertices to place cut points, Enter or right-click to cut.\nCtrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag across faces = slice": "Maya Multi-Cut: click edges / faces / vertices to place cut points, Enter or right-click to cut.\nCtrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag across faces = slice",
+   "Maya Multi-Cut: click edges / faces / vertices to place cut points, Enter or right-click to cut.\nCtrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag from off the mesh = slice": "Maya Multi-Cut: click edges / faces / vertices to place cut points, Enter or right-click to cut.\nCtrl+click = edge loop, Shift = Snap Step %, Backspace = remove the last point, drag from off the mesh = slice",
    "Multi-Cut hover preview: the point / loop under the mouse (passes the event on)": "Multi-Cut hover preview: the point / loop under the mouse (passes the event on)",
-   "Reset the Multi-Cut options to their default values, like Maya (Tool Settings > Reset Tool)": "Reset the Multi-Cut options to their default values, like Maya (Tool Settings > Reset Tool)"
+   "Reset the Multi-Cut options to their default values, like Maya (Tool Settings > Reset Tool)": "Reset the Multi-Cut options to their default values, like Maya (Tool Settings > Reset Tool)",
+   "Slice the mesh through its middle along this world plane, with the Slice Tool options": "Slice the mesh through its middle along this world plane, with the Slice Tool options"
   },
   "Tooltips/operators/normals_maya": {
    "Average the normals of the selected vertices, joining vertices closer than the distance (Maya Mesh Display >\nAverage)": "Average the normals of the selected vertices, joining vertices closer than the distance (Maya Mesh Display >\nAverage)",

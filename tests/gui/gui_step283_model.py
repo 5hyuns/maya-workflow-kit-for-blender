@@ -165,6 +165,10 @@ def s_multicut():
     e1 = next(e for e in face.edges if e is not e0 and abs(e.verts[0].co.z - e.verts[1].co.z) > 1e-6)
     C["cut"] = [(e.verts[0].co.copy(), e.verts[1].co.copy()) for e in (e0, e1)]
     C["v_cut"] = len(bm().verts)
+    rv3d = view3d()[0].spaces.active.region_3d       # closer: the two edges are further apart than the pick radius
+    C["view"] = rv3d.view_location.copy(), rv3d.view_distance
+    rv3d.view_location = ob().matrix_world @ face.calc_center_median()
+    rv3d.view_distance *= 0.1
     key('X', ctrl=True, shift=True)
 
 
@@ -207,6 +211,8 @@ def s_cut_done():
 def s_cut_check():
     n = len(bm().verts)
     check(f"Multi-Cut across a side face adds 2 vertices ({C['v_cut']} -> {n})", n == C["v_cut"] + 2)
+    rv3d = view3d()[0].spaces.active.region_3d
+    rv3d.view_location, rv3d.view_distance = C["view"]
     key('ESC')
 
 

@@ -106,7 +106,7 @@ def test_edge_end_is_the_vertex_and_which_points_are_accepted():
     assert mc.accepts(bm, first, back), "no shared face: the cut runs across the faces in between (#545)"
     f = next(f for f in bm.faces if abs(f.calc_center_median().y + 0.5) < 1e-6)
     inside = ('FACE', f.index, (0.0, -0.5, 0.2))
-    assert not mc.accepts(bm, first + [inside], back), "a face point needs a shared face"
+    assert mc.accepts(bm, first + [inside], back), "a face point reaches across the faces in between too"
     assert not mc.accepts(bm, first, first[0]), "the same point again"
     bm.free()
 
@@ -146,6 +146,39 @@ def test_slice_plane_delete_and_extract():
     bm.free()
 
 
+def test_slice_along_plane_buttons_cut_through_the_middle():
+    s = bpy.context.scene.allset_mesh_tools
+    from_maya = import_module(kit.MODULE + ".operators.units").maya_unit
+    for plane, axis in (('YZ', 0), ('ZX', 1), ('XY', 2)):
+        for option in (None, "delete_faces", "extract_faces"):
+            if bpy.context.mode != 'OBJECT':
+                bpy.ops.object.mode_set(mode='OBJECT')
+            bpy.ops.mesh.primitive_cube_add(size=2.0, location=(1, 2, 3))
+            ob = bpy.context.object
+            ob.data.vertices[7].co[axis] += 0.4             # the middle of its box, not its pivot
+            bpy.ops.object.mode_set(mode='EDIT')
+            mc.reset_settings(s)
+            if option:
+                setattr(s, option, True)
+            assert bpy.ops.allset.multi_cut_slice_plane(plane=plane) == {'FINISHED'}
+            bpy.ops.object.mode_set(mode='OBJECT')
+            middle = ob.location[axis] + 0.2
+            at = [(ob.matrix_world @ v.co)[axis] for v in ob.data.vertices]
+            assert sum(abs(x - middle) < 1e-5 for x in at) == 4, (plane, option, at)
+            if option == "delete_faces":
+                assert len(at) == 8 and min(at) > middle - 1e-5, "the negative side goes"
+            elif option == "extract_faces":
+                assert len(at) == 16, len(at)
+                assert abs(min(at) - (ob.location[axis] - 1 - 0.5 * from_maya(bpy.context.scene))) < 1e-5, \
+                    "the negative side moves along the axis only"
+                others = [(ob.matrix_world @ v.co)[(axis + 1) % 3] for v in ob.data.vertices]
+                assert abs(min(others) - (ob.location[(axis + 1) % 3] - 1)) < 1e-5, others
+            else:
+                assert len(at) == 12, len(at)
+            bpy.data.objects.remove(ob)
+    mc.reset_settings(s)
+
+
 def test_snap_step_on_edge_points():
     assert mc.snapped(('EDGE', 3, 0.33), 25, True) == ('EDGE', 3, 0.25)
     assert mc.snapped(('EDGE', 3, 0.33), 25, False) == ('EDGE', 3, 0.33)
@@ -155,12 +188,12 @@ def test_snap_step_on_edge_points():
 def test_settings_starting_values_and_reset():
     s = bpy.context.scene.allset_mesh_tools
     want = {"snap_step": 10, "smoothing_angle": 180.0, "edge_flow": False, "subdivisions": 1,
-            "ignore_backfaces": False, "delete_faces": False, "extract_faces": False, "slice_plane": 'NONE'}
+            "ignore_backfaces": False, "delete_faces": False, "extract_faces": False}
     assert {k: getattr(s, k) for k in want} == want, "default values"
     assert tuple(s.extract_offset) == (0.5, 0.5, 0.5)
-    s.snap_step, s.subdivisions, s.slice_plane = 25, 4, 'XY'
+    s.snap_step, s.subdivisions, s.delete_faces = 25, 4, True
     mc.reset_settings(s)
-    assert (s.snap_step, s.subdivisions, s.slice_plane) == (10, 1, 'NONE')
+    assert (s.snap_step, s.subdivisions, s.delete_faces) == (10, 1, False)
 
 
 def _tool_ids():
