@@ -10,6 +10,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
+from .. import results
 from . import shelf_data, shelf_icons
 
 from .shelf_store import USER_PREFIX, user_data, save_user, user_shelf, editable_buttons, shelves, current, set_current
@@ -128,7 +129,7 @@ class ALLSET_OT_shelf_save_all(bpy.types.Operator, ExportHelper):
         except OSError as ex:
             self.report({'ERROR'}, f"Could not save the shelves: {ex}")
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Shelves saved: {self.filepath}")
+        results.result(self, f"Shelves saved: {self.filepath}")
         return {'FINISHED'}
 
 
@@ -152,7 +153,7 @@ class ALLSET_OT_shelf_load(bpy.types.Operator, ImportHelper):
         if loaded:
             set_current(context, USER_PREFIX + loaded[-1])
         _redraw(context)
-        self.report({'INFO'}, f"Shelves loaded: {', '.join(loaded) or self.filepath}")
+        results.result(self, f"Shelves loaded: {', '.join(loaded) or self.filepath}")
         return {'FINISHED'}
 
 
