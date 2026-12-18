@@ -331,6 +331,75 @@ def s_flat_look():
     view(bpy.ops.object.shade_smooth)
 
 
+@step
+def s_edit_undo():
+    """Component mode: Ctrl+Z / Shift+Z take the display back and forward, from the menu item and the marking menu."""
+    ob = C["ob"]
+    arrange(select=True, edit='EDGE')
+    ob.allset_edge_display = 'STANDARD'
+    view(bpy.ops.ed.undo_push, message="before")
+    action = mod(".marking.menus").SOFT_EDGE_DISPLAY
+    runs = (("menu item", lambda: view(bpy.ops.allset.menu_item, 'EXEC_DEFAULT', True,
+                                       item="Display/Polygons/Soft/Hard Edges")),
+            ("marking menu", lambda: view(mod(".marking.modal").run_action, bpy.context, action)),
+            ("operator", lambda: view(bpy.ops.allset.poly_edge_display, 'EXEC_DEFAULT', True, mode='SOFT_HARD')))
+
+    def now():
+        C["ob"] = bpy.context.view_layer.objects.active
+        return C["ob"].allset_edge_display, C["ob"].mode
+
+    for name, go in runs:
+        go()
+        check(f"component mode, {name}: set {now()}", now() == ('SOFT_HARD', 'EDIT'))
+        view(bpy.ops.ed.undo)
+        check(f"component mode, {name}: undo {now()}", now() == ('STANDARD', 'EDIT'))
+        view(bpy.ops.ed.redo)
+        check(f"component mode, {name}: redo {now()}", now() == ('SOFT_HARD', 'EDIT'))
+        view(bpy.ops.ed.undo)
+    now()           # the undo can make the object anew
+
+
+@step
+def s_standard_over_orange():
+    """Standard Edges with Wireframe on Shaded, the face seen straight on: the selected wire covers Blender's own wire at
+    every distance."""
+    arrange(select=True, wos=True)
+    C["ob"].allset_edge_display = 'STANDARD'
+    rd = view3d()[1].data
+    C["front"] = rd.view_distance, rd.view_perspective
+
+
+def add_straight(perspective, factor):
+    @step
+    def s_place():
+        rd = view3d()[1].data
+        rd.view_perspective, rd.view_distance = perspective, C["front"][0] * factor
+
+    @step
+    def s_place_wait():
+        view3d()[0].tag_redraw()
+
+    @step
+    def s_place_look():
+        _area, region = view3d()
+        px = picture(f"straight_{perspective}_{factor}")[region.y + 60:region.y + region.height - 60,
+                                                         region.x + 60:region.x + region.width - 60]
+        orange = int(((px[:, :, 0] - px[:, :, 2] > 0.08) & (px[:, :, 0] > px[:, :, 1] + 0.03)).sum())
+        green = int((px[:, :, 1] - px[:, :, 0] > 0.1).sum())
+        check(f"straight on, {perspective} x{factor}: {orange} orange, {green} green pixels", orange < 30 < green)
+
+
+for _p in ('ORTHO', 'PERSP'):
+    for _f in (0.3, 1.0, 10.0):
+        add_straight(_p, _f)
+
+
+@step
+def s_straight_done():
+    rd = view3d()[1].data
+    rd.view_distance, rd.view_perspective = C["front"]
+
+
 def add_slanted(tag, perspective, wos, edit=None):
     """Slanted views: the share of line pixels falls when the soft edges are dotted, and their colour is gone with Hard
     Edges."""

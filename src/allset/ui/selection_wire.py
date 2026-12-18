@@ -584,6 +584,13 @@ def _draw():
                     over = [(objs[k], leads[k], uids[k]) for k in over]
                     objs, leads, uids = ([v for k, v in enumerate(seq) if k not in keep]
                                          for seq in (objs, leads, uids))
+        # Blender's own wire lies a little in front of its surface: the wire over it starts in front of that
+        wire_pm = pm
+        if depth is not None or over:
+            over_pm = pm.copy()
+            over_pm[2][3] -= edge_display.over_offset(rv3d)
+            if depth is not None:
+                wire_pm = over_pm
         many = _sh_many(smooth, depth is not None) if len(objs) >= INSTANCE_FROM else None
         if many is not None:
             blend = gpu.state.blend_get() if smooth else None
@@ -601,7 +608,7 @@ def _draw():
                             shader.bind()
                             selection_wire_over.bind_depth(shader, depth)
                 many.bind()
-                _draw_many(many, objs, leads, uids, depsgraph, pm, (region.width, region.height), xray, (lead, other),
+                _draw_many(many, objs, leads, uids, depsgraph, wire_pm, (region.width, region.height), xray, (lead, other),
                            region.as_pointer(), smooth=smooth, depth=depth)
             finally:
                 if smooth:
@@ -614,7 +621,7 @@ def _draw():
             biases = depth_biases(objs, depsgraph, pm, (region.width, region.height),
                                   boxes=[e[2] if len(e) > 2 else _bounds(ob, depsgraph)
                                          for ob, e in zip(objs, entries)], uids=uids)
-            selection_wire_over.draw(pm, objs, leads, entries, biases, (lead, other), smooth, depth)
+            selection_wire_over.draw(wire_pm, objs, leads, entries, biases, (lead, other), smooth, depth)
             sh.bind()
         elif objs:
             entries = [_entry(ob, depsgraph, uid) for ob, uid in zip(objs, uids)]
@@ -642,7 +649,7 @@ def _draw():
             o_biases = depth_biases(o_objs, depsgraph, pm, (region.width, region.height),
                                     boxes=[e[2] if len(e) > 2 else _bounds(ob, depsgraph)
                                            for ob, e in zip(o_objs, o_entries)], uids=o_uids)
-            selection_wire_over.draw(pm, o_objs, o_leads, o_entries, o_biases, (lead, other),
+            selection_wire_over.draw(over_pm, o_objs, o_leads, o_entries, o_biases, (lead, other),
                                      smooth or selection_wire_over.blender_smooth(context))
             sh.bind()
         if edge_marked:

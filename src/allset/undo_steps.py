@@ -17,6 +17,7 @@ import bpy
 
 _depth = [0]
 _pushed = [False]          # the command's operator already pushed its own step (option box "redo" runs)
+_waiting = []              # functions that want the serial number of the running command's step (``with_step``)
 
 
 def push(label):
@@ -27,6 +28,18 @@ def push(label):
         return None
     from .command_line import undo_text       # Maya's "Undo: <command>" after Ctrl+Z names this step
     return undo_text.pushed(label or "Maya Command")
+
+
+def with_step(op, fn):
+    """Call ``fn(serial number)`` with the undo step the kit operator ``op`` ends in: its own, or the one the Maya
+    command that runs it pushes when it finished."""
+    if _depth[0]:
+        _waiting.append(fn)
+        return
+    from .command_line import undo_text
+    sid = undo_text.operator_step(op)
+    if sid is not None:
+        fn(sid)
 
 
 def mark_pushed():
@@ -49,6 +62,7 @@ def command(label, fn):
     outer = _depth[0] == 0
     if outer:
         _pushed[0] = False
+        _waiting.clear()
     _depth[0] += 1
     try:
         res = fn()
@@ -56,7 +70,11 @@ def command(label, fn):
         _depth[0] -= 1
     if outer and not _pushed[0] and isinstance(res, set) and 'FINISHED' in res:
         _follow_lead()
-        push(label)
+        sid = push(label)
+        for told in _waiting if sid is not None else ():
+            told(sid)
+    if outer:
+        _waiting.clear()
     return res
 
 

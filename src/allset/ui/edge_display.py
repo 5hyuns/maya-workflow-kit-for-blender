@@ -425,6 +425,20 @@ def selected_meshes(context):
     return [ob for ob in obs if ob.type == 'MESH']
 
 
+def _restore(_context, modes):
+    for name, mode in modes.items():
+        ob = bpy.data.objects.get(name)
+        if ob is not None and getattr(ob, PROP) != mode:
+            setattr(ob, PROP, mode)
+
+
+def _remember(op, before, after):
+    """An undo step made in component mode holds the mesh only: the kit puts the display back with it."""
+    from .. import undo_steps
+    from ..operators import pivot_follow
+    undo_steps.with_step(op, lambda sid: pivot_follow.remember_step(sid, _restore, before, after))
+
+
 class ALLSET_OT_poly_edge_display(bpy.types.Operator):
     """Maya Display > Polygons: how the edges of the meshes are drawn where their wire shows"""
     bl_idname = "allset.poly_edge_display"
@@ -447,9 +461,12 @@ class ALLSET_OT_poly_edge_display(bpy.types.Operator):
         if toggle:
             first = getattr(object_normals._leader(context, obs), PROP)
             mode = 'SOFT_HARD' if first == 'STANDARD' else 'STANDARD'
+        before = {ob.name: getattr(ob, PROP) for ob in obs}
         for ob in obs:
             if getattr(ob, PROP) != mode:
                 setattr(ob, PROP, mode)
+        if context.mode != 'OBJECT':
+            _remember(self, before, dict.fromkeys(before, mode))
         results.result(self, next(label for key, label, _tip in ITEMS if key == mode))
         return {'FINISHED'}
 
