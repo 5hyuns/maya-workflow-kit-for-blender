@@ -11,7 +11,8 @@ from mathutils import Vector
 
 
 class SoftDrag:
-    def __init__(self, context, ob, grabbed, refs):
+    def __init__(self, context, ob, grabbed, refs, sym=None):
+        """``sym`` (symmetry on): each pair is moved by its vertex nearer to the dragged ones, the other mirrors it."""
         from . import quad_draw_relax
         self.ob = ob
         self.refs = refs
@@ -23,13 +24,27 @@ class SoftDrag:
         mw = ob.matrix_world
         bm = c.bm
         bm.verts.ensure_lookup_table()
-        skip = set(grabbed)
+        skip = self.skipped = set(grabbed)
         for i in ids:
             i = int(i)
             w = float(weights[i])
             if i in skip or w <= 0.0 or i >= len(bm.verts):
                 continue
             self.items.append((i, w, mw @ bm.verts[i].co))
+        if sym is not None:
+            self._one_of_each_pair(bm, sym, [mw @ bm.verts[i].co for i in grabbed])
+
+    def _one_of_each_pair(self, bm, sym, anchors):
+        seen = set()
+        for i in self.skipped:
+            seen.update((bm.verts[i], sym.find_pair(bm.verts[i])))
+        kept = []
+        for item in sorted(self.items, key=lambda item: min((item[2] - a).length for a in anchors)):
+            v = bm.verts[item[0]]
+            if v not in seen:
+                kept.append(item)
+                seen.update((v, sym.find_pair(v)))
+        self.items = kept
 
     def _on_surface(self, context, point):
         if not self.refs:
@@ -60,11 +75,11 @@ class SoftDrag:
                 bm.verts[i].co = inv @ start
 
 
-def start(context, ob, grabbed, refs):
+def start(context, ob, grabbed, refs, sym=None):
     """A SoftDrag for this press, or None when Soft Selection is off."""
     if not context.scene.allset_soft_select:
         return None
-    drag = SoftDrag(context, ob, grabbed, refs)
+    drag = SoftDrag(context, ob, grabbed, refs, sym)
     return drag if drag.items else None
 
 

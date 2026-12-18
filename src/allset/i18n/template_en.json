@@ -10223,6 +10223,7 @@
   "Labels/ui/mesh_tools_poly": {
    "Append to Polygon": "Append to Polygon",
    "Auto-weld": "Auto-weld",
+   "Auto-weld is off while Soft Selection is on": "Auto-weld is off while Soft Selection is on",
    "Clear Dots": "Clear Dots",
    "Click a border edge of the mesh, then place points or click another border edge; Enter adds the face (Maya Append to Polygon)": "Click a border edge of the mesh, then place points or click another border edge; Enter adds the face (Maya Append to Polygon)",
    "Click on the live surface to place dots, Shift+click between them to fill a quad. Drag = move, Shift+drag = relax, Ctrl+click = edge loop, Ctrl+Shift+click = delete, Tab+drag = extend a border / quad strip (Maya Quad Draw)": "Click on the live surface to place dots, Shift+click between them to fill a quad. Drag = move, Shift+drag = relax, Ctrl+click = edge loop, Ctrl+Shift+click = delete, Tab+drag = extend a border / quad strip (Maya Quad Draw)",

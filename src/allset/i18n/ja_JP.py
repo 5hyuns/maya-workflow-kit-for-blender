@@ -1967,6 +1967,7 @@ STRINGS = {
     'Focal Length': '焦点距離',
     'Angle of View': '画角',
     'Horizontal angle of view of this view (36 mm film back)': 'このビューの水平画角 (36 mm フィルムバック)',
+    'Auto-weld is off while Soft Selection is on': 'ソフト選択がオンの間、自動溶接はオフです',
     'Focal length of this view in mm (36 mm film back)': 'このビューの焦点距離 (mm、36 mm フィルムバック)',
     'Focus': 'フォーカス',
     'Follicles': '毛包',

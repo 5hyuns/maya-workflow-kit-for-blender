@@ -90,6 +90,9 @@ def draw_quad_draw(layout, context, header=False):
     sub = row.row(align=True)
     sub.active = s.qd_auto_weld
     sub.prop(s, "qd_weld_px", text="")
+    if context.scene.allset_soft_select:
+        row.active = False
+        layout.label(text="Auto-weld is off while Soft Selection is on", icon='INFO')
     _row(layout, "Relax:").prop(s, "qd_relax", text="")
     _row(layout, "Extend:").prop(s, "qd_extend", text="")
     _row(layout, "Quad Strip Width:").prop(s, "qd_strip_width", text="")

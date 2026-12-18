@@ -1967,6 +1967,7 @@ STRINGS = {
     'Focal Length': '焦距',
     'Angle of View': '視角',
     'Horizontal angle of view of this view (36 mm film back)': '此視圖的水平視角 (36 mm 底片背)',
+    'Auto-weld is off while Soft Selection is on': '軟選取開啟時，自動焊接處於關閉狀態',
     'Focal length of this view in mm (36 mm film back)': '此視圖的焦距 (mm，36 mm 膠片背)',
     'Focus': '聚焦',
     'Follicles': '毛囊',

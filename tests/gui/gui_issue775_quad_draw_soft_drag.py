@@ -1,5 +1,6 @@
 """#775: a Quad Draw vertex drag with Soft Selection on moves the vertices in the radius by the falloff, and they stay
-on the live surface, like Maya; with Soft Selection off only the dragged vertex moves."""
+on the live surface, like Maya; with Soft Selection off only the dragged vertex moves. With symmetry on too, a radius
+that reaches over the middle keeps both halves mirrored, each half moving its own way."""
 import os
 import sys
 from importlib import import_module
@@ -122,6 +123,53 @@ def hard_drag():
         bm.verts[12].co = ob.matrix_world.inverted_safe() @ before[12]
         bmesh.update_edit_mesh(ob.data)
         bpy.context.scene.allset_soft_select = False
+
+
+@step
+def symmetric_soft_drag():
+    """Symmetry on and a radius that reaches over the middle, each side dragged outward in turn."""
+    ctx = bpy.context
+    with override():
+        a, r = view3d()
+        ob = bpy.data.objects[C['ob']]
+        q = mod('operators.quad_draw')
+        qs = mod('operators.quad_draw_soft')
+        state = mod('operators.quad_draw_state')
+        sym = ctx.scene.allset_symmetry
+        sym.on, sym.about, sym.axis = True, 'WORLD', 'X'
+        mod('operators.symmetry').apply(sym, [ob])
+        ctx.scene.allset_soft_select = True
+        ctx.scene.tool_settings.proportional_size = 1.6
+        mw = ob.matrix_world
+        for index, px in ((13, 40), (11, -40)):
+            mod('operators.preselect').invalidate()
+            refs = q.reference_objects(ctx)
+            op = SimpleNamespace(_ob=ob.name, _refs=refs, report=lambda *args: print('REPORT', args))
+            check('symmetry starts for vertex %d' % index,
+                  state._begin_symmetry(op, ctx, ob, coordinate_only=True) and op._sym is not None)
+            bm = bmesh.from_edit_mesh(ob.data)
+            bm.verts.ensure_lookup_table()
+            before = [mw @ v.co for v in bm.verts]
+            start = before[index]
+            op._press = view3d_utils.location_3d_to_region_2d(r, a.spaces.active.region_3d, start)
+            op._grab, op._depth = ('MESH', [index], [start], start), start
+            op._soft = qs.start(ctx, ob, [index], refs, op._sym)
+            q.ALLSET_OT_quad_draw._drag_to(op, ctx, op._press + Vector((px, 0)))
+            after = [mw @ v.co for v in bm.verts]
+            side = 1 if px > 0 else -1
+            check('vertex %d goes outward' % index, (after[index].x - before[index].x) * side > .01)
+            wrong = [i for i in range(25) if i % 5 != 2
+                     and (after[i].x - before[i].x) * (1 if before[i].x > 0 else -1) < -1e-4]
+            check('no vertex goes toward the middle (%s)' % wrong, not wrong)
+            off = max((Vector((-after[i].x, after[i].y, after[i].z)) - after[i + 4 - 2 * (i % 5)]).length
+                      for i in range(25))
+            check('both halves stay mirrored (off by %.5f)' % off, off < 1e-3)
+            state._close_symmetry(op)
+            for v, co in zip(bm.verts, before):
+                v.co = mw.inverted_safe() @ co
+            bmesh.update_edit_mesh(ob.data)
+        sym.on = False
+        ctx.scene.allset_soft_select = False
 
 
 run()

@@ -138,7 +138,7 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
             else:
                 self._new_dot = False
                 from . import quad_draw_soft
-                self._soft = quad_draw_soft.start(context, ob, self._grab[1], self._refs)   # #775
+                self._soft = quad_draw_soft.start(context, ob, self._grab[1], self._refs, self._sym)   # #775
         # Hover owns a snapshot of the pre-press coordinates. The modal consumes mouse
         # moves, so the hover operator cannot refresh that marker while dragging.
         STATE["preview"] = None
