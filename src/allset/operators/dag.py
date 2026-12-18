@@ -477,6 +477,23 @@ class ALLSET_OT_delete_joints(bpy.types.Operator):
         return {'FINISHED'} if outliner_tree_edit.delete_selected(context) else {'CANCELLED'}
 
 
+def _isolate_nothing(context):
+    """Isolate Select with nothing selected: an empty view (Maya). Blender's local view needs a selected object, so
+    one visible object enters it and is taken out of it again; the view stays local and shows nothing."""
+    space = context.space_data
+    ob = next((o for o in context.visible_objects), None)
+    if ob is None:
+        return {'CANCELLED'}
+    ob.select_set(True)
+    try:
+        result = bpy.ops.view3d.localview(frame_selected=False)
+    finally:
+        ob.select_set(False)
+    if 'FINISHED' in result and space.local_view is not None:
+        ob.local_view_set(space, False)
+    return result
+
+
 class ALLSET_OT_isolate(bpy.types.Operator):
     """Isolate Select: show only the selected objects and everything below them, or only the faces of the selected
     components (Maya Ctrl+1); again = back"""
@@ -495,6 +512,8 @@ class ALLSET_OT_isolate(bpy.types.Operator):
             isolate_parts.stop([n for n in isolate_parts.active()
                                 if n in bpy.data.objects and isolate_parts.in_view(bpy.data.objects[n], space)])
             return bpy.ops.view3d.localview(frame_selected=False)
+        if context.mode == 'OBJECT' and not context.selected_objects:
+            return _isolate_nothing(context)
         with selected_hierarchy(context):
             result = bpy.ops.view3d.localview(frame_selected=False)
         if 'FINISHED' in result and context.mode == 'EDIT_MESH' and space.local_view is not None:
