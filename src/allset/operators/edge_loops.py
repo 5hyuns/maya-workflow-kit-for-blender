@@ -616,8 +616,7 @@ class ALLSET_OT_insert_edge_loop(bpy.types.Operator):
         if view is None:
             return {'PASS_THROUGH'}
         mouse = (event.mouse_region_x, event.mouse_region_y)
-        ob, index = mesh_tools.pick(view, mesh_tools._mesh_objects(context), mouse, 'EDGE',
-                                    mesh_tools.PICK_RADIUS * mesh_tools._ui_scale())
+        ob, index = mesh_tools.edge_in_sight(context, mouse)
         if ob is None:
             return {'PASS_THROUGH'}
         self._view, self._ob = view, ob
@@ -714,8 +713,7 @@ class ALLSET_OT_offset_edge_loop(bpy.types.Operator):
         if view is None:
             return self.execute(context)
         mouse = Vector((event.mouse_region_x, event.mouse_region_y))
-        ob, index = mesh_tools.pick(view, mesh_tools._mesh_objects(context), mouse, 'EDGE',
-                                    mesh_tools.PICK_RADIUS * mesh_tools._ui_scale())
+        ob, index = mesh_tools.edge_in_sight(context, mouse)
         if ob is None:
             return {'PASS_THROUGH'}
         bm = bmesh.from_edit_mesh(ob.data)

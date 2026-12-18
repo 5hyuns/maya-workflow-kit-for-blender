@@ -181,6 +181,14 @@ def pick(view, objects, mouse, kind='VERT', radius=PICK_RADIUS, exclude=None, vi
     return (best[1], best[2]) if best else (None, -1)
 
 
+def edge_in_sight(context, mouse):
+    """(object, edge index) the loop tools take under ``mouse``: the edge the Multi-Cut preview shows, so never one
+    hidden behind a mesh unless X-ray is on (#791); (None, -1) off the edges."""
+    from . import multi_cut
+    hit = multi_cut.pick(context, context.region, context.region_data, mouse, edges_only=True)
+    return (None, -1) if hit is None else (bpy.data.objects[hit[0]], hit[1][1])
+
+
 def element_screen(view, ob, kind, index):
     """Screen points of a vertex (one) or an edge (two)."""
     region, rv3d = view
@@ -699,7 +707,7 @@ class ALLSET_OT_multicut_loop(bpy.types.Operator):
         if view is None:
             return {'PASS_THROUGH'}
         mouse = (event.mouse_region_x, event.mouse_region_y)
-        ob, index = pick(view, _mesh_objects(context), mouse, 'EDGE', PICK_RADIUS * _ui_scale())
+        ob, index = edge_in_sight(context, mouse)
         if ob is None:
             return {'PASS_THROUGH'}
         bm = bmesh.from_edit_mesh(ob.data)
