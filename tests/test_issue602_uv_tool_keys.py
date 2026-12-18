@@ -25,7 +25,8 @@ def test_qwer_still_pick_the_uv_tools():
 
 def test_q_gives_the_marquee_select_tool_every_time():
     """#786: like Maya's UV Editor, Q always gives the marquee Select tool; IC's Q cycled box / circle / lasso / tweak."""
-    items = _tool_items("UV Editor", "Q")
-    assert len(items) == 1, [k.properties.name for k in items]
-    assert items[0].properties.name == "builtin.select_box"
-    assert not items[0].properties.cycle
+    for keymap in ("UV Editor", "Image"):        # in UV edit mode, and outside it (Object Mode)
+        items = _tool_items(keymap, "Q")
+        assert len(items) == 1, (keymap, [k.properties.name for k in items])
+        assert items[0].properties.name == "builtin.select_box"
+        assert not items[0].properties.cycle

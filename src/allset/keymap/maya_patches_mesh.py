@@ -159,6 +159,8 @@ def patch_uv(kd):
     kd.remove(UV_KM, "wm.tool_set_by_id", type="Q")
     _add(kd, UV_KM, "wm.tool_set_by_id", make_event("Q"), {"name": "builtin.select_box"},
          shadows=("Image",))     # the UV Editor keymap runs before Image's Q (in UV edit mode)
+    kd.remove("Image", "wm.tool_set_by_id", type="Q")      # the same outside UV edit mode (Object Mode)
+    _add(kd, "Image", "wm.tool_set_by_id", make_event("Q"), {"name": "builtin.select_box"})
     # double-click = UV edge loop (Ctrl: edge ring), on a UV / UV face its shell; Shift adds (operators/uv_loop_pick.py).
     # IC's own double-click loop picks give way
     for shift in (False, True):
