@@ -11,6 +11,7 @@ from .shelf_store import (USER_PREFIX, user_data, user_shelf, factory_extras, ed
                           factory_buttons, current)
 from .shelf_run import ALLSET_OT_shelf_button
 from .shelf_edit_ops import (ALLSET_OT_shelf_select, ALLSET_OT_shelf_step, ALLSET_OT_shelf_new, ALLSET_OT_shelf_delete,
+                             ALLSET_OT_shelf_load, ALLSET_OT_shelf_save_all,
                              ALLSET_OT_shelf_add_button, ALLSET_OT_shelf_edit_button, ALLSET_OT_shelf_remove_button,
                              ALLSET_MT_shelf_add_action, ALLSET_OT_shelf_add_last_command)
 
@@ -47,6 +48,8 @@ class ALLSET_MT_shelf_settings(bpy.types.Menu):
         layout.separator()
         layout.operator(ALLSET_OT_shelf_new.bl_idname, icon='ADD')
         layout.operator(ALLSET_OT_shelf_delete.bl_idname, icon='TRASH')
+        layout.operator(ALLSET_OT_shelf_load.bl_idname, icon='FILE_FOLDER')
+        layout.operator(ALLSET_OT_shelf_save_all.bl_idname, icon='FILE_TICK')
         layout.separator()
         layout.menu(ALLSET_MT_shelf_add_action.bl_idname, icon='ADD', text="Add Shelf Button...")
         layout.operator(ALLSET_OT_shelf_add_last_command.bl_idname, icon='CONSOLE')

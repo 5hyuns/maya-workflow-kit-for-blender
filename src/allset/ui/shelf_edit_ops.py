@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Operators that change shelves: show / step a tab, New / Delete Shelf, Add / Edit / Delete Button, Add Shelf
+"""Operators that change shelves: show / step a tab, New / Delete Shelf, Load Shelf / Save All Shelves (a file), Add / Edit / Delete Button, Add Shelf
 Button by command type (operator, menu, popup, tool, Python, separator) and Add Last Command. Each saves
 ``shelves.json`` and redraws every window (``_redraw``; ``schedule_redraw`` forces one more frame).
 Related: shelf_store.py, shelf_editor.py."""
@@ -8,6 +8,7 @@ import json
 
 import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
+from bpy_extras.io_utils import ExportHelper, ImportHelper
 
 from . import shelf_data, shelf_icons
 
@@ -102,6 +103,56 @@ class ALLSET_OT_shelf_delete(bpy.types.Operator):
         save_user()
         set_current(context, shelf_data.DEFAULT)
         _redraw(context)
+        return {'FINISHED'}
+
+
+class ALLSET_OT_shelf_save_all(bpy.types.Operator, ExportHelper):
+    """Save every shelf you made and the buttons you added to the Maya shelves to a file; Load Shelf reads it on
+    another computer"""
+    bl_idname = "allset.shelf_save_all"
+    bl_label = "Save All Shelves..."
+
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.json", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        if not self.filepath:
+            self.filepath = "shelves.json"
+        return super().invoke(context, event)
+
+    def execute(self, context):
+        from .shelf_store import export_data
+        try:
+            with open(self.filepath, "w", encoding="utf-8") as fh:
+                json.dump(export_data(), fh, indent=1)
+        except OSError as ex:
+            self.report({'ERROR'}, f"Could not save the shelves: {ex}")
+            return {'CANCELLED'}
+        self.report({'INFO'}, f"Shelves saved: {self.filepath}")
+        return {'FINISHED'}
+
+
+class ALLSET_OT_shelf_load(bpy.types.Operator, ImportHelper):
+    """Load the shelves of a file made with Save All Shelves; a shelf of the same name gets the file's buttons"""
+    bl_idname = "allset.shelf_load"
+    bl_label = "Load Shelf..."
+
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.json", options={'HIDDEN'})
+
+    def execute(self, context):
+        from .shelf_store import load_data
+        try:
+            with open(self.filepath, encoding="utf-8") as fh:
+                data = json.load(fh)
+            loaded = load_data(data)
+        except (OSError, ValueError):
+            self.report({'ERROR'}, "Not a shelf file made with Save All Shelves")
+            return {'CANCELLED'}
+        if loaded:
+            set_current(context, USER_PREFIX + loaded[-1])
+        _redraw(context)
+        self.report({'INFO'}, f"Shelves loaded: {', '.join(loaded) or self.filepath}")
         return {'FINISHED'}
 
 

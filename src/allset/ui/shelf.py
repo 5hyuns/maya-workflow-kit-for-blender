@@ -53,6 +53,7 @@ from .shelf_run import (ShelfContextError, _run_in_editor_space, OPTIONS_TIP, re
                         button_tooltip, run_script, DOUBLE_CLICK_S, _last_click, ALLSET_OT_shelf_button, _by_action,
                         menu_path_of, take_back_run, option_box)  # noqa: F401
 from .shelf_edit_ops import (ALLSET_OT_shelf_select, ALLSET_OT_shelf_step, ALLSET_OT_shelf_new, ALLSET_OT_shelf_delete,
+                             ALLSET_OT_shelf_load, ALLSET_OT_shelf_save_all,
                              _valid_icon, ALLSET_OT_shelf_add_button, ALLSET_OT_shelf_edit_button,
                              ALLSET_OT_shelf_remove_button, ALLSET_MT_shelf_add_action, ALLSET_OT_shelf_add_action,
                              ALLSET_OT_shelf_add_last_command, _redraw, _deferred_redraw, schedule_redraw)  # noqa: F401
@@ -665,7 +666,8 @@ def unpatch_image_headers():
 
 
 classes = (ALLSET_OT_shelf_button, ALLSET_OT_shelf_select, ALLSET_OT_shelf_step,
-           ALLSET_OT_shelf_new, ALLSET_OT_shelf_delete, ALLSET_OT_shelf_add_button,
+           ALLSET_OT_shelf_new, ALLSET_OT_shelf_delete, ALLSET_OT_shelf_load, ALLSET_OT_shelf_save_all,
+           ALLSET_OT_shelf_add_button,
            ALLSET_OT_shelf_edit_button, ALLSET_OT_shelf_remove_button,
            ALLSET_MT_shelf_add_action, ALLSET_OT_shelf_add_action, ALLSET_OT_shelf_add_last_command,
            ALLSET_OT_shelf_strip_toggle, ALLSET_MT_shelf_tabs, ALLSET_MT_shelf_settings,

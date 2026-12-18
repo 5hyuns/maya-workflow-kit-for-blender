@@ -10620,6 +10620,7 @@
    "From Text Editor": "From Text Editor",
    "Icon": "Icon",
    "Label": "Label",
+   "Load Shelf...": "Load Shelf...",
    "Maya Menu Item": "Maya Menu Item",
    "Maya menu path or Blender Menu bl_idname": "Maya menu path or Blender Menu bl_idname",
    "Menu": "Menu",
@@ -10635,6 +10636,7 @@
    "Optional Operator properties as a JSON object": "Optional Operator properties as a JSON object",
    "Properties (JSON)": "Properties (JSON)",
    "Python": "Python",
+   "Save All Shelves...": "Save All Shelves...",
    "Select Shelf": "Select Shelf",
    "Tool ID": "Tool ID",
    "Tool identifier, e.g. builtin.move": "Tool identifier, e.g. builtin.move",
@@ -14555,8 +14557,10 @@
    "Change a button of the current user shelf": "Change a button of the current user shelf",
    "Delete a button from the current user shelf": "Delete a button from the current user shelf",
    "Delete the current user shelf (factory shelves stay)": "Delete the current user shelf (factory shelves stay)",
+   "Load the shelves of a file made with Save All Shelves; a shelf of the same name gets the file's buttons": "Load the shelves of a file made with Save All Shelves; a shelf of the same name gets the file's buttons",
    "Maya-style visual chooser for the kind of command a Shelf Button runs.": "Maya-style visual chooser for the kind of command a Shelf Button runs.",
    "Previous / next shelf tab": "Previous / next shelf tab",
+   "Save every shelf you made and the buttons you added to the Maya shelves to a file; Load Shelf reads it on\nanother computer": "Save every shelf you made and the buttons you added to the Maya shelves to a file; Load Shelf reads it on\nanother computer",
    "Show this shelf": "Show this shelf"
   },
   "Tooltips/ui/shelf_editor": {

@@ -63,6 +63,50 @@ def reload_user():
     return user_data()
 
 
+FILE_KIND = "maya-workflow-kit-shelves"
+
+
+def export_data():
+    """Every user shelf and the buttons added to factory shelves, for Save All Shelves (a file Load Shelf reads)."""
+    data = user_data()
+    return {"kind": FILE_KIND, "version": 1, "shelves": json.loads(json.dumps(data["shelves"])),
+            "extra": json.loads(json.dumps(data.get("extra") or {}))}
+
+
+def _valid_shelf(s):
+    return isinstance(s, dict) and isinstance(s.get("name"), str) and s["name"].strip() \
+        and isinstance(s.get("buttons"), list) and all(isinstance(b, dict) for b in s["buttons"])
+
+
+def load_data(data):
+    """Load Shelf: the shelves of a Save All Shelves file. A shelf with the same name gets the file's buttons, a new
+    name is added; buttons added to a factory shelf replace that shelf's added buttons. Saved at once. Returns the
+    names of the user shelves loaded; ValueError when ``data`` is not such a file."""
+    if not isinstance(data, dict) or not isinstance(data.get("shelves"), list):
+        raise ValueError("not a shelf file")
+    shelves_in = [s for s in data["shelves"] if _valid_shelf(s)]
+    extra_in = data.get("extra") if isinstance(data.get("extra"), dict) else {}
+    factory = {name for name, _l, _b in shelf_data.SHELVES}
+    extra_in = {k: v for k, v in extra_in.items()
+                if k in factory and isinstance(v, list) and all(isinstance(b, dict) for b in v)}
+    if not shelves_in and not extra_in:
+        raise ValueError("no shelves in the file")
+    loaded = []
+    for s in shelves_in:
+        name = s["name"].strip()
+        buttons = json.loads(json.dumps(s["buttons"]))
+        mine = user_shelf(name)
+        if mine is not None:
+            mine["buttons"] = buttons
+        else:
+            user_data()["shelves"].append({"name": name, "buttons": buttons})
+        loaded.append(name)
+    for shelf_id, buttons in extra_in.items():
+        factory_extras(shelf_id, create=True)[:] = json.loads(json.dumps(buttons))
+    save_user()
+    return loaded
+
+
 def user_shelf(name):
     return next((s for s in user_data()["shelves"] if s["name"] == name), None)
 
