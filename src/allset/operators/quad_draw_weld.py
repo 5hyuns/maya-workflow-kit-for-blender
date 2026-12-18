@@ -161,6 +161,7 @@ class Magnet:
         self.topology=Topology(self.co,faces+list(extra_faces),share=True,vertex_drag=any_vertex)
         self.virtual_faces=list(extra_faces)
         self._bm=bm
+        self._edge_bm=bm
         self._topology_bm=bm if any_vertex else None
         self.bvh=None
         self.key=None
@@ -209,6 +210,16 @@ class Magnet:
     def cell(self, xy):
         return math.floor(xy[0]/self.radius),math.floor(xy[1]/self.radius)
 
+    def sunk(self, i, distance):
+        """How far below the live surface target ``i`` still welds: a quarter of its longest edge (a dot: ``DOT_REACH``)."""
+        from .quad_draw_state import DOT_REACH
+        try:
+            v=self._edge_bm.verts[i] if i<self.base_count else None
+            lengths=[(self.co[i]-self.co[e.other_vert(v).index]).length for e in v.link_edges] if v is not None else ()
+            return max(lengths)*.25 if lengths else distance*DOT_REACH
+        except (ReferenceError,IndexError):
+            return 0
+
     def visible(self, context, region, rv3d, i):
         if i in self.visibility:
             return self.visibility[i]
@@ -229,7 +240,7 @@ class Magnet:
             from . import live,quad_draw
             hit=live.ray_hit(context,origin,direction,self.refs,True)
             offset=abs(quad_draw.surface_offset(context))
-            hidden=hit is not None and (hit[0]-origin).length<distance-epsilon-offset*1.1
+            hidden=hit is not None and (hit[0]-origin).length<distance-epsilon-offset*1.1-self.sunk(i,distance)
         self.visibility[i]=not hidden
         return not hidden
 

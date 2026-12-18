@@ -118,6 +118,38 @@ def _reference_visible(context, region, rv3d, point, refs, clearance=0):
     return not hit or (hit[0]-origin).length >= distance-max(1e-5,distance*1e-7)-offset*1.1-clearance
 
 
+DOT_REACH = .01       # of the view distance: a dot has no edge to measure by
+
+
+def vertex_clearances(c):
+    """How far below the live surface each vertex of the cache can be and still count as on it: half its longest edge,
+    so a vertex is never hidden where its edges are picked (``component_at``); nan for a dot."""
+    import numpy as np
+    key = getattr(c, 'revision', 0), len(c.co), len(c.edges)
+    kept = getattr(c, 'vertex_clearances', None)
+    if kept is None or kept[0] != key:
+        out = np.full(len(c.co), -1.0)
+        if len(c.edges):
+            co = np.asarray(c.co, float)
+            half = np.linalg.norm(co[c.edges[:,0]]-co[c.edges[:,1]], axis=1)*.5
+            np.maximum.at(out, c.edges[:,0], half)
+            np.maximum.at(out, c.edges[:,1], half)
+        out[out < 0] = np.nan
+        kept = c.vertex_clearances = key, out
+    return kept[1]
+
+
+def _vertex_shown(context, region, rv3d, c, i, refs):
+    """Vertex ``i`` of the cache isn't behind the live surface."""
+    if not refs:
+        return True
+    point, reach = Vector(c.co[i]), float(vertex_clearances(c)[i])
+    if reach != reach:
+        xy = _screen_xy(region, rv3d, point)
+        reach = 0 if xy is None else DOT_REACH*(point-view3d_utils.region_2d_to_origin_3d(region, rv3d, xy)).length
+    return _reference_visible(context, region, rv3d, point, refs, reach)
+
+
 def component_at(context, region, rv3d, mouse, ob, edges_only=False):
     """('VERT', i) / ('EDGE', i, t) / ('FACE', i, local co) of ``ob`` under the mouse (dots are vertices), or None."""
     global _pick_projection
@@ -150,7 +182,7 @@ def component_at(context, region, rv3d, mouse, ob, edges_only=False):
         for j in near[np.argsort(distance2[near])]:
             i = int(j)
             point = Vector(c.co[i])
-            if not multi_cut._occluded(cs, region, rv3d, point, xray) and _reference_visible(context,region,rv3d,point,refs):
+            if not multi_cut._occluded(cs, region, rv3d, point, xray) and _vertex_shown(context,region,rv3d,c,i,refs):
                 return 'VERT', i
     if len(c.edges):
         distance, ts = preselect.segment_distance(mouse, xy[c.edges[:, 0]], xy[c.edges[:, 1]])
@@ -206,7 +238,7 @@ def fill_plan(context, region, rv3d, mouse, ob):
         point=Vector(c.co[i])
         if multi_cut._occluded([(ob,c)],region,rv3d,point,False):
             return False
-        return _reference_visible(context,region,rv3d,point,refs)
+        return _vertex_shown(context,region,rv3d,c,i,refs)
     ring=screen.plan(mouse,visible)
     if ring is None:
         return None
