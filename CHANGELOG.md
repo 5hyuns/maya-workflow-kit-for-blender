@@ -26,6 +26,8 @@ Soften/Harden Edges, the manipulator size and the Import / Export file list work
   and its UV border edges hard; with edges picked, only the UV border edges among them turn hard.
 - **Game Exporter: Move to Origin** (#770): each exported hierarchy is written with its top pivot at the world origin;
   the scene is left as it was.
+- **New Scene Options: Enable default scene** (#793): File > New Scene and Ctrl+N open your own .blend file as the new scene,
+  with the units and time ranges of the options. With Start in Maya Layout, now also in this window, Blender starts with it.
 - **Preferences > Cameras > View Fit > Fit factor** (#767): how much of the view Frame Selected (F) and Frame All (A) fill
   (0.95 to start with).
 - **Angle of View** (#722) in the camera's Attribute Editor and the view camera's panel.
@@ -40,6 +42,12 @@ Soften/Harden Edges, the manipulator size and the Import / Export file list work
   placed points can be dragged again; Ctrl+Z / Shift+Z step through the clicks and drags, and choosing another tool
   completes the cut. A slice starts off the mesh and cuts only the faces the line passes (the whole plane with Delete
   Faces or Extract Faces). Slice Along Plane YZ / ZX / XY are buttons that slice through the middle of the mesh.
+  A middle-drag slices from off the mesh or from inside a face and moves a placed point, also the first one; a middle
+  click places nothing (#791).
+- **Blender's own settings and the kit's controls stay the same** (#792): mirror X / Y / Z set in the Sculpt header or Object
+  Data shows as Symmetry and stays on in Edit Mode; Blender's Auto Keying turns on the kit's Auto Key instead of keying
+  beside it; the overlays' Grid Scale scales the Maya grid and its snapping together; Absolute Grid Snap is the Step Snap
+  of the active tool.
 - **Moving a view that looks through a camera is no undo step** (#775): after a tumble, track, dolly, wheel zoom, F or A,
   Ctrl+Z takes back your last edit and the camera stays where you put it.
 - **Select, Lasso and Paint Selection are one tool for the 3D View and the UV Editor** (#786): picking one in either editor
@@ -55,6 +63,17 @@ Soften/Harden Edges, the manipulator size and the Import / Export file list work
   Soft Selection moves the soft area over the live surface, also with symmetry; component mode stays solid in a file
   that was written while the tool was on.
 - **Multi-Cut, Insert Edge Loop and Offset Edge Loop** (#791) cut the loop the preview shows, not an edge hidden behind the mesh.
+- **Status Line snap buttons** (#792): with the last one off nothing snaps any more, also when Face or Edge Center was on in
+  Blender's snapping menu. Step Snap stays as it is.
+- **Display layers** (#792): the Outliner's eye can't show an object while its layer's V is off, and an object hidden with the
+  eye stays hidden when V, the layer's playback or its parent shows the others again.
+- **Hold Tab + drag** (#797) goes on from the selection: each stroke adds the components it passes and takes out the ones
+  that were selected, also after Tab was let go and the camera moved. A click or drag over nothing clears the selection,
+  Ctrl only removes, Ctrl+Shift only adds, and Alt+drag moves the camera while Tab is held.
+- **UV Editor grid snapping** (#795, #796): the Status Line's Snap to grids and Snap to points work on UVs too, and Blender's
+  grid inside 0-1 lies on the kit's grid lines instead of beside them.
+- **Planar Mapping Options > Project from: Camera** (#794) projects along the view you look through, not along the faces'
+  average normal.
 - **Mesh > Triangulate** (#778) splits only the selected faces in component mode.
 - **UV Editor**: Rotate Clockwise / Counterclockwise turn the UVs by 90 degrees at once (#784); Planar, Normal-Based,
   Cylindrical and Spherical projections make the projected faces one shell (#779).

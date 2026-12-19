@@ -23,6 +23,8 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
   the cross selects the joint even with a mesh in front.
 - **Soft/Hard Edges, Hard Edges (color) and Hard Edges (#790)** in Display > Polygons, kept on each mesh.
 - **Soften/Harden Edges by Texture Borders (#783):** hard edges on the UV borders, soft edges everywhere else.
+- **Your own start scene (#793):** File > New Scene Options > Enable default scene opens your .blend file with every New Scene,
+  and Start in Maya Layout in the same window starts Blender with it.
 - **Game Exporter: Move to Origin (#770).**
 - **Cameras:** Angle of View (#722) and Preferences > Cameras > View Fit > Fit factor (#767).
 - **Channel Box CVs (#789):** pick cells by click or drag and type into all of them.
@@ -33,7 +35,9 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
 ## Changed
 
 - **Multi-Cut Tool:** straight cuts in the view, points you can drag again, Ctrl+Z through the clicks, and slices that
-  start off the mesh.
+  start off the mesh. A middle-drag slices from inside a face too and moves a placed point (#791).
+- **Blender's settings and the kit's controls agree (#792):** mirror axes and Symmetry, Auto Keying and Auto Key, Grid Scale
+  and the Maya grid, Absolute Grid Snap and Step Snap.
 - **Moving a view that looks through a camera is no undo step (#775):** Ctrl+Z takes back your last edit and the camera stays.
 - **Select, Lasso and Paint Selection are one tool in the 3D View and the UV Editor (#786)**, and Q no longer goes round
   several tools.
@@ -46,6 +50,12 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
 - **Quad Draw (#769, #775, #776):** Shift+click fills the four points nearest the mouse, vertices a little below the live
   surface can be picked and welded, Soft Selection works on vertex drags, and component mode stays solid.
 - **Multi-Cut, Insert Edge Loop and Offset Edge Loop cut the loop the preview shows (#791).**
+- **Snap buttons and display layers (#792):** the last snap button off really stops snapping; the Outliner's eye and a
+  layer's V no longer undo each other.
+- **Hold Tab + drag keeps adding to the selection (#797)**, also after you let go of Tab and move the camera.
+- **UV Editor grid snapping (#795, #796):** the Status Line's grid and point buttons snap UVs, and one grid shows inside 0-1
+  instead of two that don't match.
+- **UV Planar from the camera (#794)** projects along your view.
 - **Triangulate splits only the selected faces (#778).**
 - **UV Editor:** Rotate turns the UVs at once (#784); projections make the projected faces one shell (#779).
 - **Selection:** faces behind others in X-ray (#780), marquee with Backface Culling (#787), the stray thick edge beside a
@@ -67,12 +77,14 @@ Thank you, truly. Every fix in this version started with someone who took the ti
 feature:
 
 - @skilarmbabcock: Quad Draw picking, Soft Selection and undo through a camera (#775), component mode not staying solid
-  (#776), the manipulator size (#777), the grid and new scenes (#773), the Import / Export file list (#788) and picking
-  CVs in the Channel Box (#789).
+  (#776), the manipulator size (#777), the grid and new scenes (#773), the Import / Export file list (#788), picking
+  CVs in the Channel Box (#789), a start scene of your own (#793), UV Planar from the camera (#794), UV grid snapping (#795,
+  #796) and the Tab selection (#797).
 - @envwarby: the component toggle (#782), the stray thick edge (#781), panels flashing up (#785), the selection tools in
   the UV Editor (#786) and selecting backfaces (#787).
 - @tunescaped: UV shells after projections (#779), hard edges by UV borders (#783), UV rotation (#784) and Multi-Cut cutting
   the wrong surface (#791).
+- @jaystein777: the six places where Blender's settings and the kit's controls disagreed (#792).
 - @a183508996-coder: Isolate Select, the Alt+right-drag zoom and saving shelves (#772).
 - @AlEuf01: selection handles for joints (#774).
 - @kamesama-zh: the soft and hard edge display (#790).
