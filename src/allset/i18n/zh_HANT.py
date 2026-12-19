@@ -6074,7 +6074,7 @@ STRINGS = {
     "Project UVs from a cylinder around the scene's up axis, centred on the selection (Maya UV > Cylindrical):\nthe selected faces, or every face of the selected meshes in object mode": '從繞場景向上軸的圓柱投影 UV，以選擇的中心為中心 (Maya UV > 圓柱)：\n選定的面，或在對象模式下選定網格的所有面',
     "Project UVs from a sphere around the scene's up axis, centred on the selection (Maya UV > Spherical):\nthe selected faces, or every face of the selected meshes in object mode": '從繞場景向上軸的球體投影 UV，以選擇的中心為中心 (Maya UV > 球形)：\n選定的面，或在對象模式下選定網格的所有面',
     'Project UVs from several planes at once (Maya UV > Automatic): the selected faces, or every face of the\nselected meshes in object mode': '同時從多個平面投影 UV (Maya UV > 自動)：選定的面，或在對象模式下\n選定網格的所有面',
-    "Project UVs along the scene's X / Y / Z axis (Maya Planar) or on the plane of the faces' average normal\n(Maya Normal-Based)": '沿場景的 X / Y / Z 軸投影 UV (Maya 平面)，或在面的平均法線所在平面上投影\n(Maya 基於法線)',
+    "Project UVs along the scene's X / Y / Z axis or the view (Maya Planar) or on the plane of the faces' average\nnormal (Maya Normal-Based)": '沿場景的 X / Y / Z 軸或視圖方向投影 UV (Maya 平面)，或在面的平均法線所在平面上投影\n(Maya 基於法線)',
     'Put a prefix in front of the names of the selected objects and everything under them\n(Maya Modify > Prefix Hierarchy Names)': '在選定對象及其下方所有對象的名稱前添加前綴\n(Maya 修改 > 為層級名稱添加前綴)',
     "Put back the values the window opened with (Maya's Edit > Revert to Saved)": '恢復視窗開啟時的值 (Maya 的 編輯 > 恢復到已儲存)',
     "Put back the values the window opened with and close it (Maya's Cancel)": '恢復視窗開啟時的值並關閉視窗 (Maya 的取消)',

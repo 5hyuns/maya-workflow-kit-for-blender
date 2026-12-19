@@ -6934,6 +6934,7 @@
    "Use the object under the RMB menu when nothing is selected": "Use the object under the RMB menu when nothing is selected"
   },
   "Labels/operators/menu_extras": {
+   "Camera": "Camera",
    "Editor": "Editor",
    "Export Selection": "Export Selection",
    "Faces": "Faces",
@@ -7211,8 +7212,8 @@
    "Compressed save": "Compressed save",
    "Do not reset working units": "Do not reset working units",
    "Editable (Library Override)": "Editable (Library Override)",
-   "Group": "Group",
    "Enable default scene": "Enable default scene",
+   "Group": "Group",
    "Incremental save": "Incremental save",
    "Keep the width below what the mesh allows": "Keep the width below what the mesh allows",
    "Lock": "Lock",
@@ -11428,8 +11429,8 @@
    "Curve": "Curve",
    "Cutback Relaxation": "Cutback Relaxation",
    "Decompose near object": "Decompose near object",
-   "Deferred": "Deferred",
    "Default scene": "Default scene",
+   "Deferred": "Deferred",
    "Depth": "Depth",
    "Depth divisions": "Depth divisions",
    "Direction": "Direction",
@@ -13469,7 +13470,7 @@
   "Tooltips/operators/menu_extras": {
    "Export only the selected objects (Maya File > Export Selection)": "Export only the selected objects (Maya File > Export Selection)",
    "Open this editor in a new window (Maya Windows menu)": "Open this editor in a new window (Maya Windows menu)",
-   "Project UVs along the scene's X / Y / Z axis (Maya Planar) or on the plane of the faces' average normal\n(Maya Normal-Based)": "Project UVs along the scene's X / Y / Z axis (Maya Planar) or on the plane of the faces' average normal\n(Maya Normal-Based)",
+   "Project UVs along the scene's X / Y / Z axis or the view (Maya Planar) or on the plane of the faces' average\nnormal (Maya Normal-Based)": "Project UVs along the scene's X / Y / Z axis or the view (Maya Planar) or on the plane of the faces' average\nnormal (Maya Normal-Based)",
    "Save under the next version number and keep working in it (Maya Increment and Save)": "Save under the next version number and keep working in it (Maya Increment and Save)"
   },
   "Tooltips/operators/menu_items": {

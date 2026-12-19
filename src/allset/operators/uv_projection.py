@@ -390,10 +390,11 @@ def planar_frame(normal):
     return u, n.cross(u).normalized(), n
 
 
-def planar_start(points, normal, unit=1.0):
+def planar_start(points, normal, unit=1.0, frame=None):
     """Planar node attributes fitting ``points`` (Blender scene positions) on the plane of ``normal`` in 0-1 keeping
-    the aspect ratio: the longer side spans 0-1 and the shorter side is centred on 0.5."""
-    u, v, n = planar_frame(normal)
+    the aspect ratio: the longer side spans 0-1 and the shorter side is centred on 0.5. ``frame``: the projection's
+    own U / V / normal directions (a view's right / up / back) instead of those ``normal`` gives."""
+    u, v, n = frame or planar_frame(normal)
     flat = [(p.dot(u), p.dot(v)) for p in points]
     x0, x1 = min(f[0] for f in flat), max(f[0] for f in flat)
     y0, y1 = min(f[1] for f in flat), max(f[1] for f in flat)

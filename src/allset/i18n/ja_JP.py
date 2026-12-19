@@ -6074,7 +6074,7 @@ STRINGS = {
     "Project UVs from a cylinder around the scene's up axis, centred on the selection (Maya UV > Cylindrical):\nthe selected faces, or every face of the selected meshes in object mode": 'シーンの上方向軸を中心とする円柱から UV を投影し、選択範囲の中心に置く (Maya UV > 円柱):\n選択フェース、またはオブジェクトモードでは選択メッシュのすべてのフェース',
     "Project UVs from a sphere around the scene's up axis, centred on the selection (Maya UV > Spherical):\nthe selected faces, or every face of the selected meshes in object mode": 'シーンの上方向軸を中心とする球から UV を投影し、選択範囲の中心に置く (Maya UV > 球状):\n選択フェース、またはオブジェクトモードでは選択メッシュのすべてのフェース',
     'Project UVs from several planes at once (Maya UV > Automatic): the selected faces, or every face of the\nselected meshes in object mode': '複数の平面から同時に UV を投影 (Maya UV > 自動): 選択フェース、またはオブジェクトモードでは\n選択メッシュのすべてのフェース',
-    "Project UVs along the scene's X / Y / Z axis (Maya Planar) or on the plane of the faces' average normal\n(Maya Normal-Based)": 'シーンの X / Y / Z 軸に沿って UV を投影 (Maya 平面)、またはフェースの平均法線の平面に投影\n(Maya 法線ベース)',
+    "Project UVs along the scene's X / Y / Z axis or the view (Maya Planar) or on the plane of the faces' average\nnormal (Maya Normal-Based)": 'シーンの X / Y / Z 軸またはビューに沿って UV を投影 (Maya 平面)、またはフェースの平均法線の平面に投影\n(Maya 法線ベース)',
     'Put a prefix in front of the names of the selected objects and everything under them\n(Maya Modify > Prefix Hierarchy Names)': '選択オブジェクトとその下のすべての名前の前にプレフィックスを付ける\n(Maya 修正 > 階層名にプレフィックスを付ける)',
     "Put back the values the window opened with (Maya's Edit > Revert to Saved)": 'ウィンドウを開いたときの値に戻す (Maya の編集 > 保存された状態に戻す)',
     "Put back the values the window opened with and close it (Maya's Cancel)": 'ウィンドウを開いたときの値に戻して閉じる (Maya のキャンセル)',

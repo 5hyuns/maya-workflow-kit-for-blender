@@ -19,6 +19,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Vector
 
+from .. import i18n
 from .. import results
 from .. import live_refs
 
@@ -296,11 +297,29 @@ def planar_uvs(points, normal):
     return planar_point_uvs(points, planar_start(points, normal))
 
 
-def planar_params(ob, faces, normal=None, unit=1.0):
+def view_frame(context):
+    """Right / up / back scene directions of the 3D View the command runs in, else of the largest one (also while it
+    looks through a camera). None without a 3D View."""
+    area = context.area
+    if area is None or area.type != 'VIEW_3D':
+        from ..ui.menu_item_ops import _view3d
+        area = _view3d(context)[1]
+    rv3d = area.spaces.active.region_3d if area is not None else None
+    if rv3d is None:
+        return None
+    if rv3d.view_perspective == 'CAMERA':
+        m = rv3d.view_matrix.to_3x3()
+    else:       # view_matrix keeps the old view until the next redraw
+        m = rv3d.view_rotation.to_matrix().transposed()
+    return tuple(Vector(m[i]).normalized() for i in range(3))
+
+
+def planar_params(ob, faces, normal=None, unit=1.0, frame=None):
     """Planar node attributes (uv_projection.PROJ_FIELDS) for ``faces`` of ``ob`` in scene space: along ``normal`` (a
-    scene direction), or the plane of the faces' average scene normal when it is None."""
+    scene direction) or a view's ``frame`` (``view_frame``), or the plane of the faces' average scene normal when both
+    are None."""
     mw = ob.matrix_world
-    if normal is None:
+    if normal is None and frame is None:
         nm = mw.to_3x3().inverted_safe().transposed()
         normal = Vector()
         for f in faces:
@@ -310,7 +329,7 @@ def planar_params(ob, faces, normal=None, unit=1.0):
         if normal.length < 1e-12:
             normal = sum((nm @ f.normal for f in faces), Vector())
     from .uv_projection import planar_start
-    return planar_start([mw @ v.co for f in faces for v in f.verts], normal, unit)
+    return planar_start([mw @ v.co for f in faces for v in f.verts], normal, unit, frame)
 
 
 def project_faces(ob, faces, layer, normal=None, unit=1.0):
@@ -328,8 +347,8 @@ AXIS_NORMALS = {'X': Vector((1, 0, 0)), 'Y': Vector((0, -1, 0)), 'Z': Vector((0,
 
 
 class ALLSET_OT_uv_planar(bpy.types.Operator):
-    """Project UVs along the scene's X / Y / Z axis (Maya Planar) or on the plane of the faces' average normal
-    (Maya Normal-Based)"""
+    """Project UVs along the scene's X / Y / Z axis or the view (Maya Planar) or on the plane of the faces' average
+    normal (Maya Normal-Based)"""
     bl_idname = "allset.uv_planar"
     bl_label = "Planar Projection"
     bl_options = {'REGISTER', 'UNDO'}
@@ -337,7 +356,9 @@ class ALLSET_OT_uv_planar(bpy.types.Operator):
     # Planar Map X / Y / Z (Shift+RMB Mapping submenu) project along the scene's X / Y / Z axis
     axis: EnumProperty(items=(('NORMAL', "Faces", "Plane of the faces' average normal"),
                               ('X', "X", "Along the X axis"), ('Y', "Y", "Along the Y axis"),
-                              ('Z', "Z", "Along the Z axis")), name="Project Along", options={'SKIP_SAVE'})
+                              ('Z', "Z", "Along the Z axis"),
+                              ('CAMERA', "Camera", "Along the view of the 3D View")),
+                       name="Project Along", options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -348,7 +369,13 @@ class ALLSET_OT_uv_planar(bpy.types.Operator):
         # the polyPlanarProj history node (#748): Channel Box INPUTS rows change the projection
         from .uv_projection import PLANAR, record_projection
         fixed = AXIS_NORMALS.get(self.axis)
-        if not record_projection(context, PLANAR, lambda ob, faces, unit: planar_params(ob, faces, fixed, unit)):
+        frame = view_frame(context) if self.axis == 'CAMERA' else None
+        if self.axis == 'CAMERA' and frame is None:
+            from ..ui.menu_item_ops import NO_3D_VIEW
+            self.report({'ERROR'}, i18n.tip(NO_3D_VIEW))
+            return {'CANCELLED'}
+        if not record_projection(context, PLANAR,
+                                 lambda ob, faces, unit: planar_params(ob, faces, fixed, unit, frame)):
             self.report({'WARNING'}, "Select faces (or a mesh) to project.")
             return {'CANCELLED'}
         return {'FINISHED'}

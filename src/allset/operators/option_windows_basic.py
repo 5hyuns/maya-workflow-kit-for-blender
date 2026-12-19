@@ -146,9 +146,10 @@ def _run_bake(context, v):
 
 
 def _run_uv_planar(context, v):
-    # X / Y / Z axis: allset.uv_planar projects along the scene axis (and takes the picked UV faces in UV mode)
-    axis = {"X axis": 'X', "Y axis": 'Y', "Z axis": 'Z'}
-    if v["fit"] == "Best plane" or v["project_from"] == "Camera":
+    # X / Y / Z axis: allset.uv_planar projects along the scene axis (and takes the picked UV faces in UV mode);
+    # Camera: along the view of the 3D View (#794). Best plane fits the faces whatever Project from says
+    axis = {"X axis": 'X', "Y axis": 'Y', "Z axis": 'Z', "Camera": 'CAMERA'}
+    if v["fit"] == "Best plane":
         return bpy.ops.allset.uv_planar('EXEC_DEFAULT', axis='NORMAL')
     obs = [o for o in (context.objects_in_mode if context.mode == 'EDIT_MESH' else context.selected_objects)
            if o.type == 'MESH']
@@ -194,7 +195,6 @@ class FText(F):
         return StringProperty(name=self.label.rstrip(":"), default="")
 
 
-def _run_create_reference(context, v):
 class FPath(FText):
     """A file path field with the file browser button."""
 
@@ -209,6 +209,7 @@ def _start_option(layout, context):
     layout.column().prop(preferences.get(context), "start_in_maya_layout")
 
 
+def _run_create_reference(context, v):
     from .project import _reference_options
     # the file browser, then the reference with these options (Maya: Reference opens the browser)
     res = bpy.ops.allset.create_reference('INVOKE_DEFAULT', **_reference_options(v))
@@ -405,9 +406,9 @@ WINDOWS = [
         F("spacing", "Percentage space:", "float", 0.2, lo=0.0, hi=5.0)], _run_uv_auto, paths=("UV/Automatic",),
         missing=("Optimize for", "Shell layout / Scale mode / Shell stacking", "Create new UV set")),
     Window("new_scene", "New Scene Options", "New", None, [
-        F("keep_units", "", "bool", False, text="Do not reset working units"),
         F("use_default_scene", "", "bool", False, text="Enable default scene"),
         FPath("default_scene", "Default scene:"),
+        F("keep_units", "", "bool", False, text="Do not reset working units"),
         F("linear", "Linear:", "enum", "centimeter", items=("millimeter", "centimeter", "meter", "inch", "foot", "yard")),
         F("angular", "Angular:", "enum", "degrees", items=("degrees", "radians")),
         F("fps", "Time:", "enum", "24 fps", items=NEW_SCENE_TIMES),
