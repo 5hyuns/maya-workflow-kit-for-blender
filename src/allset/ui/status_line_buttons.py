@@ -223,6 +223,22 @@ def toggle_snap(ts, name):
         snap_align.settle_affect(ts)
     else:
         ts.use_snap = False
+    if name in _UV_ELEMENTS:
+        toggle_uv_snap(ts, name, not off)
+
+
+# The UV Editor keeps its snapping apart from the 3D View's; Maya's grid and point buttons snap UVs too, the curve
+# button doesn't (#795, #796)
+_UV_ELEMENTS = {"GRID": {'GRID'}, "POINT": {'VERTEX'}}
+
+
+def toggle_uv_snap(ts, name, on):
+    """The grid / point button for the UV Editor; a step snap or another kind set there stays."""
+    current = set(ts.snap_uv_element) if ts.use_snap_uv else set()
+    new = current | _UV_ELEMENTS[name] if on else current - _UV_ELEMENTS[name]
+    if new:
+        ts.snap_uv_element = new
+    ts.use_snap_uv = bool(new)
 
 
 class ALLSET_OT_snap_toggle(bpy.types.Operator):
@@ -256,7 +272,8 @@ def _keep_snap_pre(*_args):
     scene = bpy.context.scene
     if scene is not None:
         ts = scene.tool_settings
-        _KEEP_SNAP["state"] = (scene.name, ts.use_snap, set(ts.snap_elements))
+        _KEEP_SNAP["state"] = (scene.name, ts.use_snap, set(ts.snap_elements), ts.use_snap_uv,
+                               set(ts.snap_uv_element))
 
 
 @bpy.app.handlers.persistent
@@ -267,7 +284,7 @@ def _keep_snap_post(*_args):
 
 def restore_snap():
     """Put the Status Line snap state from before the undo / redo back (None: timer done)."""
-    name, on, elements = _KEEP_SNAP.pop("state", (None, None, None))
+    name, on, elements, uv_on, uv_elements = _KEEP_SNAP.pop("state", (None,) * 5)
     scene = bpy.context.scene
     if scene is None or scene.name != name:
         return None
@@ -276,6 +293,10 @@ def restore_snap():
         ts.snap_elements = elements
     if ts.use_snap != on:
         ts.use_snap = on
+    if uv_elements and set(ts.snap_uv_element) != uv_elements:
+        ts.snap_uv_element = uv_elements
+    if ts.use_snap_uv != uv_on:
+        ts.use_snap_uv = uv_on
     return None
 
 

@@ -23,7 +23,8 @@ from .. import live_refs
 # ToolSettings attributes Maya keeps as tool / global options (Move / Rotate / Scale settings;
 # snapping toggles of the Status Line; soft selection falloff).
 TOOL_SETTINGS = (
-    "use_snap", "snap_elements", "use_snap_translate", "use_snap_rotate", "use_snap_scale",
+    "use_snap", "snap_elements", "use_snap_uv", "snap_uv_element",      # the 3D View's, the UV Editor's
+    "use_snap_translate", "use_snap_rotate", "use_snap_scale",
     "use_snap_grid_absolute", "snap_angle_increment_3d",                # step snap (operators/snap_align.py)
     "transform_pivot_point",                                             # Rotate / Scale center
     "use_transform_skip_children", "use_transform_correct_face_attributes",   # Preserve Children / UVs
@@ -115,9 +116,9 @@ def write(scene, state, wm=None):
         _set(scene, name, value)
     if "step_snap" in state:
         scene["allset_step_snap"] = state["step_snap"]
-    slots = scene.transform_orientation_slots
         from ..operators import snap_align
         snap_align.note_absolute(ts)        # this value is the kit's, not one set in Blender's menu
+    slots = scene.transform_orientation_slots
     for i, (kind, use) in enumerate(state["slots"][:len(slots)]):
         if kind is not None:
             _set(slots[i], "type", kind)

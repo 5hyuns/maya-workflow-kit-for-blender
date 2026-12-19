@@ -9,6 +9,12 @@ so the numbers never run into each other; the numbers stay next to their axis (a
 
 Drawn first in the UV Editor's pixel overlays, so the distortion fill, the kit's UVs and its manipulator lie over it.
 The lines are partly see-through so the image under them still shows.
+
+Blender draws a grid of its own inside 0-1, on the same switch and much clearer, whose dynamic lines (every 1/8 at
+first) lie beside the 0.1 lines and the steps X and grid snapping take (#795, #796). While the kit's grid shows, that
+grid gets the kit's spacing (``follow``: a fixed 10 x 10, editor data written from a timer, never inside the draw).
+Only an untouched dynamic grid is changed, and only the kit's own change is undone: when the grid goes off, on
+unregister, and in a saved file.
 """
 
 import blf
@@ -16,6 +22,8 @@ import bpy
 import gpu
 import numpy as np
 from gpu_extras.batch import batch_for_shader
+
+from .. import live_refs
 
 EXTENT = 10.0                       # the grid runs from -EXTENT to EXTENT in U and V
 FINE = 0.1                          # faint line spacing
@@ -106,6 +114,107 @@ def segments(view, px_per_unit, fine_min_px=FINE_MIN_PX):
     return out
 
 
+# --- Blender's own grid on the same lines -------------------------------------------------------------------------
+
+LINES = (round(1.0 / FINE),) * 2      # Blender's fixed grid with the kit's spacing
+_ours = {}                            # SpaceImageEditor pointer -> the fixed subdivisions it had before
+_pending = {}                         # SpaceImageEditor pointer -> follow the kit (True) / give back (False)
+
+
+def shape_action(source, lines, ours, on):
+    """What to do with an editor's grid: True = give it the kit's lines, False = give back, None = leave it.
+    ``ours``: the kit changed it earlier; a grid the user (or Move Step Snap) set since is left alone."""
+    if not ours:
+        return True if on and source == 'DYNAMIC' else None
+    return False if not on and source == 'FIXED' and tuple(lines) == LINES else None
+
+
+def _take(key, space):
+    ed = space.uv_editor
+    _ours[key] = tuple(ed.custom_grid_subdivisions)
+    ed.custom_grid_subdivisions = LINES
+    ed.grid_shape_source = 'FIXED'
+
+
+def _give_back(space, lines):
+    ed = space.uv_editor
+    if ed.grid_shape_source == 'FIXED' and tuple(ed.custom_grid_subdivisions) == LINES:
+        ed.custom_grid_subdivisions = lines
+        ed.grid_shape_source = 'DYNAMIC'
+
+
+def _editor(key):
+    _w, area, space = live_refs.find_space(key)
+    return (area, space) if space is not None and space.type == 'IMAGE_EDITOR' else (None, None)
+
+
+def _apply_pending():
+    todo = dict(_pending)
+    _pending.clear()
+    for key, on in todo.items():
+        area, space = _editor(key)
+        if space is None:
+            _ours.pop(key, None)
+        elif on and key not in _ours and space.uv_editor.grid_shape_source == 'DYNAMIC':
+            _take(key, space)
+            area.tag_redraw()
+        elif not on and key in _ours:
+            _give_back(space, _ours.pop(key))
+            area.tag_redraw()
+    return None
+
+
+def follow(space, on):
+    """Keep Blender's grid in ``space`` on the kit's lines while the kit's grid shows (``on``)."""
+    key = space.as_pointer()
+    ed = space.uv_editor
+    do = shape_action(ed.grid_shape_source, ed.custom_grid_subdivisions, key in _ours, on)
+    if do is None or _pending.get(key) == do:
+        return
+    _pending[key] = do
+    if not bpy.app.timers.is_registered(_apply_pending):
+        bpy.app.timers.register(_apply_pending, first_interval=0.0)
+
+
+@bpy.app.handlers.persistent
+def save_pre(*_args):
+    """A saved file keeps Blender's own grid: opened later without the kit its UV Editors look as before."""
+    _saving.clear()
+    for key, lines in _ours.items():
+        _area, space = _editor(key)
+        if space is not None and shape_action(space.uv_editor.grid_shape_source,
+                                              space.uv_editor.custom_grid_subdivisions, True, False) is False:
+            _give_back(space, lines)
+            _saving.append(key)
+
+
+_saving = []
+
+
+@bpy.app.handlers.persistent
+def save_post(*_args):
+    for key in _saving:
+        _area, space = _editor(key)
+        if space is not None:
+            _take(key, space)
+    _saving.clear()
+
+
+@bpy.app.handlers.persistent
+def load_pre(*_args):
+    _ours.clear()             # the editors of the file that goes away
+    _pending.clear()
+
+
+def restore():
+    """Blender's own grid again in every UV Editor the kit changed (unregister)."""
+    if bpy.app.timers.is_registered(_apply_pending):
+        bpy.app.timers.unregister(_apply_pending)
+    _pending.clear()
+    _pending.update(dict.fromkeys(_ours, False))
+    _apply_pending()
+
+
 # --- drawing -----------------------------------------------------------------------------------------------------
 
 def enabled(space):
@@ -170,7 +279,11 @@ def _draw():
         return
     LAST.pop(region.as_pointer(), None)
     try:
-        if not enabled(context.space_data):
+        space = context.space_data
+        on = enabled(space)
+        if space is not None and space.type == 'IMAGE_EDITOR' and space.mode == 'UV':
+            follow(space, on)
+        if not on:
             return
         v2d = region.view2d
         # region_to_view gives floats (view_to_region whole pixels, whose rounding moves far lines off their UV)
@@ -196,11 +309,20 @@ def _draw():
         pass
 
 
+_HANDLERS = (("save_pre", save_pre), ("save_post", save_post), ("load_pre", load_pre))
+
+
 def register():
     _handle.append(bpy.types.SpaceImageEditor.draw_handler_add(_draw, (), 'WINDOW', 'POST_PIXEL'))
+    for name, fn in _HANDLERS:
+        getattr(bpy.app.handlers, name).append(fn)
 
 
 def unregister():
     while _handle:
         bpy.types.SpaceImageEditor.draw_handler_remove(_handle.pop(), 'WINDOW')
+    for name, fn in _HANDLERS:
+        if fn in getattr(bpy.app.handlers, name):
+            getattr(bpy.app.handlers, name).remove(fn)
+    restore()
     LAST.clear()
