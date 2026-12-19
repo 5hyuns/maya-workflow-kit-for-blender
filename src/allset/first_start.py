@@ -8,6 +8,7 @@
   scene when the open file is untouched, else the layout workspace appended to the open file
   (``switch_layout.enter_layout``). It writes none of Blender's preferences: the Maya theme, splash, density, font, wire,
   navigation, undo and panel presets of older versions are gone.
+- New Scene Options > Enable default scene: the new file is read from the user's own .blend file instead (#793).
 - Start in the Maya layout: armed on register, the first load_post (Blender's startup file, loaded right after the
   add-ons register) opens a new Maya scene when Blender started without a file; the first timer tick disarms it, so
   File > New later is left alone.
@@ -15,6 +16,8 @@
 Operators never load a file themselves (Blender crashed reporting an operator whose class was re-registered
 meanwhile): ``open_layout_later`` does it from a timer after the operator has returned.
 """
+
+import os
 
 import bpy
 from bpy.app.handlers import persistent
@@ -52,9 +55,44 @@ def _show_workspace(window, user, template):
     return ws
 
 
+def default_scene(options):
+    """The .blend file of New Scene Options > Default scene, or None when it is off or can't be used."""
+    path = options.get("default_scene", "") if options.get("use_default_scene") else ""
+    if not path:
+        return None
+    path = os.path.abspath(bpy.path.abspath(path))
+    if path.lower().endswith(".blend") and os.path.isfile(path):
+        return path
+    _say(f"Default scene: no .blend file at {path}")
+    return None
+
+
+def _say(text):
+    from . import command_line
+    print("Maya Workflow Kit:", text)
+    command_line.show_result(text, error=True)
+
+
+def _read(window, path):
+    if window is None:
+        return bpy.ops.wm.read_homefile(filepath=path, load_ui=True)
+    with bpy.context.temp_override(window=window, screen=window.screen):
+        return bpy.ops.wm.read_homefile(filepath=path, load_ui=True)
+
+
+def _absolute_paths(folder):
+    """The new scene is untitled: paths relative to the default scene's file ("//") would point nowhere."""
+    for name in ("images", "libraries", "sounds", "movieclips", "fonts", "volumes", "cache_files"):
+        for block in getattr(bpy.data, name):
+            if block.filepath.startswith("//") and (name == "libraries" or block.library is None):
+                block.filepath = os.path.normpath(bpy.path.abspath(block.filepath, start=folder))
+
+
 def new_maya_scene(options=None):
     """Replace the open file with a new untitled file in the Maya layout (not from inside an operator), with the
-    New Scene Options: ``options`` (the option window's values) or the saved ones and the New Scene Time."""
+    New Scene Options: ``options`` (the option window's values) or the saved ones and the New Scene Time. With Enable
+    default scene the new file holds that file's scene (its units and time ranges are the options', like Maya) and its
+    workspaces (#793)."""
     _armed[0] = False      # this load is the Maya layout: the start hook must not load it again (#47)
     from .operators import option_windows
     if options is None:
@@ -72,18 +110,23 @@ def new_maya_scene(options=None):
         prev = bpy.data.workspaces.get(name) if isinstance(name, str) else None
         if prev is not None and not switch.is_maya_workspace(prev):
             switch.START_WORKSPACE["name"] = prev.name
-    if win is None:
-        res = bpy.ops.wm.read_homefile(filepath=app_template.STARTUP, load_ui=True)
-    else:
-        with bpy.context.temp_override(window=win, screen=win.screen):
-            res = bpy.ops.wm.read_homefile(filepath=app_template.STARTUP, load_ui=True)
+    own = default_scene(options)
+    if own is not None:
+        try:
+            res = _read(win, own)
+            _absolute_paths(os.path.dirname(own))
+        except RuntimeError as ex:
+            _say(f"Default scene: {str(ex).strip().splitlines()[-1]}")
+            own = None
+    if own is None:
+        res = _read(_window(), app_template.STARTUP)
     # Maya's startup cameras persp / top / front / side head the new scene's DAG (#117)
     from .operators import startup_cameras, units
     scene = bpy.context.scene or (bpy.data.scenes[0] if bpy.data.scenes else None)
     if scene is not None:
         option_windows.apply_new_scene(scene, options, full, before)     # the unit first: the cameras stand in it
         startup_cameras.ensure(scene, scene.view_layers[0])
-        if abs(units.maya_unit(scene) - 0.01) > 1e-9:       # the layout file's views are in centimetres (#773)
+        if own is None and abs(units.maya_unit(scene) - 0.01) > 1e-9:    # the layout file is in centimetres (#773)
             for ws in bpy.data.workspaces:
                 if switch.is_maya_workspace(ws):
                     switch._fit_views(ws, scene)
@@ -91,6 +134,13 @@ def new_maya_scene(options=None):
     shown = win.workspace if win is not None else None
     if shown is not None and kept is not None:
         shown = _show_workspace(win, *kept)
+    if own is not None and shown is not None and not switch.is_maya_workspace(shown):
+        # a default scene saved in another layout: the Maya layout, unless files keep their own layout
+        if preferences.get().maya_layout_on_open:
+            from .ui import scene_carry
+            shown = scene_carry.show_maya_layout(win)
+        else:
+            shown = None
     if shown is not None:
         # sizes, shading, Outliner, icons final before the first frame, like a switch (else timers settle them
         # one after another over the first second)

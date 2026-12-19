@@ -228,7 +228,8 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
 
     start_in_maya_layout: bpy.props.BoolProperty(
         name="Start in Maya Layout",
-        description="When Blender starts without a file in Maya mode, open a new scene in the Maya layout",
+        description="When Blender starts without a file in Maya mode, open a new scene in the Maya layout, or the "
+                    "default scene of File > New Scene Options when it is enabled there",
         default=False)
     # Time (playback speed) of a new Maya scene, like Maya's New Scene Options Time (default 24 fps); the
     # New Scene option window's Time field edits this value.

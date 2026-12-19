@@ -195,6 +195,20 @@ class FText(F):
 
 
 def _run_create_reference(context, v):
+class FPath(FText):
+    """A file path field with the file browser button."""
+
+    def prop(self):
+        return StringProperty(name=self.label.rstrip(":"), default="", subtype='FILE_PATH')
+
+
+def _start_option(layout, context):
+    """New Scene Options: start Blender with such a new scene (the preference Start in Maya Layout)."""
+    from .. import preferences
+    layout.separator()
+    layout.column().prop(preferences.get(context), "start_in_maya_layout")
+
+
     from .project import _reference_options
     # the file browser, then the reference with these options (Maya: Reference opens the browser)
     res = bpy.ops.allset.create_reference('INVOKE_DEFAULT', **_reference_options(v))
@@ -392,12 +406,16 @@ WINDOWS = [
         missing=("Optimize for", "Shell layout / Scale mode / Shell stacking", "Create new UV set")),
     Window("new_scene", "New Scene Options", "New", None, [
         F("keep_units", "", "bool", False, text="Do not reset working units"),
+        F("use_default_scene", "", "bool", False, text="Enable default scene"),
+        FPath("default_scene", "Default scene:"),
         F("linear", "Linear:", "enum", "centimeter", items=("millimeter", "centimeter", "meter", "inch", "foot", "yard")),
         F("angular", "Angular:", "enum", "degrees", items=("degrees", "radians")),
         F("fps", "Time:", "enum", "24 fps", items=NEW_SCENE_TIMES),
         F("play_start", "Playback start:", "int", 1, lo=-100000), F("play_end", "Playback end:", "int", 120, lo=-100000),
         F("anim_start", "Animation start:", "int", 1, lo=-100000), F("anim_end", "Animation end:", "int", 200, lo=-100000)],
-        _run_new_scene, paths=("File/New Scene",), pref_fields={"fps": "new_scene_time"}, missing=("Enable default scene", "Show the Compass", "Color Management enabled")),
+        _run_new_scene, paths=("File/New Scene",), pref_fields={"fps": "new_scene_time"},
+        enabled=lambda v, name: name != "default_scene" or v.get("use_default_scene"), extra=_start_option,
+        missing=("Show the Compass", "Color Management enabled")),
     Window("save_scene", "Save Scene Options", "Save Scene", None, [
         F("incremental", "", "bool", False, text="Incremental save"),
         F("compressed", "", "bool", False, text="Compressed save")], _run_save, paths=("File/Save Scene",),
