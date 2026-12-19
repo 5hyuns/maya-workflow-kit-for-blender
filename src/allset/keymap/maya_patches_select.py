@@ -242,7 +242,7 @@ def patch_uv_shell_hover(kd):
 
 
 # #687: Tab held + LMB drag in component mode = Maya's drag selection (operators/drag_select.py): the visible
-# components under the stroke (Shift adds, Ctrl removes). A tap keeps the Tab key's own action (operator search, or
+# components under the stroke, added to the selection or taken out of it. A tap keeps the Tab key's own action (operator search, or
 # the Edit Mode toggle of "Keep Blender Keys"). Mesh edit mode only ("Mesh" runs before "Object Non-modal" and
 # "3D View"); the Quad Draw tool's own Tab + drag runs first (a tool keymap). Plain Tab only: Shift+Tab / Ctrl+Tab
 # keep their items, Shift / Ctrl are read at the click.

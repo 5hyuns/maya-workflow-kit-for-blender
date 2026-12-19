@@ -21,6 +21,7 @@ class TapHoldBinding:
     name = ""
     label = ""
     buttons = frozenset({'LEFTMOUSE'})      # mouse buttons whose press while held calls click()
+    pass_alt = False                        # True: Alt + a mouse button goes on to the editor (camera), no click()
 
     def tap(self, context):
         """Key released without a click while held."""
@@ -118,6 +119,8 @@ class ALLSET_OT_tap_hold(bpy.types.Operator):
         if event.type in self._b.buttons and event.value == 'PRESS' and self._drag_start is None:
             # MMB (soft select) is consumed here, so the 3D View orbit never starts (issue #1).
             self._used = True
+            if self._b.pass_alt and event.alt:
+                return {'PASS_THROUGH'}
             if self._b.click(context, event) == 'DRAG':
                 self._drag_start = (event.mouse_x, event.mouse_y)
                 self._button = event.type

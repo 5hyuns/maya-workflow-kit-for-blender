@@ -1,7 +1,9 @@
-"""#687 in the Maya Workflow Kit layout: in Edit Mode, Tab held + LMB drag selects the components the cursor passes
-over, only the visible ones (Maya's drag selection): no modifier replaces the selection, Shift adds, Ctrl removes;
-vertices too; one undo step takes the drag back. A Tab tap without a click keeps the Tab key's own action (the
-operator search; the mode stays)."""
+"""#687, #797 in the Maya Workflow Kit layout: in Edit Mode, Tab held + LMB drag picks the components the cursor
+passes over, only the visible ones (Maya's drag selection), and goes on from the selection there is: a second drag,
+also with Tab pressed again, adds; a component selected before the stroke is taken out; Shift does the same, Ctrl only
+removes, Ctrl+Shift only adds; a click over nothing clears. Alt + LMB while Tab is held turns the camera and keeps the
+selection. Vertices too; one undo step takes a drag back. A Tab tap without a click keeps the Tab key's own action
+(the operator search; the mode stays)."""
 
 import os
 import sys
@@ -38,10 +40,10 @@ def faces():
     return [f.index for f in front if f.select], [f.index for f in back if f.select], len(front)
 
 
-def drag(shift=False, ctrl=False):
-    """Tab down, LMB drag left to right across the middle of the cylinder, LMB up, Tab up."""
-    x0, y0 = screen_of((-3.0, 0.0, 0.2))
-    x1, y1 = screen_of((3.0, 0.0, 0.0))
+def drag(shift=False, ctrl=False, z=0.0):
+    """Tab down, LMB drag left to right across the cylinder at the height ``z``, LMB up, Tab up."""
+    x0, y0 = screen_of((-3.0, 0.0, z + 0.2))
+    x1, y1 = screen_of((3.0, 0.0, z))
     ev('MOUSEMOVE', 'NOTHING', x=x0, y=y0)
     ev('TAB', 'PRESS')
     ev('LEFTMOUSE', 'PRESS', shift=shift, ctrl=ctrl)
@@ -50,6 +52,19 @@ def drag(shift=False, ctrl=False):
         ev('MOUSEMOVE', 'NOTHING', x=int(x0 + (x1 - x0) * t), y=int(y0 + (y1 - y0) * t), shift=shift, ctrl=ctrl)
     ev('LEFTMOUSE', 'RELEASE', shift=shift, ctrl=ctrl)
     ev('TAB', 'RELEASE')
+
+
+def tab_click(x, y):
+    ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+    ev('TAB', 'PRESS')
+    ev('LEFTMOUSE', 'PRESS')
+    ev('LEFTMOUSE', 'RELEASE')
+    ev('TAB', 'RELEASE')
+
+
+def view_rotation():
+    area, _region = view3d()
+    return tuple(round(v, 4) for v in area.spaces.active.region_3d.view_rotation)
 
 
 def v3d():
@@ -110,7 +125,7 @@ def s_drag():
 def s_plain():
     front, back, n_front = faces()
     check(f"#687: Tab + drag selects faces under the stroke ({len(front)} front)", len(front) >= 4)
-    check(f"#687: only visible faces, none on the far side ({back})", not back)
+    check(f"#797: the selection goes on: the far face stays, no other far face ({back})", back == [C["back"]])
     check(f"#687: fewer than the whole front ({len(front)} of {n_front}): only the row the stroke crosses",
           len(front) < n_front)
     check(f"#687: the mode stays Edit Mode ({bpy.context.mode})", bpy.context.mode == 'EDIT_MESH')
@@ -124,14 +139,81 @@ def s_plain():
 def s_undo():
     front, back, _n = faces()
     check(f"#687: one undo takes the drag back ({front}, {back})", not front and back == [C["back"]])
-    select_faces([C["back"]])
+    drag()
+
+
+@step
+def s_second():
+    front, _back, _n = faces()
+    check(f"the first drag again ({len(front)})", sorted(front) == C["plain"])
+    drag(z=1.4)
+
+
+@step
+def s_goes_on():
+    front, back, _n = faces()
+    check(f"#797: a second Tab drag adds to the first ({len(front)} faces, {back})",
+          set(C["plain"]) < set(front) and back == [C["back"]])
+    C["two"] = sorted(front)
+    drag()
+
+
+@step
+def s_taken_out():
+    front, back, _n = faces()
+    check(f"#797: a drag over selected faces takes them out ({sorted(front)})",
+          sorted(front) == sorted(set(C["two"]) - set(C["plain"])) and back == [C["back"]])
     drag(shift=True)
 
 
 @step
 def s_shift():
     front, back, _n = faces()
-    check(f"#687: Shift + Tab drag adds ({sorted(front)}, {back})", sorted(front) == C["plain"] and back == [C["back"]])
+    check(f"#687: Shift + Tab drag adds new faces ({len(front)}, {back})",
+          sorted(front) == C["two"] and back == [C["back"]])
+    drag(shift=True, ctrl=True)
+
+
+@step
+def s_ctrl_shift():
+    front, _back, _n = faces()
+    check(f"#797: Ctrl+Shift + Tab drag only adds ({len(front)})", sorted(front) == C["two"])
+    view3d()[0].spaces.active.region_3d.view_perspective = 'PERSP'      # front / side / top views don't tumble
+    C["rotation"] = view_rotation()
+    x, y = screen_of((0.0, -2.0, 0.0))
+    ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+    ev('TAB', 'PRESS')
+    ev('LEFTMOUSE', 'PRESS', alt=True)
+    for i in range(1, 9):
+        ev('MOUSEMOVE', 'NOTHING', x=x + 10 * i, y=y, alt=True)
+    ev('LEFTMOUSE', 'RELEASE', alt=True)
+    ev('TAB', 'RELEASE')
+
+
+@step
+def s_alt():
+    front, back, _n = faces()
+    check(f"#797: Alt + drag while Tab is held turns the camera ({C['rotation']} -> {view_rotation()})",
+          view_rotation() != C["rotation"])
+    check("#797: and keeps the selection", sorted(front) == C["two"] and back == [C["back"]])
+    check(f"no modal left running ({modal_names()})", "ALLSET_OT_tap_hold" not in modal_names())
+    area, region = view3d()
+    rv3d = area.spaces.active.region_3d
+    rv3d.view_perspective = 'ORTHO'
+    rv3d.view_rotation = (0.7071068, 0.7071068, 0.0, 0.0)
+    region.tag_redraw()
+
+
+@step
+def s_empty():
+    x, y = screen_of((-3.2, 0.0, 0.0))
+    tab_click(x, y)
+
+
+@step
+def s_cleared():
+    front, back, _n = faces()
+    check(f"#797: a Tab click over nothing clears the selection ({front}, {back})", not front and not back)
     with v3d():
         bpy.ops.mesh.select_all(action='SELECT')
     drag(ctrl=True)
