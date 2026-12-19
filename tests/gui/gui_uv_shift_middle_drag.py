@@ -220,9 +220,9 @@ def move_v(box):
 
 def move_u_grid(box):
     move_u(box)
-    st = in_uv(lambda: mod(".operators.uv_manip_drag").grid_step(bpy.context.space_data, bpy.context.region))
+    step = mod(".ui.uv_grid").snap_step()       # X: the 0.1 lines and the halves between them, at every zoom
     u = max(b[0] for a, b in zip(box["start"], box["end"]) if b[0] != a[0])
-    k = u / st[0]
+    k = u / step
     check(f"Shift+MMB Move with X pressed during it: on the UV grid along U ({u:.4f})", abs(k - round(k)) < 1e-4)
 
 
