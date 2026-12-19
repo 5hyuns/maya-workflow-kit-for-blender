@@ -119,6 +119,7 @@ MULTI_CUT_SHORTCUTS = (
     ("Enter / right-click", "complete the cut (the tool stays)"),
     ("Esc", "drop the points; with none, leave the tool"),
     ("Drag from off the mesh", "slice"),
+    ("Middle-drag on a face", "slice from there"),
 )
 
 
@@ -153,6 +154,8 @@ class ALLSET_TL_multi_cut(bpy.types.WorkSpaceTool):
         ("allset.multicut_loop", {"type": 'MIDDLEMOUSE', "value": 'PRESS', "ctrl": True},
          {"properties": [("center", True)]}),
         ("allset.multi_cut", {"type": 'LEFTMOUSE', "value": 'PRESS', "any": True}, None),
+        # Maya: a middle drag slices from where it starts, also inside a face
+        ("allset.multi_cut", {"type": 'MIDDLEMOUSE', "value": 'PRESS'}, None),
         ("allset.multi_cut_exit", {"type": 'ESC', "value": 'PRESS'}, None),
         *_hover_items(),
     )

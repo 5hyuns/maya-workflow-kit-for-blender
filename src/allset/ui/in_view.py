@@ -343,6 +343,13 @@ def _middle_drag_here(context, event):
     return not view.emulated_alt_drag(context) and current_layout(context)[1] is not None
 
 
+def plain_middle_free(context, event):
+    """A plain middle press that a tool of edit mode may take: no In-View Editor shows here, no picked Channel Box
+    channel takes it and it isn't the emulated Alt drag."""
+    return (_plain_middle(context, event) and not _channel_slider(context)
+            and current_layout(context)[1] is None)
+
+
 def mmb_drag(context, event):
     """The Channel Box virtual slider's middle press when it has no channel to drive: like Maya, it drags the In-View
     Editor's row instead while this view shows one. True when that drag started."""

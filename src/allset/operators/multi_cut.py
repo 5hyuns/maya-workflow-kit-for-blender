@@ -21,6 +21,8 @@ points and cuts on completion:
 - a drag that starts off the mesh = slice along the dragged line, the faces the line passes (Shift: its angle in
   10 degree steps; with Delete Faces / Extract Faces the whole plane), and the Slice Along Plane YZ / ZX / XY buttons
   slice at once through the middle of the mesh;
+- the middle button, like Maya: a drag from off the mesh or from inside a face slices from there, a drag on a placed
+  point (also the one that starts the cut) moves it; a middle click places no point and closes nothing;
 - with symmetry on (Object / World / Topology), cuts, loops and slices are made on both sides, and the preview shows
   the mirrored side too (``multi_cut_mirror``).
 
@@ -1097,6 +1099,16 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
         hit = pick(context, region, rv3d, mouse, only=STATE["ob"])
         return hit is not None and self._place(context, hit, shift)
 
+    def _middle_at(self, context, mouse):
+        """A middle press while points are placed: hold the one under the mouse (the first one too). False elsewhere."""
+        ob, _bm = self._bm(STATE["ob"])
+        k = placed_at(context.region, context.region_data, ob, STATE["points"], mouse, PLACED_PX * _ui_scale(context))
+        if k is None:
+            return False
+        self._press, self._moved = mouse, False
+        self._drag, self._start, self._new = k, STATE["points"][k], False
+        return True
+
     def _place(self, context, hit, shift):
         self._remember()
         if not self._add_point(context, hit, shift):
@@ -1175,7 +1187,18 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
             # keymap (their own undo step + Adjust Last Operation Position); off an edge they pass through to here.
             return {'PASS_THROUGH'}
         self._undo, self._redo, self._size = [], [], None
-        self._state = 'DRAG' if self._press_at(context, self._mouse(event), event.shift) else 'PRESS'
+        self._button = event.type
+        mouse = self._mouse(event)
+        if event.type == 'MIDDLEMOUSE':
+            from ..ui import in_view
+            if not in_view.plain_middle_free(context, event):
+                return {'PASS_THROUGH'}      # the In-View Editor's drag, the emulated Alt drag
+            hit = pick(context, context.region, context.region_data, mouse)
+            if hit is not None and hit[1][0] != 'FACE':
+                return {'CANCELLED'}         # on an edge / vertex a middle drag does nothing
+            self._press, self._state = mouse, 'PRESS'
+        else:
+            self._state = 'DRAG' if self._press_at(context, mouse, event.shift) else 'PRESS'
         context.window_manager.modal_handler_add(self)
         self._status(context)
         _redraw(context)
@@ -1215,7 +1238,7 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
                 self._slice_mouse = mouse
                 STATE["slice"] = (self._press, slice_end(self._press, mouse, event.shift))
                 _redraw(context)
-            elif event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            elif event.type == self._button and event.value == 'RELEASE':
                 return self._end(context, {'CANCELLED'})
             return {'RUNNING_MODAL'}
 
@@ -1227,7 +1250,7 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
                 shift = event.value == 'PRESS' if shift_key else event.shift
                 STATE["slice"] = (self._press, slice_end(self._press, self._slice_mouse, shift))
                 _redraw(context)
-            elif event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            elif event.type == self._button and event.value == 'RELEASE':
                 ok = self._slice(context, self._press, slice_end(self._press, mouse, event.shift))
                 return self._end(context, {'FINISHED'} if ok else {'CANCELLED'})
             elif event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
@@ -1238,7 +1261,7 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
             if moving:
                 self._drag_point(context, mouse, event.shift)
                 _redraw(context)
-            elif event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            elif event.type == self._button and event.value == 'RELEASE':
                 self._state = 'POINTS'
             return {'RUNNING_MODAL'}
 
@@ -1275,6 +1298,7 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS' and not event.alt:
             if self._other_region(context, event):
                 return {'PASS_THROUGH'}
+            self._button = event.type
             if self._press_at(context, mouse, event.shift):
                 STATE["hover"] = None
                 self._state = 'DRAG'
@@ -1282,7 +1306,23 @@ class ALLSET_OT_multi_cut(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and not event.alt:
             return {'RUNNING_MODAL'}
-        return {'PASS_THROUGH'}     # navigation (Alt+drag, MMB, wheel), view keys
+        if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS' and not (
+                event.shift or event.alt or event.ctrl or self._other_region(context, event)):
+            from ..ui import in_view
+            if in_view.plain_middle_free(context, event):
+                # never passed on: the tool's own middle press would start anew and drop the placed points
+                if STATE["points"]:
+                    state = 'DRAG' if self._middle_at(context, mouse) else None
+                else:
+                    hit = pick(context, region, rv3d, mouse)
+                    state = 'PRESS' if hit is None or hit[1][0] == 'FACE' else None
+                    self._press = mouse
+                if state:
+                    self._button, self._state = event.type, state
+                    STATE["hover"] = None
+                    _redraw(context)
+                return {'RUNNING_MODAL'}
+        return {'PASS_THROUGH'}     # navigation (Alt+drag, wheel), view keys
 
 
 class ALLSET_OT_multi_cut_exit(bpy.types.Operator):
