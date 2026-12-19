@@ -35,6 +35,8 @@ class ALLSET_PG_layer(bpy.types.PropertyGroup):
     display_type: EnumProperty(name="Display Type", items=TYPES, default="NORMAL", update=_update)
     # list position: Maya lists the newest layer on top and Move Up / Down reorders (Maya Layer Editor)
     order: IntProperty(options={'HIDDEN'})
+    # the members carry ``HID`` (files from before #792 don't: there V on shows every member)
+    noted: BoolProperty(options={'HIDDEN'})
 
 
 # --- data helpers -------------------------------------------------------------------------------
@@ -88,17 +90,51 @@ def next_layer_name():
 
 
 OWN = "allset_layer_own"   # the member's own display_type / hide_select while a layer overrides them
+HID = "allset_layer_hid"   # view layers (names, one per line) where a layer's V off hid the member: V on shows only those
 INHERITED = "allset_layer_inherited"   # TEMPLATE / REFERENCE an object takes from a layer above it
 
 
-def _layer_hide(ob, hidden):
-    """The layer's V / P: the view-layer flag, never the object's own visibility (hide_viewport)."""
+def _layer_hide(ob, hidden, legacy=False):
+    """The layer's V / P: the view-layer flag, never the object's own visibility (hide_viewport). A member hidden with
+    the Outliner's eye before V went off stays hidden when V comes back (``HID``, #792). ``legacy``: V went off before
+    the kit noted that, every hidden member counts as hidden by the layer."""
+    from ..operators import dag
+    noted = ob.get(HID)
+    if not hidden and noted is None and not legacy:
+        return                             # no layer hid it: what hides it is the user's eye
+    mine = set(noted.split("\n")) if noted else set()
     for vl in bpy.context.scene.view_layers if bpy.context.scene else ():
         try:
-            if ob.hide_get(view_layer=vl) != hidden:
-                ob.hide_set(hidden, view_layer=vl)
+            off = ob.hide_get(view_layer=vl)
+            if hidden:
+                # a node the parent rule hid isn't hidden by the eye
+                if not off or (noted is None and (legacy or ob.get(dag.MARK) == dag.BY_PARENT)):
+                    mine.add(vl.name)
+                if not off:
+                    ob.hide_set(True, view_layer=vl)
+            elif off and (vl.name in mine or noted is None):
+                ob.hide_set(False, view_layer=vl)
         except RuntimeError:   # not in this view layer
             pass
+    if hidden:
+        value = "\n".join(sorted(mine))
+        if noted != value:
+            ob[HID] = value
+    elif noted is not None:
+        del ob[HID]
+
+
+def note_shown(ob, view_layer):
+    """The eye was clicked on a member its layer keeps hidden: it shows again when V comes back."""
+    noted = ob.get(HID)
+    if noted is None or view_layer.name not in noted.split("\n"):
+        ob[HID] = "\n".join(sorted({*(noted.split("\n") if noted else ()), view_layer.name}))
+
+
+def _legacy(coll):
+    """``coll``'s V was switched by a kit that didn't note what it hid."""
+    st = coll.allset_layer
+    return not st.noted and st.is_property_set("visible")
 
 
 def _override_display(ob, display_type, unselectable):
@@ -136,22 +172,25 @@ def apply_display(ob, kind):
     _override_display(ob, 'WIRE' if kind == "TEMPLATE" else own_type, True)
 
 
-def apply_object(ob, layer):
+def apply_object(ob, layer, old=None):
     """Apply a layer's state to one member (None = back to the object's own state). Maya: a display layer is an
     override (drawOverride) that never changes the node's own attributes (#26). A Template / Reference from a layer
-    above (``INHERITED``) wins over the member's own layer."""
+    above (``INHERITED``) wins over the member's own layer. ``old``: the layer it just left."""
     if layer is None:
-        _layer_hide(ob, False)
+        _layer_hide(ob, False, legacy=old is not None and not old.allset_layer.visible and _legacy(old))
         apply_display(ob, ob.get(INHERITED))
         return
     st = layer.allset_layer
-    _layer_hide(ob, not st.visible)
+    _layer_hide(ob, not st.visible, legacy=_legacy(layer) or (
+        old is not None and not old.allset_layer.visible and _legacy(old)))
     apply_display(ob, ob.get(INHERITED) or (None if st.display_type == "NORMAL" else st.display_type))
 
 
 def apply_layer(coll):
     for ob in coll.objects:
         apply_object(ob, coll)
+    if not coll.allset_layer.noted:
+        coll.allset_layer.noted = True
     layer_joints.bump()             # member joints and the joints below them (kit drawing / picking)
     from ..operators import dag
     dag.sync()                      # a hidden layer hides its members' children too (Maya)
@@ -196,7 +235,7 @@ def add_nodes(scene, coll, objects=(), joints=None, whole=()):
         old = layer_of(ob, scene)
         if old is not None:
             old.objects.unlink(ob)
-            apply_object(ob, None)
+            apply_object(ob, None, old)
     for ob, names in (joints or {}).items():
         for n in names:
             pb = ob.pose.bones.get(n)
@@ -228,6 +267,7 @@ def new_layer(scene, objects=(), joints=None, whole=()):
     coll = bpy.data.collections.new(next_layer_name())
     root(scene, create=True).children.link(coll)
     coll.allset_layer.is_layer = True
+    coll.allset_layer.noted = True
     coll.allset_layer.order = top + 1
     add_nodes(scene, coll, objects, joints, whole)
     return coll
@@ -240,14 +280,14 @@ def add_objects(scene, coll, objects):
             old.objects.unlink(ob)
         if ob.name not in coll.objects:
             coll.objects.link(ob)
-        apply_object(ob, coll)
+        apply_object(ob, coll, old if old != coll else None)
 
 
 def remove_objects(scene, coll, objects):
     for ob in objects:
         if ob.name in coll.objects:
             coll.objects.unlink(ob)
-            apply_object(ob, None)
+            apply_object(ob, None, coll)
 
 
 def empty_layer(scene, coll):
@@ -279,7 +319,7 @@ def on_playback_pre(scene, *_args):
         st = coll.allset_layer
         if st.visible and not st.playback:
             for ob in coll.objects:
-                _layer_hide(ob, True)
+                _layer_hide(ob, True)       # a member the eye hid stays hidden after the playback
                 _hidden_for_playback.append(ob.name)
             joints = joints or bool(layer_joints.members(coll, scene))
     layer_joints.set_playing(True)  # member joints of a layer with Playback off: hidden while playing

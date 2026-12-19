@@ -34,7 +34,7 @@ from .display_layers import (ROOT_NAME, TYPES, TYPE_LETTER, ALLSET_PG_layer, roo
                              display_order, move_layer, layer_of, next_layer_name, OWN, INHERITED, _layer_hide,
                              _restore_display, display_kind, apply_display, apply_object, apply_layer,
                              selected_nodes, add_nodes, remove_nodes, new_layer, add_objects, remove_objects,
-                             empty_layer, delete_layer, active_layer, on_playback_pre, on_playback_post)
+                             HID, note_shown, empty_layer, delete_layer, active_layer, on_playback_pre, on_playback_post)
 from .layer_editor_anim import (ANIM_LAYER_MENU, ANIM_TOOLBAR, ANIM_TOGGLES, GREY_WITH_BASE,  # noqa: F401
                                 ANIM_ROW_MENU, ROW_ON_BASE, draw_anim_layer_items, draw_anim_layer_mode,
                                 anim_layer_row, draw_anim_row_menu, anim_display_order, draw_anim_tab)

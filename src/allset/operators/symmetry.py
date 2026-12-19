@@ -9,8 +9,9 @@ origin), read by edit-mode transforms and sculpt.
 - The global state lives in ``Scene.allset_symmetry`` (saved with the file; Blender
   user preferences stay untouched).
 - ``apply`` writes it to meshes in edit mode; a depsgraph handler applies it to meshes
-  entering edit mode and reads back Blender's own header mirror buttons, so the two
-  never disagree.
+  entering edit mode and reads back Blender's own mirror buttons (edit mode, and the Sculpt header / Object Data of
+  the active mesh in object and sculpt mode, #792), so the two never disagree. Paint modes mirror the brush only:
+  their buttons leave the modeling symmetry alone.
 - Axis names are Maya's = Blender's (X = X, Y = Y, Z = Z, like the Channel Box), not
   swapped for Y-up. World = the local axis closest to that world axis;
   Blender mirrors through the object origin, so World matches Maya only when the origin
@@ -171,6 +172,44 @@ def pull(sym, ob):
     return True
 
 
+# The active mesh and its mirror flags when last looked at: only a change on the same mesh is the user's (another mesh
+# becoming active brings flags of its own, which say nothing about the global state).
+_flags_seen = [None]
+FOLLOW_MODES = {'OBJECT', 'SCULPT', 'EDIT'}
+
+
+def forget_flags():
+    _flags_seen[0] = None
+
+
+def _look(ob):
+    _flags_seen[0] = (ob.data.session_uid, _mesh_flags(ob.data)) if ob is not None and ob.type == 'MESH' else None
+
+
+def _flags_changed(ob):
+    """The mirror flags of the active mesh ``ob`` changed since the last look."""
+    seen = _flags_seen[0]
+    return seen is not None and ob is not None and ob.type == 'MESH' and seen[0] == ob.data.session_uid \
+        and seen[1] != _mesh_flags(ob.data)
+
+
+def _active():
+    vl = bpy.context.view_layer
+    return vl.objects.active if vl is not None else None
+
+
+def follow(scene):
+    """Blender's mirror buttons changed on the active mesh: the Maya symmetry takes it. True when it changed."""
+    ob = _active()
+    changed = False
+    if _flags_changed(ob) and ob.mode in FOLLOW_MODES:
+        changed = pull(scene.allset_symmetry, ob)
+        if changed:
+            apply(scene.allset_symmetry, edit_meshes(scene))
+    _look(ob)
+    return changed
+
+
 def _editing(scene):
     """Some object of ``scene`` is in edit mode: Blender keeps the active object in the edit mode it shares."""
     for vl in scene.view_layers:
@@ -248,6 +287,7 @@ class ALLSET_OT_symmetry(bpy.types.Operator):
             sym.last = mode_of(sym)
         objects = edit_meshes(context.scene)
         apply(sym, objects)
+        _look(_active())
         # Edit Undo records custom data, but not Scene properties. Keep the
         # bound seam's active bit consistent with explicit mode changes.
         from . import quad_draw_symmetry
@@ -284,24 +324,31 @@ def _on_depsgraph(scene, _depsgraph):
         return
     # #191: meshes are in edit mode only while the active object is — no scene walk otherwise
     if not _state["edit"] and not _editing(scene):
+        follow(scene)
         return
     edit = edit_meshes(scene)
     names = frozenset(ob.name for ob in edit)
     entered = [ob for ob in edit if ob.name not in _state["edit"]]
     _state["edit"] = names
     if entered:
+        ob = _active()
+        if ob in entered and _flags_changed(ob):     # a mirror button just before Edit Mode
+            pull(sym, ob)
         apply(sym, entered)
+        _look(ob)
         return
     if edit:
         active = bpy.context.view_layer.objects.active
         ob = active if active in edit else edit[0]
         if pull(sym, ob):
             apply(sym, edit)
+        _look(active)
 
 
 @persistent
 def _on_load(_dummy):
     _state["edit"] = frozenset()
+    _look(_active())
 
 
 classes = (ALLSET_PG_symmetry, ALLSET_OT_symmetry)

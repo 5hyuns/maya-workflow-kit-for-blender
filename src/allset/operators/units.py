@@ -108,6 +108,28 @@ def sync_grid(scene=None):
             ov.grid_scale = value
 
 
+def take_grid_scale(scene=None):
+    """Grid Scale of Blender's Viewport Overlays changed in a view that shows the Maya grid: the Maya grid grows or
+    shrinks by as much (Length and width, Grid lines every), and every view's snapping follows its lines (#792).
+    True when Grid Options changed."""
+    scene = scene or bpy.context.scene
+    if scene is None:
+        return False
+    want = grid_scale(scene)
+    wm = bpy.context.window_manager
+    shown = [s for win in (wm.windows if wm else ()) for area in win.screen.areas if area.type == 'VIEW_3D'
+             for s in (area.spaces.active,)]         # the views on screen first: the edited one is there
+    got = next((s.overlay.grid_scale for s in (*shown, *_views())
+                if not s.overlay.show_floor and not s.overlay.show_ortho_grid
+                and abs(s.overlay.grid_scale - want) > 1e-5 * want), None)
+    if got is None:
+        return False
+    from . import option_windows_display
+    changed = got > 0.0 and option_windows_display.scale_grid(got / want)
+    sync_grid(scene)
+    return changed
+
+
 _MSG = object()
 
 

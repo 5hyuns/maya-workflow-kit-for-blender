@@ -12,7 +12,9 @@ Blender: a parent's ``hide_viewport`` / ``hide_set`` never hides its children an
 - ``sync``: an object whose ancestor is hidden (own Visibility = ``hide_viewport``, or its display layer's V; for an
   object under a joint also the joint's display layer, ``ui/layer_joints.py``) gets the view-layer flag
   (``hide_set``) marked ``MARK``; its own ``hide_viewport`` (Maya's Visibility channel) stays as it was. Objects the
-  kit did not hide that way are never touched (a layer's or Blender's own ``hide_set`` stays). A display layer's
+  kit did not hide that way are never touched (a layer's or Blender's own ``hide_set`` stays, also when the parent
+  comes back). A member of a display layer whose V is off stays hidden when the Outliner's eye shows it (Maya: the
+  layer wins over the node, #792). A display layer's
   Template / Reference reaches every object below a member the same way (Maya: isTemplated / the drawing override
   are inherited): such objects are marked ``display_layers.INHERITED`` and drawn / locked like a member, the one
   nearest the root winning.
@@ -30,6 +32,9 @@ from .. import depsgraph_filter
 from .. import update_summary
 
 MARK = "allset_hidden_by_parent"
+# what ``MARK`` holds: shown before the parent rule hid it (shown again with the parent), or hidden with the eye
+# already (stays hidden then)
+BY_PARENT, BY_EYE = 1, 2
 # a type filter of the panel Show menu hides only that node, never its children (ui/panel_state.SHOW_HIDDEN)
 SHOW_FILTER = "allset_hidden_by_show"
 
@@ -189,37 +194,46 @@ def sync(scene=None, view_layer=None):
     inherited_key = layer_editor.INHERITED
     changed = 0
     walk = _Walk(scene)
-    parents, marked, inherited = {}, [], []
+    parents, held, inherited = {}, [], []
     for ob in scene.objects:
         if inherited_key in ob:
             inherited.append(ob)
         p = ob.parent
         if p is None:                 # a root: nothing above it can hide it
-            if MARK not in ob:
+            by_layer = walk.layer_hidden(ob)
+            if MARK not in ob and not by_layer:
                 continue
             by_parent = False
         else:
             parents[ob.as_pointer()] = (p.as_pointer(), ob.parent_type, ob.parent_bone, ob.name)
             by_parent = walk.by_ancestor(ob)
-            if not by_parent and MARK not in ob:
+            by_layer = walk.layer_hidden(ob)
+            if not by_parent and MARK not in ob and not by_layer:
                 continue
-        want = by_parent or walk.layer_hidden(ob)
+        mark = ob.get(MARK)
         try:
-            if ob.hide_get(view_layer=view_layer) != want:
+            off = ob.hide_get(view_layer=view_layer)
+            want = by_parent or by_layer or (mark == BY_EYE and off)
+            if by_layer and not off:
+                layer_editor.note_shown(ob, view_layer)
+            if off != want:
                 ob.hide_set(want, view_layer=view_layer)
                 changed += 1
         except RuntimeError:          # not in this view layer
             continue
+        if by_parent or by_layer:
+            held.append((ob.name, ob.session_uid))
         if by_parent:
-            if MARK not in ob:
-                ob[MARK] = True
-            marked.append((ob.name, ob.session_uid))
-        elif MARK in ob:
+            if mark is None:
+                ob[MARK] = BY_EYE if off and not by_layer else BY_PARENT
+            elif mark == BY_EYE and not off:       # shown since with the eye (or the Show menu): comes back
+                ob[MARK] = BY_PARENT
+        elif mark is not None:
             del ob[MARK]
     changed += sync_display(scene, inherited)
     if len(_SEEN) > 16:
         _SEEN.clear()
-    _SEEN[key] = (rev, parents, marked)
+    _SEEN[key] = (rev, parents, held)
     return changed
 
 
@@ -238,7 +252,7 @@ def sync(scene=None, view_layer=None):
 # start over.
 
 _SEEN = {}          # (scene, view layer) pointers -> (joint revision, {child pointer: parent facts},
-#                     [(name, session uid) of the objects it marked])
+#                     [(name, session uid) of the objects a parent or their display layer keeps hidden])
 _FULL, _MARKED = "FULL", "MARKED"
 _FEW_MARKED = 4     # up to this many marked objects are found by name; more: one pass over the scene
 
@@ -278,11 +292,12 @@ def _what_changed(scene, view_layer, depsgraph, me=None):
 
 
 def _keep_marked_hidden(scene, view_layer):
-    """Hide again what the last sync hid under a hidden node and was shown since (only ``hide_set`` changed: a
-    Scene-only update). Returns the number of changes."""
+    """Hide again what the last sync kept hidden (under a hidden node, in a display layer with V off) and was shown
+    since (only ``hide_set`` changed: a Scene-only update). Returns the number of changes."""
     seen = _SEEN.get((scene.as_pointer(), view_layer.as_pointer()))
     if seen is None or not seen[2]:
         return 0
+    from ..ui import layer_editor
     marked = seen[2]
     found = None
     if len(marked) <= _FEW_MARKED:
@@ -290,15 +305,23 @@ def _keep_marked_hidden(scene, view_layer):
         if any(ob is None or ob.session_uid != uid for ob, (_name, uid) in zip(found, marked)):
             found = None              # renamed, or a linked object of the same name: look at every object instead
     if found is None:
-        found = (ob for ob in scene.objects if MARK in ob)
+        uids = {uid for _name, uid in marked}
+        found = (ob for ob in scene.objects if ob.session_uid in uids)
     changed = 0
     for ob in found:
-        if ob is None or MARK not in ob:
+        if ob is None:
             continue
         try:
             if not ob.hide_get(view_layer=view_layer):
+                by_layer = _layer_hidden(ob, scene)
+                if MARK not in ob and not by_layer:
+                    continue
                 update_summary.wrote()
+                if by_layer:
+                    layer_editor.note_shown(ob, view_layer)
                 ob.hide_set(True, view_layer=view_layer)
+                if ob.get(MARK) == BY_EYE:
+                    ob[MARK] = BY_PARENT      # the eye shows it: it comes back with its parent
                 changed += 1
         except RuntimeError:          # not in this view layer
             continue
@@ -573,7 +596,7 @@ def release_all():
                 continue
             for vl in scene.view_layers:
                 try:
-                    if not _layer_hidden(ob, scene):
+                    if ob[MARK] != BY_EYE and not _layer_hidden(ob, scene):
                         ob.hide_set(False, view_layer=vl)
                 except RuntimeError:
                     pass

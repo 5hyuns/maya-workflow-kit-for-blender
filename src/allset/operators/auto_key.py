@@ -7,7 +7,8 @@ never writes preferences. So the kit has its own toggle,
 ``Scene.allset_auto_key`` (the Time Slider's key button), and keys by itself while it is on: a depsgraph handler
 notes the objects that changed, and a short timer — once no transform is running, like Blender keys at the end of
 a transform — keys each of their F-curves whose channel value differs from the curve at the current frame. Blender's
-own Auto Keying (``tool_settings.use_keyframe_insert_auto``) is left to the user.
+own Auto Keying (``tool_settings.use_keyframe_insert_auto``) turned on in Maya mode turns the kit's on instead
+(``take_blender_switch``, #792): with both on, or Blender's alone, channels without keys were keyed too.
 
 Like Maya, editing the curves themselves (dragging keys in the Graph Editor, tangent changes) is not a channel change:
 an object updated together with one of its Actions is not noted, so no key appears at the current time.
@@ -49,6 +50,16 @@ def _id(ob):
 def enabled(scene=None):
     scene = scene if scene is not None else bpy.context.scene
     return bool(scene is not None and getattr(scene, "allset_auto_key", False))
+
+
+def take_blender_switch(scene):
+    """Blender's Auto Keying came on: the kit's Auto Key goes on in its place. True when it did."""
+    if scene is None or not scene.tool_settings.use_keyframe_insert_auto:
+        return False
+    scene.tool_settings.use_keyframe_insert_auto = False
+    if not enabled(scene):
+        scene.allset_auto_key = True
+    return True
 
 
 def _playing():

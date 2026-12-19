@@ -116,6 +116,8 @@ def write(scene, state, wm=None):
     if "step_snap" in state:
         scene["allset_step_snap"] = state["step_snap"]
     slots = scene.transform_orientation_slots
+        from ..operators import snap_align
+        snap_align.note_absolute(ts)        # this value is the kit's, not one set in Blender's menu
     for i, (kind, use) in enumerate(state["slots"][:len(slots)]):
         if kind is not None:
             _set(slots[i], "type", kind)

@@ -195,6 +195,8 @@ SNAPS = (
     ("LIVE", "Snap to the surface under the cursor (Make Live)", 'SNAP_FACE', {'FACE_PROJECT'}),
 )
 _SNAP_ELEMENTS = {s[0]: s[3] for s in SNAPS}
+# the kinds a lit Status Line button stands for (the Live button lights for the live surface, not for a kind)
+_BUTTON_ELEMENTS = {'GRID', 'EDGE', 'VERTEX'}
 
 
 def snap_on(ts, name):
@@ -203,10 +205,15 @@ def snap_on(ts, name):
 
 
 def toggle_snap(ts, name):
-    """Status Line snap button: add/remove its element; snapping off when none is left."""
+    """Status Line snap button: add/remove its element; snapping off when none is left. The last lit button going off
+    also drops the kinds only Blender's snapping menu has (Face, Edge Center, Face Project ...), so nothing snaps while
+    every button looks off (#792); Step Snap (the increment) is the tools' own and stays."""
     current = set(ts.snap_elements) if ts.use_snap else set()
     elements = _SNAP_ELEMENTS[name]
-    new = current - elements if snap_on(ts, name) else current | elements
+    off = snap_on(ts, name)
+    new = current - elements if off else current | elements
+    if off and not new & _BUTTON_ELEMENTS:
+        new &= {'INCREMENT'}
     if new:
         ts.snap_elements = new
         ts.use_snap = True

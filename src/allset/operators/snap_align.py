@@ -499,6 +499,41 @@ def absolute_offered(scene, kind):
     return manipulator.slot_type(scene, kind) == 'GLOBAL'
 
 
+# scene -> Blender's Absolute Grid Snap flag as the kit last knew it: another value is the user's, set in Blender's
+# snapping menu (#792)
+_absolute_known = {}
+
+
+def note_absolute(ts):
+    if ts.id_data is not None:
+        _absolute_known[ts.id_data.session_uid] = ts.use_snap_grid_absolute
+
+
+def forget_absolute():
+    _absolute_known.clear()
+
+
+def take_absolute(context):
+    """Blender's Absolute Grid Snap switched in its own menu: the active tool's Step Snap mode (every stepping tool's
+    without a Move / Rotate / Scale tool). True when a mode changed."""
+    scene = context.scene
+    if scene is None:
+        return False
+    ts = scene.tool_settings
+    if _absolute_known.get(scene.session_uid) == ts.use_snap_grid_absolute:
+        return False
+    note_absolute(ts)
+    mode = 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'
+    rec = _record(ts)
+    kind = active_kind(context)
+    changed = [k for k in ((kind,) if kind else STEP_FLAGS) if rec.get(k) in ('RELATIVE', 'ABSOLUTE')
+               and rec[k] != mode]
+    if not changed:
+        return False
+    _store(ts, {**rec, **dict.fromkeys(changed, mode)})
+    return True
+
+
 def apply_tool(ts, kind):
     """Blender's shared Absolute Grid Snap flag = the stored mode of tool ``kind`` (no change without one)."""
     if kind not in STEP_FLAGS:
@@ -509,7 +544,9 @@ def apply_tool(ts, kind):
     want = own == 'ABSOLUTE'
     if ts.use_snap_grid_absolute != want:
         ts.use_snap_grid_absolute = want
+        note_absolute(ts)
         return True
+    note_absolute(ts)
     return False
 
 
@@ -601,6 +638,7 @@ def set_step_snap(ts, kind, mode):
     setattr(ts, STEP_FLAGS[kind], True)
     # this tool's own mode; Blender's shared flag follows it until another tool's transform starts
     ts.use_snap_grid_absolute = mode == 'ABSOLUTE'
+    note_absolute(ts)
     if kind == 'ROTATE' and abs(ts.snap_angle_increment_3d - 0.0872664600610733) < 1e-6:
         ts.snap_angle_increment_3d = MAYA_ROTATE_STEP     # Blender's 5 degrees -> the kit's 15
     return mode

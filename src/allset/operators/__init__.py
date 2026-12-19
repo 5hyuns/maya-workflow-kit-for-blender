@@ -72,6 +72,7 @@ from . import joint_preview  # noqa: E402  Joint Tool viewport feedback
 
 classes += curve_draw.classes
 
+from . import settings_follow  # noqa: E402  Blender's own menus move the kit's controls too
 from . import dag  # noqa: E402  Maya DAG rules for parents (hide / delete / export / isolate)
 
 classes += dag.classes
@@ -374,6 +375,7 @@ def register():
     undo_pairs.register()
     auto_key.register_handlers()
     dag.register_handlers()
+    settings_follow.register_handlers()
     isolate_parts.register()
     modify_maya.register_props()
     anim_snapshot.register_handlers()
@@ -461,6 +463,7 @@ def unregister():
     graph_move.unregister_props()
     modify_maya.unregister_props()
     isolate_parts.unregister()
+    settings_follow.unregister_handlers()
     dag.unregister_handlers()
     curve_draw.unregister_handlers()
     joint_preview.unregister_handlers()

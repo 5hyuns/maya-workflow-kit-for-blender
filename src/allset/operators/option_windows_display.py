@@ -151,6 +151,25 @@ def keep_grid_numbers(unit_before, unit_after):
     units.sync_grid()                           # grid snapping follows the grown grid (#718)
 
 
+def scale_grid(ratio):
+    """Length and width and Grid lines every times ``ratio``, within the window's limits. True when they changed."""
+    from . import option_windows
+    now = grid_settings()
+    new = {}
+    for name in ("size", "spacing"):
+        new[name] = float(f"{min(100000.0, max(0.0001, now[name] * ratio)):.6g}")
+    if all(abs(new[k] - now[k]) <= 1e-6 * now[k] for k in new):
+        return False
+    option_windows.store(KEY, {**(option_windows.saved(KEY) or {}), **new})
+    _CACHE.clear()
+    wm = bpy.context.window_manager
+    for win in wm.windows if wm else ():
+        for area in win.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+    return True
+
+
 UNIT = "linear_unit"     # in the kept Grid Options: the linear unit their numbers were given in
 
 
