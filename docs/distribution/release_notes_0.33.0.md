@@ -55,6 +55,8 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
 - **Hold Tab + drag keeps adding to the selection (#797)**, also after you let go of Tab and move the camera.
 - **UV Editor grid snapping (#795, #796):** the Status Line's grid and point buttons snap UVs, and one grid shows inside 0-1
   instead of two that don't match.
+- **Vertex keys no longer spoil a model (#798):** when you delete, merge, separate or combine after keying vertices with S,
+  those keys go off instead of moving the wrong vertices.
 - **UV Planar from the camera (#794)** projects along your view.
 - **Triangulate splits only the selected faces (#778).**
 - **UV Editor:** Rotate turns the UVs at once (#784); projections make the projected faces one shell (#779).
@@ -79,7 +81,7 @@ feature:
 - @skilarmbabcock: Quad Draw picking, Soft Selection and undo through a camera (#775), component mode not staying solid
   (#776), the manipulator size (#777), the grid and new scenes (#773), the Import / Export file list (#788), picking
   CVs in the Channel Box (#789), a start scene of your own (#793), UV Planar from the camera (#794), UV grid snapping (#795,
-  #796) and the Tab selection (#797).
+  #796), the Tab selection (#797) and the spoiled model (#798).
 - @envwarby: the component toggle (#782), the stray thick edge (#781), panels flashing up (#785), the selection tools in
   the UV Editor (#786) and selecting backfaces (#787).
 - @tunescaped: UV shells after projections (#779), hard edges by UV borders (#783), UV rotation (#784) and Multi-Cut cutting

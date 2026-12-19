@@ -13,7 +13,7 @@ data:
 Curves and lattices edit their data in place, so their keys play in edit mode too. A mesh in edit mode works on a
 separate edit copy: before keying it is written back to the mesh (``update_from_editmode``), and on a frame change
 the keyed vertices of edit-mode meshes take their animated positions (``frame_change_post``), so the points move
-with time in component mode like Maya.
+with time in component mode like Maya. ``point_key_guard`` switches vertex keys off when the vertices are renumbered.
 """
 
 import re
@@ -22,7 +22,7 @@ import bmesh
 import bpy
 from bpy.app.handlers import persistent
 
-from . import playback_maya
+from . import playback_maya, point_key_guard
 
 COMPONENT_MODES = {'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'}
 TYPES = {'MESH', 'CURVE', 'SURFACE', 'LATTICE'}
@@ -100,6 +100,7 @@ def key_points(context, keytype='KEYFRAME'):
             continue
         if ob.type == 'MESH':
             ob.update_from_editmode()       # the edit copy -> the mesh, so the keys read the shown positions
+            point_key_guard.before_keying(ob.data)
         data = ob.data
         for path, index in paths:
             try:
@@ -247,7 +248,7 @@ def apply_frame(scene):
         if ad is None or ad.action is None:
             continue
         curves = _vertex_curves(me)
-        if not curves:
+        if not curves or point_key_guard.stale(me):
             continue
         try:
             bm = bmesh.from_edit_mesh(me)

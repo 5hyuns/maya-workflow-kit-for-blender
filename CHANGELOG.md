@@ -72,6 +72,9 @@ Soften/Harden Edges, the manipulator size and the Import / Export file list work
   Ctrl only removes, Ctrl+Shift only adds, and Alt+drag moves the camera while Tab is held.
 - **UV Editor grid snapping** (#795, #796): the Status Line's Snap to grids and Snap to points work on UVs too, and Blender's
   grid inside 0-1 lies on the kit's grid lines instead of beside them.
+- **Keyed vertices and edits of the mesh** (#798): after S on vertices, deleting, merging, separating or combining made the next
+  frame change move other vertices and spoil the model. Such vertex keys now go off with a line in the Command Line; undo
+  brings them back, and keying the vertices again starts anew. A model that is already spoiled isn't repaired.
 - **Planar Mapping Options > Project from: Camera** (#794) projects along the view you look through, not along the faces'
   average normal.
 - **Mesh > Triangulate** (#778) splits only the selected faces in component mode.

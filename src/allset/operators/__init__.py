@@ -34,6 +34,7 @@ from . import component_local  # Ctrl+middle-drag with the Rotate / Scale tool (
 from . import live
 from . import live_translate
 from . import point_keys  # S on selected points keys their positions
+from . import point_key_guard  # vertex keys go off when the vertices are renumbered
 from . import lattice_pick  # lattice points picked where a deformer draws them
 from . import camera_overscan  # Maya camera Overscan (#313)
 from . import film_fit  # Maya camera Fit Resolution Gate (#345)
@@ -399,6 +400,7 @@ def register():
     curves_207.register_handlers()
     sweep_mesh.register()
     point_keys.register_handlers()
+    point_key_guard.register_handlers()
     type_manip.register_handlers()
     motion_trail_edit.register_handlers()
     playback_maya.register_props()
@@ -416,6 +418,7 @@ def unregister():
     playback_maya.unregister()
     motion_trail_edit.unregister_handlers()
     type_manip.unregister_handlers()
+    point_key_guard.unregister_handlers()
     point_keys.unregister_handlers()
     autosave.unregister()
     sweep_mesh.unregister()
