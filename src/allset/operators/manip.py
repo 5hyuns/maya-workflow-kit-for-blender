@@ -377,7 +377,7 @@ def selection_key(context):
 
 def follow_selection(context):
     """Maya's Remember Active Handle After Reselection off (the preference): another selection than at the last look
-    makes the centre the active handle of every tool again (#804). On, like Maya's own start value: nothing to do."""
+    makes the centre the active handle of every tool again (#804). On (the start value): nothing to do."""
     if _pref(context, "manip_remember_handle") or not any(HANDLES.values()):
         _handle_sel[0] = None
         return
