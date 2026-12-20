@@ -7,6 +7,7 @@ at once, no drag), the edge frame of an extruded edge (``edge_frame``), ``desele
 import bmesh
 from mathutils import Matrix, Vector
 
+from . import point_data
 from .extrude_face import SMOOTHING_ANGLE, _offset_dir, apply_smoothing, bbox_centre, position, world_space
 from .extrude_spec import DEFAULTS, DIRECTION, LABELS, MANIP_LABELS, MORE_LABELS, PIVOT, Spec, add_spec
 
@@ -103,9 +104,12 @@ def extrude_edges(bm, edges, thickness=0.0, local_translate_z=0.0, offset=0.0, d
     params = dict(manip, thickness=thickness, local_translate_z=local_translate_z, offset=offset)
     world = world_space([(None, m[2]) for m in moved], matrix, params, unit)
     cols = {key: [v] for key, v, _entries in sources}
+    layers = point_data.layers(bm)
+    rows = {key: point_data.read(v, layers) for key, v, _entries in sources} if layers is not None else {}
     new = []
     for key, j, p0, vecs in moved:
         nv = bm.verts.new(position(p0, vecs, params, world))
+        point_data.follow(nv, layers, rows.get(key), nv.co - p0)
         cols[key].append(nv)
         new.append(nv)
         if levels is not None:
@@ -136,6 +140,8 @@ def _split_edges_at(bm, verts, width):
     vset = set(verts)
     base = {v: [] for v in verts}
     edges = sorted({e for v in verts for e in v.link_edges}, key=lambda e: e.index)
+    layers = point_data.layers(bm)
+    rows = {x: point_data.read(x, layers) for e in edges for x in e.verts} if layers is not None else {}
     plan = []
     for e in edges:
         a, b = e.verts
@@ -145,11 +151,15 @@ def _split_edges_at(bm, verts, width):
         if a in targets:
             _ne, nv = bmesh.utils.edge_split(cur, a, 0.5)
             nv.co = targets[a]
+            if layers is not None:
+                point_data.write(nv, layers, rows[a].lerp(rows[b], width))
             base[a].append(nv)
             cur = bm.edges.get((nv, b))
         if b in targets and cur is not None:
             _ne, nv = bmesh.utils.edge_split(cur, b, 0.5)
             nv.co = targets[b]
+            if layers is not None:
+                point_data.write(nv, layers, rows[b].lerp(rows[a], width))
             base[b].append(nv)
     return base
 
@@ -178,6 +188,7 @@ def _rings(bm, v, k):
         key = (b, j)
         if key not in ring:
             ring[key] = bm.verts.new(b.co + (v.co - b.co) * (j / k))
+            point_data.mix(bm, ring[key], ((b, 1.0 - j / k), (v, j / k)))
         return ring[key]
 
     rebuild = []
@@ -207,7 +218,10 @@ def extrude_vertices(bm, verts, width=0.5, length=1.0, divisions=1, unit=1.0, **
     out = []
     for v in verts:
         _cut_corner(bm, v)
+    layers = point_data.layers(bm)
     for v in verts:
+        if layers is not None:
+            point_data.follow(v, layers, point_data.read(v, layers), tips[v] - v.co)
         v.co = tips[v]
         out.append(v)
         out += base[v]

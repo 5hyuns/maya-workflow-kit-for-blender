@@ -25,6 +25,8 @@ Subdivision Levels repeats the level on the result. UVs follow the even split on
 import bmesh
 from mathutils import Vector
 
+from . import point_data
+
 TINY = 1e-9
 ZERO_PUSH = 1e-4        # a spread pull this much shorter than the spread pull lengths has no direction
 ANGLE_TIE = 1e-4       # corners whose angles differ by less are equal (the first one in the face is cut first)
@@ -242,10 +244,7 @@ class _Mesh:
 
 
 def _mean(X, ids):
-    acc = Vector()
-    for u in ids:
-        acc += X[u]
-    return acc / len(ids)
+    return point_data.total(X[u] for u in ids) / len(ids)
 
 
 def _ring_pass(mesh, X, m, rings):
@@ -277,13 +276,13 @@ def _face_pass(mesh, X, m):
         if not vf[v]:
             continue
         if ba[v]:
-            acc = Vector()
+            parts = []
             for w in ba[v]:
                 s = {v, w}
                 for _ in range(m - 1):
                     s = set().union(*[ba[u] | {u} for u in s])
-                acc += _mean(X, s)
-            out[v] = acc / len(ba[v])
+                parts.append(_mean(X, s))
+            out[v] = point_data.total(parts) / len(parts)
             continue
         t = 4.0 / mesh.val[v]
         out[v] = X[v] * (1.0 - t) + _mean(fb, vf[v]) * t
@@ -302,35 +301,52 @@ def _smoothed(mesh, X, d):
 
 # --- one level -------------------------------------------------------------------------------------------------
 
+def _push(mesh, X, before, lin, push, roundness):
+    """Push Strength on the smoothed places ``X`` (changed); ``before`` = {original point: its place before}."""
+    pull = {v: p - X[v.index] for v, p in before.items()}
+    size = {v: p.length for v, p in pull.items()}
+    for v in mesh.verts:
+        parts = lin.get(v)
+        if parts is None:
+            if v not in pull:
+                continue
+            parts = ((v, 1.0),)
+        off = Vector()
+        for c, x in parts:
+            off += pull[c] * x
+        if roundness:
+            length = off.length
+            spread = sum(size[c] * x for c, x in parts)
+            if length > max(TINY, spread * ZERO_PUSH):
+                off *= (1.0 - roundness) + roundness * spread / length
+            else:
+                off = Vector()          # the pulls cancel out: no direction to round along
+        X[v.index] = X[v.index] + off * push
+
+
 def _level(bm, faces, d, push, roundness):
     uv_layers = list(bm.loops.layers.uv)
     faces = _triangulate(bm, faces, uv_layers)
     originals = list(bm.verts)
     before = {v: v.co.copy() for v in originals}
+    layers = point_data.layers(bm)
+    rows = {v: point_data.read(v, layers) for v in originals} if layers is not None else None
     lin = {}
     new = _split(bm, faces, d + 1, lin)
     mesh = _Mesh(bm)
     X = _smoothed(mesh, [v.co.copy() for v in mesh.verts], d)
     if push:
-        pull = {v: before[v] - X[v.index] for v in originals}
-        size = {v: p.length for v, p in pull.items()}
-        for v in mesh.verts:
-            parts = lin.get(v)
-            if parts is None:
-                if v not in pull:
-                    continue
-                parts = ((v, 1.0),)
-            off = Vector()
-            for c, x in parts:
-                off += pull[c] * x
-            if roundness:
-                length = off.length
-                spread = sum(size[c] * x for c, x in parts)
-                if length > max(TINY, spread * ZERO_PUSH):
-                    off *= (1.0 - roundness) + roundness * spread / length
-                else:
-                    off = Vector()          # the pulls cancel out: no direction to round along
-            X[v.index] = X[v.index] + off * push
+        _push(mesh, X, before, lin, push, roundness)
+    if rows is not None:                # skin weights smoothed like the points, every shape key like the mesh itself
+        split = [rows[v] if v in rows else point_data.total(rows[c] * x for c, x in lin[v]) for v in mesh.verts]
+        R = _smoothed(mesh, split, d)
+        for k in range(len(layers[1]) if push else 0):
+            S = [r.shapes[k] for r in R]
+            _push(mesh, S, {v: rows[v].shapes[k] for v in originals}, lin, push, roundness)
+            for r, co in zip(R, S):
+                r.shapes[k] = co
+        for v, r in zip(mesh.verts, R):
+            point_data.write(v, layers, r)
     for v, co in zip(mesh.verts, X):
         v.co = co
     return new

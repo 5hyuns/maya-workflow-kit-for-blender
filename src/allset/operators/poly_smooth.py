@@ -139,7 +139,7 @@ def _smooth_uvs(S, edges, layer, keep_map_borders, keep_border, continuity):
 
 
 def _smooth_once(bm, faces, continuity=1.0, keep_hard_edge=False, keep_selection_border=True, centre=None,
-                 uvs=None, keep_border=True):
+                 uvs=None, keep_border=True, shares=None):
     """One level on ``faces``. ``continuity`` (Continuity, 0..1) blends each moved point between its place
     on the plain split (corners stay, edge points at the middle) and its Catmull-Clark place; 1 = Catmull-Clark.
     Like Maya's: ``keep_hard_edge`` keeps hard edges where they are (their points at the middle, their vertices in
@@ -147,44 +147,61 @@ def _smooth_once(bm, faces, continuity=1.0, keep_hard_edge=False, keep_selection
     border edges act as creases) instead of staying in place; ``keep_border`` (Keep Border) keeps the mesh-border
     vertices in place, off they move along the mesh border (and, with only some faces smoothed, along the border of
     the smoothed faces too, corners included). ``centre`` (face -> point) places each face's new
-    middle vertex (default: the mean of its corners). ``uvs`` = (Keep Map Borders, Keep Border) smooths the UVs
+    middle vertex (default: the mean of its corners) and ``shares`` (face -> [(corner, share)]) says what that
+    point is a mix of, for its skin weights. ``uvs`` = (Keep Map Borders, Keep Border) smooths the UVs
     too (Maya's Smooth UVs, ``_smooth_uvs``); None splits them evenly."""
-    from mathutils import Vector
+    from . import point_data
     S = set(faces)
     partial = len(S) < len(bm.faces)
-    fp = {f: (centre(f) if centre is not None else f.calc_center_median()) for f in S}
     edges = {e for f in S for e in f.edges}
     hard = {e for e in edges if not e.smooth} if keep_hard_edge else set()
-    ep = {}
-    for e in edges:
-        a, b = e.verts[0].co, e.verts[1].co
-        lf = e.link_faces
-        if len(lf) == 2 and lf[0] in S and lf[1] in S and e not in hard:
-            ep[e] = (a + b) / 2.0 * (1.0 - continuity) + (a + b + fp[lf[0]] + fp[lf[1]]) / 4.0 * continuity
-        else:
-            ep[e] = (a + b) / 2.0
-    vp = {}
-    for v in {v for f in S for v in f.verts}:
-        lf = v.link_faces
-        if hard and any(e in hard for e in v.link_edges):
-            continue
-        if not all(f in S for f in lf):
-            if not keep_selection_border:
-                rim = [e for e in v.link_edges if e in edges and sum(1 for f in e.link_faces if f in S) == 1]
-                if len(rim) == 2 and (not keep_border or not v.is_boundary):
-                    o = [e.other_vert(v).co for e in rim]
-                    vp[v] = v.co.lerp(v.co * 0.75 + (o[0] + o[1]) * 0.125, continuity)
-            continue
-        if v.is_boundary:
-            border = [e for e in v.link_edges if e.is_boundary]
-            if len(border) == 2 and (len(lf) > 1 or partial) and not keep_border:
-                o = [e.other_vert(v).co for e in border]
-                vp[v] = v.co.lerp(v.co * 0.75 + (o[0] + o[1]) * 0.125, continuity)
-            continue
-        n = len(v.link_edges)
-        q = sum((fp[f] for f in lf), Vector()) / len(lf)
-        r = sum(((e.verts[0].co + e.verts[1].co) / 2.0 for e in v.link_edges), Vector()) / n
-        vp[v] = v.co.lerp((q + 2.0 * r + (n - 3) * v.co) / n, continuity)
+
+    def places(at, fp):
+        """(edge points, moved vertices) with ``at`` (vertex -> its position, or the data it carries) and the
+        faces' middles ``fp``."""
+        ep = {}
+        for e in edges:
+            a, b = at(e.verts[0]), at(e.verts[1])
+            lf = e.link_faces
+            if len(lf) == 2 and lf[0] in S and lf[1] in S and e not in hard:
+                ep[e] = (a + b) / 2.0 * (1.0 - continuity) + (a + b + fp[lf[0]] + fp[lf[1]]) / 4.0 * continuity
+            else:
+                ep[e] = (a + b) / 2.0
+        vp = {}
+
+        def slide(v, rim):
+            o = [at(e.other_vert(v)) for e in rim]
+            vp[v] = at(v).lerp(at(v) * 0.75 + (o[0] + o[1]) * 0.125, continuity)
+
+        for v in {v for f in S for v in f.verts}:
+            lf = v.link_faces
+            if hard and any(e in hard for e in v.link_edges):
+                continue
+            if not all(f in S for f in lf):
+                if not keep_selection_border:
+                    rim = [e for e in v.link_edges if e in edges and sum(1 for f in e.link_faces if f in S) == 1]
+                    if len(rim) == 2 and (not keep_border or not v.is_boundary):
+                        slide(v, rim)
+                continue
+            if v.is_boundary:
+                border = [e for e in v.link_edges if e.is_boundary]
+                if len(border) == 2 and (len(lf) > 1 or partial) and not keep_border:
+                    slide(v, border)
+                continue
+            n = len(v.link_edges)
+            q = point_data.total(fp[f] for f in lf) / len(lf)
+            r = point_data.total((at(e.verts[0]) + at(e.verts[1])) / 2.0 for e in v.link_edges) / n
+            vp[v] = at(v).lerp((q + 2.0 * r + (n - 3) * at(v)) / n, continuity)
+        return ep, vp
+
+    fp = {f: (centre(f) if centre is not None else f.calc_center_median()) for f in S}
+    ep, vp = places(lambda v: v.co, fp)
+    layers = point_data.layers(bm)
+    if layers is not None:          # skin weights and shape keys go the way of the points
+        rows = {v: point_data.read(v, layers) for f in S for v in f.verts}
+        f_rows = {f: point_data.total(rows[v] * x for v, x in (shares(f) if shares is not None else
+                                                              [(v, 1.0 / len(f.verts)) for v in f.verts])) for f in S}
+        e_rows, v_rows = places(rows.__getitem__, f_rows)
     uv_layers = list(bm.loops.layers.uv)
     smoothed = [_smooth_uvs(S, edges, layer, uvs[0], uvs[1], continuity) for layer in uv_layers] if uvs else None
     rim_loops = []
@@ -209,6 +226,8 @@ def _smooth_once(bm, faces, continuity=1.0, keep_hard_edge=False, keep_selection
     for f, corners, f_edges, f_uvs, cuv in plan:
         n = len(corners)
         c = bm.verts.new(fp[f])
+        if layers is not None:
+            point_data.write(c, layers, f_rows[f])
         for i in range(n):
             prev = (i - 1) % n
             quad = (corners[i], mid[f_edges[i]], c, mid[f_edges[prev]])
@@ -235,6 +254,11 @@ def _smooth_once(bm, faces, continuity=1.0, keep_hard_edge=False, keep_selection
         v.co = co
     for e, v in mid.items():
         v.co = ep[e]
+    if layers is not None:
+        for v, row in v_rows.items():
+            point_data.write(v, layers, row)
+        for e, v in mid.items():
+            point_data.write(v, layers, e_rows[e])
     return new_faces
 
 

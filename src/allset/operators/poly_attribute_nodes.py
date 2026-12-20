@@ -9,7 +9,7 @@ from bpy.props import BoolProperty, FloatProperty, IntProperty, StringProperty
 from mathutils import Vector
 
 from .. import i18n
-from . import bridge_curve, extrude, units
+from . import bridge_curve, extrude, point_data, units
 
 
 def _select_new_faces(bm, before):
@@ -340,10 +340,20 @@ def _perimeter_centre(face):
     return acc / total if total > 1e-12 else face.calc_center_median()
 
 
+def _perimeter_shares(face):
+    """[(corner, share)] of ``_perimeter_centre``: each corner has half of its two edges' lengths."""
+    lengths = [(lp.link_loop_next.vert.co - lp.vert.co).length for lp in face.loops]
+    total, n = sum(lengths), len(lengths)
+    if total <= 1e-12:
+        return [(lp.vert, 1.0 / n) for lp in face.loops]
+    return [(lp.vert, (lengths[i - 1] + lengths[i]) / (2.0 * total)) for i, lp in enumerate(face.loops)]
+
+
 def _fan(bm, face):
     """A fan of triangles from the face's middle (Maya's Triangles)."""
     corners = [lp.vert for lp in face.loops]
     centre = bm.verts.new(_perimeter_centre(face))
+    point_data.mix(bm, centre, _perimeter_shares(face))
     n = len(corners)
     out = [bm.faces.new((corners[i], corners[(i + 1) % n], centre), face) for i in range(n)]
     bm.faces.remove(face)
@@ -368,6 +378,8 @@ def _linear_quad(bm, face, corners, nu, nv):
     for i in range(1, nu):
         for j in range(1, nv):
             grid[i, j] = bm.verts.new(at(i, j))
+            u, v = i / nu, j / nv
+            point_data.mix(bm, grid[i, j], ((a, (1 - u) * (1 - v)), (b, u * (1 - v)), (c, u * v), (d, (1 - u) * v)))
     out = [bm.faces.new((grid[i, j], grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]), face)
            for i in range(nu) for j in range(nv)]
     bm.faces.remove(face)
@@ -412,6 +424,7 @@ def _linear_triangle(bm, face, corners, nv):
         return [face]          # the cut edges only: the face keeps its outline
     (a, a1, a2), (b, b1, b2), (c, c1, c2) = sides
     m = bm.verts.new((a.co + b.co + c.co) / 3)
+    point_data.mix(bm, m, [(x, 1 / 3) for x in (a, b, c)])
     tris = [(a, a1, c2), (b, b1, a2), (c, c1, b2),
             (a1, a2, m), (a2, b1, m), (b1, b2, m), (b2, c1, m), (c1, c2, m), (c2, a1, m)]
     out = [bm.faces.new(t, face) for t in tris]
@@ -448,7 +461,8 @@ def subdivide_faces(bm, params, unit):
         out = faces
         for _level in range(max(0, int(params['divisions']))):
             if quads:       # each corner, its edges' middles and the face's middle: a smoothing split that moves nothing
-                out = _smooth_once(bm, [f for f in out if f.is_valid], 0.0, centre=_perimeter_centre)
+                out = _smooth_once(bm, [f for f in out if f.is_valid], 0.0, centre=_perimeter_centre,
+                                   shares=_perimeter_shares)
             else:
                 out = [g for f in out if f.is_valid for g in _fan(bm, f)]
     for seq in (bm.verts, bm.edges, bm.faces):

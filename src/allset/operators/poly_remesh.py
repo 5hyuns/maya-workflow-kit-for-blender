@@ -16,7 +16,7 @@ Like Maya's (Linear interpolation, borders split like the rest):
    mean of the points it shares an edge with.
 Mesh > Remesh starts with Max Edge Length = the mean length of the mesh's edges. A new point takes the middle of the
 edge's UVs in each triangle; a triangle keeps its face's material and shading; the halves of an edge keep its seam and
-sharp marks. Loose vertices and edges are not kept. Splitting stops at ``MAX_TRIANGLES`` triangles.
+sharp marks. Skin weights and shape key positions go the way of the points. Loose vertices and edges are not kept. Splitting stops at ``MAX_TRIANGLES`` triangles.
 """
 
 import heapq
@@ -27,6 +27,7 @@ import bmesh
 import bpy
 
 from .. import compat, i18n, undo_steps
+from . import point_data
 
 SPLIT_TOLERANCE = 1e-5     # an edge is split when longer than Max Edge Length x (1 + this)
 SMOOTH_RATE = 0.00857      # the share of the way to the neighbours' mean per unit of Smooth Strength
@@ -60,10 +61,12 @@ def _normal(P, t):
 class _Tris:
     """A triangle mesh: points ``P``, triangles ``T`` (None when gone), per triangle its corner UVs per layer
     ``U[t][layer][corner]``, material ``M`` and shading ``S``; ``vf`` = the triangles at each point; ``flags`` =
-    {edge key: (seam, sharp)} of edges that carry marks."""
+    {edge key: (seam, sharp)} of edges that carry marks; ``R`` = each point's skin weights and shape key positions
+    (``point_data.Row``) or None."""
 
-    def __init__(self, P):
+    def __init__(self, P, R=None):
         self.P = [list(p) for p in P]
+        self.R = R
         self.T, self.U, self.M, self.S = [], [], [], []
         self.vf = [set() for _ in self.P]
         self.flags = {}
@@ -95,7 +98,8 @@ def _triangulate(bm, uv_layers):
     from .poly_smooth_linear import ear_triangles
     verts = list(bm.verts)
     index = {v: i for i, v in enumerate(verts)}
-    m = _Tris([tuple(v.co) for v in verts])
+    layers = point_data.layers(bm)
+    m = _Tris([tuple(v.co) for v in verts], [point_data.read(v, layers) for v in verts] if layers is not None else None)
     for f in bm.faces:
         loops = list(f.loops)
         ids = [index[lp.vert] for lp in loops]
@@ -141,6 +145,8 @@ def _split(m, limit):
         a, b = e
         k = len(m.P)
         m.P.append(_mid(m.P[a], m.P[b]))
+        if m.R is not None:
+            m.R.append(m.R[a].lerp(m.R[b], 0.5))
         m.vf.append(set())
         m.alive.append(True)
         flag = m.flags.pop(e, None)
@@ -225,6 +231,8 @@ def _collapse(m, limit):
             mids.append(([layer[ia] for layer in m.U[i]], [layer[ib] for layer in m.U[i]],
                          [_mid(layer[ia], layer[ib]) for layer in m.U[i]]))
         m.P[a] = mid
+        if m.R is not None:
+            m.R[a] = m.R[a].lerp(m.R[b], 0.5)
         m.alive[b] = False
         for i in dead:
             for x in m.T[i]:
@@ -278,6 +286,10 @@ def _smooth(m, strength):
             continue
         mean = [sum(m.P[n][i] for n in ns) / len(ns) for i in range(3)]
         new[v] = [m.P[v][i] + rate * (mean[i] - m.P[v][i]) for i in range(3)]
+    if m.R is not None:
+        rows = {v: m.R[v].lerp(point_data.total(m.R[n] for n in near[v]) / len(near[v]), rate) for v in new}
+        for v, row in rows.items():
+            m.R[v] = row
     for v, p in new.items():
         m.P[v] = p
 
@@ -291,12 +303,21 @@ def remesh(bm, max_length, collapse_threshold=20.0, smooth_strength=0.0):
     _split(m, limit)
     _collapse(m, collapse_threshold / 100.0 * limit)
     _smooth(m, smooth_strength)
-    compat.clear_bmesh(bm)
+    if bm.verts.layers.shape:
+        # keeps the shape key layers: new ones would not belong to the mesh's shape keys
+        bmesh.ops.delete(bm, geom=list(bm.verts), context='VERTS')
+    else:
+        compat.clear_bmesh(bm)
+    if m.R is not None:
+        bm.verts.layers.deform.verify()
+    data = point_data.layers(bm)
     layers = [bm.loops.layers.uv.get(n) or bm.loops.layers.uv.new(n) for n in names]
     used = sorted({x for t in m.T if t is not None for x in t})
     verts = {}
     for i in used:
         verts[i] = bm.verts.new(m.P[i])
+        if m.R is not None:
+            point_data.write(verts[i], data, m.R[i])
     for i, t in enumerate(m.T):
         if t is None:
             continue

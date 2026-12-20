@@ -11,6 +11,7 @@ import bmesh
 import bpy
 
 from .. import compat
+from . import point_data
 from . import units
 from . import world_shape
 from .extrude_face import SMOOTHING_ANGLE, extrude, extrude_world, mesh_axes, position, world_space  # noqa: F401
@@ -20,19 +21,17 @@ from .extrude_record import (RECORDS, Record, _pre_signature, _store, _store_gen
 from .extrude_spec import FACE
 
 
-def restore_pre(bm, rec):
+def restore_pre(bm, rec, like=None):
     """Put the mesh from before the extrusion back into ``bm`` (an edit-mode bmesh)."""
-    restore_mesh(bm, rec.pre)
+    restore_mesh(bm, rec.pre, like)
 
 
-def restore_mesh(bm, source):
-    """Restore a BMesh snapshot, including its custom data, after an edit or failed build."""
-    me = bpy.data.meshes.new(".allset_pre")
-    try:
+def restore_mesh(bm, source, like=None):
+    """Restore a BMesh snapshot, including its custom data, after an edit or failed build. ``like`` = the mesh ``bm``
+    belongs to: its shape keys stay."""
+    with point_data.scratch_mesh(".allset_pre", like) as me:
         source.to_mesh(me)
         compat.refill_bmesh(bm, me)
-    finally:
-        bpy.data.meshes.remove(me)
 
 
 def _rebuild(ob, rec, bm, params, unit):
@@ -45,7 +44,7 @@ def _rebuild(ob, rec, bm, params, unit):
             if rollback is not None:
                 bm.to_mesh(rollback)
             try:
-                restore_pre(bm, rec)
+                restore_pre(bm, rec, ob.data)
                 values = {k: params[k] for k in rec.spec.fields + rec.spec.hidden if k in params}
                 values['_history_id'] = rec.history_id
                 tracked = rec.spec.build(bm, values, unit, **({"ob": ob} if rec.spec.with_object else {}))
@@ -67,7 +66,7 @@ def _rebuild(ob, rec, bm, params, unit):
             if rollback is not None:
                 bpy.data.meshes.remove(rollback)
         return bool(tracked)
-    restore_pre(bm, rec)
+    restore_pre(bm, rec, ob.data)
     faces = [f for f in bm.faces if f.select]
     caps, moved, rec.shape, _seen = extrude_world(bm, faces, ob.matrix_world, unit=unit, history_id=rec.history_id,
                                                   **params)
@@ -275,14 +274,14 @@ def _record_bm(context, ob, bm, spec, params, unit):
         history_references.tag_generic(bm, spec, params, node_id, tracked)
     except Exception:
         try:
-            restore_mesh(bm, pre)
+            restore_mesh(bm, pre, ob.data)
         finally:
             pre.free()
             if snapshot is not None:
                 bpy.data.meshes.remove(snapshot)
         raise
     if not tracked:
-        restore_mesh(bm, pre)
+        restore_mesh(bm, pre, ob.data)
         pre.free()
         if snapshot is not None:
             bpy.data.meshes.remove(snapshot)
