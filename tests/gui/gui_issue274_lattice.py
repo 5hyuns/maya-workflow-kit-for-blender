@@ -1,6 +1,6 @@
 """Issue #274 in a real UI: in the Maya layout, a lattice in edit mode with a point selected — W gives the Move tool
 with the kit's Maya manipulator (not Blender's transform gizmo), R the Scale tool with it too; a drag on its X arrow
-moves the point along X."""
+moves the point along X; the right-button marking menu leaves point mode (#800)."""
 
 import os
 import sys
@@ -169,6 +169,35 @@ def s_scale_tool():
           f"{t.widget if t else None})",
           t is not None and t.idname == "builtin.scale" and t.widget == mod("ui.manipulator").GROUP)
     shot("issue274_scale.png")
+
+
+def _rmb(kind, value, dx=0, dy=0):
+    _area, r = view3d()
+    ev(kind, value, x=r.x + r.width // 2 + dx, y=r.y + r.height // 3 + dy)
+
+
+@step
+def s_rmb_press():
+    _rmb('RIGHTMOUSE', 'PRESS')
+
+
+@step
+def s_rmb_north_east():
+    _rmb('MOUSEMOVE', 'NOTHING', 60, 60)
+    _rmb('MOUSEMOVE', 'NOTHING', 120, 120)
+
+
+@step
+def s_rmb_shot():
+    shot("issue800_lattice_rmb.png")
+    _rmb('RIGHTMOUSE', 'RELEASE', 120, 120)
+
+
+@step
+def s_object_mode():
+    check(f"RMB held, up right (Object Mode) leaves lattice point mode (#800; {bpy.context.mode}, "
+          f"{bpy.context.active_object.name})", bpy.context.mode == 'OBJECT' and bpy.context.active_object == lattice())
+    _rmb('MOUSEMOVE', 'NOTHING')
 
 
 run()
