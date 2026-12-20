@@ -375,6 +375,43 @@ def test_tools_registered_with_keymaps():
     assert "allset.target_weld_tool" in _tool_ids()
 
 
+def _pick_weld():
+    assert bpy.ops.allset.menu_tool(tool="allset.target_weld_tool", edit=True) == {'FINISHED'}
+    assert bpy.context.mode == 'EDIT_MESH'
+    tool = bpy.context.workspace.tools.from_space_view3d_mode('EDIT_MESH')
+    assert tool.idname == "allset.target_weld_tool"
+    bm = _bm(bpy.context.edit_object)
+    return (tuple(bpy.context.tool_settings.mesh_select_mode),
+            [sum(el.select for el in seq) for seq in (bm.verts, bm.edges, bm.faces)])
+
+
+def test_target_weld_starts_in_vertex_mode():
+    """#799: from Object, Face and UV mode the tool starts in Vertex mode; Edge and Multi mode stay, nothing picked."""
+    vertex, edge, multi = (True, False, False), (False, True, False), (True, True, True)
+    for kind in ("EDGE", "FACE", "MULTI", "VERT"):
+        _cube()
+        bpy.ops.allset.component_mode(type=kind)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        assert _pick_weld()[0] == vertex, f"Object mode, {kind} before"
+    for kind, want in (("FACE", vertex), ("EDGE", edge), ("MULTI", multi)):
+        ob = _cube()
+        _deselect(_bm(ob))
+        bpy.ops.allset.component_mode(type=kind)
+        _bm(ob).faces[0].select_set(True)
+        bmesh.update_edit_mesh(ob.data)
+        assert _pick_weld() == (want, [0, 0, 0]), kind
+    ob = _cube()
+    bpy.ops.allset.component_mode(type="VERT")
+    _deselect(_bm(ob))
+    _bm(ob).verts[0].select_set(True)
+    bmesh.update_edit_mesh(ob.data)
+    assert _pick_weld() == (vertex, [1, 0, 0]), "Vertex mode keeps its selection"
+    _cube()
+    bpy.ops.allset.component_mode(type="EDGE")
+    import_module(kit.MODULE + ".operators.uv_components").set_component(bpy.context, 'UV')    # F12
+    assert _pick_weld()[0] == vertex, "UV mode"
+
+
 def _items(km_name, etype, value='PRESS', shift=False, ctrl=False):
     km = kit.maya_kc().keymaps[km_name]
     return [(k.idname, {p: getattr(k.properties, p) for p in k.properties.keys()} if k.properties else {})

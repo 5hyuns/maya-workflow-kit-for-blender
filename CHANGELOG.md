@@ -5,6 +5,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Fixed
+- **Target Weld Tool starts in Vertex mode** (#799), like Maya: from Object Mode it opened in the component mode used
+  last, and from Face mode it stayed in Face mode. In Edge and Multi-Component mode it stays in that mode, with nothing
+  picked.
+
 ## [0.33.0] — 2026-12-19
 
 **Selection handles, hard and soft edge display, a Multi-Cut Tool closer to Maya's, and the reports since 0.32.0:** Quad

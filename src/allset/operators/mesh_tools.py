@@ -363,6 +363,27 @@ def weld(bm, kind, source_index, target_index, merge_to='TARGET', preserve_uvs=F
     return kept
 
 
+def start_weld(context):
+    """Component mode for a picked Target Weld Tool, like Maya (#799): from Object, Face and UV mode the tool starts in
+    Vertex mode, whichever component mode was used before. Edge and Multi-Component mode stay, with nothing picked.
+    False when the mesh can't be edited (the mode command said why)."""
+    from .uv_shell_select import flag
+    from .uv_tools import in_uv_mode
+    edges = context.tool_settings.mesh_select_mode[1]
+    if context.mode != 'EDIT_MESH' or not edges or in_uv_mode(context.scene) or flag(context):
+        # its own undo step: Ctrl+Z after the tool's first edit must stay in edit mode
+        bpy.ops.allset.component_mode('EXEC_DEFAULT', True, type='VERT')
+        return context.mode == 'EDIT_MESH'
+    for ob in _mesh_objects(context):
+        bm = bmesh.from_edit_mesh(ob.data)
+        for seq in (bm.verts, bm.edges, bm.faces):
+            for el in seq:
+                el.select = False
+        bm.select_history.clear()
+        bmesh.update_edit_mesh(ob.data, loop_triangles=False, destructive=False)
+    return True
+
+
 class ALLSET_OT_target_weld(bpy.types.Operator):
     """Drag a vertex or edge onto the target to merge them (Maya Target Weld); a middle-button drag merges them
     half-way. The selected vertices go with the dragged one"""

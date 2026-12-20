@@ -68,6 +68,7 @@ def s_setup():
     check("Maya keymap active", sys.modules["sim"].maya_keys())
     bpy.context.view_layer.objects.active = cube()
     cube().select_set(True)
+    bpy.context.scene.tool_settings.mesh_select_mode = (False, True, False)     # Edge mode was used before
     ev('MOUSEMOVE', 'NOTHING', x=C["x"], y=C["y"])
     ev('RIGHTMOUSE', 'PRESS', x=C["x"], y=C["y"], shift=True)
 
@@ -87,6 +88,8 @@ def s_mm_release():
 def s_weld_tool():
     check(f"Shift+RMB N (Target Weld Tool) -> edit mode + Target Weld (got {bpy.context.mode}, {tool_id()})",
           bpy.context.mode == 'EDIT_MESH' and tool_id() == "allset.target_weld_tool")
+    got = tuple(bpy.context.scene.tool_settings.mesh_select_mode)
+    check(f"it starts in vertex mode, also when Edge mode was used before (#799; got {got})", got == (True, False, False))
     ev('MOUSEMOVE', 'NOTHING', x=C["x"], y=C["y"])
     tap('F9')
 

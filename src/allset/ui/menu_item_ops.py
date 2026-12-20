@@ -594,7 +594,11 @@ class ALLSET_OT_menu_tool(ClickModifiers, bpy.types.Operator):
             if context.mode != 'EDIT_MESH' and not ob.visible_get():
                 self.report({'WARNING'}, f"{ob.name} is hidden: show it first")
                 return {'CANCELLED'}
-            if context.mode != 'EDIT_MESH':
+            from ..operators import mesh_tools
+            if self.tool == mesh_tools.TARGET_WELD_TOOL:
+                if not mesh_tools.start_weld(context):
+                    return {'CANCELLED'}
+            elif context.mode != 'EDIT_MESH':
                 # its own undo step: Ctrl+Z after the tool's first edit must stay in edit mode
                 bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='EDIT')
         required_mode = (self.mode or "ANY").upper()
