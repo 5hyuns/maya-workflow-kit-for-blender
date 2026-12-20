@@ -92,6 +92,9 @@ PAGES = (
             ("blender", "Global scale", 'VIEWPORT', "view.gizmo_size",
              "Recommended setup: Viewport > Gizmo Size; = / - change the kit manipulator for the session"),
         ]),
+        ("Manipulator Handles", [
+            ("pref", "manip_remember_handle", "Remember active handle: After reselection"),
+        ]),
         ("Move Manipulator", [
             ("pref", "manip_ctrl_snap", "Ctrl+Drag on a Move Axis Snaps"),
         ]),

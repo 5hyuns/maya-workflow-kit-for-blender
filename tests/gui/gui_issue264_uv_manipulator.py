@@ -1,5 +1,5 @@
 """Issue #264 in a real UI: the UV Editor's Move / Rotate / Scale tools show the kit's Maya-style manipulator at
-the centre of the selected UVs' box. Drags on the U arrow, the V arrow and the centre square move the UVs along U, along
+the centre of the selected UVs' box. Drags on the U arrow, the V arrow and the centre circle move the UVs along U, along
 V and freely; the ring turns them about the centre; the U box scales them along U only. Several drags in a row each
 act (the handles never read the mesh while a transform runs). Under event simulation the first drag of a session keeps
 only part of its move (Blender's own UV gizmo too), so a warm-up drag comes first."""
@@ -161,7 +161,7 @@ def check_move(tag, box, axis):
     def fn():
         du, dv = deltas(box)
         if axis == 'UV':
-            check(f"{tag}: the centre square moves the UVs freely ({du[0]:.4f}, {dv[0]:.4f})",
+            check(f"{tag}: the centre circle moves the UVs freely ({du[0]:.4f}, {dv[0]:.4f})",
                   abs(du[0]) > 1e-3 and abs(dv[0]) > 1e-3 and spread(du) < 1e-5 and spread(dv) < 1e-5)
             return
         on, off = (du, dv) if axis == 'U' else (dv, du)

@@ -345,6 +345,70 @@ def reset_handle(kind):
     HANDLES.pop(kind, None)
 
 
+_handle_sel = [None]        # what was selected when follow_selection last looked
+
+
+def selection_key(context):
+    """What is selected, to compare with a later look."""
+    import numpy as np
+    mode = context.mode
+    if mode == 'EDIT_MESH':
+        import bmesh
+        vert, edge, _face = context.tool_settings.mesh_select_mode
+        key = []
+        for ob in context.objects_in_mode_unique_data:
+            bm = bmesh.from_edit_mesh(ob.data)
+            seq = bm.verts if vert else bm.edges if edge else bm.faces
+            key.append((ob.name, np.fromiter((e.select for e in seq), bool, len(seq)).tobytes()))
+        return mode, vert, edge, tuple(key)
+    if mode == 'POSE':
+        return mode, tuple((pb.id_data.name, pb.name) for pb in context.selected_pose_bones or ())
+    if mode == 'OBJECT':
+        return mode, tuple(sorted(ob.name for ob in context.selected_objects))
+    if mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
+        return mode, tuple((p.select_control_point, p.select_left_handle, p.select_right_handle)
+                           if sp.type == 'BEZIER' else p.select
+                           for ob in context.objects_in_mode_unique_data for sp in ob.data.splines
+                           for p in (sp.bezier_points if sp.type == 'BEZIER' else sp.points))
+    if mode == 'EDIT_LATTICE':
+        return mode, tuple(p.select for ob in context.objects_in_mode_unique_data for p in ob.data.points)
+    return (mode,)
+
+
+def follow_selection(context):
+    """Maya's Remember Active Handle After Reselection off (the preference): another selection than at the last look
+    makes the centre the active handle of every tool again (#804). On, like Maya's own start value: nothing to do."""
+    if _pref(context, "manip_remember_handle") or not any(HANDLES.values()):
+        _handle_sel[0] = None
+        return
+    key = selection_key(context)
+    if _handle_sel[0] is not None and key != _handle_sel[0]:
+        HANDLES.clear()
+        key = None
+    _handle_sel[0] = key
+
+
+def uv_handle(context):
+    """(kind, handle) of the UV Editor manipulator's handle under the mouse (not while its pivot is edited)."""
+    from ..ui import uv_manipulator
+    group = getattr(context, "gizmo_group", None)
+    if group is None or group.bl_idname != uv_manipulator.GROUP:
+        return None
+    gz = next((g for g in group.gizmos if g.is_highlight), None)
+    built = getattr(group, "kit_built", None)
+    return (gz.kit_kind, gz.kit_handle) if gz is not None and built and not built[1] else None
+
+
+def pick_uv_handle(context):
+    """A press on a UV manipulator handle makes it the active one (#803)."""
+    hit = uv_handle(context)
+    if hit is not None:
+        from . import uv_manip_drag
+        uv_manip_drag.set_active(*hit)
+        context.area.tag_redraw()
+    return hit is not None
+
+
 def handle_from_gizmo(context, gz):
     """(kind, handle) of the manipulator handle ``gz`` that a press is on, as ``handle_from_op`` gives it for a drag
     on it; kind None when the MMB drag can't use it (the Rotate trackball, the pivot rings)."""
@@ -523,6 +587,8 @@ class ALLSET_OT_manip_press(bpy.types.Operator):
     def invoke(self, context, _event):
         from . import snap_align
         snap_align.apply_active(context)       # this tool's Step Snap Relative / Absolute
+        if pick_uv_handle(context):
+            return {'PASS_THROUGH'}
         if from_xform_gizmo(context) and context.window is not None:
             gz = next((g for g in context.gizmo_group.gizmos if g.is_highlight), None)
             kind, handle = handle_from_gizmo(context, gz) if gz is not None else (None, None)
@@ -542,6 +608,8 @@ class ALLSET_OT_manip_click(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, _event):
+        if uv_handle(context) is not None:
+            return {'FINISHED'}
         if not from_xform_gizmo(context) or context.mode in JOINT_CLICK_MODES:
             return {'PASS_THROUGH'}
         gz = next((g for g in context.gizmo_group.gizmos if g.is_highlight), None)
@@ -571,6 +639,8 @@ class ALLSET_OT_manip_mmb_pick(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, _event):
+        if pick_uv_handle(context):
+            return {'PASS_THROUGH'}
         if not from_xform_gizmo(context) or context.window is None or _slider_takes_mmb(context):
             return {'PASS_THROUGH'}
         gz = next((g for g in context.gizmo_group.gizmos if g.is_highlight), None)
@@ -599,6 +669,7 @@ class ALLSET_OT_manip_mmb(bpy.types.Operator):
         return context.area is not None and context.area.type == 'VIEW_3D'
 
     def invoke(self, context, _event):
+        follow_selection(context)
         if component_pivot_edit(context):
             # Maya: a middle drag while the pivot is edited moves the pivot along the active handle (any tool)
             handle = HANDLES.get('TRANSLATE') or {}
@@ -1094,6 +1165,7 @@ class ALLSET_OT_manip_mmb_edge(bpy.types.Operator):
         from ..ui import manipulator
         if component_pivot_edit(context) or manipulator.tool_kind(context) != self.mode:
             return {'PASS_THROUGH'}
+        follow_selection(context)
         handle = HANDLES.get(self.mode)
         if self.mode == 'RESIZE':
             return ALLSET_OT_manip_mmb._maya_scale(handle, edge=True) or {'PASS_THROUGH'}

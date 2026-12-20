@@ -6929,6 +6929,8 @@ STRINGS = {
     'Move the selected vertices to round the shape without adding vertices (Maya Edit Mesh > Average Vertices):\nchange its Iterations in the In-View Editor or Channel Box INPUTS (polyAverageVertex)': '移动选定顶点，不添加顶点而使形状变圆 (Maya 编辑网格 > 平均顶点)：\n可在视图内编辑器或通道盒 INPUTS 中更改其迭代次数 (polyAverageVertex)',
     'Change the last Average Vertices (Maya: edit the polyAverageVertex node). Blender keeps no history, so only\nthe last one can be changed': '更改上一次平均顶点 (Maya：编辑 polyAverageVertex 节点)。Blender 不保留历史，因此只能\n更改最后一次',
     'Ctrl+LMB on the manipulator: a Move axis moves in the plane of the other two axes (with the Ctrl+Drag Snaps\npreference: along the axis with grid snapping), a Move plane / centre drag snaps, Ctrl+click on the Move centre\nfrees the active handle, a Scale axis handle scales the other two axes': '在操纵器上 Ctrl+LMB：移动轴会在另外两个轴的平面内移动 (开启 Ctrl+拖动捕捉 偏好设置时：沿该轴移动并\n捕捉到栅格)，拖动移动平面 / 中心会捕捉，在移动中心 Ctrl+单击\n会释放当前控制柄，缩放轴控制柄会缩放另外两个轴',
+    'Remember Active Handle After Reselection': '重新选择后记住活动控制柄',
+    'A middle drag in the 3D View keeps moving, rotating or scaling along the handle used last when something else is selected (off: selecting something else makes the centre the active handle again)': '选择其他对象后，在 3D 视图中用中键拖动仍沿上次使用的控制柄移动、旋转或缩放 (关闭：选择其他对象后，中心重新成为活动控制柄)',
     'Ctrl+Drag on a Move Axis Snaps': 'Ctrl+拖动移动轴时捕捉',
     'Ctrl+drag on a Move manipulator axis moves along that axis with grid snapping (off: it moves in the plane of the other two axes, like Maya)': 'Ctrl+拖动移动操纵器的轴会沿该轴移动并捕捉到栅格 (关闭：与 Maya 相同，在另外两个轴的平面内移动)',
     'Manipulator Slide': '操纵器滑动',

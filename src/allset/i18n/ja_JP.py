@@ -6928,6 +6928,8 @@ STRINGS = {
     'Move the selected vertices to round the shape without adding vertices (Maya Edit Mesh > Average Vertices):\nchange its Iterations in the In-View Editor or Channel Box INPUTS (polyAverageVertex)': '選択した頂点を移動し、頂点を増やさずに形を丸める (Maya の メッシュの編集 > 頂点の平均化):\n反復回数はビュー内エディタまたはチャンネルボックスの INPUTS で変更 (polyAverageVertex)',
     'Change the last Average Vertices (Maya: edit the polyAverageVertex node). Blender keeps no history, so only\nthe last one can be changed': '最後の頂点の平均化を変更 (Maya: polyAverageVertex ノードを編集)。Blender はヒストリを持たないため、変更できるのは\n最後の 1 つだけ',
     'Ctrl+LMB on the manipulator: a Move axis moves in the plane of the other two axes (with the Ctrl+Drag Snaps\npreference: along the axis with grid snapping), a Move plane / centre drag snaps, Ctrl+click on the Move centre\nfrees the active handle, a Scale axis handle scales the other two axes': 'マニピュレータ上で Ctrl+LMB: 移動の軸は他の 2 軸の平面で移動 (Ctrl+ドラッグでスナップ の設定時: グリッドスナップで\nその軸に沿って移動)、移動の平面 / 中心のドラッグはスナップ、移動の中心で Ctrl+クリックすると\nアクティブハンドルを解除、スケールの軸ハンドルは他の 2 軸をスケール',
+    'Remember Active Handle After Reselection': '選択し直してもアクティブハンドルを記憶',
+    'A middle drag in the 3D View keeps moving, rotating or scaling along the handle used last when something else is selected (off: selecting something else makes the centre the active handle again)': '別のものを選択しても、3D ビューの中ドラッグは最後に使ったハンドルに沿って移動・回転・スケールを続けます (オフ: 別のものを選択すると中心がアクティブハンドルに戻ります)',
     'Ctrl+Drag on a Move Axis Snaps': '移動の軸を Ctrl+ドラッグでスナップ',
     'Ctrl+drag on a Move manipulator axis moves along that axis with grid snapping (off: it moves in the plane of the other two axes, like Maya)': '移動マニピュレータの軸を Ctrl+ドラッグすると、グリッドスナップでその軸に沿って移動 (オフ: Maya と同じく他の 2 軸の平面で移動)',
     'Manipulator Slide': 'マニピュレータのスライド',

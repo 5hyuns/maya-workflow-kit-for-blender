@@ -6,7 +6,7 @@ press of the button or of the key; only the manipulator is drawn (no axis line) 
 snapped turn and point-snapped move is the one Blender's own UV snapping gives for the same mouse path (Blender's
 transform run with the same snap setting as a reference); X puts the manipulator on the UV grid every 0.05 nearest
 where the unsnapped drag (the reference without snapping) takes it, like Maya (#740); a stepped scale is in whole
-tenths. Cases: a UV of a grid (UV Sync), the U arrow, the centre square, the middle drag,
+tenths. Cases: a UV of a grid (UV Sync), the U arrow, the centre circle, the middle drag,
 the ring and the U box; X / V / J on, off, on again; a key held before the press and let go during the drag; the grid
 snap hold on another key (Hotkey Editor); UV Sync off with shared-location sticky selection; a whole UV shell; a
 non-square image; the UV Editor in object mode."""
@@ -418,7 +418,7 @@ def j_look(i, box):
 drag_case("u_j_during", 'U', right, keys={4: [('J', 'PRESS')]}, look=j_look)
 
 
-# --- Move: the centre square, V on / off / on (onto the UV point near the mouse) -----------------------------------
+# --- Move: the centre circle, V on / off / on (onto the UV point near the mouse) -----------------------------------
 
 def to_neighbour(p):
     """Near the grid UV one step up and right of the picked UV, 6 px off it."""

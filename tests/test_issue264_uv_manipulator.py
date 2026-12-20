@@ -1,5 +1,5 @@
 """Issue #264: a Maya-style manipulator in the UV Editor. The UV Editor's Move / Rotate / Scale tools use the kit's
-handles (U / V arrows and a centre square, one ring, U / V box handles and a centre box) at the centre of the
+handles (U / V arrows and a centre circle, one ring, U / V box handles and a centre box) at the centre of the
 selected UVs' box; each handle starts the kit's UV drag (Blender's transform) along its axis. Disabling the
 extension gives the tools Blender's gizmos back."""
 
@@ -54,7 +54,7 @@ def test_handles_are_picked_by_screen_distance():
     assert um.hit('TRANSLATE', 'U', 60, 2, L) and not um.hit('TRANSLATE', 'U', 2, 60, L)
     assert um.hit('TRANSLATE', 'V', 3, 70, L) and not um.hit('TRANSLATE', 'V', 70, 3, L)
     assert um.hit('TRANSLATE', 'UV', 4, -5, L)
-    assert not um.hit('TRANSLATE', 'U', 4, -5, L), "the centre square is not the U arrow"
+    assert not um.hit('TRANSLATE', 'U', 4, -5, L), "the centre circle is not the U arrow"
     assert um.hit('ROTATE', 'UV', 0, 79, L) and not um.hit('ROTATE', 'UV', 0, 40, L)
     assert um.hit('RESIZE', 'U', 78, 0, L) and not um.hit('RESIZE', 'U', 120, 0, L)
 

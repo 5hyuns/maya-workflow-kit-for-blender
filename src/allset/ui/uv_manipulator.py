@@ -2,8 +2,10 @@
 """Maya-style manipulator in the UV Editor.
 
 Maya's UV Editor draws the Move / Rotate / Scale manipulators in UV space at the centre of the selected UVs' box:
-Move = a red U arrow, a green V arrow and a centre square (free move); Rotate = one ring; Scale = U / V handles
-ending in boxes and a centre box (uniform). Dragging a handle moves the selected UVs along that handle.
+Move = a red U arrow, a green V arrow and a centre circle (free move); Rotate = one ring with a blue dot at its centre;
+Scale = U / V handles ending in boxes and a centre box (uniform). Dragging a handle moves the selected UVs along that
+handle. The active handle is yellow: the centre (Rotate: the ring), or the U / V handle used last, which a middle drag
+anywhere then follows until other UVs are selected (``uv_manip_drag.ACTIVE``).
 
 The kit swaps the widget of the UV Editor's Move / Rotate / Scale tools (``IMAGE_PT_tools_active._tools['UV']``)
 for ``ALLSET_GGT_uv_xform``, the same way the 3D manipulator swaps the 3D View tools. Each handle starts the kit's UV
@@ -29,7 +31,8 @@ BLENDER_WIDGETS = {"IMAGE_GGT_gizmo2d_translate", "IMAGE_GGT_gizmo2d_rotate", "I
 LENGTH_PX = 80          # handle length at UI scale 1 (Maya-sized on screen)
 PICK_PX = 8             # how near the pointer must be to a handle
 HEAD = 0.18             # arrow head / box size, in handle lengths
-CENTER = 0.1            # half size of the centre square / box
+CENTER = 0.1            # half size of the centre circle / box
+DOT = 0.07              # radius of the Rotate ring's centre dot
 
 LAST = {}               # region pointer -> (x, y) region pixels of the centre last drawn (tests read it)
 DRAWN = {}              # region pointer -> [(shapes, colour, matrix)] of the handles drawn in this redraw
@@ -139,30 +142,38 @@ def _box_end(axis):
     return [('LINES', lines), ('TRIS', tris)]
 
 
-def _square(filled):
+def _box():
     c = CENTER
-    if filled:
-        return [('TRIS', [(-c, -c, 0), (c, -c, 0), (c, c, 0), (-c, -c, 0), (c, c, 0), (-c, c, 0)])]
-    pts = [(-c, -c, 0), (c, -c, 0), (c, c, 0), (-c, c, 0)]
-    return [('LINES', [q for i in range(4) for q in (pts[i], pts[(i + 1) % 4])])]
+    return [('TRIS', [(-c, -c, 0), (c, -c, 0), (c, c, 0), (-c, -c, 0), (c, c, 0), (-c, c, 0)])]
 
 
-def _ring(n=64):
-    pts = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), 0.0) for i in range(n)]
+def _circle(r, n):
+    return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), 0.0) for i in range(n)]
+
+
+def _ring(r=1.0, n=64):
+    pts = _circle(r, n)
     return [('LINES', [q for i in range(n) for q in (pts[i], pts[(i + 1) % n])])]
 
 
+def _disc(r, n=24):
+    pts = _circle(r, n)
+    return [('TRIS', [q for i in range(n) for q in ((0.0, 0.0, 0.0), pts[i], pts[(i + 1) % n])])]
+
+
 def shapes(kind, handle):
-    """Draw shapes of one handle: kind TRANSLATE / ROTATE / RESIZE, handle U / V / UV."""
+    """Draw shapes of one handle: kind TRANSLATE / ROTATE / RESIZE, handle U / V / UV (DOT: the Rotate centre)."""
     if kind == 'ROTATE':
-        return _ring()
+        return _disc(DOT) if handle == 'DOT' else _ring()
     if handle == 'UV':
-        return _square(filled=kind == 'RESIZE')
+        return _box() if kind == 'RESIZE' else _ring(CENTER, 32)
     return _arrow(handle) if kind == 'TRANSLATE' else _box_end(handle)
 
 
 def hit(kind, handle, dx, dy, length, pick=PICK_PX):
     """The pointer, (dx, dy) pixels from the manipulator centre, is on this handle."""
+    if handle == 'DOT':         # shown only
+        return False
     x, y = dx / length, dy / length
     t = pick / length
     if kind == 'ROTATE':
@@ -199,6 +210,17 @@ class ALLSET_GT_uv_handle(Gizmo):
             return -1
         cx, cy = self.kit_center
         return 0 if hit(self.kit_kind, self.kit_handle, location[0] - cx, location[1] - cy, self.kit_length) else -1
+
+
+def handle_colour(kind, handle, colours):
+    """The colour of a handle: yellow while it is the active one."""
+    from . import manipulator
+    from ..operators import uv_manip_drag
+    if handle == 'DOT':
+        return colours['Z']
+    if uv_manip_drag.active_handle(kind) == handle:
+        return manipulator.YELLOW
+    return {'U': colours['X'], 'V': colours['Y']}.get(handle, manipulator.CENTER_IDLE)
 
 
 def active_kind(context):
@@ -248,18 +270,18 @@ class ALLSET_GGT_uv_xform(GizmoGroup):
         self.kit_handles = []
         colours = manipulator.axis_colours()
         kind, pivot = kind if isinstance(kind, tuple) else (kind, False)
-        names = ('UV',) if kind == 'ROTATE' else ('U', 'V', 'UV')
+        names = ('UV', 'DOT') if kind == 'ROTATE' else ('U', 'V', 'UV')
         for handle in names:
             gz = self.gizmos.new(GIZMO)
             gz.build(kind, handle)
-            # the kit's drag (operators/uv_manip_drag.py): X / V / J snap whenever pressed or released during it
-            props = gz.target_set_operator("allset.uv_manip_drag")
-            props.kind = kind
-            props.handle = handle
-            props.pivot = pivot             # D / Insert: the handles drag the pivot (operators/uv_pivot.py)
-            props.release_confirm = True        # Maya: letting go of the handle ends the drag
-            gz.color = {'U': colours['X'], 'V': colours['Y']}.get(handle, colours['Z'] if kind == 'ROTATE'
-                                                                  else manipulator.CENTER_IDLE)
+            if handle != 'DOT':
+                # the kit's drag (operators/uv_manip_drag.py): X / V / J snap whenever pressed or released during it
+                props = gz.target_set_operator("allset.uv_manip_drag")
+                props.kind = kind
+                props.handle = handle
+                props.pivot = pivot             # D / Insert: the handles drag the pivot (operators/uv_pivot.py)
+                props.release_confirm = True        # Maya: letting go of the handle ends the drag
+            gz.color = handle_colour(kind, handle, colours)
             gz.alpha = 1.0
             gz.color_highlight = manipulator.YELLOW
             gz.alpha_highlight = 1.0
@@ -285,6 +307,9 @@ class ALLSET_GGT_uv_xform(GizmoGroup):
         # so they hide while it runs and come back at the new centre.
         bounds = None if uv_arrays.editing_now(context.window_manager) else selected_uv_bounds(context)
         hide = bounds is None
+        if not uv_arrays.editing_now(context.window_manager):
+            from ..operators import uv_manip_drag
+            uv_manip_drag.follow_selection(context)
         if hide:
             LAST.pop(context.region.as_pointer(), None)
         else:
@@ -299,10 +324,13 @@ class ALLSET_GGT_uv_xform(GizmoGroup):
             LAST[context.region.as_pointer()] = (cx, cy)
             length = length_px(context)
             m = Matrix.Translation((cx, cy, 0.0)) @ Matrix.Scale(length, 4)
+        from . import manipulator
+        colours = manipulator.axis_colours()
         for gz in self.kit_handles:
             gz.hide = hide
             if hide:
                 continue
+            gz.color = handle_colour(gz.kit_kind, gz.kit_handle, colours)
             gz.kit_center = (cx, cy)
             gz.kit_length = length
             gz.matrix_basis = m
@@ -512,6 +540,8 @@ def register():
 def unregister():
     _registered[0] = False
     DRAWN.clear()
+    from ..operators import uv_manip_drag
+    uv_manip_drag.ACTIVE.clear()
     if bpy.app.timers.is_registered(_ensure_timer):
         bpy.app.timers.unregister(_ensure_timer)
     unpatch_tools()

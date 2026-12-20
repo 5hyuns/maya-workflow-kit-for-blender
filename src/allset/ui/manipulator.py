@@ -505,6 +505,8 @@ class ALLSET_GGT_xform(GizmoGroup):
         kind = tool_kind(context)
         if kind is None:
             return
+        from ..operators import manip
+        manip.follow_selection(context)
         pivot = kind == 'TRANSLATE' and pivot_edit(context)
         if self._built_for != (kind, pivot):
             self._build(context, kind, pivot)

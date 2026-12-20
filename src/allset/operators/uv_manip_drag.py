@@ -52,6 +52,36 @@ GRID_PRECISION = 0.5            # Shift: half the grid step for grid and step sn
 SCALE_STEP = 0.1                # step snapping of a scale factor (Shift: a tenth of it)
 SCALE_PX = 113.5                # the drag that adds 1 to a scale factor (UI scale 1, default manipulator size)
 PRECISION = 0.1                 # Shift: the drag at a tenth
+# The active handle per kind (none: the centre), like Maya's UV Editor: the handle used last is yellow and a middle
+# drag anywhere goes along it; another UV selection brings the centre back (#803, #804).
+ACTIVE = {}                     # 'TRANSLATE' / 'RESIZE' -> 'U' / 'V'
+_active_sel = [None]            # which UVs were selected when the view was last drawn with an active U / V handle
+
+
+def set_active(kind, handle):
+    if handle in ('U', 'V') and kind != 'ROTATE':
+        ACTIVE[kind] = handle
+    else:
+        ACTIVE.pop(kind, None)
+
+
+def active_handle(kind):
+    return ACTIVE.get(kind, 'UV')
+
+
+def follow_selection(context):
+    """Another UV selection than at the last look: the centre is the active handle again."""
+    if not ACTIVE:
+        _active_sel[0] = None
+        return
+    from ..ui.uv_manipulator import selected_uv_key
+    key = selected_uv_key(context)
+    if _active_sel[0] is not None and key != _active_sel[0]:
+        ACTIVE.clear()
+        key = None
+    _active_sel[0] = key
+
+
 AUTO_PX = 6                     # Shift + middle drag: the movement that picks U or V (x UI scale)
 TICK = 0.05                     # how often the drag looks at the snapping while the mouse rests
 PROBE = 1.0                     # the trial move that tells which UVs a transform moves and how far
@@ -455,6 +485,10 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
                 self.pivot, self.handle = True, 'UV'
         if self.pivot:
             return self._pivot_invoke(context, event)
+        if self.button == 'LEFTMOUSE':
+            set_active(self.kind, self.handle)
+        elif self.handle == 'UV' and not (event.ctrl and event.shift):
+            self.handle = active_handle(self.kind)      # #803: a middle drag anywhere goes along the active handle
         ts = context.scene.tool_settings
         space, region = context.space_data, context.region
         # Ctrl+Shift at the press of a Move drag: the UVs slide along their edges (Maya's edge constraint)

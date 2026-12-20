@@ -136,6 +136,9 @@ def case(name, button, start, d, want_u, want_v):
 
     def prepare():
         set_all_uvs(C["uvs0"])
+        if button == 'MIDDLEMOUSE':
+            # a box drag picks U; the same selection keeps it, so a middle drag would scale along U only
+            mod(".operators.uv_manip_drag").ACTIVE.clear()
         box["p"] = start()
         ev('MOUSEMOVE', 'NOTHING', x=int(box["p"][0]), y=int(box["p"][1]))
 

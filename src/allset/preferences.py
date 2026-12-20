@@ -802,6 +802,12 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
                                           "or edges extrudes them and transforms the new ones",
         default=True)
     # Off by default: Ctrl+drag on a Move axis uses the other two axes, like Maya.
+    manip_remember_handle: bpy.props.BoolProperty(
+        name="Remember Active Handle After Reselection",
+        description="A middle drag in the 3D View keeps moving, rotating or scaling along the handle used last when "
+                    "something else is selected (off: selecting something else makes the centre the active handle "
+                    "again)",
+        default=True)
     manip_ctrl_snap: bpy.props.BoolProperty(
         name="Ctrl+Drag on a Move Axis Snaps",
         description="Ctrl+drag on a Move manipulator axis moves along that axis with grid snapping "
@@ -892,6 +898,7 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         row.prop(self, "smart_duplicate")
         row.prop(self, "smart_extrude")
         box.prop(self, "manip_ctrl_snap")
+        box.prop(self, "manip_remember_handle")
         box.prop(self, "model_history_files")
         box.prop(self, "metre_joint_size")
         box.prop(self, "project_root")

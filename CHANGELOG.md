@@ -12,6 +12,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   every click also places a joint on the other side, and a drag, undo and redo take both. A new skeleton mirrors across
   the world origin; joints that branch from an existing joint mirror across that joint. The other side is oriented like
   Mirror Joints with Behavior.
+- **Remember Active Handle After Reselection** (#804), Maya's setting, on at first, in the Preferences window (
+  Manipulators) and the add-on preferences. Off, selecting something else in the 3D View makes the centre of the
+  Move, Rotate and Scale manipulators the active handle again.
 
 ### Changed
 - **Blender starts in the workspace you used last** (#773), like Maya: with Start in Maya Layout on it was always Maya Classic.
@@ -26,6 +29,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and Auto Key keyed it at every frame passed. A channel changed afterwards is keyed there, alone.
 - **The XY, YZ and XZ handles of the UV projection manipulator** (#805) lie in the planes they move in, and the manipulator is
   laid out again at every mouse step of a drag.
+- **The active handle of the UV Editor's manipulator** (#803), like Maya: it is yellow, at first the centre (a circle for
+  Move, a box for Scale, the ring for Rotate, which has a blue dot at its centre). After a drag or a click on the U or V
+  handle, a middle drag anywhere goes along that handle, and another UV selection makes the centre active again (#804).
 - **Target Weld Tool starts in Vertex mode** (#799), like Maya: from Object Mode it opened in the component mode used
   last, and from Face mode it stayed in Face mode. In Edge and Multi-Component mode it stays in that mode, with nothing
   picked.
