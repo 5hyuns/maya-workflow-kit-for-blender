@@ -41,11 +41,11 @@ def _pick(test):
     bmesh.update_edit_mesh(bpy.context.edit_object.data)
 
 
-def _keyed():
-    """A grid in Edit Mode, every vertex keyed at frame 1 and 1 higher at 10; at frame 1."""
+def _keyed(test=lambda v: True):
+    """A grid in Edit Mode, every vertex (or those of ``test``) keyed at frame 1 and 1 higher at 10; at frame 1."""
     _fresh()
     ob = _grid()
-    _pick(lambda v: True)
+    _pick(test)
     assert bpy.ops.allset.set_key() == {'FINISHED'}
     bpy.context.scene.frame_set(10)
     bpy.ops.transform.translate(value=(0, 0, 1))
@@ -184,6 +184,62 @@ def test_save_and_reopen():
     ob = bpy.data.objects["cloth"]
     _play()
     _whole(ob)
+
+
+def _old_file(change, keyed=lambda v: True):
+    """A file from before the kit noted the number of vertices: keyed, then changed, saved and reopened."""
+    ob = _keyed(keyed)
+    guard.unregister_handlers()
+    try:
+        change()
+        _object_mode()
+        del ob.data[guard.COUNT]
+        path = os.path.join(tempfile.mkdtemp(), "old.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+    finally:
+        guard.register_handlers()
+    bpy.ops.wm.open_mainfile(filepath=path)
+    return bpy.data.objects["cloth"]
+
+
+def _cut(test):
+    def change():
+        _pick(test)
+        bpy.ops.mesh.delete(type='VERT')
+    return change
+
+
+def test_an_old_file_with_keys_on_some_vertices():
+    ob = _old_file(_cut(lambda v: v.index < 8), keyed=lambda v: v.index in range(10, 20))      # every number exists
+    _whole(ob)
+    guard._on_undo()
+    assert all(fc.mute for fc in guard.vertex_curves(ob.data)), "an undo after opening doesn't bring them back"
+    _play()
+    _whole(ob)
+
+
+def test_an_old_file_whose_keys_fit_still_plays():
+    def move():             # moved and not keyed: goes back to the key, as before
+        _pick(lambda v: v.index < 3)
+        bpy.ops.transform.translate(value=(0, 0, 0.1))
+    for change in (lambda: None, move):
+        ob = _old_file(change)
+        assert guard.vertex_curves(ob.data) and not any(fc.mute for fc in guard.vertex_curves(ob.data))
+        bpy.context.scene.frame_set(10)
+        assert abs(ob.data.vertices[0].co.z - 1) < 1e-4
+
+
+def test_an_old_file_with_keys_of_missing_vertices():
+    ob = _old_file(_cut(lambda v: v.index < 8))
+    _whole(ob)                              # as it was saved, nothing moved by opening it
+    assert guard.stale(ob.data) and all(fc.mute for fc in guard.vertex_curves(ob.data))
+    _play()
+    _whole(ob)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    _pick(lambda v: v.index < 2)
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    assert len(guard.vertex_curves(ob.data)) == 6 and not guard.stale(ob.data)
 
 
 def test_keys_made_by_blender_are_watched_too():

@@ -7,7 +7,8 @@ So the mesh remembers how many vertices it had when they were keyed (``COUNT``);
 vertex curves are muted and the Command Line says so. An action other meshes play too is taken off this mesh instead.
 
 Undo brings the old vertices back, and with them the curves the kit muted (``OFF``). An equal number reached any other
-way doesn't: the vertices may be others. Keying vertices again starts anew, without the curves of the old numbers.
+way doesn't: the vertices may be others. A file from before the number was noted is looked at when it is opened, before
+its keys play (``renumbered``). Keying vertices again starts anew, without the curves of the old numbers.
 """
 
 import re
@@ -15,6 +16,7 @@ import re
 import bmesh
 import bpy
 from bpy.app.handlers import persistent
+from mathutils.kdtree import KDTree
 
 from .. import compat, update_summary
 
@@ -59,8 +61,29 @@ def _say(me):
                              "vertices). Key the vertices again, or undo.", error=True)
 
 
-def check(me):
-    """Switch the vertex keys of ``me`` off when its number of vertices changed. True when it did."""
+def renumbered(me, curves, frame):
+    """A file from before the kit noted the number of vertices, just opened and not played yet: most of the keyed
+    vertices that aren't where their keys put them have another vertex there, so the keys were set with other numbers."""
+    at = {}
+    count = len(me.vertices)
+    for fc in curves:
+        i = int(VERT_PATH.match(fc.data_path).group(1))
+        if i < count and not fc.mute and len(fc.keyframe_points):
+            at.setdefault(i, me.vertices[i].co.copy())[fc.array_index] = fc.evaluate(frame)
+    near = 1e-4 * max((v for v in (max(abs(x) for x in co) for co in at.values())), default=0.0) + 1e-6
+    off = [co for i, co in at.items() if (co - me.vertices[i].co).length > near]
+    if not off:
+        return False
+    tree = KDTree(count)
+    for v in me.vertices:
+        tree.insert(v.co, v.index)
+    tree.balance()
+    return 2 * sum(tree.find(co)[2] <= near for co in off) > len(off)
+
+
+def check(me, loaded_at=None):
+    """Switch the vertex keys of ``me`` off when its number of vertices changed. True when it did. ``loaded_at``: the
+    frame of the file just opened."""
     if me.library is not None or OFF in me or me.animation_data is None or me.animation_data.action is None:
         return False
     if me.get(COUNT) == vertex_count(me):       # asked on every update of a drag: the curves aren't read
@@ -70,8 +93,12 @@ def check(me):
         return False
     if COUNT not in me:         # keyed by Blender's own commands, or in a file from before the kit noted it
         update_summary.wrote()
+        used = 1 + max(int(VERT_PATH.match(fc.data_path).group(1)) for fc in curves)
         me[COUNT] = vertex_count(me)
-        return False
+        # keys of a vertex that is gone, or on vertices that moved up: the mesh was cut after they were set
+        if used <= vertex_count(me) and (loaded_at is None or not renumbered(me, curves, loaded_at)):
+            return False
+        me[COUNT] = -1          # the number they were set with isn't known: no undo brings them back
     update_summary.wrote()
     action = me.animation_data.action
     if action.users - action.use_fake_user > 1 or action.library is not None:
@@ -116,9 +143,10 @@ def _on_undo(*_args):
 
 @persistent
 def _on_load(*_args):
+    frame = bpy.context.scene.frame_current_final
     for me in bpy.data.meshes:
         if me.animation_data is not None:
-            check(me)
+            check(me, frame)
 
 
 _HANDLERS = (("depsgraph_update_post", _on_depsgraph), ("undo_post", _on_undo), ("redo_post", _on_undo),
