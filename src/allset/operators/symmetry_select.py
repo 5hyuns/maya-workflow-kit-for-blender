@@ -187,11 +187,10 @@ def _write_set(bm, seq, final):
     bm.select_flush_mode()
 
 
-def apply(context, dom, before, picked, mode, active=None, mirror=True):
-    """Write ``mode`` applied with the picked components and their partners (``mirror``) onto ``before``
-    (``snapshot``). ``active``: {object name: element} the pick made active. Returns True when some selection
-    changed."""
-    mirrored = partners(context, dom, picked) if mirror else {}
+def apply(context, dom, before, picked, mode, active=None):
+    """Write ``mode`` applied with the picked components and their partners onto ``before`` (``snapshot``).
+    ``active``: {object name: element} the pick made active. Returns True when some selection changed."""
+    mirrored = partners(context, dom, picked)
     changed = False
     for ob in _meshes(context):
         sel, hist = before.get(ob.name, (set(), []))
@@ -294,36 +293,27 @@ def region_pick(context, mode, rect=None, path=None):
     """A marquee (``rect`` region px x0, y0, x1, y1) or lasso (``path`` region px points) with its partners."""
     dom = domain(context.tool_settings.mesh_select_mode)
     before = snapshot(context, dom)
+    from . import cull_pick
     saved = _xray_on(context)
     try:
-        if rect is not None:
-            x0, y0, x1, y1 = (int(round(v)) for v in rect)
-            bpy.ops.view3d.select_box(xmin=x0, xmax=x1, ymin=y0, ymax=y1, mode='SET', wait_for_input=False)
-        else:
-            bpy.ops.view3d.select_lasso(path=[{"name": "", "loc": p, "time": 0.0} for p in path], mode='SET')
+        with cull_pick.off(context):           # back faces too (#802)
+            if rect is not None:
+                x0, y0, x1, y1 = (int(round(v)) for v in rect)
+                bpy.ops.view3d.select_box(xmin=x0, xmax=x1, ymin=y0, ymax=y1, mode='SET', wait_for_input=False)
+            else:
+                bpy.ops.view3d.select_lasso(path=[{"name": "", "loc": p, "time": 0.0} for p in path], mode='SET')
     except RuntimeError:
         pass
     finally:
         _xray_off(saved)
     picked = selected(context, dom)
-    from . import cull_pick                # #787: what Backface Culling hides stays out
-    if cull_pick.on(context):
-        for ob in _meshes(context):
-            if picked.get(ob.name):
-                bm = bmesh.from_edit_mesh(ob.data)
-                culled = cull_pick.hidden_for(context, ob, bm, dom)
-                if culled is not None:
-                    picked[ob.name] = {i for i in picked[ob.name] if i < len(culled) and not culled[i]}
-    return apply(context, dom, before, picked, mode, mirror=applies(context))
+    return apply(context, dom, before, picked, mode)
 
 
 def drag_takes(context):
-    """The kit draws this marquee / lasso itself: Symmetry is on, or Backface Culling (#787), in a mesh's edit
-    mode."""
-    from . import cull_pick
+    """The kit draws this marquee / lasso itself: Symmetry is on in a mesh's edit mode."""
     region = context.region
-    takes = applies(context) or (context.mode == 'EDIT_MESH' and cull_pick.on(context))
-    return takes and region is not None and region.type == 'WINDOW' and context.region_data is not None
+    return applies(context) and region is not None and region.type == 'WINDOW' and context.region_data is not None
 
 
 def start_drag(context, event):
@@ -339,8 +329,8 @@ def start_drag(context, event):
 
 
 class ALLSET_OT_symmetry_drag(bpy.types.Operator):
-    """Marquee or lasso with Symmetry or Backface Culling on: the components inside and their mirror partners,
-    without the culled ones (Shift toggles, Ctrl removes, Ctrl+Shift adds)"""
+    """Marquee or lasso with Symmetry on: the components inside and their mirror partners (Shift toggles, Ctrl
+    removes, Ctrl+Shift adds)"""
     bl_idname = "allset.symmetry_drag"
     bl_label = "Box Select"
     bl_options = {'INTERNAL'}

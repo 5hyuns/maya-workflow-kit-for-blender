@@ -118,8 +118,10 @@ class DragSelectBinding(taphold.TapHoldBinding):
         meshes = [ob for ob in context.objects_in_mode_unique_data if ob.type == 'MESH']
         for ob in meshes:
             bmesh.from_edit_mesh(ob.data).select_history.clear()
-        bpy.ops.view3d.select(extend=True, deselect=False, toggle=False, deselect_all=False,
-                              select_passthrough=False, location=(x, y))
+        from . import cull_pick
+        with cull_pick.off(context):           # back faces too (#802)
+            bpy.ops.view3d.select(extend=True, deselect=False, toggle=False, deselect_all=False,
+                                  select_passthrough=False, location=(x, y))
         for ob in meshes:
             bm = bmesh.from_edit_mesh(ob.data)
             elem = bm.select_history.active

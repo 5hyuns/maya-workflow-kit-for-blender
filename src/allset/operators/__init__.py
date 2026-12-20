@@ -487,6 +487,8 @@ def unregister():
     symmetry.unregister_handler()
     tool_keys.unregister_timer()
     marquee.restore_all()
+    from . import cull_pick
+    cull_pick.cancel()
     preselect.clear()
     units.unregister_handler()
     duplicate.PAIRS.clear()

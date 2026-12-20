@@ -109,7 +109,8 @@ def test_priority_off_leaves_non_joint_clicks_to_blender():
     bpy.ops.object.armature_add(location=(3, 0, 0))
     bpy.ops.object.mode_set(mode='OBJECT')
     arm = bpy.context.active_object
-    space = SimpleNamespace(type='VIEW_3D', show_region_toolbar=False)
+    shading = SimpleNamespace(type='SOLID', show_backface_culling=False)
+    space = SimpleNamespace(type='VIEW_3D', show_region_toolbar=False, shading=shading)
     region = SimpleNamespace(type='WINDOW', width=400, height=300)
     ctx = SimpleNamespace(mode='OBJECT', space_data=space, region=region, region_data=SimpleNamespace(),
                           preferences=bpy.context.preferences, visible_objects=list(bpy.context.visible_objects),

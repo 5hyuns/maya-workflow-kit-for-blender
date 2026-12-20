@@ -383,6 +383,8 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
         from ..ui import maya_joints
         if getattr(self, 'skinned_only', False) and not joint_selection.moving_skinned(context):
             return {'PASS_THROUGH'}
+        from . import cull_pick
+        cull_pick.begin(context)               # #802: a click picks back faces with Backface Culling on, like Maya
         with maya_joints.pick_memo():          # the coarse test and the joint pick read each skeleton once
             return ALLSET_OT_select_priority._invoke(self, context, event)
 

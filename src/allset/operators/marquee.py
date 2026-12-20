@@ -20,6 +20,8 @@ main-loop pass (timers run after the event handlers) starts
 the flag on the button release and passes it on, and a timer of that pass puts
 the view back before it is drawn. In an isolated view a replacing Object Mode drag
 first takes the objects the view hides out of the selection (``drop_hidden_selection``).
+
+The view's Backface Culling goes off for the same release: a marquee picks back faces with it on, like Maya (#802).
 """
 
 import bpy
@@ -43,26 +45,33 @@ def _attrs(shading):
     return "show_xray", "xray_alpha"
 
 
-def begin(context):
-    """Set the X-ray flag of this 3D View for one drag; False if not needed."""
+def _selects_through():
     from .. import preferences
     try:
-        if not preferences.get().select_through:
-            return False
+        return bool(preferences.get().select_through)
     except KeyError:
         return False
+
+
+def begin(context, through=True):
+    """Make this 3D View's drag select hidden components (X-ray; ``through`` False: not those) and back faces
+    (Backface Culling off) when it ends; False if neither is needed."""
+    from . import cull_pick
     space = context.space_data
-    if context.mode not in MODES or space is None or space.type != 'VIEW_3D':
+    if space is None or space.type != 'VIEW_3D' or space.as_pointer() in _active:
         return False
     shading = space.shading
     flag, alpha = _attrs(shading)
-    if getattr(shading, flag) or space.as_pointer() in _active:
-        return False   # X-ray already on: Blender selects through by itself
+    # X-ray already on: Blender selects through by itself
+    through = through and context.mode in MODES and _selects_through() and not getattr(shading, flag)
+    culled = cull_pick.on(context)
+    if not through and not culled:
+        return False
     region = context.region
-    # [space, window, flag attr, alpha attr, old alpha, seen modal, waited s, region, armed]
+    # [space, window, flag attr, alpha attr, old alpha, seen modal, waited s, region, armed, through, culled]
     _active[space.as_pointer()] = [space.as_pointer(), live_refs.pointer(context.window), flag, alpha,
                                    getattr(shading, alpha), False, 0.0,
-                                   region.as_pointer() if region is not None else 0, False]
+                                   region.as_pointer() if region is not None else 0, False, through, culled]
     bpy.app.timers.register(lambda key=space.as_pointer(): _start_release_watch(key), first_interval=0.0)
     if not bpy.app.timers.is_registered(_watch):
         bpy.app.timers.register(_watch, first_interval=_TICK)
@@ -87,13 +96,16 @@ def _start_release_watch(key):
 
 
 def _arm(entry):
-    """The drag's button went up: X-ray on (alpha 1.0, surfaces stay opaque) for the select operator's result, and
-    the watch timer put back in this main-loop pass, before anything is drawn."""
+    """The drag's button went up: X-ray on (alpha 1.0, surfaces stay opaque) and Backface Culling off, whichever the
+    drag needs, for the select operator's result, and the watch timer put back in this main-loop pass, before anything is drawn."""
     space = _lookup_space(entry[0], entry[1])
     if space is None:
         return
-    setattr(space.shading, entry[2], True)
-    setattr(space.shading, entry[3], 1.0)
+    if entry[9]:
+        setattr(space.shading, entry[2], True)
+        setattr(space.shading, entry[3], 1.0)
+    if entry[10]:
+        space.shading.show_backface_culling = False
     entry[8] = True
     if bpy.app.timers.is_registered(_watch):
         bpy.app.timers.unregister(_watch)
@@ -114,8 +126,11 @@ def _restore(entry):
     if space is None:       # its window or area is gone
         return
     try:
-        setattr(space.shading, flag, False)
-        setattr(space.shading, alpha, old_alpha)
+        if entry[9]:
+            setattr(space.shading, flag, False)
+            setattr(space.shading, alpha, old_alpha)
+        if entry[10] and entry[8]:
+            space.shading.show_backface_culling = True
     except ReferenceError:
         pass
 
@@ -225,8 +240,8 @@ class ALLSET_OT_select_through(bpy.types.Operator):
         if symmetry_select.drag_takes(context):
             symmetry_select.start_drag(context, event)
             return {'FINISHED'}
-        if not face_marquee.blender_whole(context):     # Whole face, not through: Blender's drag without X-ray
-            begin(context)
+        # Whole face, not through: Blender's drag without X-ray
+        begin(context, through=not face_marquee.blender_whole(context))
         drop_hidden_selection(context, event)
         from . import joint_marquee
         joint_marquee.begin(context)      # joints drawn by the kit: Maya's marquee rules once the drag ends

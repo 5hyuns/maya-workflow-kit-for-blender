@@ -134,7 +134,6 @@ def apply_rect(context, rect, mode):
         return False
     region, rv3d = view
     persp = rv3d.perspective_matrix
-    from . import cull_pick
     through = _through(context)
     cs = caches(context)
     found = []
@@ -148,9 +147,6 @@ def apply_rect(context, rect, mode):
         else:
             ok, u0, u1 = touching(xy[i0], xy[i1], rect)
         ok &= c.eok & front[i0] & front[i1]
-        culled = cull_pick.hidden_for(context, ob, c.bm, 'EDGE') if c.bm.is_valid else None    # #787
-        if culled is not None and len(culled) == len(ok):
-            ok &= ~culled
         hits = np.zeros(len(c.edges), dtype=bool)
         for i in np.flatnonzero(ok):
             if through:
