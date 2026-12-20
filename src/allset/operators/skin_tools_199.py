@@ -172,7 +172,7 @@ def _sync_sum_modifiers(scene, depsgraph):
             continue
         if skin.armature_modifier(ob) is None:
             update_summary.wrote()
-            remove_sum_modifier(ob)
+            remove_sum_modifier(ob, keep_tree=True)
         elif md.node_group.get(SUM_TAG) != _sum_signature(ob):
             update_summary.wrote()
             ensure_sum_modifier(ob)

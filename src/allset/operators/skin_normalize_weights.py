@@ -116,13 +116,15 @@ def ensure_sum_modifier(mesh):
     return md
 
 
-def remove_sum_modifier(mesh):
+def remove_sum_modifier(mesh, keep_tree=False):
+    """``keep_tree``: leave the unused node group (it isn't saved). A depsgraph handler must: the handlers after it
+    still read the update's data-blocks, and a freed one crashes Blender."""
     md = sum_modifier(mesh)
     if md is None:
         return
     tree = md.node_group
     mesh.modifiers.remove(md)
-    if tree is not None and tree.users == 0:
+    if not keep_tree and tree is not None and tree.users == 0:
         bpy.data.node_groups.remove(tree)
 
 
