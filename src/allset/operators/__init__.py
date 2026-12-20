@@ -34,7 +34,7 @@ from . import component_local  # Ctrl+middle-drag with the Rotate / Scale tool (
 from . import live
 from . import live_translate
 from . import point_keys  # S on selected points keys their positions
-from . import point_key_guard  # vertex keys go off when the vertices are renumbered
+from . import point_key_guard  # vertex keys follow their vertices when these are renumbered
 from . import lattice_pick  # lattice points picked where a deformer draws them
 from . import camera_overscan  # Maya camera Overscan (#313)
 from . import film_fit  # Maya camera Fit Resolution Gate (#345)

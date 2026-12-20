@@ -13,7 +13,8 @@ data:
 Curves and lattices edit their data in place, so their keys play in edit mode too. A mesh in edit mode works on a
 separate edit copy: before keying it is written back to the mesh (``update_from_editmode``), and on a frame change
 the keyed vertices of edit-mode meshes take their animated positions (``frame_change_post``), so the points move
-with time in component mode like Maya. ``point_key_guard`` switches vertex keys off when the vertices are renumbered.
+with time in component mode like Maya. ``point_key_guard`` keeps vertex keys with their vertices when these are
+renumbered.
 """
 
 import re
@@ -110,6 +111,8 @@ def key_points(context, keytype='KEYFRAME'):
             if ok:
                 graph_key_menu.after_insert(data, path, index, frame)
                 count += 3 if index < 0 else 1
+        if ob.type == 'MESH':
+            point_key_guard.after_keying(data)
     return count
 
 

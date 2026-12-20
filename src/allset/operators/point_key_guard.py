@@ -3,14 +3,22 @@
 
 Blender stores a vertex key by the vertex's number (``vertices[12].co``). Deleting, merging, extruding, separating or
 combining renumbers the vertices, and the next frame change would write each key's position to another vertex, for good.
-So the mesh remembers how many vertices it had when they were keyed (``COUNT``); once that number is another one, its
-vertex curves are muted and the Command Line says so. An action other meshes play too is taken off this mesh instead.
+Maya's vertex keys stay with their points. So every keyed vertex carries a number of its own (``IDS``, a hidden point
+attribute, 0 on the others), and the mesh remembers which curves belong to it (``KEYED``) and how many vertices it had
+(``COUNT``). Once the count is another one:
+
+* every number is there once or gone: the curves move to their vertices' new numbers; those of a vertex that is gone are
+  muted and set aside (a vertex number from ``ASIDE`` up) until undo brings the vertex back or the file is opened again;
+* a number twice (the vertex was split or extruded) or a mixed one (Blender averages the numbers of merged vertices): the
+  keys don't say where those points go, so all vertex curves are muted and the Command Line says so. An action other
+  meshes play too is taken off this mesh instead. So are the curves of a mesh without the numbers.
 
 Undo brings the old vertices back, and with them the curves the kit muted (``OFF``). An equal number reached any other
-way doesn't: the vertices may be others. A file from before the number was noted is looked at when it is opened, before
-its keys play (``renumbered``). Keying vertices again starts anew, without the curves of the old numbers.
+way doesn't: the vertices may be others. A file from before the count was noted is looked at when it is opened, before
+its keys play (``renumbered``). Keying vertices again after that starts anew, without the curves of the old numbers.
 """
 
+import random
 import re
 
 import bmesh
@@ -22,6 +30,9 @@ from .. import compat, update_summary
 
 COUNT = "allset_point_key_count"     # on the mesh: its number of vertices when they were keyed
 OFF = "allset_point_key_off"         # on the mesh: the curves the kit muted, "data path|index" one per line
+IDS = ".allset_point_key"            # point attribute: the own number of a keyed vertex, 0 = not keyed
+KEYED = "allset_point_key_ids"       # on the mesh: (vertex number in the curves' paths, own number, muted axes) ...
+ASIDE = 1_000_000_000                # vertex numbers from here up: the curves of vertices that are gone
 VERT_PATH = re.compile(r"^vertices\[(\d+)\]\.co$")
 
 
@@ -35,8 +46,155 @@ def vertex_count(me):
     return len(me.vertices)
 
 
-def vertex_curves(me):
+def vertex_number(fc):
+    return int(VERT_PATH.match(fc.data_path).group(1))
+
+
+def all_curves(me):
+    """The vertex curves with the ones set aside."""
     return [fc for fc in compat.id_fcurves(me) if VERT_PATH.match(fc.data_path)]
+
+
+def vertex_curves(me):
+    return [fc for fc in all_curves(me) if vertex_number(fc) < ASIDE]
+
+
+# --- the vertices' own numbers --------------------------------------------------------------------------------------
+
+def _edit_bm(me):
+    if me.is_editmode:
+        try:
+            return bmesh.from_edit_mesh(me)
+        except (ValueError, RuntimeError):
+            pass
+    return None
+
+
+def _read_ids(me):
+    """The own number of every vertex; None without the attribute."""
+    bm = _edit_bm(me)
+    if bm is not None:
+        layer = bm.verts.layers.int.get(IDS)
+        return None if layer is None else [v[layer] for v in bm.verts]
+    attr = me.attributes.get(IDS)
+    if attr is None or attr.domain != 'POINT' or attr.data_type != 'INT':
+        return None
+    ids = [0] * len(attr.data)
+    attr.data.foreach_get("value", ids)
+    return ids
+
+
+def _write_ids(me, numbers, clear=False):
+    """Give vertices their own numbers: ``numbers`` = {vertex number: own number}."""
+    bm = _edit_bm(me)
+    if bm is not None:
+        layers = bm.verts.layers.int
+        layer = layers.get(IDS) or layers.new(IDS)
+        if clear:
+            for v in bm.verts:
+                v[layer] = 0
+        bm.verts.ensure_lookup_table()
+        for i, own in numbers.items():
+            bm.verts[i][layer] = own
+        return
+    attr = me.attributes.get(IDS) or me.attributes.new(IDS, 'INT', 'POINT')
+    if clear:
+        attr.data.foreach_set("value", [0] * len(attr.data))
+    for i, own in numbers.items():
+        attr.data[i].value = own
+
+
+def _records(me):
+    flat = list(me.get(KEYED, ()))
+    return [tuple(flat[i:i + 3]) for i in range(0, len(flat), 3)]
+
+
+def _keep_records(me, records):
+    if records:
+        me[KEYED] = [x for r in records for x in r]
+    elif KEYED in me:
+        del me[KEYED]
+
+
+def number_vertices(me):
+    """Give every vertex of ``me`` that has curves and no own number yet one (its vertices are the keyed ones)."""
+    records = _records(me)
+    known = {r[0] for r in records}
+    count = vertex_count(me)
+    new = sorted({n for n in map(vertex_number, vertex_curves(me)) if n not in known and n < count})
+    if not new:
+        return
+    used = {r[1] for r in records}
+    numbers = {}
+    for n in new:
+        own = 0
+        while not own or own in used:
+            own = random.randrange(1 << 24, 1 << 31)     # far apart: an average of two is no third one
+        used.add(own)
+        numbers[n] = own
+    _write_ids(me, numbers, clear=not records)
+    _keep_records(me, records + [(n, own, 0) for n, own in numbers.items()])
+
+
+def find_vertices(me):
+    """{own number: vertex number} of the keyed vertices ``me`` still has; None when it can't be told."""
+    records = _records(me)
+    ids = _read_ids(me) if records else None
+    if ids is None:
+        return None
+    known = {r[1] for r in records}
+    out = {}
+    for i, own in enumerate(ids):
+        if own:
+            if own not in known or own in out:
+                return None
+            out[own] = i
+    return out
+
+
+def follow(me, places):
+    """Write the vertex curves for the vertices' present numbers (``places`` = ``find_vertices``)."""
+    curves = {}
+    for fc in all_curves(me):
+        curves.setdefault(vertex_number(fc), []).append(fc)
+    records = []
+    aside = ASIDE
+    for number, own, muted in _records(me):
+        mine = curves.get(number, ())
+        new = places.get(own)
+        if new is None:
+            if number < ASIDE:
+                muted = sum(1 << fc.array_index for fc in mine if fc.mute)
+            new, aside = aside, aside + 1
+            for fc in mine:
+                fc.mute = True
+        elif number >= ASIDE:
+            for fc in mine:
+                fc.mute = bool(muted >> fc.array_index & 1)
+            muted = 0
+        if new != number:
+            for fc in mine:
+                fc.data_path = f"vertices[{new}].co"
+        records.append((new, own, muted))
+    _keep_records(me, records)
+    me[COUNT] = vertex_count(me)
+
+
+def _own_action(me):
+    """Other meshes play the action of ``me`` too: give ``me`` a copy. False for an action of another file."""
+    ad = me.animation_data
+    action, slot = ad.action, ad.action_slot
+    if action.library is not None:
+        return False
+    if action.users - action.use_fake_user > 1:
+        name = slot.identifier if slot is not None else None
+        ad.action = action.copy()
+        if name is not None and (ad.action_slot is None or ad.action_slot.identifier != name):
+            ad.action_slot = ad.action.slots[name]
+    return True
+
+
+# --- switching off and on -------------------------------------------------------------------------------------------
 
 
 def stale(me):
@@ -48,11 +206,17 @@ def before_keying(me):
     """Vertices of ``me`` are about to be keyed: curves of vertices it no longer has go."""
     if stale(me):
         curves = compat.id_fcurve_collection(me)
-        for fc in vertex_curves(me):
+        for fc in all_curves(me):
             curves.remove(fc)
-        if OFF in me:
-            del me[OFF]
+        for name in (OFF, KEYED):
+            if name in me:
+                del me[name]
     me[COUNT] = vertex_count(me)
+
+
+def after_keying(me):
+    """Vertices of ``me`` were keyed: they get their own numbers."""
+    number_vertices(me)
 
 
 def _say(me):
@@ -67,7 +231,7 @@ def renumbered(me, curves, frame):
     at = {}
     count = len(me.vertices)
     for fc in curves:
-        i = int(VERT_PATH.match(fc.data_path).group(1))
+        i = vertex_number(fc)
         if i < count and not fc.mute and len(fc.keyframe_points):
             at.setdefault(i, me.vertices[i].co.copy())[fc.array_index] = fc.evaluate(frame)
     near = 1e-4 * max((v for v in (max(abs(x) for x in co) for co in at.values())), default=0.0) + 1e-6
@@ -82,18 +246,24 @@ def renumbered(me, curves, frame):
 
 
 def check(me, loaded_at=None):
-    """Switch the vertex keys of ``me`` off when its number of vertices changed. True when it did. ``loaded_at``: the
-    frame of the file just opened."""
+    """The number of vertices of ``me`` changed: its vertex keys follow their vertices, or go off when that can't be told
+    (True). ``loaded_at``: the frame of the file just opened."""
     if me.library is not None or OFF in me or me.animation_data is None or me.animation_data.action is None:
         return False
     if me.get(COUNT) == vertex_count(me):       # asked on every update of a drag: the curves aren't read
         return False
+    places = find_vertices(me) if COUNT in me else None
+    if places is not None:
+        update_summary.wrote()
+        if _own_action(me):
+            follow(me, places)
+            return False
     curves = vertex_curves(me)
     if not curves:
         return False
     if COUNT not in me:         # keyed by Blender's own commands, or in a file from before the kit noted it
         update_summary.wrote()
-        used = 1 + max(int(VERT_PATH.match(fc.data_path).group(1)) for fc in curves)
+        used = 1 + max(map(vertex_number, curves))
         me[COUNT] = vertex_count(me)
         # keys of a vertex that is gone, or on vertices that moved up: the mesh was cut after they were set
         if used <= vertex_count(me) and (loaded_at is None or not renumbered(me, curves, loaded_at)):
@@ -115,14 +285,39 @@ def check(me, loaded_at=None):
 
 def bring_back(me):
     """After an undo / redo: the vertices that were keyed are there again, so are their curves. True when they are."""
-    if me.library is not None or OFF not in me or me.get(COUNT) != vertex_count(me):
+    if me.library is not None or OFF not in me:
+        return False
+    places = find_vertices(me)
+    if places is None and me.get(COUNT) != vertex_count(me):
         return False
     names = set(me[OFF].split("\n"))
     for fc in vertex_curves(me):
         if f"{fc.data_path}|{fc.array_index}" in names:
             fc.mute = False
     del me[OFF]
+    if places is not None:
+        follow(me, places)
     return True
+
+
+def _renumber_after_undo(me):
+    """Undoing Set Key in Edit Mode takes the vertices' own numbers away and leaves the curves: they get them again."""
+    if me.library is None and OFF not in me and KEYED in me and me.get(COUNT) == vertex_count(me):
+        places = find_vertices(me)
+        if places is None and _read_ids(me) is not None:
+            return
+        lost = {n: own for n, own, _muted in _records(me) if n < ASIDE and own not in (places or ())}
+        if lost:
+            _write_ids(me, lost)
+
+
+def _drop_aside(me):
+    """No undo reaches behind opening a file: the curves of vertices that are gone go."""
+    curves = compat.id_fcurve_collection(me)
+    if me.library is None and me.animation_data.action.library is None and KEYED in me and curves is not None:
+        for fc in [fc for fc in all_curves(me) if vertex_number(fc) >= ASIDE]:
+            curves.remove(fc)
+        _keep_records(me, [r for r in _records(me) if r[0] < ASIDE])
 
 
 @persistent
@@ -139,14 +334,19 @@ def _on_undo(*_args):
     for me in bpy.data.meshes:
         if OFF in me:
             bring_back(me)
+        elif KEYED in me:
+            _renumber_after_undo(me)
 
 
 @persistent
 def _on_load(*_args):
     frame = bpy.context.scene.frame_current_final
     for me in bpy.data.meshes:
-        if me.animation_data is not None:
+        if me.animation_data is not None and me.animation_data.action is not None:
             check(me, frame)
+            if not stale(me) and me.library is None:
+                _drop_aside(me)
+                number_vertices(me)         # keyed by a version that gave the vertices no numbers
 
 
 _HANDLERS = (("depsgraph_update_post", _on_depsgraph), ("undo_post", _on_undo), ("redo_post", _on_undo),

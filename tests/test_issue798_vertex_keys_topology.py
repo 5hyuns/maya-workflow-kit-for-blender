@@ -1,5 +1,6 @@
-"""#798: vertex keys (S on vertices) never move other vertices after the mesh's vertices were renumbered: delete,
-merge, Separate, Combine, also after a save and reopen. Undo brings the keys back; keying again starts anew."""
+"""#798: vertex keys (S on vertices) stay with their vertices when the mesh's vertices are renumbered: delete, Separate,
+Combine, also after a save and reopen. Where that can't be told (merged or extruded keyed vertices) they go off and never
+move other vertices. Undo brings the keys back."""
 
 import os
 import tempfile
@@ -71,6 +72,40 @@ def _whole(*obs):
         assert _longest(ob) < 0.75, f"{ob.name}: longest edge {_longest(ob)}"
 
 
+def _slopes(*obs):
+    """Every keyed vertex still goes where its own keys put it: in ``_sloped`` up by 1 + its x at frame 10."""
+    bpy.context.scene.frame_set(1)
+    rest = [[v.co.copy() for v in ob.data.vertices] for ob in obs]
+    assert all(abs(co.z) < 1e-4 for part in rest for co in part), "rest"
+    bpy.context.scene.frame_set(10)
+    ups = [(a.x, v.co.z) for ob, part in zip(obs, rest) for a, v in zip(part, ob.data.vertices)]
+    bpy.context.scene.frame_set(1)
+    return ups
+
+
+def _sloped(test=lambda v: True):
+    """Like ``_keyed``, but at frame 10 a vertex is 1 + its x higher, so a mixed up one shows."""
+    _fresh()
+    ob = _grid()
+    _pick(test)
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    bpy.context.scene.frame_set(10)
+    bm = bmesh.from_edit_mesh(ob.data)
+    for v in bm.verts:
+        if v.select:
+            v.co.z = 1 + v.co.x
+    bmesh.update_edit_mesh(ob.data)
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    bpy.context.scene.frame_set(1)
+    return ob
+
+
+def _right(ups, count):
+    assert len(ups) == count, (len(ups), count)
+    wrong = [(x, z) for x, z in ups if abs(z - 1 - x) > 1e-4]
+    assert not wrong, f"{len(wrong)} of {count} vertices play other keys: {wrong[:4]}"
+
+
 def _object_mode():
     if bpy.context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -102,7 +137,93 @@ def test_delete_in_edit_mode_then_play():
     _object_mode()
     _play()
     _whole(ob)
-    assert all(fc.mute for fc in guard.vertex_curves(ob.data))
+    assert not any(fc.mute for fc in guard.vertex_curves(ob.data))
+    bpy.context.scene.frame_set(10)
+    assert all(abs(v.co.z - 1) < 1e-4 for v in ob.data.vertices)
+
+
+def test_the_keys_stay_with_their_vertices():
+    """Delete, dissolve, sort, Separate and Combine; in Edit Mode and after a save and reopen too."""
+    ob = _sloped()
+    _pick(lambda v: v.index in (0, 1, 9, 20, 33))
+    bpy.ops.mesh.delete(type='VERT')
+    bpy.context.view_layer.update()
+    bpy.context.scene.frame_set(10)
+    _right([(v.co.x, v.co.z) for v in bmesh.from_edit_mesh(ob.data).verts], 44)
+    bpy.context.scene.frame_set(1)
+    _pick(lambda v: v.index in (14, 25))
+    bpy.ops.mesh.dissolve_verts()
+    _object_mode()
+    _right(_slopes(ob), 42)
+    path = os.path.join(tempfile.mkdtemp(), "sloped.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path)
+    ob = bpy.data.objects["cloth"]
+    _right(_slopes(ob), 42)
+    assert len(guard.all_curves(ob.data)) == 42 * 3, "the curves of the deleted vertices went with the undo steps"
+    bpy.context.view_layer.objects.active = ob
+    _pick(lambda v: v.index < 5)
+    bpy.ops.mesh.delete(type='VERT')
+    _object_mode()
+    _right(_slopes(ob), 37)
+
+    ob = _sloped()
+    _pick(lambda v: v.co.x < -0.3)
+    bpy.ops.mesh.separate(type='SELECTED')
+    _object_mode()
+    assert len(_meshes()) == 2
+    _right(_slopes(*_meshes()), sum(len(o.data.vertices) for o in _meshes()))
+
+    ob = _sloped()
+    _object_mode()
+    other = _grid("other", 4)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.join()
+    bpy.context.view_layer.update()
+    ups = _slopes(ob)
+    _right(ups[:49], 49)
+    assert all(abs(z) < 1e-4 for _x, z in ups[49:]), "the other mesh stays"
+
+
+def test_some_vertices_keyed():
+    """The rest of the mesh changes freely; a keyed vertex that is split sends the keys off."""
+    ob = _sloped(lambda v: v.index in (30, 31, 32))
+    _pick(lambda v: v.index in (0, 1, 7, 8))
+    bpy.ops.mesh.extrude_region_move()
+    _pick(lambda v: v.index in (3, 4))
+    bpy.ops.mesh.merge(type='CENTER')
+    _pick(lambda v: v.index == 5)
+    bpy.ops.mesh.delete(type='VERT')
+    _object_mode()
+    ups = _slopes(ob)
+    up = [(x, z) for x, z in ups if abs(z) > 1e-4]
+    _right(up, 3)
+    _pick(lambda v: v.select)
+    keyed = {i for i, own in enumerate(guard._read_ids(ob.data)) if own}
+    assert len(keyed) == 3
+    _pick(lambda v: v.index in keyed)
+    bpy.ops.mesh.extrude_region_move()
+    _object_mode()
+    bpy.context.view_layer.update()
+    assert all(fc.mute for fc in guard.vertex_curves(ob.data)) and guard.stale(ob.data)
+
+
+def test_a_file_of_the_last_version():
+    """It noted the number of vertices only: opening the file gives the keyed vertices their own numbers."""
+    ob = _sloped()
+    _object_mode()
+    del ob.data[guard.KEYED]
+    ob.data.attributes.remove(ob.data.attributes[guard.IDS])
+    path = os.path.join(tempfile.mkdtemp(), "last.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path)
+    ob = bpy.data.objects["cloth"]
+    bpy.context.view_layer.objects.active = ob
+    _pick(lambda v: v.index < 8)
+    bpy.ops.mesh.delete(type='VERT')
+    _object_mode()
+    _right(_slopes(ob), 41)
 
 
 def test_merge():
@@ -115,9 +236,12 @@ def test_merge():
 
 
 def test_equal_number_of_other_vertices_stays_off():
-    """Delete some, then add as many: the numbers match again, the vertices don't."""
+    """Delete some, then add as many: the numbers match again, the vertices don't (a mesh without own numbers)."""
     ob = _keyed()
-    n = len(bmesh.from_edit_mesh(ob.data).verts)
+    _object_mode()
+    del ob.data[guard.KEYED]
+    ob.data.attributes.remove(ob.data.attributes[guard.IDS])
+    n = len(ob.data.vertices)
     _pick(lambda v: v.index < 4)
     bpy.ops.mesh.delete(type='VERT')
     bpy.context.view_layer.update()
@@ -193,7 +317,9 @@ def _old_file(change, keyed=lambda v: True):
     try:
         change()
         _object_mode()
-        del ob.data[guard.COUNT]
+        for name in (guard.COUNT, guard.KEYED):
+            del ob.data[name]
+        ob.data.attributes.remove(ob.data.attributes[guard.IDS])
         path = os.path.join(tempfile.mkdtemp(), "old.blend")
         bpy.ops.wm.save_as_mainfile(filepath=path)
     finally:
@@ -258,28 +384,80 @@ def test_keys_made_by_blender_are_watched_too():
 
 
 def test_undo_brings_the_keys_back():
-    _keyed()
+    for cut in (lambda: bpy.ops.mesh.delete(type='VERT'), lambda: bpy.ops.mesh.merge(type='CENTER')):
+        _undo(cut)
+
+
+def _undo(cut):
+    _sloped()
     bpy.ops.ed.undo_push(message="keyed")
     _pick(lambda v: v.index < 8)
-    bpy.ops.mesh.delete(type='VERT')
+    bpy.ops.ed.undo_push(message="picked")
+    cut()
     bpy.context.view_layer.update()
     bpy.ops.ed.undo_push(message="cut")
+    _pick(lambda v: v.index in (20, 21))
+    bpy.ops.mesh.delete(type='VERT')
+    bpy.context.view_layer.update()
+    bpy.ops.ed.undo_push(message="cut again")
     ob = bpy.data.objects["cloth"]
-    assert all(fc.mute for fc in guard.vertex_curves(ob.data))
-    bpy.ops.ed.undo()
+    assert any(fc.mute for fc in guard.all_curves(ob.data))
+    for back in (2, 1):
+        for _ in range(2):
+            bpy.ops.ed.undo()
+        bpy.context.view_layer.update()
+        ob = bpy.data.objects["cloth"]
+        assert len(guard.vertex_curves(ob.data)) == 147, len(guard.vertex_curves(ob.data))
+        bpy.context.scene.frame_set(10)
+        _right([(v.co.x, v.co.z) for v in bmesh.from_edit_mesh(ob.data).verts], 49)
+        bpy.context.scene.frame_set(1)
+        if back == 2:
+            for _ in range(2):
+                bpy.ops.ed.redo()
+            bpy.context.view_layer.update()
+            _play()
     ob = bpy.data.objects["cloth"]
     assert guard.vertex_count(ob.data) == ob.data[guard.COUNT]
     assert guard.vertex_curves(ob.data) and not any(fc.mute for fc in guard.vertex_curves(ob.data))
-    bpy.ops.ed.redo()
+    for _ in range(2):
+        bpy.ops.ed.redo()               # picked, cut
     bpy.context.view_layer.update()
+    bm = bmesh.from_edit_mesh(bpy.data.objects["cloth"].data)
+    assert len(bm.verts) < 49, "cut again"
+    shape = [v.co.copy() for v in bm.verts]
     _play()
-    _whole(bpy.data.objects["cloth"])
+    bm = bmesh.from_edit_mesh(bpy.data.objects["cloth"].data)
+    assert all((v.co - co).length < 1e-4 for v, co in zip(bm.verts, shape)), "playing moved other vertices"
+
+
+def test_undoing_set_key_in_edit_mode():
+    """Whatever curves that undo leaves still stay with their vertices."""
+    _sloped(lambda v: v.index in (30, 31))
+    bpy.ops.ed.undo_push(message="keyed")
+    _pick(lambda v: v.index in (40, 41))
+    bpy.ops.ed.undo_push(message="picked")
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    bpy.ops.ed.undo_push(message="keyed two more")
+    bpy.ops.ed.undo()
+    bpy.context.view_layer.update()
+    ob = bpy.data.objects["cloth"]
+    curves = len(guard.vertex_curves(ob.data))
+    _pick(lambda v: v.index < 3)
+    bpy.ops.mesh.delete(type='VERT')
+    bpy.context.view_layer.update()
+    curves_now = guard.vertex_curves(ob.data)
+    assert len(curves_now) == curves and not any(fc.mute for fc in curves_now), (curves, len(curves_now))
+    numbers = {guard.vertex_number(fc) for fc in curves_now}
+    assert {27, 28} <= numbers <= {27, 28, 37, 38}, numbers
+    _object_mode()
+    _right([(x, z) for x, z in _slopes(ob) if abs(z) > 1e-4], 2)
 
 
 def test_keying_again_starts_anew():
+    """After the keys went off: the curves of the old numbers go."""
     ob = _keyed()
     _pick(lambda v: v.index < 8)
-    bpy.ops.mesh.delete(type='VERT')
+    bpy.ops.mesh.extrude_region_move()
     bpy.context.view_layer.update()
     _pick(lambda v: v.index < 2)
     assert bpy.ops.allset.set_key() == {'FINISHED'}

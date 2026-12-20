@@ -26,6 +26,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Files with vertex keys saved by an older version** (#798): when vertices were deleted or merged after they were
   keyed, opening the file moved other vertices. Now those keys are off when the file opens, and the mesh stays as it
   was saved.
+- **Vertex keys stay with their vertices** (#798), like Maya: after Delete, Separate or an edit elsewhere on the mesh, keys
+  set on vertices (S in Vertex mode) went off; now every vertex keeps its own keys. Combine keeps those of the mesh
+  selected last. They still go off, with a line in the Command Line, when keyed vertices are merged or extruded; undo
+  brings them back.
 - **Skinned and blend-shaped meshes keep deforming as one surface after a mesh edit**: the new points of Extrude on edges
   and vertices, Smooth, Add Divisions and Remesh had no or wrong skin weights, so they stayed behind when a joint moved. They
   now get the weights and blend shape positions of the points they come from, and changing the values of an extrusion
