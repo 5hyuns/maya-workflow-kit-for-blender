@@ -167,13 +167,6 @@ def test_auto_frame_time_keeps_the_value_axis_and_the_preview_range():
     p.graph_auto_frame, p.graph_auto_frame_time = True, False
 
 
-def test_time_span():
-    assert graph_view.time_span([]) is None
-    assert graph_view.time_span([40, 200]) == (32, 208)
-    lo, hi = graph_view.time_span([5])
-    assert lo < 5 < hi
-
-
 # --- Curve Name -------------------------------------------------------------------------------------------------
 
 def test_plug_names():

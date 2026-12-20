@@ -20,7 +20,6 @@ Blender preference, store review #40) mapped in ``editor_menu_map``:
   filters back on (``allset.graph_show_clear``).
 """
 
-import math
 import re
 
 import bpy
@@ -28,7 +27,6 @@ import bpy
 from .. import live_refs
 
 POLL = 0.25                       # s between selection checks (like operators/graph_keys snap time)
-TIME_MARGIN = 0.05                # Auto Frame Time: share of the key span added before / after
 LABEL_POINTS = 11.0               # Blender's default UI text size
 LABEL_DX = 6.0                    # px right of the last key (x UI scale)
 LABEL_DY = 4.0                    # baseline px above the curve (x UI scale)
@@ -69,16 +67,6 @@ def curve_node(owner_name, data_path):
 def plug_name(owner_name, data_path, label):
     """Maya curve name drawn by View > Curve Name: "<node>.<attribute>" ("pCube1.translateX")."""
     return f"{curve_node(owner_name, data_path)}.{maya_attr(label)}"
-
-
-def time_span(times, margin=TIME_MARGIN):
-    """(first, last) whole frames framing ``times`` with ``margin`` x span on both sides; None without times."""
-    times = list(times)
-    if not times:
-        return None
-    lo, hi = min(times), max(times)
-    pad = max(hi - lo, 1.0) * margin
-    return int(math.floor(lo - pad)), max(int(math.ceil(hi + pad)), int(math.floor(lo - pad)) + 1)
 
 
 def shown_curves(fcurves, mode):
