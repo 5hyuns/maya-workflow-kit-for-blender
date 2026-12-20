@@ -6794,6 +6794,7 @@
    "Sign": "Sign",
    "Single-Chain Solver": "Single-Chain Solver",
    "Solver enable": "Solver enable",
+   "Symmetry": "Symmetry",
    "Weight": "Weight"
   },
   "Labels/operators/joints": {
@@ -12433,10 +12434,13 @@
    "World up object": "World up object",
    "World up type": "World up type",
    "World up vector": "World up vector",
+   "X-Axis": "X-Axis",
    "XRay Joints": "XRay Joints",
    "XY": "XY",
    "XZ": "XZ",
-   "YZ": "YZ"
+   "Y-Axis": "Y-Axis",
+   "YZ": "YZ",
+   "Z-Axis": "Z-Axis"
   },
   "Option windows/option_windows_select": {
    "Edges either side": "Edges either side",

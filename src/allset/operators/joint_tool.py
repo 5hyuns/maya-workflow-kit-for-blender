@@ -14,8 +14,8 @@ from mathutils import Matrix, Vector
 
 from .. import results
 from . import click_tool, joint_preview, naming, scene_axes, units
-from .joint_common import SKELETON_BASE, _cb, next_joint_name, stamp_last
-from .joint_frames import RADIUS, orient_new
+from .joint_common import SKELETON_BASE, _cb, _InEditMode, next_joint_name, stamp_last
+from .joint_frames import RADIUS, maya_frame, orient_new, set_maya_frame
 
 
 STATUS = "Joint Tool: click to place, drag to position. Click a joint to branch. Enter finishes"
@@ -121,6 +121,22 @@ def move_joint(ob, name, point, up=Vector((0.0, 0.0, 1.0)), length=1.0):
     return True
 
 
+def orient_twins(ob, twins, reflect):
+    """Orient the joints Symmetry placed on the other side from their finished originals, like Mirror Joints with
+    Behavior. ``twins``: {joint: its opposite}; ``reflect``: the world reflection's diagonal."""
+    r = Matrix.Diagonal(reflect)
+    refl = ob.matrix_world.inverted().to_3x3() @ r @ ob.matrix_world.to_3x3()
+    with _InEditMode(ob) as ebs:
+        for name, twin in twins.items():
+            src, dst = ebs.get(name), ebs.get(twin)
+            if src is None or dst is None:
+                continue
+            dst.align_roll(refl @ src.z_axis)
+            set_maya_frame(ob, dst, (r @ maya_frame(ob, src)) * -1.0)
+            if RADIUS in src:
+                dst[RADIUS] = src[RADIUS]
+
+
 def finish(context, ob, names, top=None):
     """Pose mode, new joints rotate XYZ. Maya 2026 selects the top of the branch just made: the
     new chain's root, or ``top`` = the existing joint the chain branched from."""
@@ -160,6 +176,15 @@ SECONDARY_AXES = (("X", "X", "Maya X is the primary axis: not allowed"), ("Y", "
                   ("Z", "Z", "The bone's X axis"), ("NONE", "None", "Leave the bone roll as placed"))
 # Maya world axis (Y-up) -> Blender world vector (Z-up: X -> X, Y -> Z, Z -> -Y)
 WORLD_AXES = {"X": Vector((1.0, 0.0, 0.0)), "Y": Vector((0.0, 0.0, 1.0)), "Z": Vector((0.0, -1.0, 0.0))}
+
+
+# Joint Tool > Symmetry: each joint also gets one on the other side of the plane across this scene axis (through the
+# world origin, or through the joint the new ones branch from)
+SYMMETRY = (("OFF", "Off", "Place joints on one side only"),
+            ("X", "X-Axis", "Also place each joint on the other side, mirrored along the scene's X axis"),
+            ("Y", "Y-Axis", "Also place each joint on the other side, mirrored along the scene's Y axis"),
+            ("Z", "Z-Axis", "Also place each joint on the other side, mirrored along the scene's Z axis"))
+REFLECT = {"X": (-1.0, 1.0, 1.0), "Y": (1.0, -1.0, 1.0), "Z": (1.0, 1.0, -1.0)}
 
 
 # A Joint Tool click inside a joint's drawn sphere branches from it (Maya 2026: the hit area is the drawn sphere,
@@ -212,6 +237,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
     bl_label = "Joint Tool"
     bl_options = {'UNDO'}
 
+    symmetry: EnumProperty(name="Symmetry", items=SYMMETRY, default="OFF")
     secondary_axis: EnumProperty(name="Secondary Axis", items=SECONDARY_AXES, default="Y")
     secondary_world: EnumProperty(name="Secondary Axis World Orientation",
                                   items=[(a, a, f"The scene's {a} axis") for a in ("X", "Y", "Z")], default="Z")
@@ -237,15 +263,53 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         if not pts:
             self.report({'WARNING'}, "Joint Tool: click in a view to place joints")
             return {'CANCELLED'}
-        ob = new_skeleton(context)
-        names, parent = [], None
+        self._reset()
+        self._ob = new_skeleton(context)
         for p in pts:
-            name = add_joint(ob, p, parent, length=units.maya_unit(context.scene))
-            if name != parent:
-                names.append(name)
-            parent = name
-        self._names, self._ob = names, ob
+            self._add_pair(context, p, Vector((0.0, 0.0, 1.0)), False)
         return self._finish(context)
+
+    def _reset(self):
+        """Nothing placed yet (also after the skeleton went away behind the tool)."""
+        self._names, self._ob, self._parent, self._top = [], None, None, None
+        self._placed, self._redo = [], []   # joints placed by this tool run, newest last / undone ones
+        self._drag = None          # (joint name, area pointer, region pointer) while the button is held
+        self._twins = {}           # Symmetry: {joint: the one on the other side}
+        self._center = Vector((0.0, 0.0, 0.0))     # a point of the mirror plane
+
+    def _opposite(self, v, center=None):
+        """World point ``v`` (a direction with ``center`` zero) on the other side of the Symmetry plane."""
+        c = self._center if center is None else center
+        return c + Matrix.Diagonal(REFLECT[self.symmetry]) @ (Vector(v) - c)
+
+    def _add_pair(self, context, point, up, created):
+        """The next joint at world ``point`` and, with Symmetry, the one on the other side; returns the joint's name
+        (None when the point repeats the current joint)."""
+        ob, parent = self._ob, self._parent
+        ebs = ob.data.edit_bones
+        unit = units.maya_unit(context.scene)
+
+        def end_tail(name):
+            eb = ebs.get(name) if name else None
+            return eb.tail.copy() if eb is not None and len(eb.children) == 0 else None
+
+        tail = end_tail(parent)
+        name = add_joint(ob, point, parent, up=up, length=unit)
+        if name == parent:
+            return None
+        twin = twin_parent = twin_tail = None
+        # a new skeleton starts a second root, a branch starts both sides under the joint it branches from
+        if self.symmetry != 'OFF' and (parent is None or parent == self._top or parent in self._twins):
+            twin_parent = self._twins.get(parent, parent)
+            twin_tail = end_tail(twin_parent) if twin_parent != parent else None
+            twin = add_joint(ob, self._opposite(point), twin_parent, up=self._opposite(up, Vector()), length=unit)
+            if twin_parent == parent:
+                ebs[twin].use_connect = False      # only one of the two can move their parent's tail
+            self._twins[name] = twin
+        self._names.append(name)
+        self._placed.append((name, parent, tail, Vector(point), Vector(up), created, twin, twin_parent, twin_tail))
+        self._parent = name
+        return name
 
     def invoke(self, context, event):
         if context.window is None:
@@ -253,10 +317,8 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         # Maya never branches from a joint selected before the tool starts (joint1 selected, two
         # clicks -> an unparented chain); clicking an existing joint with the tool does
         # (``_branch_from``).
-        self._names, self._ob, self._parent, self._top = [], None, None, None
-        self._placed, self._redo = [], []   # joints placed by this tool run, newest last / undone ones
+        self._reset()
         self._swallow = False
-        self._drag = None          # (joint name, area pointer, region pointer) while the button is held
         self._cursor = False
         context.workspace.status_text_set(STATUS)
         from .. import command_line
@@ -288,7 +350,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
             st["ob"] = self._ob.name if self._ob is not None else None
         except ReferenceError:
             st["ob"] = None
-        st["names"] = list(self._names)
+        st["names"] = self._names + list(self._twins.values())
         st["top"] = self._top
         st["current"] = self._parent
 
@@ -328,7 +390,9 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         coord = (event.mouse_x - region.x, event.mouse_y - region.y)
         point = click_point(region, rv3d, coord)
         up = rv3d.view_rotation @ Vector((0.0, 1.0, 0.0))
-        move_joint(self._ob, name, point, up=up, length=units.maya_unit(context.scene))
+        unit = units.maya_unit(context.scene)
+        if move_joint(self._ob, name, point, up=up, length=unit) and name in self._twins:
+            move_joint(self._ob, self._twins[name], self._opposite(point), up=self._opposite(up, Vector()), length=unit)
         joint_preview.redraw(context.window)
 
     def _place(self, context, event):
@@ -358,14 +422,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
                 self._ob = new_skeleton(context)
         with context.temp_override(window=context.window, area=area, region=region):
             edit_skeleton(context, self._ob)
-        parent = self._ob.data.edit_bones.get(self._parent) if self._parent else None
-        tail = parent.tail.copy() if parent is not None and len(parent.children) == 0 else None
-        name = add_joint(self._ob, point, self._parent, up=up, length=units.maya_unit(context.scene))
-        if name == self._parent:
-            return None
-        self._names.append(name)
-        self._placed.append((name, self._parent, tail, Vector(point), Vector(up), created))
-        self._parent = name
+        name = self._add_pair(context, point, up, created)
         area.tag_redraw()
         return name
 
@@ -374,7 +431,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         first joint does. The tool keeps running."""
         if not self._placed or self._ob is None:
             return
-        name, parent, tail, point, up, created = self._placed.pop()
+        name, parent, tail, point, up, created, twin, twin_parent, twin_tail = self._placed.pop()
         self._drag = None
         hit = self._any_view(context)
         override = dict(window=context.window, area=hit[0], region=hit[1]) if hit else dict(window=context.window)
@@ -382,12 +439,15 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         with context.temp_override(**override):
             edit_skeleton(context, ob)
             ebs = ob.data.edit_bones
-            eb = ebs.get(name)
-            if eb is not None:
-                ebs.remove(eb)
-            pe = ebs.get(parent) if parent else None
-            if pe is not None and tail is not None:
-                pe.tail = tail
+            for nm in (twin, name):
+                eb = ebs.get(nm) if nm else None
+                if eb is not None:
+                    ebs.remove(eb)
+            for nm, old in ((parent, tail), (twin_parent, twin_tail)):
+                pe = ebs.get(nm) if nm else None
+                if pe is not None and old is not None:
+                    pe.tail = old
+            self._twins.pop(name, None)
             if name in self._names:
                 self._names.remove(name)
             self._parent = parent
@@ -398,7 +458,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
                 bpy.data.objects.remove(ob)
                 if arm.users == 0:
                     bpy.data.armatures.remove(arm)
-                self._ob, self._parent, self._names, self._placed = None, None, [], []
+                self._ob, self._parent, self._names, self._placed, self._twins = None, None, [], [], {}
         if hit:
             hit[0].tag_redraw()
 
@@ -421,13 +481,13 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
                 raise ReferenceError
             ebs = self._ob.data.edit_bones if self._ob.mode == 'EDIT' else None
         except ReferenceError:
-            self._names, self._ob, self._parent, self._top = [], None, None, None
-            self._placed, self._redo, self._drag = [], [], None
+            self._reset()
             return
         if ebs is None:
             return
         self._names = [n for n in self._names if n in ebs]
         self._placed = [e for e in self._placed if e[0] in ebs]
+        self._twins = {n: t for n, t in self._twins.items() if n in ebs and t in ebs}
         if self._parent is not None and self._parent not in ebs:
             self._parent = self._names[-1] if self._names else self._top
         if self._drag is not None and self._drag[0] not in ebs:
@@ -444,6 +504,7 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
         with context.temp_override(window=context.window, area=area, region=region):
             edit_skeleton(context, arm)
         self._ob, self._parent, self._top = arm, name, name
+        self._center = arm.matrix_world @ arm.data.edit_bones[name].head
         area.tag_redraw()
         return True
 
@@ -535,8 +596,10 @@ class ALLSET_OT_joint_tool(bpy.types.Operator):
             orient_new(ob, names, self.secondary_axis, world, sign, self.auto_secondary, self.orient_world)
         except RuntimeError as ex:
             self.report({'WARNING'}, str(ex))
-        finish(context, ob, names, getattr(self, "_top", None))
-        msg = f"Created {len(names)} joint(s) in {ob.name}"
+        if self._twins:
+            orient_twins(ob, self._twins, REFLECT[self.symmetry])
+        finish(context, ob, names + list(self._twins.values()), self._top or names[0])
+        msg = f"Created {len(names) + len(self._twins)} joint(s) in {ob.name}"
         if self.create_ik and len(names) >= 2:
             from .skin import create_ik
             handle = create_ik(context, ob, (names[0], 'HEAD'), (names[-1], 'HEAD'), self.ik_solver,

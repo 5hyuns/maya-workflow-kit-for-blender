@@ -122,7 +122,8 @@ def test_titles_buttons_fields_defaults_are_maya():
                                                 "Paint Skin Weights Tool")
     # Joint Tool: secondary Y, world orientation + up (the scene's +Z), Create IK handle off
     # the Orientation section adds Orient Joint to World (off) and Auto orient secondary axis (on)
-    assert _fields("joint_tool")[:6] == [
+    assert _fields("joint_tool")[:7] == [
+        ("symmetry", "Symmetry:", "Off"),
         ("orient_world", "", False),
         ("secondary_axis", "Secondary Axis:", "Y"), ("secondary_world", "Secondary Axis World Orientation:", "Z"),
         ("secondary_sign", "", "+"), ("auto_secondary", "", True), ("create_ik", "", False)]

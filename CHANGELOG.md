@@ -5,6 +5,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Added
+- **Joint Tool: Symmetry** (#792), Off / X-Axis / Y-Axis / Z-Axis in the tool's settings (Skeleton > Create Joints, option box):
+  every click also places a joint on the other side, and a drag, undo and redo take both. A new skeleton mirrors across
+  the world origin; joints that branch from an existing joint mirror across that joint. The other side is oriented like
+  Mirror Joints with Behavior.
+
 ### Fixed
 - **Target Weld Tool starts in Vertex mode** (#799), like Maya: from Object Mode it opened in the component mode used
   last, and from Face mode it stayed in Face mode. In Edge and Multi-Component mode it stays in that mode, with nothing

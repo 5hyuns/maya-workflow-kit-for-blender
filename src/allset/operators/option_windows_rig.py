@@ -48,9 +48,13 @@ _IK_MISSING = ("Autopriority", "Snap enable (Blender's handle is a free empty)",
                "POWeight")
 
 
+_SYMMETRY = {"X-Axis": "X", "Y-Axis": "Y", "Z-Axis": "Z"}
+
+
 def joint_tool_props(v):
     """Window values -> ``allset.joint_tool`` properties."""
-    return dict(secondary_axis="NONE" if v["secondary_axis"] == "None" else v["secondary_axis"],
+    return dict(symmetry=_SYMMETRY.get(v.get("symmetry"), "OFF"),
+                secondary_axis="NONE" if v["secondary_axis"] == "None" else v["secondary_axis"],
                 secondary_world=v["secondary_world"], secondary_sign=v["secondary_sign"],
                 auto_secondary=v.get("auto_secondary", True), orient_world=v.get("orient_world", False),
                 create_ik=v["create_ik"], ik_solver=_SOLVER[v["ik_solver"]],
@@ -227,6 +231,8 @@ WINDOWS = [
     # Orientation section of Maya 2026: Orient Joint to World, Secondary
     # Axis, its world orientation, Auto orient secondary axis (on by default since Maya 2025)
     Window("joint_tool", "Joint Tool", "Create Joints", None, [
+        # each click also places the joint on the other side, across this scene axis
+        F("symmetry", "Symmetry:", "enum", "Off", items=("Off", "X-Axis", "Y-Axis", "Z-Axis")),
         F("orient_world", "", "bool", False, text="Orient Joint to World"),
         F("secondary_axis", "Secondary Axis:", "enum", "Y", items=("X", "Y", "Z", "None")),
         # the world orientation is a scene axis (Z = up)
@@ -235,7 +241,7 @@ WINDOWS = [
         F("auto_secondary", "", "bool", True, text="Auto orient secondary axis"),
         F("create_ik", "", "bool", False, text="Create IK handle"),
         *_ik_fields("ik_")], _run_joint_tool, paths=("Skeleton/Create Joints",), old_axes=_old_secondary_world,
-        missing=("Degrees of freedom", "Symmetry", "Scale compensate", "Auto joint limits",
+        missing=("Degrees of freedom", "Scale compensate", "Auto joint limits",
                  "Variable Bone Radius Settings / Bone Radius Settings", "Projected Centering",
                  "Primary Axis (always the bone's Y = Maya X)") + _IK_MISSING),
     # Skeleton > Create IK Handle: Tool Settings "IK Handle Tool"
