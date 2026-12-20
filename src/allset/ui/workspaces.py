@@ -66,6 +66,11 @@ def apply_settings(context, ws):
             preferences.get(context).menu_set = menu_set
         except (KeyError, TypeError):
             pass
+    show_dock_tab(context, ws)
+
+
+def show_dock_tab(context, ws):
+    """Raise the tab-stack tab workspace ``ws`` was made with."""
     tab = ws.get("allset_dock_tab")
     if isinstance(tab, str) and tab:
         try:
@@ -124,6 +129,7 @@ def activate(context, window, template_name):
     window.workspace = ws
     apply_settings(context, ws)
     carry_display(display, ws)
+    switch.remember(ws)
     return ws
 
 

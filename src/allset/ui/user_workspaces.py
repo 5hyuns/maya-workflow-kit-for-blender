@@ -6,8 +6,8 @@ Save Current Workspace As writes the current workspace (its screen: areas, edito
 extension's user folder (``workspaces/<name>.blend``); only the workspace goes into that file — no scene, objects,
 cameras or images. Choosing a saved workspace appends it into the open file (like the Maya workspaces of the
 kit's template), Reset Current Workspace brings back its saved state and Delete Current Workspace removes the file.
-Nothing is saved without the user asking. Blender starts in the kit's Maya Classic layout; a new scene keeps the
-workspace shown (first_start.new_maya_scene).
+Nothing is saved without the user asking. Blender starts in the Maya workspace used last, also a saved one
+(``switch_layout.remember``); a new scene keeps the workspace shown (first_start.new_maya_scene).
 """
 
 import os
@@ -127,6 +127,7 @@ def save(context, ws, name):
     for k, v in kept.items():
         if k != switch.TEMPLATE_KEY:          # no longer the template's copy: Maya Classic stays as shipped
             ws[k] = v
+    switch.remember(ws)
     return path
 
 
@@ -169,6 +170,7 @@ def activate(context, window, name):
     window.workspace = ws
     workspaces.apply_settings(context, ws)
     workspaces.carry_display(display, ws)
+    switch.remember(ws)
     return ws
 
 

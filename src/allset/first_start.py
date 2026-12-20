@@ -55,6 +55,18 @@ def _show_workspace(window, user, template):
     return ws
 
 
+def _last_workspace(window):
+    """(saved workspace name, template name) of the Maya workspace used last, for a window that shows one of Blender's
+    (Blender starting): Maya starts in the last workspace too. None: Maya Classic."""
+    from . import switch
+    if window is None or switch.is_maya_workspace(window.workspace):
+        return None
+    name = switch.remembered_workspace()
+    if name.startswith(switch.USER_PREFIX):
+        return name[len(switch.USER_PREFIX):], None
+    return (None, name) if name != switch.TEMPLATE_WORKSPACE else None
+
+
 def default_scene(options):
     """The .blend file of New Scene Options > Default scene, or None when it is off or can't be used."""
     path = options.get("default_scene", "") if options.get("use_default_scene") else ""
@@ -104,6 +116,7 @@ def new_maya_scene(options=None):
     win = _window()
     from . import switch
     kept = _maya_workspace(win)
+    last = _last_workspace(win)
     if win is not None and win.workspace is not None:
         # shown again by a switch to Blender (#185); from the Maya layout: the workspace before it (#307)
         name = win.workspace.name if not switch.is_maya_workspace(win.workspace) else win.workspace.get(switch.PREV_KEY)
@@ -134,6 +147,10 @@ def new_maya_scene(options=None):
     shown = win.workspace if win is not None else None
     if shown is not None and kept is not None:
         shown = _show_workspace(win, *kept)
+    elif shown is not None and last is not None and own is None:     # a default scene comes with its own workspace
+        shown = _show_workspace(win, *last)
+        from .ui import workspaces
+        workspaces.show_dock_tab(bpy.context, shown)
     if own is not None and shown is not None and not switch.is_maya_workspace(shown):
         # a default scene saved in another layout: the Maya layout, unless files keep their own layout
         if preferences.get().maya_layout_on_open:

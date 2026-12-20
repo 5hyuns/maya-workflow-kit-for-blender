@@ -106,31 +106,49 @@ def _fit_views(ws, scene, saved_unit=0.01):
                         rv3d.view_distance *= ratio
 
 
+USER_PREFIX = "user:"       # a remembered workspace the user saved: "user:<its name>"
+
+
 def remembered_workspace():
-    """The Maya workspace to open: the one shown when Maya mode was left (``remember_workspace``), else Maya
-    Classic."""
+    """The Maya workspace to open (its template name, or ``USER_PREFIX`` + the name of a saved one): the last one used
+    (``remember``), like Maya's start; Maya Classic the first time or when its file is gone."""
     from . import preferences
+    from .ui.user_workspaces import path_of
     from .ui.workspaces import IN_TEMPLATE
     try:
         name = preferences.get().maya_workspace
     except (KeyError, AttributeError):
         name = ""
+    if name.startswith(USER_PREFIX) and os.path.isfile(path_of(name[len(USER_PREFIX):])):
+        return name
     return name if name in IN_TEMPLATE else TEMPLATE_WORKSPACE
 
 
-def remember_workspace(window):
-    """Keep the Maya workspace ``window`` shows for the next switch to Maya (a saved workspace of the user's: Maya
-    Classic)."""
+def _remember_name(ws):
+    """What ``remember`` keeps for ``ws``: ``USER_PREFIX`` + a saved workspace's name, else its template name."""
+    user = ws.get(USER_KEY)
+    return USER_PREFIX + user if isinstance(user, str) and user else template_of(ws) or TEMPLATE_WORKSPACE
+
+
+def remember(ws):
+    """Keep Maya workspace ``ws`` as the last one used: the next start of Blender, a file opened in another layout and the
+    next switch to Maya show it."""
     from . import preferences
-    if window is None or not is_maya_workspace(window.workspace):
+    if ws is None or not is_maya_workspace(ws):
         return
-    name = template_of(window.workspace) or TEMPLATE_WORKSPACE
+    name = _remember_name(ws)
     try:
         prefs = preferences.get()
     except KeyError:
         return
     if prefs.maya_workspace != name:
         prefs.maya_workspace = name
+        bpy.context.preferences.is_dirty = True      # this add-on's own setting, for Blender's Auto-Save Preferences
+
+
+def remember_workspace(window):
+    """``remember`` the workspace ``window`` shows."""
+    remember(window.workspace if window is not None else None)
 
 
 def _workspace_settings(ws):
@@ -145,7 +163,7 @@ def _workspace_settings(ws):
 
 def enter_layout(window):
     """Append and activate the Maya layout workspace in ``window`` (unless it already is one): the Maya workspace
-    shown when Maya mode was left, else Maya Classic."""
+    used last, else Maya Classic."""
     if window is None:
         return None
     forget_copies()
@@ -154,8 +172,11 @@ def enter_layout(window):
     want = remembered_workspace()
     own = [ws for ws in bpy.data.workspaces if PREV_KEY not in ws and is_maya_workspace(ws)]
     # the remembered one first, then Maya Classic
-    own.sort(key=lambda ws: (template_of(ws) != want, template_of(ws) != TEMPLATE_WORKSPACE))
+    own.sort(key=lambda ws: (_remember_name(ws) != want, template_of(ws) != TEMPLATE_WORKSPACE))
     own = own[0] if own else None
+    user = want[len(USER_PREFIX):] if want.startswith(USER_PREFIX) else None
+    if own is not None and user is not None and _remember_name(own) != want:
+        own = None                          # a saved workspace this file lacks comes from its own file
     if own is not None:
         # the file's own Maya layout (a Maya Workflow Kit template file left by a switch to Blender): back to it,
         # nothing appended twice (#19); the user's workspace is remembered for the way back (#185)
@@ -169,7 +190,11 @@ def enter_layout(window):
         return own
     shown = window.workspace
     prev = shown.name
-    ws = append_workspace(window, want)
+    if user is not None:
+        from .ui import user_workspaces
+        ws = user_workspaces.load(window, user)
+    else:
+        ws = append_workspace(window, want)
     if ws is None and want != TEMPLATE_WORKSPACE:
         want = TEMPLATE_WORKSPACE
         ws = append_workspace(window, want)

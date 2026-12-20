@@ -37,7 +37,8 @@ from .switch_layout import (BLENDER_LAYOUT_KEY, BLENDER_PREV_KEY, MASK_KEY, PREV
                             _delete_workspace, _fit_views, _forget_timer, _linked_from, _mark_strips,
                             _prepare_layout, _template_blend, _timers, _window_override, _windows,
                             append_workspace, drop_workspace, enter_layout, forget_copies, is_copy, keep_panels,
-                            is_maya_workspace, mark_own, reset_workspace, template_of)
+                            is_maya_workspace, mark_own, remember, remembered_workspace, reset_workspace,
+                            template_of, USER_PREFIX)
 
 
 SHORTCUT = ('M', {"ctrl": True, "alt": True, "shift": True})

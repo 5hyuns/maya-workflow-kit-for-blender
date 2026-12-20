@@ -740,8 +740,8 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         description="Add a button to the Custom shelf for each 3D View sidebar tab of another add-on; the button "
                     "shows that tab. New add-on tabs get one when Blender starts or a file is loaded; a button you "
                     "delete is not added again")
-    # The Maya workspace (template name) shown when Maya mode was left: the switch back shows it again, like Maya
-    # reopening the last workspace (switch_layout.enter_layout).
+    # The Maya workspace used last (template name, or "user:" + a saved one's name): Blender starts in it and the switch
+    # to Maya shows it again, like Maya (switch_layout.remember / remembered_workspace).
     maya_workspace: bpy.props.StringProperty(options={'HIDDEN'})
 
     # Maya project (operators/project.py): Blender has no projects, so the current

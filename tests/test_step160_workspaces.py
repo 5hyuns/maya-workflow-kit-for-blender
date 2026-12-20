@@ -94,6 +94,7 @@ def test_reset_restores_the_factory_layout():
 
 def test_reset_of_the_switched_layout_keeps_the_way_back():
     bpy.ops.wm.read_homefile(use_factory_startup=True)
+    _m("preferences").get().maya_workspace = ""      # no workspace used before
     sw = _m("switch")
     win = bpy.context.window_manager.windows[0]
     ws = sw.enter_layout(win)
@@ -118,6 +119,7 @@ def test_menu_and_dropdown():
     for label in ws_mod.ACTIONS_GREYED:
         assert notices.tooltip(ws_mod.PATH + label, mapped=False), label
     bpy.ops.wm.read_homefile(use_factory_startup=True)
+    _m("preferences").get().maya_workspace = ""
     rows = ws_mod.entries()
     assert [r[2] for r in rows[:len(ws_mod.IN_TEMPLATE)]] == [ws_mod.LABELS[n] for n in ws_mod.IN_TEMPLATE]
     assert any(r[0] is None and r[1].name == "Layout" for r in rows)
