@@ -103,14 +103,17 @@ def key_points(context, keytype='KEYFRAME'):
             ob.update_from_editmode()       # the edit copy -> the mesh, so the keys read the shown positions
             point_key_guard.before_keying(ob.data)
         data = ob.data
+        keyed = []
         for path, index in paths:
             try:
                 ok = data.keyframe_insert(path, index=index, frame=frame, keytype=keytype)
             except (TypeError, RuntimeError):
                 ok = False
             if ok:
-                graph_key_menu.after_insert(data, path, index, frame)
+                keyed.append((path, index))
                 count += 3 if index < 0 else 1
+        if keyed:
+            graph_key_menu.after_inserts(data, keyed, frame)
         if ob.type == 'MESH':
             point_key_guard.after_keying(data)
     return count
@@ -200,8 +203,9 @@ def key_changed_points(ob, frame, moved, eps=1e-5):
         except (TypeError, RuntimeError):
             ok = False
         if ok:
-            graph_key_menu.after_insert(data, path, index, frame)
             done.append((path, index, v))
+    if done:
+        graph_key_menu.after_inserts(data, [(path, index) for path, index, _v in done], frame)
     return done
 
 

@@ -26,6 +26,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Files with vertex keys saved by an older version** (#798): when vertices were deleted or merged after they were
   keyed, opening the file moved other vertices. Now those keys are off when the file opens, and the mesh stays as it
   was saved.
+- **Set Key (S) with many vertices selected** is fast: the time grew with the square of their number (5,000 vertices took
+  up to half a minute, now about a second). Auto Key on many moved vertices too.
 - **Vertex keys stay with their vertices** (#798), like Maya: after Delete, Separate or an edit elsewhere on the mesh, keys
   set on vertices (S in Vertex mode) went off; now every vertex keeps its own keys. Combine keeps those of every
   mesh. Vertices made from keyed ones (Extrude, Duplicate, Merge, Add Divisions, Bevel ...) move along with them, also

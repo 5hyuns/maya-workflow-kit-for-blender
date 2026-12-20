@@ -83,30 +83,31 @@ def _default_side(kp, kind, side, fc=None):
         maya_tangents.mark(fc, kp, kind, side)
 
 
-def _new_curve_weights(idd, full, index):
-    from . import graph_weights
-    from .. import compat
-    try:
-        for fc in compat.id_fcurves(idd):
-            if fc.data_path == full and (index is None or index < 0 or fc.array_index == index)                     and len(fc.keyframe_points) == 1:
-                graph_weights.apply_default(fc)
-    except (AttributeError, TypeError, ReferenceError):
-        pass
-
-
 def after_insert(owner, path, index, frame):
     """Apply the default tangents to the keys ``owner.keyframe_insert(path, index=index, frame=frame)`` made.
-    ``owner`` is an ID or a struct inside one (pose bone). A curve this insert created gets the Default Tangent
-    Weight (operators/graph_weights.apply_default)."""
-    from .. import compat
+    ``owner`` is an ID or a struct inside one (pose bone)."""
     idd = owner.id_data
-    full = path if owner == idd else owner.path_from_id(path)
-    _new_curve_weights(idd, full, index)
-    from . import maya_tangents
+    return after_inserts(idd, [(path if owner == idd else owner.path_from_id(path), index)], frame)
+
+
+def after_inserts(idd, channels, frame):
+    """``after_insert`` for many keys of one ID, with a single look through its curves: ``channels`` = (path from the
+    ID, array index) pairs, index None / -1 = every component. A curve the insert created gets the Default Tangent
+    Weight (operators/graph_weights.apply_default). Returns how many keys got the default tangents."""
+    from .. import compat
+    from . import graph_weights, maya_tangents
+    whole = {path for path, index in channels if index is None or index < 0}
+    single = {(path, index) for path, index in channels if index is not None and index >= 0}
     n = 0
     for fc in compat.id_fcurves(idd):
-        if fc.data_path != full or (index is not None and index >= 0 and fc.array_index != index):
+        path = fc.data_path
+        if path not in whole and (path, fc.array_index) not in single:
             continue
+        if len(fc.keyframe_points) == 1:
+            try:
+                graph_weights.apply_default(fc)
+            except (AttributeError, TypeError, ReferenceError):
+                pass
         kp = next((k for k in fc.keyframe_points if abs(k.co.x - frame) <= EPS), None)
         if kp is not None and apply_default(fc, kp):
             n += 1
