@@ -34,7 +34,33 @@ def restore_mesh(bm, source, like=None):
         compat.refill_bmesh(bm, me)
 
 
+def _painted_input(rec, bm, painted):
+    """Give ``rec``'s input in ``bm`` the data painted on its result: the new points are made from it."""
+    if painted is None:
+        return
+    bm.verts.ensure_lookup_table()
+    if rec.spec.node_type == "polySmoothFace" and len(painted.rows) >= len(bm.verts):
+        rows = painted.rows[:len(bm.verts)]         # Smooth moves the old points and keeps their numbers
+    else:
+        rows = painted.nearest([v.co for v in bm.verts])
+    point_data.put(bm, rows)
+
+
 def _rebuild(ob, rec, bm, params, unit):
+    """``_run_node`` with the skin weights and shape keys made on the node's result since: they stay on the points when
+    the node gives as many points again, else the new points take them from the nearest ones."""
+    active = point_data.shown_key(ob)
+    painted = point_data.painted_since(rec, bm, active)
+    ok = _run_node(ob, rec, bm, params, unit, painted)
+    if len(bm.verts) != len(rec.pre.verts):         # without new points Blender moves the other shape keys along
+        point_data.settle_shapes(bm, active)
+    if painted is not None and len(painted.rows) == len(bm.verts):
+        point_data.put(bm, painted.rows)
+        point_data.note(rec, bm)
+    return ok
+
+
+def _run_node(ob, rec, bm, params, unit, painted):
     """Put the mesh before ``rec`` into ``bm`` and run ``rec``'s node on it with ``params``; True when it made
     something. An atomic node that fails leaves ``bm`` as it was and raises."""
     if rec.spec is not FACE:
@@ -45,6 +71,7 @@ def _rebuild(ob, rec, bm, params, unit):
                 bm.to_mesh(rollback)
             try:
                 restore_pre(bm, rec, ob.data)
+                _painted_input(rec, bm, painted)
                 values = {k: params[k] for k in rec.spec.fields + rec.spec.hidden if k in params}
                 values['_history_id'] = rec.history_id
                 tracked = rec.spec.build(bm, values, unit, **({"ob": ob} if rec.spec.with_object else {}))
@@ -67,6 +94,7 @@ def _rebuild(ob, rec, bm, params, unit):
                 bpy.data.meshes.remove(rollback)
         return bool(tracked)
     restore_pre(bm, rec, ob.data)
+    _painted_input(rec, bm, painted)
     faces = [f for f in bm.faces if f.select]
     caps, moved, rec.shape, _seen = extrude_world(bm, faces, ob.matrix_world, unit=unit, history_id=rec.history_id,
                                                   **params)
@@ -294,5 +322,7 @@ def _record_bm(context, ob, bm, spec, params, unit):
     rec.history_id, rec.input_snapshot, rec.input_hash = node_id, snapshot, input_hash
     rec.mesh_uid = ob.data.session_uid
     _store_generic(rec, bm, tracked, params)
+    if len(bm.verts) != len(pre.verts):
+        point_data.settle_shapes(bm, point_data.shown_key(ob))
     keep(context, ob, rec)
     return rec

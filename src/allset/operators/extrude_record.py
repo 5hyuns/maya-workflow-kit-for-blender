@@ -10,7 +10,7 @@ import hashlib
 import bmesh
 import bpy
 
-from . import units
+from . import point_data, units
 from .extrude_face import _key
 from .extrude_spec import FACE
 
@@ -50,10 +50,12 @@ class Record:
         self.input_snapshot = None
         self.input_hash = None
         self.start_values = {}      # values the command gave this node that differ per node (the Pivot)
+        self.painted = None         # point_data.Painted: weights / shape keys made on the node's result
+        self.data_token = None      # what the points carried when the kit made the result (point_data.note)
         self.side_edges = []        # [(edge index, face index, face index)] whose hardness Smoothing Angle sets
 
     def free(self):
-        self.preview_data = None
+        self.preview_data = self.painted = None
         self.moved.clear()
         self.states.clear()
         self.cap_verts.clear()
@@ -172,6 +174,7 @@ def _store(rec, bm, caps, moved, params, full_hash=None):
                        coords_hash(bm) if full_hash is None else full_hash))
     del rec.states[:-64]
     rec.live = False
+    point_data.note(rec, bm)
 
 
 def _store_generic(rec, bm, tracked, params, full_hash=None, preview_data=None):
@@ -186,6 +189,7 @@ def _store_generic(rec, bm, tracked, params, full_hash=None, preview_data=None):
                        coords_hash(bm) if full_hash is None else full_hash))
     del rec.states[:-64]
     rec.live = False
+    point_data.note(rec, bm)
 
 
 def _checked_key(rec, bm):

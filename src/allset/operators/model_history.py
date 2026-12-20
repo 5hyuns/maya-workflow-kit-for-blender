@@ -11,6 +11,7 @@ import bmesh
 import bpy
 
 from . import history_references as references
+from . import point_data
 
 from .. import update_summary
 
@@ -518,11 +519,49 @@ def edit(ob, node_id, params):
     return apply_recipe(ob, data, node_id)
 
 
+def _painted(ob):
+    """The skin weights and shape keys made on ``ob``'s mesh since its last node (``point_data.painted_since``)."""
+    from . import extrude
+    bm = bmesh.from_edit_mesh(ob.data) if ob.mode == 'EDIT' else bmesh.new()
+    try:
+        if ob.mode != 'EDIT':
+            bm.from_mesh(ob.data)
+        active, rec = point_data.shown_key(ob), extrude.RECORDS.get(ob.name)
+        if rec is not None and ob.data.shape_keys is None:
+            return point_data.painted_since(rec, bm, active)
+        # the saved input has no shape keys: they always come from the mesh
+        return point_data.Painted(bm, active) if point_data.layers(bm) is not None else None
+    finally:
+        if ob.mode != 'EDIT':
+            bm.free()
+
+
+def _write_result(ob, bm, painted):
+    """The evaluated ``bm`` becomes ``ob``'s mesh, with the weights and shape keys made on the old result: by vertex
+    number when there are as many points, else from the nearest old point."""
+    from . import extrude
+    target = bmesh.from_edit_mesh(ob.data) if ob.mode == 'EDIT' else bmesh.new()
+    try:
+        extrude.restore_mesh(target, bm, ob.data)
+        if painted is not None:
+            same = len(painted.rows) == len(target.verts)
+            point_data.put(target, painted.rows if same else painted.nearest([v.co for v in target.verts]))
+        if ob.mode == 'EDIT':
+            bmesh.update_edit_mesh(ob.data)
+        else:
+            target.to_mesh(ob.data)
+            ob.data.update()
+    finally:
+        if ob.mode != 'EDIT':
+            target.free()
+
+
 def apply_recipe(ob, data, origin_id):
     from . import extrude
     json.dumps((data.get('creation'), [node['params'] for node in data['nodes']]), allow_nan=False)
     _busy.add(ob.data.session_uid)
     try:
+        painted = _painted(ob)
         try:
             bm, checkpoint, result, moved = _evaluate(ob, data)
         except references.BindingError as error:
@@ -538,12 +577,7 @@ def apply_recipe(ob, data, origin_id):
                 from . import prim_history
                 legacy_creation = {key:value for key,value in creation.items() if key not in {'id','topology'}}
                 checkpoint[prim_history.KEY] = legacy_creation
-            if ob.mode == 'EDIT':
-                extrude.restore_mesh(bmesh.from_edit_mesh(ob.data), bm)
-                bmesh.update_edit_mesh(ob.data)
-            else:
-                bm.to_mesh(ob.data)
-                ob.data.update()
+            _write_result(ob, bm, painted)
             rec = _record(ob, data, bm, checkpoint, result, moved)
             write(ob, data, text)
             _pending.pop(ob.data.session_uid, None)

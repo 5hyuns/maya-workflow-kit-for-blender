@@ -30,6 +30,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and vertices, Smooth, Add Divisions and Remesh had no or wrong skin weights, so they stayed behind when a joint moved. They
   now get the weights and blend shape positions of the points they come from, and changing the values of an extrusion
   or another polygon node no longer flattens the mesh's blend shapes.
+- **Weights painted after an extrusion stay when you change the extrusion**: changing a value of Extrude, Bevel, Smooth
+  or another polygon node in the Channel Box or the In-View Editor removed the skin weights and blend shapes made
+  after it. With another number of points (Divisions), the points take them from the nearest old ones.
 
 ## [0.33.0] — 2026-12-19
 

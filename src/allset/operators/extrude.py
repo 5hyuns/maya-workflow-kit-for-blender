@@ -37,7 +37,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty
 
 from .. import undo_steps
-from . import units
+from . import point_data, units
 # the split-out parts, also read through this module by other operators and the tests (import order = SPECS order)
 from .extrude_spec import (COUNTER, DEFAULTS, DIRECTION, FACE, FIELDS, LABELS,  # noqa: F401
                            MANIP_DEFAULTS, MANIP_FIELDS, MANIP_LABELS, MAYA_Z, MORE_DEFAULTS, MORE_LABELS, NODE, NOTICE,
@@ -201,6 +201,7 @@ class ALLSET_OT_extrude(_ExtrudeProps, bpy.types.Operator):
                 if not given:
                     params.update(pivot_params(moved, seen, unit))
                 rec.start_values = {f: params[f] for f in PIVOT}
+                point_data.settle_shapes(bm, point_data.shown_key(ob))
                 _store(rec, bm, caps, moved, params)
                 keep(context, ob, rec)
             except Exception:
