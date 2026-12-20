@@ -25,6 +25,7 @@ from bpy.props import BoolProperty
 from mathutils import Matrix, Vector
 
 from .. import i18n, results
+from . import point_key_move
 
 # Object types whose data can absorb a matrix (``ID.transform``).
 BAKE_TYPES = {'MESH', 'CURVE', 'SURFACE', 'LATTICE', 'META'}
@@ -140,6 +141,7 @@ def bake_into_data(ob, matrix):
     if ob.data.users > 1:
         ob.data = ob.data.copy()
         copied = True
+    point_key_move.transform(ob.data, matrix)
     if ob.type == 'META':
         ob.data.transform(matrix)
     else:

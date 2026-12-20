@@ -9,8 +9,8 @@ attribute, 0 on the others), and the mesh remembers which curves belong to it (`
 
 * every number is there once or gone: the curves move to their vertices' new numbers; those of a vertex that is gone are
   muted and set aside (a vertex number from ``ASIDE`` up) until undo brings the vertex back or the file is opened again;
-* a number twice (the vertex was split or extruded) or a mixed one (Blender averages the numbers of merged vertices): the
-  keys don't say where those points go, so all vertex curves are muted and the Command Line says so. An action other
+* a number twice (the vertex was split or extruded) or a mixed one (Blender averages the numbers of merged vertices):
+  the keys don't say where those points go, so all vertex curves are muted and the Command Line says so. An action other
   meshes play too is taken off this mesh instead. So are the curves of a mesh without the numbers.
 
 Undo brings the old vertices back, and with them the curves the kit muted (``OFF``). An equal number reached any other
@@ -27,6 +27,7 @@ from bpy.app.handlers import persistent
 from mathutils.kdtree import KDTree
 
 from .. import compat, update_summary
+from . import graph_buffers, graph_weights, maya_tangents
 
 COUNT = "allset_point_key_count"     # on the mesh: its number of vertices when they were keyed
 OFF = "allset_point_key_off"         # on the mesh: the curves the kit muted, "data path|index" one per line
@@ -116,9 +117,10 @@ def _keep_records(me, records):
         del me[KEYED]
 
 
-def number_vertices(me):
-    """Give every vertex of ``me`` that has curves and no own number yet one (its vertices are the keyed ones)."""
-    records = _records(me)
+def number_vertices(me, anew=False):
+    """Give every vertex of ``me`` that has curves and no own number yet one (its vertices are the keyed ones).
+    ``anew``: all of them get other numbers (a copy has those of the mesh it was made from)."""
+    records = [] if anew else _records(me)
     known = {r[0] for r in records}
     count = vertex_count(me)
     new = sorted({n for n in map(vertex_number, vertex_curves(me)) if n not in known and n < count})
@@ -152,12 +154,75 @@ def find_vertices(me):
     return out
 
 
+def curve_key(fc):
+    return f"{fc.data_path}|{fc.array_index}"
+
+
+def _move_tangents(source, target, renamed):
+    """The kit's notes on an Action about a curve (Maya tangents, buffer curve) go by the curve's path: {old: new}."""
+    for prop in (maya_tangents.PROP, maya_tangents.INF_PROP, graph_weights.PROP, graph_buffers.PROP):
+        data = source.get(prop)
+        if data is None:
+            continue
+        taken = {}
+        for old, new in renamed.items():
+            if old in data:
+                entry = data[old]
+                taken[new] = entry.to_dict() if hasattr(entry, "to_dict") else entry
+        if source is target:
+            for old in renamed:
+                if old in data:
+                    del data[old]
+        if prop not in target:
+            target[prop] = {}
+        for new, entry in taken.items():
+            target[prop][new] = entry
+
+
+def hand_over(me, lead, collection):
+    """The vertex curves of ``me`` also go to the mesh ``lead``, set aside until its vertices are joined in.
+    ``collection(mesh)`` gives a mesh's F-curves, making them when there are none."""
+    if stale(lead) or lead.library is not None:
+        return
+    if lead.animation_data is not None and lead.animation_data.action is not None and not own_action(lead):
+        return
+    number_vertices(lead)
+    records = _records(lead)
+    aside = max([ASIDE - 1, *(r[0] for r in records)]) + 1
+    curves = {}
+    for fc in vertex_curves(me):
+        curves.setdefault(vertex_number(fc), []).append(fc)
+    target = collection(lead)
+    renamed = {}
+    for number, own, _muted in _records(me):
+        mine = curves.get(number, ())
+        if number >= ASIDE or not mine:
+            continue
+        for fc in mine:
+            new = target.new(f"vertices[{aside}].co", index=fc.array_index)
+            new.extrapolation, new.lock, new.mute = fc.extrapolation, fc.lock, True
+            new.color_mode, new.color = fc.color_mode, fc.color
+            new.keyframe_points.add(len(fc.keyframe_points))
+            for a, b in zip(fc.keyframe_points, new.keyframe_points):
+                for name in ("co", "interpolation", "easing", "back", "amplitude", "period", "type",
+                             "handle_left_type", "handle_right_type", "handle_left", "handle_right"):
+                    setattr(b, name, getattr(a, name))
+            new.update()
+            renamed[curve_key(fc)] = curve_key(new)
+        records.append((aside, own, sum(1 << fc.array_index for fc in mine if fc.mute)))
+        aside += 1
+    _move_tangents(me.animation_data.action, lead.animation_data.action, renamed)
+    _keep_records(lead, records)
+    lead[COUNT] = vertex_count(lead)
+
+
 def follow(me, places):
     """Write the vertex curves for the vertices' present numbers (``places`` = ``find_vertices``)."""
     curves = {}
     for fc in all_curves(me):
         curves.setdefault(vertex_number(fc), []).append(fc)
     records = []
+    renamed = {}
     aside = ASIDE
     for number, own, muted in _records(me):
         mine = curves.get(number, ())
@@ -174,13 +239,17 @@ def follow(me, places):
             muted = 0
         if new != number:
             for fc in mine:
+                old = curve_key(fc)
                 fc.data_path = f"vertices[{new}].co"
+                renamed[old] = curve_key(fc)
         records.append((new, own, muted))
+    if renamed:
+        _move_tangents(me.animation_data.action, me.animation_data.action, renamed)
     _keep_records(me, records)
     me[COUNT] = vertex_count(me)
 
 
-def _own_action(me):
+def own_action(me):
     """Other meshes play the action of ``me`` too: give ``me`` a copy. False for an action of another file."""
     ad = me.animation_data
     action, slot = ad.action, ad.action_slot
@@ -246,8 +315,8 @@ def renumbered(me, curves, frame):
 
 
 def check(me, loaded_at=None):
-    """The number of vertices of ``me`` changed: its vertex keys follow their vertices, or go off when that can't be told
-    (True). ``loaded_at``: the frame of the file just opened."""
+    """The number of vertices of ``me`` changed: its vertex keys follow their vertices, or go off when that can't be
+    told (True). ``loaded_at``: the frame of the file just opened."""
     if me.library is not None or OFF in me or me.animation_data is None or me.animation_data.action is None:
         return False
     if me.get(COUNT) == vertex_count(me):       # asked on every update of a drag: the curves aren't read
@@ -255,7 +324,7 @@ def check(me, loaded_at=None):
     places = find_vertices(me) if COUNT in me else None
     if places is not None:
         update_summary.wrote()
-        if _own_action(me):
+        if own_action(me):
             follow(me, places)
             return False
     curves = vertex_curves(me)

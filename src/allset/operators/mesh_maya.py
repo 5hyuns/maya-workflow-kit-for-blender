@@ -18,7 +18,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty
 from mathutils import Matrix, Vector
 
 from .. import results
-from . import freeze, naming, units
+from . import freeze, naming, point_key_guard, point_key_move, units
 
 # Mirror Axis (scene axes, like the Channel Box) -> (axis index, sign)
 AXES = {"X": (0, 1.0), "Y": (1, 1.0), "Z": (2, 1.0)}
@@ -51,17 +51,13 @@ def _maya_rename(ob, base, also_taken=()):
 def _bake_world(ob):
     """Put the object's world transform into its vertices: identity transform at the world root."""
     mw = ob.matrix_world.copy()
-    if ob.data.users > 1:
-        ob.data = ob.data.copy()
     ob.parent = None
     ob.matrix_parent_inverse = Matrix.Identity(4)
     ob.location = ob.delta_location = (0, 0, 0)
     ob.rotation_mode = 'XYZ'
     ob.rotation_euler = ob.delta_rotation_euler = (0, 0, 0)
     ob.scale = ob.delta_scale = (1, 1, 1)
-    ob.data.transform(mw)
-    if mw.is_negative:
-        ob.data.flip_normals()
+    freeze.bake_into_data(ob, mw)
 
 
 def combine(context, objects):
@@ -75,8 +71,11 @@ def combine(context, objects):
     for o in context.selected_objects:
         o.select_set(o in objects)
     context.view_layer.objects.active = active
+    point_key_move.bring(active, [o for o in objects if o is not active])
     bpy.ops.object.join()
     ob = context.view_layer.objects.active
+    if ob.data.animation_data is not None:
+        point_key_guard.check(ob.data)          # the joined vertices get their keys
     _bake_world(ob)
     context.view_layer.update()
     freeze.center_pivot(context, [ob])
