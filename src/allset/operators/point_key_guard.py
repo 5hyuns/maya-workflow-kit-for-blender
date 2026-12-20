@@ -141,11 +141,12 @@ def _write_shifts(me, shifts):
 
 NEW = 1             # Record.state: the vertex may still be moving to its place
 BUILT = 2           # it is part of what the last change of the mesh made
+LATER = 4           # keyed on the mesh as it is, after the polygon nodes it has
 
 
 class Record:
     """A keyed vertex: the number in its curves' paths, its own number, its muted axes (while set aside), whether the
-    kit made its curves, NEW / BUILT, and how far ``settle`` moved the curves."""
+    kit made its curves, NEW / BUILT / LATER, and how far ``settle`` moved the curves."""
     __slots__ = ("number", "own", "muted", "made", "state", "shift")
 
     def __init__(self, number, own, muted=0, made=0, state=0, shift=(0.0, 0.0, 0.0)):
@@ -192,7 +193,7 @@ def number_vertices(me, anew=False):
     _write_ids(me, numbers, clear=not records)
     if _read_shifts(me) is not None:
         _write_shifts(me, dict.fromkeys(new, (0.0, 0.0, 0.0)))
-    _keep_records(me, records + [Record(n, own) for n, own in numbers.items()])
+    _keep_records(me, records + [Record(n, own, state=LATER) for n, own in numbers.items()])
 
 
 def _look(me):
@@ -402,12 +403,33 @@ def _grow(me, look, frame, again):
     if bm is not None:
         bm.verts.ensure_lookup_table()
     for r in records:                       # the inside of an extruded region keeps its vertices, and moves too
+        if again and r.state & LATER:
+            continue
         built = r.number < ASIDE and (bm is None or bm.verts[r.number].select)
         r.state = NEW | BUILT if built else 0
     _keep_records(me, records + made)
     me[POSE] = float(frame)
     settle(me, done=bm is None)
     return True
+
+
+def _vertices(me):
+    """The vertices of ``me``, of its edit copy in Edit Mode."""
+    bm = _edit_bm(me)
+    if bm is None:
+        return me.vertices
+    bm.verts.ensure_lookup_table()
+    return bm.verts
+
+
+def _offset(r, curves, co, frame):
+    """The shift of the vertex of ``r`` with which its ``curves`` put it at ``co`` at ``frame``."""
+    shift = list(r.shift)
+    for fc in curves:
+        offset = co[fc.array_index] - fc.evaluate(frame)
+        if abs(offset) > 1e-6:
+            shift[fc.array_index] += offset
+    return tuple(shift)
 
 
 _moving = set()         # session uids of the meshes with vertices that are NEW
@@ -426,20 +448,12 @@ def settle(me, done=True):
     if not done:
         _moving.add(me.session_uid)
     curves = _by_vertex(me)
-    bm = _edit_bm(me)
-    if bm is not None:
-        bm.verts.ensure_lookup_table()
-    points = bm.verts if bm is not None else me.vertices
+    points = _vertices(me)
     frame = me[POSE]
     shifts = {}
     for r in new:
-        co = points[r.number].co
-        shift = list(r.shift)
-        for fc in curves.get(r.number, ()):
-            offset = co[fc.array_index] - fc.evaluate(frame)
-            if abs(offset) > 1e-6:
-                shift[fc.array_index] += offset
-        if tuple(shift) != r.shift:
+        shift = _offset(r, curves.get(r.number, ()), points[r.number].co, frame)
+        if shift != r.shift:
             _shift_to(r, curves[r.number], shift)
             shifts[r.number] = shift
         if done:
@@ -451,10 +465,14 @@ def settle(me, done=True):
 
 
 def remade(me):
-    """A polygon node built ``me`` again with other values, from the mesh it had at the frame ``POSE``."""
+    """A polygon node built ``me`` again with other values, from the mesh it had at the frame ``POSE``. Vertices keyed
+    after the node stay keyed (LATER): a node's values change only while the mesh is the node's result, so how far such
+    a vertex is from its curves at the current frame is what the new values do, at every frame."""
     if me.library is not None or me.animation_data is None or KEYED not in me or OFF in me:
         return
     if me.get(COUNT) != vertex_count(me):
+        if own_action(me):
+            _find_by_place(me)
         check(me, again=True)
         return
     if not own_action(me):
@@ -466,9 +484,48 @@ def remade(me):
     for r in here:
         if r.state & BUILT:
             r.state |= NEW
+    curves, points = _by_vertex(me), _vertices(me)
+    frame = bpy.context.scene.frame_current_final
+    shifts = {}
+    for r in here:
+        if r.state & LATER:
+            shift = _offset(r, curves.get(r.number, ()), points[r.number].co, frame)
+            if shift != r.shift:
+                _shift_to(r, curves[r.number], shift)
+                shifts[r.number] = shift
+    if shifts:
+        _write_shifts(me, shifts)
     _keep_records(me, records)
     settle(me)
     store_motion(me)
+
+
+def _find_by_place(me):
+    """``me`` was built again with another number of vertices: those keyed after the node have no own numbers in it. The
+    vertex where the keys put one at the current frame is that one."""
+    ids = _read_ids(me)
+    there = set(ids or ())
+    lost = [r for r in _records(me) if r.state & LATER and r.number < ASIDE and r.own not in there]
+    if not lost:
+        return
+    points = _vertices(me)
+    free = [i for i in range(len(points)) if ids is None or not ids[i]]
+    tree = KDTree(len(free))
+    for i in free:
+        tree.insert(points[i].co, i)
+    tree.balance()
+    near = 1e-5 * max((abs(x) for i in free for x in points[i].co), default=0.0) + 1e-6
+    frame = bpy.context.scene.frame_current_final
+    curves = _by_vertex(me)
+    found = {}
+    for r in lost:
+        place = {fc.array_index: fc.evaluate(frame) for fc in curves.get(r.number, ())}
+        if len(place) == 3:
+            i = next((i for _co, i, _d in tree.find_range([place[k] for k in range(3)], near) if i not in found), None)
+            if i is not None:
+                found[i] = r.own
+    if found:
+        _write_ids(me, found)
 
 
 def own_action(me):

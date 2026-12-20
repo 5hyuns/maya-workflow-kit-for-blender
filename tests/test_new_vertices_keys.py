@@ -236,6 +236,96 @@ def test_the_kit_extrude_and_its_values():
         assert abs(got - want) < 1e-3, (change, got, want)
 
 
+def _keyed_after_extrude(mode):
+    """The middle face of a 3 x 3 grid extruded by 0.5, then its top keyed there at frame 1 and 2 higher at 10."""
+    _fresh()
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=3, y_subdivisions=3, size=2)
+    ob = bpy.context.active_object
+    _pick(_inner, 2)
+    assert bpy.ops.allset.extrude('EXEC_DEFAULT', thickness=0.5) == {'FINISHED'}
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    bpy.context.scene.frame_set(10)
+    bm = bmesh.from_edit_mesh(ob.data)
+    for v in bm.verts:
+        if v.select:
+            v.co.z += 2
+    bmesh.update_edit_mesh(ob.data)
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    bpy.context.scene.frame_set(1)
+    bpy.ops.object.mode_set(mode=mode)
+    return ob
+
+
+def _change(ob, **values):
+    """Other values for the extrusion, as the Attribute Editor sets them."""
+    history = import_module(kit.MODULE + ".operators.model_history")
+    rec = history.ensure(ob)
+    assert rec is not None, "the node can be changed while the mesh is its result"
+    rebuild = import_module(kit.MODULE + ".operators.extrude_rebuild")
+    units = import_module(kit.MODULE + ".operators.units")
+    rebuild.preview(ob, rec, dict(rec.params, **values), units.maya_unit(bpy.context.scene))
+    if rec.fast_preview:
+        rebuild.capture_preview(ob, rec)
+    else:
+        history.update(ob, rec)
+    rec.live = rec.fast_preview = False
+    bpy.context.view_layer.update()
+
+
+def _tops(ob):
+    """{height: number of vertices} off the plane at frame 1, and at frame 10."""
+    out = []
+    for frame in (1, 10):
+        bpy.context.scene.frame_set(frame)
+        heights = [round(p.z, 3) for p in _points(ob)]
+        out.append({z: heights.count(z) for z in sorted(set(heights)) if z})
+    bpy.context.scene.frame_set(1)
+    return out
+
+
+def test_the_extrusion_changes_below_later_keys():
+    """Keys set on the result of an extrusion: another thickness moves them at every frame."""
+    for mode in ('EDIT', 'OBJECT'):
+        ob = _keyed_after_extrude(mode)
+        n = len(guard.vertex_curves(ob.data)) // 3
+        assert n == 4, n
+        assert _tops(ob) == [{0.5: 4}, {2.5: 4}], _tops(ob)
+        _change(ob, thickness=1.0)
+        assert _tops(ob) == [{1.0: 4}, {3.0: 4}], (mode, _tops(ob))
+        _change(ob, thickness=0.25)
+        assert _tops(ob) == [{0.25: 4}, {2.25: 4}], (mode, _tops(ob))
+
+
+def test_more_divisions_below_later_keys():
+    """The vertices at the top stay the keyed ones, also back to one division."""
+    for mode in ('EDIT', 'OBJECT'):
+        ob = _keyed_after_extrude(mode)
+        _change(ob, divisions=2)
+        assert _tops(ob) == [{0.25: 4, 0.5: 4}, {0.25: 4, 2.5: 4}], (mode, _tops(ob))
+        _change(ob, divisions=1)
+        assert _tops(ob) == [{0.5: 4}, {2.5: 4}], (mode, _tops(ob))
+        _change(ob, thickness=1.0)
+        assert _tops(ob) == [{1.0: 4}, {3.0: 4}], (mode, _tops(ob))
+
+
+def test_undo_of_a_change_below_later_keys():
+    for mode in ('EDIT', 'OBJECT'):
+        ob = _keyed_after_extrude(mode)
+        name = ob.name
+        bpy.ops.ed.undo_push(message="keyed")
+        _change(ob, thickness=1.0)
+        bpy.ops.ed.undo_push(message="thicker")
+        assert _tops(ob) == [{1.0: 4}, {3.0: 4}], (mode, _tops(ob))
+        bpy.ops.ed.undo()
+        ob = bpy.data.objects[name]
+        bpy.context.view_layer.update()
+        assert _tops(ob) == [{0.5: 4}, {2.5: 4}], (mode, _tops(ob))
+        bpy.ops.ed.redo()
+        ob = bpy.data.objects[name]
+        bpy.context.view_layer.update()
+        assert _tops(ob) == [{1.0: 4}, {3.0: 4}], (mode, _tops(ob))
+
+
 def test_save_and_reopen():
     ob = _ramp()
     name = ob.name
