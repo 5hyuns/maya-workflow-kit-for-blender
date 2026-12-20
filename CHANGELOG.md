@@ -5,6 +5,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-12-20
+
 ### Added
 - **Joint Tool: Symmetry** (#792), Off / X-Axis / Y-Axis / Z-Axis in the tool's settings (Skeleton > Create Joints, option box):
   every click also places a joint on the other side, and a drag, undo and redo take both. A new skeleton mirrors across
