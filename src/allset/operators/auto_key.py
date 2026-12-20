@@ -18,7 +18,8 @@ Auto Key is turned on and each time it looks at an object, and keys a channel on
 A value changed while Auto Key was off is not keyed by a later update that changes nothing (a selection change).
 A frame change shows what the curves give at the new frame, so the values noted before it are dropped then: at the
 new frame a channel is keyed once its value differs from its curve there, also when it goes back to a value it had at
-another frame (a constraint weight switched 1 -> 0 -> 1).
+another frame (a constraint weight switched 1 -> 0 -> 1). A middle drag on the Time Slider keeps the channels at the
+values they had (``time_hold``): like Maya, that keys nothing, and a channel changed afterwards is keyed there.
 
 Blender pushes a transform's undo step when the transform ends, before any Python code runs, so the keys go into a
 step of their own ("Auto Key") right after it. Like Maya, one Undo takes back the change and its keys together and one
@@ -246,6 +247,16 @@ def remember_all(scene=None):
             remember(ob)
         if _edit_points(ob):
             remember_points(ob)
+
+
+def keep_held(scene):
+    """The time moved with every channel kept at the value it had (``time_hold``): those values are what the next
+    change is compared with, so the time change itself keys nothing (#801)."""
+    if not enabled(scene):
+        return
+    for ob in scene.objects:
+        if ob.animation_data is not None:
+            remember(ob)
 
 
 def moved(ob, path, index, value):

@@ -265,4 +265,50 @@ def s_lmb_after_check():
           bpy.context.scene.frame_current == 30 and abs(ob.location.x - fc.evaluate(30)) < 1e-4)
 
 
+@step
+def s_auto_key_drag():
+    """#801: Auto Key on, a middle drag along the Time Slider keeps the pose and sets no key."""
+    bpy.context.scene.allset_auto_key = True
+    C["before"], C["pose"] = frames(), tuple(round(v, 4) for v in cube().location)
+    C["drag"] = [tx(f) for f in (50, 60, 70)]
+    x, y = C["t30"]
+    ev('MIDDLEMOUSE', 'PRESS', x=x, y=y)
+
+
+@step
+def s_auto_key_drag_1():
+    ev('MOUSEMOVE', 'NOTHING', x=C["drag"][0][0], y=C["drag"][0][1])
+
+
+@step
+def s_auto_key_drag_2():
+    ev('MOUSEMOVE', 'NOTHING', x=C["drag"][1][0], y=C["drag"][1][1])
+
+
+@step
+def s_auto_key_drag_3():
+    ev('MOUSEMOVE', 'NOTHING', x=C["drag"][2][0], y=C["drag"][2][1])
+
+
+@step
+def s_auto_key_release():
+    ev('MIDDLEMOUSE', 'RELEASE', x=C["drag"][2][0], y=C["drag"][2][1])
+
+
+@step
+def s_auto_key_check():
+    now = tuple(round(v, 4) for v in cube().location)
+    check(f"Auto Key: the middle drag moved the time to 70 ({bpy.context.scene.frame_current})",
+          bpy.context.scene.frame_current == 70)
+    check(f"Auto Key: the middle drag keeps the pose ({now} == {C['pose']})", now == C["pose"])
+    check(f"Auto Key: the middle drag sets no key ({C['before']} -> {frames()})", frames() == C["before"])
+    cube().location.x += 2.0
+
+
+@step
+def s_auto_key_change_check():
+    check(f"Auto Key: a change made there is keyed at 70 ({frames()})", frames() == sorted([*C["before"], 70]))
+    bpy.context.scene.allset_auto_key = False
+
+
 run()

@@ -121,5 +121,7 @@ def restore(snap):
 
 def move_time(scene, frame, snap):
     """Go to ``frame`` without changing the scene: evaluate the frame, then put the held values back."""
+    from . import auto_key
     scene.frame_set(int(frame))
     restore(snap)
+    auto_key.keep_held(scene)           # Auto Key: no channel change (#801)

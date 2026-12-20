@@ -22,6 +22,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Fixed
 - **Back faces can always be selected** (#802), like Maya: with Backface Culling on, a click and a marquee pick faces, edges
   and vertices that face away as with it off, also in Object Mode. 0.33.0 left them out of the marquee.
+- **A middle drag on the Time Slider sets no keys with Auto Key on** (#801), like Maya: it keeps the pose while the time moves,
+  and Auto Key keyed it at every frame passed. A channel changed afterwards is keyed there, alone.
 - **Target Weld Tool starts in Vertex mode** (#799), like Maya: from Object Mode it opened in the component mode used
   last, and from Face mode it stayed in Face mode. In Edge and Multi-Component mode it stays in that mode, with nothing
   picked.

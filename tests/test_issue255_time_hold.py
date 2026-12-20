@@ -86,6 +86,39 @@ def test_s_keys_the_held_pose():
     assert abs(fc.evaluate(6)) < 1e-6, fc.evaluate(6)
 
 
+def test_auto_key_keys_no_held_value():
+    """#801: with Auto Key on, moving the time with the pose held sets no key; a change made there keys that channel
+    alone."""
+    ak = import_module(kit.MODULE + ".operators.auto_key")
+    for act in list(bpy.data.actions):          # the keys of the tests before
+        bpy.data.actions.remove(act)
+    scene, ob, _sk, pb = _scene()
+    frames = lambda owner, path, i: [round(k.co.x) for k in
+                                     cb._fcurves(owner).find(path, index=i).keyframe_points]
+    scene.allset_auto_key = True
+    try:
+        snap = th.snapshot()
+        for f in (3, 5, 6):
+            th.move_time(scene, f, snap)
+            bpy.context.view_layer.update()
+            ak._flush()
+        ob.update_tag()                      # an update that changes no value
+        bpy.context.view_layer.update()
+        ak._flush()
+        for i in range(3):
+            assert frames(ob, "location", i) == [1, 11], (i, frames(ob, "location", i))
+        assert frames(ob, '["c"]', 0) == [1, 11]
+        assert frames(pb.id_data, pb.path_from_id("rotation_euler"), 0) == [1, 11]
+        ob.location.y = 4.0
+        bpy.context.view_layer.update()
+        ak._flush()
+        assert frames(ob, "location", 1) == [1, 6, 11], frames(ob, "location", 1)
+        assert frames(ob, "location", 0) == [1, 11], frames(ob, "location", 0)
+        assert tuple(ob.location) == (0.0, 4.0, 0.0), tuple(ob.location)
+    finally:
+        scene.allset_auto_key = False
+
+
 def test_restore_writes_only_changed_values():
     scene, _ob, _sk, _pb = _scene()
     snap = th.snapshot()
