@@ -91,17 +91,27 @@ def follow(v, ls, row, offset):
         write(v, ls, Row(row.weights, [s + offset for s in row.shapes]))
 
 
+def new_scratch(name, like=None):
+    """A mesh to put a BMesh in. With ``like`` (a mesh with shape keys) it has the same shape keys, so that a BMesh of
+    that mesh written to it and read back still belongs to them. ``free_scratch`` removes it."""
+    me = like.copy() if like is not None and like.shape_keys is not None else bpy.data.meshes.new(name)
+    me.name = name
+    return me
+
+
+def free_scratch(me):
+    key = me.shape_keys
+    bpy.data.batch_remove([me] if key is None else [me, key])
+
+
 @contextmanager
 def scratch_mesh(name, like=None):
-    """A temporary mesh. With ``like`` (a mesh with shape keys) it has the same shape keys, so that a BMesh of that
-    mesh written to it and read back still belongs to them."""
-    me = like.copy() if like is not None and like.shape_keys is not None else bpy.data.meshes.new(name)
-    key = me.shape_keys
-    me.name = name
+    """``new_scratch`` for a ``with`` block."""
+    me = new_scratch(name, like)
     try:
         yield me
     finally:
-        bpy.data.batch_remove([me] if key is None else [me, key])
+        free_scratch(me)
 
 
 # --- data painted on a polygon node's result -----------------------------------------------------------------------
@@ -111,8 +121,17 @@ class Painted:
 
     def __init__(self, bm, active=0):
         ls = layers(bm)
+        self.active = active
         self.rows = [_offsets(read(v, ls), active) for v in bm.verts] if ls is not None else []
         self.places = [v.co.copy() for v in bm.verts] if ls is not None else []
+
+    def seen_from(self, active):
+        """The same with the offsets counted from shape key number ``active``."""
+        if active != self.active:
+            self.active = active
+            for row in self.rows:
+                _offsets(row, active)
+        return self
 
     def token(self):
         """Equal for two meshes whose points carry the same data."""
@@ -157,6 +176,20 @@ def put(bm, rows):
         write(v, ls, Row(r.weights, [v.co + s for s in r.shapes]))
 
 
+def base_key(source, active):
+    """The number of the shape key the positions of BMesh ``source`` (a node's input) belong to: ``active``, or the
+    first when ``source`` is from before the mesh had shape keys."""
+    return active if source.verts.layers.shape else 0
+
+
+def show(bm, active):
+    """``bm``'s points go to their place in shape key number ``active``."""
+    keys = bm.verts.layers.shape.values()
+    if active < len(keys):
+        for v in bm.verts:
+            v.co = v[keys[active]]
+
+
 def settle_shapes(bm, active):
     """After a node moved new points: every shape key has them at the same offset from the one the mesh shows."""
     ls = layers(bm)
@@ -175,7 +208,7 @@ def painted_since(rec, bm, active):
     now = Painted(bm, active)
     if now.token() != rec.data_token:
         rec.painted = now
-    return rec.painted
+    return rec.painted.seen_from(active) if rec.painted is not None else None
 
 
 def note(rec, bm):

@@ -21,17 +21,20 @@ from .extrude_record import (RECORDS, Record, _pre_signature, _store, _store_gen
 from .extrude_spec import FACE
 
 
-def restore_pre(bm, rec, like=None):
+def restore_pre(bm, rec, ob=None):
     """Put the mesh from before the extrusion back into ``bm`` (an edit-mode bmesh)."""
-    restore_mesh(bm, rec.pre, like)
+    restore_mesh(bm, rec.pre, ob)
 
 
-def restore_mesh(bm, source, like=None):
-    """Restore a BMesh snapshot, including its custom data, after an edit or failed build. ``like`` = the mesh ``bm``
-    belongs to: its shape keys stay."""
-    with point_data.scratch_mesh(".allset_pre", like) as me:
+def restore_mesh(bm, source, ob=None):
+    """Restore a BMesh snapshot, including its custom data, after an edit or failed build. ``ob`` = the object ``bm``
+    belongs to: its shape keys stay, and ``bm`` shows the same one."""
+    with point_data.scratch_mesh(".allset_pre", ob and ob.data) as me:
         source.to_mesh(me)
-        compat.refill_bmesh(bm, me)
+        compat.refill_bmesh(bm, me, point_data.shown_key(ob) if ob is not None else 0)
+        if me.shape_keys is not None and not source.verts.layers.shape:
+            for v, s in zip(bm.verts, source.verts):    # a snapshot without shape keys: its own positions
+                v.co = s.co
 
 
 def _painted_input(rec, bm, painted):
@@ -50,13 +53,16 @@ def _rebuild(ob, rec, bm, params, unit):
     """``_run_node`` with the skin weights and shape keys made on the node's result since: they stay on the points when
     the node gives as many points again, else the new points take them from the nearest ones."""
     active = point_data.shown_key(ob)
-    painted = point_data.painted_since(rec, bm, active)
+    base = point_data.base_key(rec.pre, active)
+    painted = point_data.painted_since(rec, bm, base)
     ok = _run_node(ob, rec, bm, params, unit, painted)
     if len(bm.verts) != len(rec.pre.verts):         # without new points Blender moves the other shape keys along
-        point_data.settle_shapes(bm, active)
+        point_data.settle_shapes(bm, base)
     if painted is not None and len(painted.rows) == len(bm.verts):
         point_data.put(bm, painted.rows)
         point_data.note(rec, bm)
+    if base != active:
+        point_data.show(bm, active)
     return ok
 
 
@@ -64,13 +70,13 @@ def _run_node(ob, rec, bm, params, unit, painted):
     """Put the mesh before ``rec`` into ``bm`` and run ``rec``'s node on it with ``params``; True when it made
     something. An atomic node that fails leaves ``bm`` as it was and raises."""
     if rec.spec is not FACE:
-        rollback = bpy.data.meshes.new('.allset_preview') if rec.spec.atomic else None
+        rollback = point_data.new_scratch('.allset_preview', ob.data) if rec.spec.atomic else None
         full_hash = None
         try:
             if rollback is not None:
                 bm.to_mesh(rollback)
             try:
-                restore_pre(bm, rec, ob.data)
+                restore_pre(bm, rec, ob)
                 _painted_input(rec, bm, painted)
                 values = {k: params[k] for k in rec.spec.fields + rec.spec.hidden if k in params}
                 values['_history_id'] = rec.history_id
@@ -81,7 +87,7 @@ def _run_node(ob, rec, bm, params, unit, painted):
                     raise ValueError('The attributes do not produce a valid '+rec.spec.node_type)
             except Exception:
                 if rollback is not None:
-                    compat.refill_bmesh(bm, rollback)
+                    compat.refill_bmesh(bm, rollback, point_data.shown_key(ob))
                 raise
             preview_data = getattr(tracked, 'preview_data', None)
             if rollback is not None:
@@ -91,9 +97,9 @@ def _run_node(ob, rec, bm, params, unit, painted):
             _store_generic(rec, bm, tracked, params, full_hash, preview_data)
         finally:
             if rollback is not None:
-                bpy.data.meshes.remove(rollback)
+                point_data.free_scratch(rollback)
         return bool(tracked)
-    restore_pre(bm, rec, ob.data)
+    restore_pre(bm, rec, ob)
     _painted_input(rec, bm, painted)
     faces = [f for f in bm.faces if f.select]
     caps, moved, rec.shape, _seen = extrude_world(bm, faces, ob.matrix_world, unit=unit, history_id=rec.history_id,
@@ -302,14 +308,14 @@ def _record_bm(context, ob, bm, spec, params, unit):
         history_references.tag_generic(bm, spec, params, node_id, tracked)
     except Exception:
         try:
-            restore_mesh(bm, pre, ob.data)
+            restore_mesh(bm, pre, ob)
         finally:
             pre.free()
             if snapshot is not None:
                 bpy.data.meshes.remove(snapshot)
         raise
     if not tracked:
-        restore_mesh(bm, pre, ob.data)
+        restore_mesh(bm, pre, ob)
         pre.free()
         if snapshot is not None:
             bpy.data.meshes.remove(snapshot)

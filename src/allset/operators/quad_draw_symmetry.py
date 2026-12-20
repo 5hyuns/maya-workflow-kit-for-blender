@@ -5,11 +5,11 @@ Pairs contain BMVert references, not indices which cut/weld can renumber. Coordi
 updates touch only the edited components; topology replay happens at operation commit.
 """
 import bmesh
-import bpy
 from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 from .. import compat
+from . import point_data
 
 IDENTITY='allset_qd_identity'
 
@@ -236,15 +236,13 @@ class Stroke:
                 if v.is_valid:v.co=co
             self.close();return
         coords={self.identities[v]:co for v,co in self.original.items()}
-        mesh=bpy.data.meshes.new('_quad_draw_rollback')
-        try:
+        with point_data.scratch_mesh('_quad_draw_rollback',self.ob.data) as mesh:
             self.backup.to_mesh(mesh)
-            compat.refill_bmesh(self.bm,mesh)
+            compat.refill_bmesh(self.bm,mesh,point_data.shown_key(self.ob))
             layer=self.bm.verts.layers.int.get(IDENTITY)
             for v in self.bm.verts:
                 co=coords.get(v[layer])
                 if co is not None:v.co=co
-        finally:bpy.data.meshes.remove(mesh)
         self.close()
 
     def _refresh(self):

@@ -29,7 +29,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 
 from .. import compat
-from . import mesh_tools
+from . import mesh_tools, point_data
 from .menu_items import edge_flow
 from .select_convert import loop_next
 
@@ -555,19 +555,20 @@ def _region_xy(region, rv3d, world):
 class _PreMesh:
     """The mesh as it was at the press: every drag step rebuilds from it (the extrude record's restore_pre pattern)."""
 
-    def __init__(self, bm):
-        self.me = bpy.data.meshes.new(PRE_MESH)
+    def __init__(self, bm, ob):
+        self.me = point_data.new_scratch(PRE_MESH, ob.data)
+        self.shape = point_data.shown_key(ob)
         bm.to_mesh(self.me)
 
     def restore(self, bm):
-        compat.refill_bmesh(bm, self.me)
+        compat.refill_bmesh(bm, self.me, self.shape)
         bm.verts.ensure_lookup_table()
         bm.edges.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
 
     def free(self):
         if self.me is not None:
-            bpy.data.meshes.remove(self.me)
+            point_data.free_scratch(self.me)
             self.me = None
 
 
@@ -623,7 +624,7 @@ class ALLSET_OT_insert_edge_loop(bpy.types.Operator):
         self.object, self.edge = ob.name, index
         bm = bmesh.from_edit_mesh(ob.data)
         bm.edges.ensure_lookup_table()
-        self._pre = _PreMesh(bm)
+        self._pre = _PreMesh(bm, ob)
         self._update(context, mouse)
         context.window_manager.modal_handler_add(self)
         _status(context, "Insert Edge Loop: drag to slide the loop, release to keep it, Esc / right-click to cancel")
@@ -737,7 +738,7 @@ class ALLSET_OT_offset_edge_loop(bpy.types.Operator):
         self._px = max(min(lengths) if lengths else 50.0, 4.0)
         self._view, self._ob, self._press, self._moved = view, ob, mouse, False
         self.object, self.edge = ob.name, index
-        self._pre = _PreMesh(bm)
+        self._pre = _PreMesh(bm, ob)
         context.window_manager.modal_handler_add(self)
         _status(context, "Offset Edge Loop: drag to set the offset, release to keep it, Esc / right-click to cancel")
         return {'RUNNING_MODAL'}

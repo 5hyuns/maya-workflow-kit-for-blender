@@ -17,7 +17,7 @@ import bpy
 
 from .. import compat, results
 from .. import live_refs
-from . import duplicate, keystate
+from . import duplicate, keystate, point_data
 
 # Gizmo groups of the transform manipulator (tool gizmo and the viewport's object gizmos);
 # light/camera/spot gizmos share the keymap but are left alone.
@@ -267,7 +267,7 @@ def revert(state):
         if ob is None or saved is None or ob.mode != 'EDIT':
             continue
         bm = bmesh.from_edit_mesh(ob.data)
-        compat.refill_bmesh(bm, saved)
+        compat.refill_bmesh(bm, saved, point_data.shown_key(ob))
         bmesh.update_edit_mesh(ob.data)
 
 

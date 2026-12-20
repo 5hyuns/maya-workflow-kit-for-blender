@@ -35,7 +35,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 
 from .. import compat
-from . import preselect, quad_draw_symmetry
+from . import point_data, preselect, quad_draw_symmetry
 # the split-out parts, also read through this module by other operators, the UI and the tests
 from .quad_draw_geometry import (DOT_LAYER, _area, _indices, add_dot, border_chain, border_loop,  # noqa: F401
                                  clear_dots, component_loop, corner_neighbours, corner_quad, delete_at, delete_loop,
@@ -307,9 +307,8 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
         except (quad_draw_symmetry.SymmetryError,ValueError,ReferenceError,RuntimeError) as ex:
             if self._sym is not None:self._sym.rollback();self._sym=None
             elif backup is not None:
-                mesh=bpy.data.meshes.new('_quad_draw_cut_rollback')
-                try:backup.to_mesh(mesh);compat.refill_bmesh(bm,mesh)
-                finally:bpy.data.meshes.remove(mesh)
+                with point_data.scratch_mesh('_quad_draw_cut_rollback',ob.data) as mesh:
+                    backup.to_mesh(mesh);compat.refill_bmesh(bm,mesh,point_data.shown_key(ob))
             bmesh.update_edit_mesh(ob.data);_geometry_reset(None)
             self.report({'WARNING'},str(ex));return {'CANCELLED'}
         finally:

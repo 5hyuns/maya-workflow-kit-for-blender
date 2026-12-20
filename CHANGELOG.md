@@ -33,6 +33,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Weights painted after an extrusion stay when you change the extrusion**: changing a value of Extrude, Bevel, Smooth
   or another polygon node in the Channel Box or the In-View Editor removed the skin weights and blend shapes made
   after it. With another number of points (Divisions), the points take them from the nearest old ones.
+- **Blend shapes stay after a Connect or edge loop drag**: a middle-drag of the Connect Tool and a drag of Insert Edge
+  Loop or Offset Edge Loop removed all blend shapes of the mesh; so did a Quad Draw step or a mirror that was taken
+  back. With a blend shape picked, the mesh also keeps showing it.
 - **Removing the skin of a mesh with weight normalization off** (Normalize Weights > Disable / Enable) could crash Blender.
 
 ## [0.33.0] — 2026-12-19

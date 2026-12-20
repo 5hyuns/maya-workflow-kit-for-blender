@@ -266,11 +266,15 @@ def clear_bmesh(bm):
         bm.select_mode = mode
 
 
-def refill_bmesh(bm, me):
-    """Replace the contents of ``bm`` (often the edit-mode BMesh) by mesh ``me``, keeping its select mode."""
+def refill_bmesh(bm, me, shape=0):
+    """Replace the contents of ``bm`` (often the edit-mode BMesh) by mesh ``me``, keeping its select mode. ``shape`` =
+    the number of the shape key ``bm`` shows and edits (``point_data.shown_key``)."""
     clear_bmesh(bm)
     mode = set(bm.select_mode)
-    bm.from_mesh(me)
+    if me.shape_keys is not None:
+        bm.from_mesh(me, use_shape_key=True, shape_key_index=shape)
+    else:
+        bm.from_mesh(me)
     if mode:
         bm.select_mode = mode
 

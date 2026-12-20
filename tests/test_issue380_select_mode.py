@@ -74,11 +74,11 @@ def test_mesh_tool_rebuilds_keep_the_select_mode():
     ob = _cube('VERT')
     bm = bmesh.from_edit_mesh(ob.data)
     pre = bm.copy()
-    connect_tool._restore(bm, pre)
+    connect_tool._restore(ob, bm, pre)
     pre.free()
     assert _mode(ob) == {'VERT'}, ("Connect Tool", _mode(ob))
     bm = bmesh.from_edit_mesh(ob.data)
-    held = edge_loops._PreMesh(bm)
+    held = edge_loops._PreMesh(bm, ob)
     try:
         held.restore(bm)
     finally:

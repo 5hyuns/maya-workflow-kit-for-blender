@@ -20,6 +20,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from .. import compat
+from . import point_data
 
 TOOL = "allset.connect_tool"
 HINT = ("Connect Tool: click vertices or edges one after another to connect them, Ctrl+click an edge to connect its "
@@ -88,14 +89,11 @@ def _apply(bm, items, values, ring):
     return connect_items(bm, items, 0.0, segments, slide, pinch, ring_lonely=ring)
 
 
-def _restore(bm, pre):
-    """Put the mesh from before the last connection back into ``bm`` (an edit-mode bmesh)."""
-    me = bpy.data.meshes.new(".allset_connect_pre")
-    try:
+def _restore(ob, bm, pre):
+    """Put the mesh from before the last connection back into ``bm`` (the edit-mode bmesh of ``ob``)."""
+    with point_data.scratch_mesh(".allset_connect_pre", ob.data) as me:
         pre.to_mesh(me)
-        compat.refill_bmesh(bm, me)
-    finally:
-        bpy.data.meshes.remove(me)
+        compat.refill_bmesh(bm, me, point_data.shown_key(ob))
     bm.verts.ensure_lookup_table()
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
@@ -189,7 +187,7 @@ def redo_last(context):
     if _counts(bm) != _last["counts"]:
         return False
     from .edge_loops import settings
-    _restore(bm, _last["pre"])
+    _restore(ob, bm, _last["pre"])
     items = [_element(bm, k, i) for k, i in _last["items"]]
     if any(it is None for it in items):
         bmesh.update_edit_mesh(ob.data)

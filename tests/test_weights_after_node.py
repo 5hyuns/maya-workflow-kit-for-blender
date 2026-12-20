@@ -71,7 +71,45 @@ def test_blend_shape_stays():
         d = [(a.co - b.co) for a, b in zip(keys["Up"].data, keys["Basis"].data)]
         bad = sum(abs(x.y - 0.25) > 1e-4 or abs(x.x) + abs(x.z) > 1e-4 for x in d)
         assert len(d) == len(ob.data.vertices) and not bad, (mode, bad, len(d))
-        assert abs(max(v.co.z for v in ob.data.vertices) - max(k.co.z for k in keys["Basis"].data)) < 1e-5
+        tops = [max(p.co.z for p in points) for points in (ob.data.vertices, keys["Basis"].data, keys["Up"].data)]
+        assert max(tops) - min(tops) < 1e-5, (mode, tops)
+
+
+def test_picked_blend_shape():
+    """With a blend shape picked that leaves the node's own points alone, the node still changes, in every shape."""
+    history = import_module(kit.MODULE + ".operators.model_history")
+    prefs = import_module(kit.MODULE + ".preferences").get()
+    try:
+        for saved in (False, True):
+            prefs.model_history_files = saved
+            _picked(history, saved)
+    finally:
+        prefs.model_history_files = False
+
+
+def _picked(history, saved):
+    for mode in ('OBJECT', 'EDIT'):
+        ob = _cube(bpy.ops.allset.extrude)
+        ob.shape_key_add(name="Basis")
+        low = [p for p in ob.shape_key_add(name="Low").data if p.co.z < 0]
+        for p in low:
+            p.co.y += 0.25
+        ob.active_shape_key_index = 1
+        bpy.ops.object.mode_set(mode=mode)
+        if saved:
+            node = history.read(ob)["nodes"][0]
+            history.edit(ob, node["id"], dict(node["params"], local_translate_z=1.5))
+        else:
+            assert bpy.ops.allset.extrude_edit(local_translate_z=1.5) == {'FINISHED'}, mode
+        if mode == 'EDIT':
+            shown = bmesh.from_edit_mesh(ob.data)
+            assert abs(max(v.co.y for v in shown.verts) - 1.25) < 1e-5, "another blend shape is shown"
+        bpy.ops.object.mode_set(mode='OBJECT')
+        basis, low = (k.data for k in ob.data.shape_keys.key_blocks)
+        got = sorted(tuple(round(x, 3) for x in (*p.co, q.co.y - p.co.y)) for p, q in zip(basis, low))
+        want = sorted((x, y, z, 0.25 if z < 0 else 0.0) for x in (-1.0, 1.0) for y in (-1.0, 1.0)
+                      for z in (-1.0, 1.0, 2.5))
+        assert got == want, (mode, saved, got)
 
 
 def test_more_divisions():

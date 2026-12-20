@@ -6,6 +6,7 @@ from importlib import import_module
 
 import bmesh
 import bpy
+from mathutils import Vector
 
 import kit
 
@@ -159,3 +160,27 @@ def test_no_scratch_data_is_left():
     assert (len(bpy.data.shape_keys), len(bpy.data.meshes)) == (before[0], count)
     bpy.ops.object.mode_set(mode='OBJECT')
     assert ob.data.shape_keys.name == name, ob.data.shape_keys.name
+
+
+def test_bevel_mitering():
+    """The points inside the corner Radial and None fill: a mix of the points around them."""
+    bevel = _mod(".operators.bevel_maya")
+    for mitering in (2, 3, 4):
+        for segments in (1, 2, 3, 4):
+            bm = bmesh.new()
+            deform = bm.verts.layers.deform.verify()
+            base, up = (bm.verts.layers.shape.new(n) for n in ("Basis", "Up"))
+            bmesh.ops.create_grid(bm, x_segments=4, y_segments=4, size=1)
+            for v in bm.verts:
+                v[deform][0] = 0.5 + v.co.x / 4
+                v[base], v[up] = v.co, v.co + Vector((0, 0, v.co.x + 2))
+            at = {(round(v.co.x, 2), round(v.co.y, 2)): v for v in bm.verts}
+            turn = [{at[-0.5, 0], at[0, 0]}, {at[0, 0], at[0, 0.5]}]
+            bevel.bevel_edges(bm, [e for e in bm.edges if set(e.verts) in turn], fraction=0.3, segments=segments,
+                              mitering=mitering)
+            deform, (base, up) = bm.verts.layers.deform.active, bm.verts.layers.shape.values()
+            off = [tuple(v.co) for v in bm.verts
+                   if abs(v[deform].get(0, 0.0) - 0.5 - v.co.x / 4) > 1e-4 or (v[base] - v.co).length > 1e-4
+                   or (v[up] - v.co - Vector((0, 0, v.co.x + 2))).length > 1e-4]
+            assert not off, (mitering, segments, len(off), len(bm.verts), off[:3])
+            bm.free()

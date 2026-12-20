@@ -542,10 +542,15 @@ def _write_result(ob, bm, painted):
     from . import extrude
     target = bmesh.from_edit_mesh(ob.data) if ob.mode == 'EDIT' else bmesh.new()
     try:
-        extrude.restore_mesh(target, bm, ob.data)
+        extrude.restore_mesh(target, bm, ob)
+        active = point_data.shown_key(ob)
+        base = point_data.base_key(bm, active)
         if painted is not None:
+            painted.seen_from(base)
             same = len(painted.rows) == len(target.verts)
             point_data.put(target, painted.rows if same else painted.nearest([v.co for v in target.verts]))
+        if base != active:
+            point_data.show(target, active)
         if ob.mode == 'EDIT':
             bmesh.update_edit_mesh(ob.data)
         else:

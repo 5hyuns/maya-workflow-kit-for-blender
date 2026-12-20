@@ -22,6 +22,7 @@ from mathutils import Vector
 
 from .. import i18n
 
+from . import point_data
 from .bevel_corners import _fan
 from .bevel_width import ZERO
 
@@ -204,6 +205,8 @@ def _tri_patch(bm, sides, n, example, normal, interp):
             link(inner[i], inner[(i + 1) % len(inner)])
         ring = inner
         m = inner_m
+    ls = point_data.layers(bm)      # skin weights and shape key positions follow the points: the same means
+    rows = {v: point_data.read(v, ls) for v in {*links, *made}} if ls is not None else None
     for _ in range(200):
         moved = 0.0
         for v in made:
@@ -212,8 +215,13 @@ def _tri_patch(bm, sides, n, example, normal, interp):
                 p = sum((x.co for x in nb), Vector()) / len(nb)
                 moved = max(moved, (p - v.co).length)
                 v.co = p
+                if rows is not None:
+                    rows[v] = point_data.total(rows[x] for x in nb) / len(nb)
         if moved < 1e-9:
             break
+    if rows is not None:
+        for v in made:
+            point_data.write(v, ls, rows[v])
     return faces, made
 
 
