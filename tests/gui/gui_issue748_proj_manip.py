@@ -59,13 +59,25 @@ def handle(name):
     _area, region = view3d()
     for e in entries():
         if e["name"] == name:
-            x, y = e["pts"][0] if e["kind"] != 'LINE' else e["pts"][len(e["pts"]) // 8]
+            pts = e["pts"]
+            if e["kind"] == 'QUAD':                 # a plane handle: the middle of its square
+                x, y = sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4
+            else:
+                x, y = pts[0] if e["kind"] != 'LINE' else pts[len(pts) // 8]
             return region.x + round(x), region.y + round(y)
     return None
 
 
 def away():
     ev('MOUSEMOVE', 'NOTHING', x=C["x"] - 400, y=C["y"] + 250)
+
+
+def drawn_gap():
+    """How far (px) the handles the view draws are from where the projection's values put them now."""
+    drawn = mod(".ui.projection_manipulator")._LAYOUT.get(view3d()[1].as_pointer()) or []
+    now = {e["name"]: e["pts"] for e in entries() if e["name"]}
+    gaps = [(Vector(p[:2]) - Vector(q[:2])).length for e in drawn for p, q in zip(e["pts"], now.get(e["name"], ()))]
+    return max(gaps) if gaps else None
 
 
 def drag_steps(name, vec, done):
@@ -98,6 +110,9 @@ def drag_steps(name, vec, done):
     @step
     def s_release():
         if hold.get("p"):
+            gap = drawn_gap()
+            check(f"{name}: the manipulator follows while the button is down (#805; {gap} px off)",
+                  gap is not None and gap < 0.5)
             (x, y), (dx, dy) = hold["p"], hold["v"]
             ev('LEFTMOUSE', 'RELEASE', x=x + round(dx), y=y + round(dy))
 
@@ -250,6 +265,10 @@ def s_toggled_shot():
 drag_steps("AY", outward, lambda b, a: check(
     f"move arrow Y: moves the centre ({changed(b, a)})",
     changed(b, a) and set(changed(b, a)) <= {"projection_center_x", "projection_center_y", "projection_center_z"}))
+for plane in "XYZ":
+    drag_steps("P" + plane, (24, -18), lambda b, a, plane=plane: check(
+        f"plane handle {plane}: moves the centre in its plane ({changed(b, a)})",
+        changed(b, a) and set(changed(b, a)) <= {"projection_center_x", "projection_center_y", "projection_center_z"}))
 drag_steps("VR", lambda p: (0, 50), lambda b, a: check(
     f"view ring: turns the projection ({changed(b, a)})",
     changed(b, a) and set(changed(b, a)) <= {"rotate_x", "rotate_y", "rotate_z"}))

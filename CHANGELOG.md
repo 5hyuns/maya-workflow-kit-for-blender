@@ -24,6 +24,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and vertices that face away as with it off, also in Object Mode. 0.33.0 left them out of the marquee.
 - **A middle drag on the Time Slider sets no keys with Auto Key on** (#801), like Maya: it keeps the pose while the time moves,
   and Auto Key keyed it at every frame passed. A channel changed afterwards is keyed there, alone.
+- **The XY, YZ and XZ handles of the UV projection manipulator** (#805) lie in the planes they move in, and the manipulator is
+  laid out again at every mouse step of a drag.
 - **Target Weld Tool starts in Vertex mode** (#799), like Maya: from Object Mode it opened in the component mode used
   last, and from Face mode it stayed in Face mode. In Edge and Multi-Component mode it stays in that mode, with nothing
   picked.

@@ -235,10 +235,12 @@ def layout(context, ob, rec):
             out.append({"name": "A" + a, "role": 'MOVE_AXIS', "data": i, "kind": 'ARROW', "pts": [c2, tip],
                         "colour": colours[a]})
     for i, j, n in ((0, 1, 'Z'), (1, 2, 'X'), (0, 2, 'Y')):
-        q = _to2d(region, rv3d, c + (axes[i] + axes[j]) * (PLANE_AT * u * px))
-        if q is not None:
-            out.append({"name": "P" + n, "role": 'MOVE_PLANE', "data": (i, j), "kind": 'SQUARE', "pts": [q],
-                        "colour": colours[n], "half": PLANE_HALF * u})
+        # a square lying in the plane it moves in, like the Move Tool's (#805)
+        q = [_to2d(region, rv3d, c + (axes[i] * (PLANE_AT + a * PLANE_HALF) + axes[j] * (PLANE_AT + b * PLANE_HALF))
+                   * (u * px)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        if all(p is not None for p in q):
+            out.append({"name": "P" + n, "role": 'MOVE_PLANE', "data": (i, j), "kind": 'QUAD', "pts": q,
+                        "colour": colours[n]})
     out.append({"name": "MV", "role": 'MOVE_VIEW', "data": None, "kind": 'OUTLINE', "pts": [c2], "colour": CENTRE,
                 "half": CENTER_HALF * u})
     rr = VIEW_RING_R * u
@@ -255,7 +257,11 @@ def layout(context, ob, rec):
 def _dist(entry, m):
     """Screen distance from ``m`` to the handle (0 inside a square)."""
     pts = entry["pts"]
-    if entry["kind"] in ('LINE', 'ARROW'):
+    if entry["kind"] == 'QUAD':
+        if geometry.intersect_point_quad_2d(m, *(Vector(p) for p in pts)):
+            return 0.0
+        pts = [*pts, pts[0]]
+    if entry["kind"] in ('LINE', 'ARROW', 'QUAD'):
         best = None
         for a, b in zip(pts, pts[1:]):
             a, b = Vector(a), Vector(b)
@@ -280,7 +286,7 @@ def pick(entries, mouse, reach):
         d = _dist(e, m)
         if d > reach:
             continue
-        rank = (0 if e["kind"] in ('CROSS', 'CUBE', 'SQUARE') else 1, d)
+        rank = (0 if e["kind"] in ('CROSS', 'CUBE', 'QUAD') else 1, d)
         if best[1] is None or rank < best[1]:
             best = (i, rank)
     return best[0]
@@ -322,9 +328,9 @@ def _draw_entry(e, colour, s, region):
             batch_for_shader(sh, 'LINE_STRIP', {"pos": [(*p, 0) for p in sq]}).draw(sh)
         else:
             batch_for_shader(sh, 'LINE_STRIP', {"pos": [(*p, 0) for p in pts]}).draw(sh)
-    if e["kind"] in ('CUBE', 'SQUARE', 'ARROW'):
+    if e["kind"] in ('CUBE', 'QUAD', 'ARROW'):
         sh = gpu.shader.from_builtin('UNIFORM_COLOR')
-        sh.uniform_float("color", (*colour, 0.6 if e["kind"] == 'SQUARE' else 1.0))
+        sh.uniform_float("color", (*colour, 0.6 if e["kind"] == 'QUAD' else 1.0))
         if e["kind"] == 'ARROW':
             a, b = Vector(pts[0]), Vector(pts[1])
             d = (b - a).normalized() if (b - a).length > 1e-6 else Vector((0.0, 1.0))
@@ -332,9 +338,11 @@ def _draw_entry(e, colour, s, region):
             k = 6.0 * s
             tri = [b + d * k, b - d * k + n * k * 0.6, b - d * k - n * k * 0.6]
             batch_for_shader(sh, 'TRIS', {"pos": [(p.x, p.y, 0) for p in tri]}).draw(sh)
+        elif e["kind"] == 'QUAD':
+            batch_for_shader(sh, 'TRIS', {"pos": [(*pts[k], 0) for k in (0, 1, 2, 0, 2, 3)]}).draw(sh)
         else:
             x, y = pts[0]
-            k = e.get("half") or CUBE_PX * s
+            k = CUBE_PX * s
             quad = [(x - k, y - k, 0), (x + k, y - k, 0), (x + k, y + k, 0), (x - k, y - k, 0), (x + k, y + k, 0),
                     (x - k, y + k, 0)]
             batch_for_shader(sh, 'TRIS', {"pos": quad}).draw(sh)
@@ -559,12 +567,18 @@ class ALLSET_OT_projection_drag(bpy.types.Operator):
             extrude.preview(self._ob, self._rec, dict(self._rec.params, **self._values), self._unit)
         except ValueError:
             return
+        self._follow(context)
+
+    def _follow(self, context):
+        """Lay the manipulator out at the new values right away: it doesn't wait for the view's next gizmo refresh
+        (#805)."""
+        _LAYOUT[context.region.as_pointer()] = layout(context, self._ob, self._rec)
         _redraw(context)
 
     def _restore(self, context):
         extrude.preview(self._ob, self._rec, dict(self._start), self._unit)
         self._rec.live = False
-        _redraw(context)
+        self._follow(context)
 
     def modal(self, context, event):
         m = Vector((event.mouse_region_x, event.mouse_region_y))
