@@ -11,8 +11,7 @@ from mathutils import Vector
 
 from .. import compat
 from . import point_key_guard as guard
-
-SAME_FRAME = 1e-3
+from .point_key_motion import SAME_FRAME, Key
 
 
 def _groups(data):
@@ -41,26 +40,9 @@ def _scale(fc, factor, offset):
     fc.update()
 
 
-class _Key:
-    """What one key holds, read before any curve changes."""
-
-    def __init__(self, kp):
-        self.frame, self.value = kp.co
-        self.left, self.right = tuple(kp.handle_left), tuple(kp.handle_right)
-        self.look = {n: getattr(kp, n) for n in ("interpolation", "easing", "back", "amplitude", "period", "type",
-                                                 "handle_left_type", "handle_right_type")}
-
-    def handle(self, side, time):
-        """The value of the handle ``side`` at ``time``: its line through the key."""
-        t, v = self.left if side == 0 else self.right
-        if abs(t - self.frame) < 1e-6:
-            return self.value
-        return self.value + (v - self.value) * (time - self.frame) / (t - self.frame)
-
-
 def _mix(collection, path, curves, matrix, rest):
     """The axes depend on each other (a rotation): every axis gets a key wherever one of them has one."""
-    keys = {axis: [_Key(kp) for kp in fc.keyframe_points] for axis, fc in curves.items()}
+    keys = {axis: [Key(kp) for kp in fc.keyframe_points] for axis, fc in curves.items()}
     frames = []
     for frame in sorted(k.frame for ks in keys.values() for k in ks):
         if not frames or frame - frames[-1] > SAME_FRAME:
@@ -113,6 +95,8 @@ def transform(data, matrix):
                 _scale(fc, matrix[axis][axis], matrix[axis][3])
         else:
             _mix(collection, path, curves, matrix, _rest(data, path))
+    if guard.KEYED in data:
+        guard.store_motion(data)
 
 
 # --- Combine --------------------------------------------------------------------------------------------------------

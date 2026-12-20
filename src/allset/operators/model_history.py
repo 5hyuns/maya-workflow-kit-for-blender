@@ -12,6 +12,7 @@ import bpy
 
 from . import history_references as references
 from . import point_data
+from . import point_key_guard
 
 from .. import update_summary
 
@@ -556,6 +557,7 @@ def _write_result(ob, bm, painted):
         else:
             target.to_mesh(ob.data)
             ob.data.update()
+        point_key_guard.remade(ob.data)
     finally:
         if ob.mode != 'EDIT':
             target.free()

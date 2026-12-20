@@ -76,6 +76,7 @@ def combine(context, objects):
     ob = context.view_layer.objects.active
     if ob.data.animation_data is not None:
         point_key_guard.check(ob.data)          # the joined vertices get their keys
+        point_key_guard.store_motion(ob.data)
     _bake_world(ob)
     context.view_layer.update()
     freeze.center_pivot(context, [ob])

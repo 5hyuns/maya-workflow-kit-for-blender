@@ -1,6 +1,6 @@
 """#798: vertex keys (S on vertices) stay with their vertices when the mesh's vertices are renumbered: delete, Separate,
-Combine, also after a save and reopen. Where that can't be told (merged or extruded keyed vertices) they go off and never
-move other vertices. Undo brings the keys back."""
+Combine, also after a save and reopen. Where that can't be told (a mesh whose vertices have no own numbers) they go off
+and never move other vertices (new vertices: test_new_vertices_keys). Undo brings the keys back."""
 
 import os
 import tempfile
@@ -111,6 +111,12 @@ def _object_mode():
         bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def _without_numbers(me):
+    """As a version of the kit left it that gave the vertices no own numbers."""
+    del me[guard.KEYED]
+    me.attributes.remove(me.attributes[guard.IDS])
+
+
 def _meshes():
     return [o for o in bpy.data.objects if o.type == 'MESH']
 
@@ -187,7 +193,7 @@ def test_the_keys_stay_with_their_vertices():
 
 
 def test_some_vertices_keyed():
-    """The rest of the mesh changes freely; a keyed vertex that is split sends the keys off."""
+    """The rest of the mesh changes freely; extruded keyed vertices get keys too."""
     ob = _sloped(lambda v: v.index in (30, 31, 32))
     _pick(lambda v: v.index in (0, 1, 7, 8))
     bpy.ops.mesh.extrude_region_move()
@@ -206,15 +212,15 @@ def test_some_vertices_keyed():
     bpy.ops.mesh.extrude_region_move()
     _object_mode()
     bpy.context.view_layer.update()
-    assert all(fc.mute for fc in guard.vertex_curves(ob.data)) and guard.stale(ob.data)
+    assert not any(fc.mute for fc in guard.vertex_curves(ob.data)) and not guard.stale(ob.data)
+    _right([(x, z) for x, z in _slopes(ob) if abs(z) > 1e-4], 6)
 
 
 def test_a_file_of_the_last_version():
     """It noted the number of vertices only: opening the file gives the keyed vertices their own numbers."""
     ob = _sloped()
     _object_mode()
-    del ob.data[guard.KEYED]
-    ob.data.attributes.remove(ob.data.attributes[guard.IDS])
+    _without_numbers(ob.data)
     path = os.path.join(tempfile.mkdtemp(), "last.blend")
     bpy.ops.wm.save_as_mainfile(filepath=path)
     bpy.ops.wm.open_mainfile(filepath=path)
@@ -239,8 +245,7 @@ def test_equal_number_of_other_vertices_stays_off():
     """Delete some, then add as many: the numbers match again, the vertices don't (a mesh without own numbers)."""
     ob = _keyed()
     _object_mode()
-    del ob.data[guard.KEYED]
-    ob.data.attributes.remove(ob.data.attributes[guard.IDS])
+    _without_numbers(ob.data)
     n = len(ob.data.vertices)
     _pick(lambda v: v.index < 4)
     bpy.ops.mesh.delete(type='VERT')
@@ -456,9 +461,12 @@ def test_undoing_set_key_in_edit_mode():
 def test_keying_again_starts_anew():
     """After the keys went off: the curves of the old numbers go."""
     ob = _keyed()
+    _object_mode()
+    _without_numbers(ob.data)
     _pick(lambda v: v.index < 8)
     bpy.ops.mesh.extrude_region_move()
     bpy.context.view_layer.update()
+    assert guard.stale(ob.data)
     _pick(lambda v: v.index < 2)
     assert bpy.ops.allset.set_key() == {'FINISHED'}
     curves = guard.vertex_curves(ob.data)

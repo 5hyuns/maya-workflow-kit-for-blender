@@ -182,6 +182,8 @@ def key_changed_points(ob, frame, moved, eps=1e-5):
     curve at ``frame`` and ``moved(path, index, value)`` says moved. Unkeyed points and unchanged axes get no key.
     Returns [(path, index, value)] keyed."""
     from . import graph_key_menu
+    if ob.type == 'MESH':
+        point_key_guard.settle(ob.data)         # new vertices: where they are is their place, not a move
     todo = []
     for (path, index), (fc, v) in keyed_point_values(ob).items():
         if abs(v - playback_maya.curve_value(fc, frame)) > eps * max(1.0, abs(v)) and moved(path, index, v):

@@ -12,6 +12,7 @@ import bpy
 
 from .. import compat
 from . import point_data
+from . import point_key_guard
 from . import units
 from . import world_shape
 from .extrude_face import SMOOTHING_ANGLE, extrude, extrude_world, mesh_axes, position, world_space  # noqa: F401
@@ -115,6 +116,7 @@ def run(ob, rec, params, unit, persist=True):
         ok = _rebuild(ob, rec, bm, params, unit)
     finally:
         bmesh.update_edit_mesh(ob.data)
+    point_key_guard.remade(ob.data)
     if persist:
         from . import model_history
         model_history.update(ob, rec)
@@ -131,6 +133,7 @@ def run_object(ob, rec, params, unit, persist=True):
     finally:
         bm.free()
     ob.data.update()
+    point_key_guard.remade(ob.data)
     if rec.spec.object_note is not None:
         rec.spec.object_note(ob)
     if persist:
@@ -220,6 +223,7 @@ def capture_preview(ob, rec):
         rec.states.append((dict(rec.params), sig, rec.sel, mesh_coords_hash(mesh)))
         del rec.states[:-64]
         rec.fast_preview = rec.live = False
+        point_key_guard.remade(ob.data)
         from . import model_history
         model_history.update(ob, rec)
     finally:
