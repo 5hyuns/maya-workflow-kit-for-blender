@@ -82,6 +82,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and V held change nothing in Rotate and Scale.
 - Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
   paste in a key editor leaves channels locked in the Channel Box alone.
+- Wrap > Remove Influence takes the keys of what it removes, like deleting a deformer: removing the last influence no
+  longer leaves the wrap node's Envelope keys behind.
 - V in the curve tools and the Distance Tool snaps to the same things as a Move drag: joints too, no longer pivots or CVs
   that aren't shown. C still joins a new curve to an old one.
 - Stack Shells and Distribute Shells treat several meshes as one set.

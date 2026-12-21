@@ -366,6 +366,25 @@ def test_wrap_remove_the_first_influence_keeps_the_second():
     assert all(abs(z - 1.0) < 1e-3 for z in lz + rz), (lz, rz)
 
 
+def test_removing_an_influence_takes_its_keys():
+    target, left, right = _wrapped()
+    _select(target, right)
+    bpy.ops.allset.wrap_influence('EXEC_DEFAULT', True, action='ADD')
+    for name in ("wrap1", "wrap1Influence2"):
+        target.keyframe_insert(f'modifiers["{name}"].strength', frame=1)
+
+    def paths():
+        ad = target.animation_data
+        return sorted(fc.data_path for fc in kit.fcurves(target)) if ad and ad.action else []
+    assert paths() == ['modifiers["wrap1"].strength', 'modifiers["wrap1Influence2"].strength'], paths()
+    _select(target, right)
+    bpy.ops.allset.wrap_influence('EXEC_DEFAULT', True, action='REMOVE')
+    assert paths() == ['modifiers["wrap1"].strength'], paths()      # the wrap node keeps its own keys
+    _select(target, left)
+    bpy.ops.allset.wrap_influence('EXEC_DEFAULT', True, action='REMOVE')
+    assert paths() == [], paths()
+
+
 def test_wrap_influence_errors():
     target, left, right = _wrapped()
     _select(right)
