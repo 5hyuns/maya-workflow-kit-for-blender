@@ -12,6 +12,17 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the first time starts with nothing selected.
 - **UV Shell mode adds the faces picked in it to Face mode's selection**, and **Multi-Component mode** adds what was picked to
   the selection of each type, like Maya.
+- **Values saved in an option window count wherever the command starts**: the keys (Ctrl+E, Ctrl+B, Ctrl+G, Ctrl+Shift+D, P, S,
+  Ctrl+S), the marking menus, the shelf and the Modeling Toolkit, not only the menu.
+- **Shift+right-click and shelf modeling buttons do what the menu item does**: Extrude, Smooth, Reduce, Merge to Center, Merge
+  Border Edges, Detach, Poke, Average Normals, Duplicate Face, Lattice and more.
+- **Insert Key in the Key menu keeps the shape of the curve**, like its hotkeys, and makes no new curves.
+- **Loft, Extrude, Attach, Align, Booleans, Position Along Curve and LOD groups follow the order the objects were picked in**,
+  not their names.
+- Curves > Reverse Direction and Open/Close work on selected curves in Object Mode; Reverse Direction's option window also
+  reverses Bezier curves.
+- V snapping in a Move drag also lands on locators and on the CVs of curves and surfaces.
+- The hotbox's layout zones open the same layouts as Panels > Saved Layouts.
 
 ### Fixed
 - The Object button of the Status Line takes every object out of component mode, like F8.
@@ -21,6 +32,73 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   it stay. The manipulator, the UV statistics, Frame Selected and the UV brushes take the same UVs.
 - **A tool picked in the Tool Box or a menu does what its key does**: the manipulator of the last extrusion goes away and a
   pivot edit left on ends.
+- **Move with Step Snap set to Absolute** stopped with an error while dragging.
+- J steps the Scale tool also after another tool's Step Snap was switched off, and a Shift+middle drag keeps to the Transform
+  Constraint.
+- **Selection Constraint > Angle, UV Shell and Symmetry work the same for a click, a marquee and a lasso**, in shaded and in
+  wireframe views.
+- A double-click picks back faces with Backface Culling on, a lasso with Symmetry on is drawn as a lasso, and Soft Select
+  starts with the same radius whichever button turns it on.
+- **A UV shell cut in two goes comes apart**: Cut splits the UVs also when it ends inside a shell. Move and Sew, Stitch Together
+  and the Sew brush close such a cut again, and Merge UVs removes the seam it closes.
+- `d` in the 3D Cut and Sew tool unfolds only what is selected, Snap Together works with one UV on each of two meshes, and the
+  UV Toolkit's Normalize button uses the saved options.
+- **Joints picked with the Move tool work like joints picked with Rotate**: Constrain, IK Handle, Bind Skin, joint labels and the
+  right-click joint menu. A joint picked before an object is used as that joint, not as the whole skeleton.
+- Edit > Parent, Unparent and Delete act on picked joints like P, Shift+P and Delete.
+- Constraint targets follow the order the objects were picked in.
+- **G no longer repeats a selection** made in the Outliner, by pick walk or in the layer and attribute editors.
+- The Status Line's X / Y / Z fields leave locked channels alone and work on quaternion objects and picked joints.
+- With several objects selected, the Attribute Editor keeps the lock and key colours; its joint Visibility matches the Channel
+  Box.
+- Renaming to a name that is taken gives the next number (pSphere1 to pSphere2) in every name field.
+- Transfer Attribute Values skips locked channels.
+- Paste Keys pastes the keys copied last, wherever they were copied; deleting a curve's last key removes the curve; Add / Remove
+  Inbetween does the same from both Graph Editor entries.
+- Attribute Editor fields set keys with the default tangents, and Auto Key keys light and camera attributes that already have
+  keys.
+- Bevel on vertices still chamfers them after Bevel Options were applied, and Chamfer Vertices works on a selected object.
+- **Delete History ends the history of a Loft, Revolve, Extrude, Birail, Boundary or Planar result**: the shape stays, and later
+  edits of the curves no longer change it.
+- Delete All by Type > Clusters / Nonlinears / Wires and the Attribute Editor's Delete take a deformer away with its handle,
+  weights and keys.
+- One undo takes back a whole Shift or Ctrl marquee in the Graph Editor and the Dope Sheet.
+- Insert Key and Select Next / Previous Key also take driven-key curves.
+- Lock / Unlock Channel does the same from the keys and the menus, also for folded channels.
+- A drag in the Graph Editor, the Time Slider or a 2D view ends when Blender loses the focus, instead of sticking to the
+  mouse.
+- **Freeze Transformations, Center Pivot and pivot moves on a mesh with a Cluster, Soft Modification or Lattice** keep its
+  points in place; the mesh jumped.
+- **Ctrl+E and Edit Mesh > Extrude work on selected objects**: every face is extruded; one object ends in face mode with
+  the manipulator, several stay in Object Mode.
+- Delete Edge and Delete Vertex in the marking menu do the same as Edit Mesh > Delete Edge/Vertex.
+- P parents joints and objects together, under whichever was picked last.
+- **Delete, Cut, Duplicate, Group and Parent work on a hidden object that is still selected**, and Shift+H shows only the
+  selected objects.
+- G no longer repeats Grow, Shrink, Duplicate or Group run by their hotkeys, like Maya; picked from the menu they are
+  repeated.
+- **Drag selection with Tab, the Drag style and the Paint Selection Tool follows Maya's Shift and Ctrl rules.**
+- **V snaps to joints and to shown selection handles too**, no longer to the pivots of groups or to CVs that aren't shown. X, C
+  and V held change nothing in Rotate and Scale.
+- Stack Shells and Distribute Shells treat several meshes as one set.
+- Pin Selection on an edge pins the UVs on both of its sides; Copy UVs takes faces only.
+- **Cluster on several objects makes one cluster with one handle.**
+- **Deleting a deformer's handle or lattice removes the deformer**: the object goes back to its undeformed shape.
+- Moving, turning or scaling a lattice carries the curve or surface it deforms.
+- Delete History works on deformed curves, surfaces and lattices and keeps their shape.
+- Blend Shape > Remove removes the target shapes selected with the base mesh.
+- Convert Selection > To Shell takes the whole mesh shell, over UV cuts too.
+- The radius of a new Soft Modification is a world distance.
+- **A channel locked in the Channel Box can't be moved or deleted from the Time Slider or the Key menu any more**; the Graph
+  Editor still edits it, like Maya.
+- Keys on a locked animation layer can't be moved, nudged or deleted by the kit's key tools; their tangent type can still be
+  changed.
+- Nudge Keys also moves the selected keys of driven-key curves.
+- A key dropped on another key's time in the Graph Editor replaces it, like in the Time Slider.
+- In the Graph Editor a middle drag turns a selected tangent with the Rotate tool too; with Shift only a weighted tangent's
+  length changes, and the Scale tool scales its key.
+- Set Blend Shape Target Weight Keys uses the default tangents.
+- Saved Set Key Options no longer change Set Key on Translate / Rotate / Scale or Set Breakdown Key.
 
 ## [0.34.0] — 2026-12-21
 
