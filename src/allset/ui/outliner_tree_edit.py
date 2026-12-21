@@ -51,6 +51,7 @@ def rename_target(row):
 
 def rename(row, text):
     """Rename what ``row`` = (kind, ob, sub) shows; returns the new name, None when nothing changed."""
+    from ..operators import naming
     from . import input_line
     target = rename_target(row)
     if target is None:
@@ -66,7 +67,7 @@ def rename(row, text):
     taken = {o.name for o in bpy.data.objects}
     if kind == 'JOINT':
         taken |= {b.name for b in bpy.data.objects[row[1]].data.bones}
-    name = input_line.number_hash(name, taken - {target.name})
+    name = naming.free_name(input_line.number_hash(name, taken - {target.name}), taken - {target.name})
     if name == target.name:
         return None
     old = target.name
@@ -620,11 +621,7 @@ def delete_selected(context):
     if context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     n = len(context.selected_objects) + len(extra)
-    if context.selected_objects:
-        bpy.ops.allset.delete()
-    if extra:
-        from ..operators import dag
-        dag.delete_hierarchy(context, [o for o in extra if o.name in bpy.data.objects])
+    bpy.ops.allset.delete()             # the hidden picks too
     return n
 
 

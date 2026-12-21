@@ -371,7 +371,84 @@ def _on_load(*_args):
                 pass
 
 
+# --- the picked nodes, hidden ones too ----------------------------------------------------------------------------
+# A hidden node stays selected in Maya and commands work on it. Blender can't select a hidden object: the kit's
+# Outliner and h (Toggle Visibility) remember it as picked (ui/outliner_tree_select.py). Delete, Cut, Duplicate, Group,
+# Parent and Show Selected Objects ask here.
+
+def hidden_picks(context):
+    """The picked objects Blender can't select (hidden, or selection-locked). None of them counts once something else
+    was picked since: the active object is then an object that is neither one of them nor selected."""
+    from ..ui import outliner_tree_select as rows
+    from .visibility import KEPT
+    active = context.view_layer.objects.active
+    if active is None:
+        return []
+    active_selected = active.select_get()
+    if not active_selected and not rows.unselectable(active):
+        return []
+    selected = set(context.view_layer.objects.selected)
+    # (a file from an early version of the kit marks what h hid without saying with which selection: not a pick)
+    obs = [ob for ob in rows.picked_objects(context) if ob not in selected and isinstance(ob.get(KEPT, ""), str)]
+    return obs if active_selected or active in obs else []
+
+
+def drop_hidden_picks(context):
+    """A plain click or marquee in the view and Select All / Deselect All replace the whole selection: the hidden
+    objects are no longer picked."""
+    if hidden_picks(context):
+        from ..ui import outliner_tree_select as rows
+        rows._keep_hidden(context, (), True)
+
+
+def picked(context):
+    """Every picked object in Object Mode: the selection (with the groups a 3D View hides by its Locators filter) and
+    the hidden ones; the active object last when it is a hidden one."""
+    from .group import selected_objects
+    obs, hidden = selected_objects(context), hidden_picks(context)
+    active = context.view_layer.objects.active
+    if active in hidden:
+        hidden.remove(active)
+        hidden.append(active)
+        return obs + hidden
+    return hidden + obs
+
+
+def set_picked(context, objects):
+    """Pick exactly ``objects``, the last one the lead; the hidden ones stay hidden and count as picked."""
+    from ..ui import outliner_tree_select as rows
+    view_layer = context.view_layer
+    for ob in list(view_layer.objects.selected):     # also a group the Locators filter hides
+        ob.select_set(False)
+    hidden = []
+    for ob in objects:
+        try:
+            ob.select_set(True)
+        except RuntimeError:
+            pass
+        if ob.hide_viewport or not ob.select_get():
+            hidden.append(ob)
+    if objects:
+        view_layer.objects.active = objects[-1]
+    rows._keep_hidden(context, hidden, True)
+
+
 # --- Delete / Export Selection / Isolate with the hierarchy -----------------------------------------------------
+
+def delete_objects(op, context, objects):
+    """The Delete command on ``objects`` and everything below them; ``op`` reports the nodes Maya refuses to delete."""
+    from . import startup_cameras
+    from ..ui import outliner_tree_select as rows
+    for ob in objects:
+        if startup_cameras.is_startup(ob):
+            op.report({'WARNING'}, f"Non-deletable node '{ob.name}' cannot be deleted.")
+    had_hidden = bool(hidden_picks(context))
+    n = delete_hierarchy(context, objects)
+    if had_hidden:          # the names left behind must not stand for later objects
+        context.view_layer.update()         # the view layer still lists the deleted objects (as None) until then
+        rows._keep_hidden(context, (), True)
+    return n
+
 
 def delete_hierarchy(context, objects):
     """Maya delete of transforms: the nodes and every descendant, with their now unused data. Returns the count."""
@@ -391,6 +468,8 @@ def delete_hierarchy(context, objects):
     sweep_mesh.release(context, obs)       # a deleted curve leaves its sweeps as plain meshes, like Maya
     datas = {ob.data for ob in obs if ob.data is not None}
     inputs = bool_inputs_of(obs)           # a Boolean result's hidden inputs go with it, like Maya
+    from . import history
+    history.release_handles(context.scene, obs)     # a deformer's handle / lattice takes the deformer with it
     n = len(obs)
     for ob in reversed(obs):              # children first
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -473,14 +552,15 @@ class ALLSET_OT_delete(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT' and bool(context.selected_objects)
+        from . import picked_nodes
+        return (picked_nodes.skeleton(context) is not None
+                or (context.mode == 'OBJECT' and bool(context.selected_objects or hidden_picks(context))))
 
     def execute(self, context):
-        from . import startup_cameras
-        for ob in context.selected_objects:
-            if startup_cameras.is_startup(ob):
-                self.report({'WARNING'}, f"Non-deletable node '{ob.name}' cannot be deleted.")
-        delete_hierarchy(context, list(context.selected_objects))
+        from . import picked_nodes
+        if picked_nodes.skeleton(context) is not None:
+            return ALLSET_OT_delete_joints.execute(self, context)     # joints picked: what the Delete key does there
+        delete_objects(self, context, picked(context))
         return {'FINISHED'}
 
 

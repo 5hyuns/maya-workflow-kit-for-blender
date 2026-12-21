@@ -29,10 +29,17 @@ def _mesh_selection(context):
 
 
 def _first_selected(objects, active):
-    """Maya's first selected object. Blender keeps no selection order: the active object is the last
-    one picked, so the first is a non-active one (by name when there are several)."""
-    rest = sorted((o for o in objects if o is not active), key=lambda o: o.name)
+    """Maya's first selected object (``pick_sequence``)."""
+    rest = [o for o in pick_sequence(bpy.context, objects) if o is not active]
     return rest[0] if rest else active
+
+
+def pick_sequence(context, objects):
+    """``objects`` in the order they were picked, the lead last (``modify_maya.selection_order``); one that isn't
+    selected comes before those, by name."""
+    from .modify_maya import selection_order
+    picked = [o for o in selection_order(context) if o in objects]
+    return sorted((o for o in objects if o not in picked), key=lambda o: o.name) + picked
 
 
 def _maya_rename(ob, base, also_taken=()):
@@ -541,12 +548,8 @@ def bool_users(ob):
 
 
 def _boolean_order(context, objs):
-    """(first selected, the rest) as far as Blender knows the selection order: the active object is the last
-    one picked, the others go by name."""
-    active = context.view_layer.objects.active
-    lead = active if active in objs else objs[-1]
-    rest = sorted((o for o in objs if o is not lead), key=lambda o: o.name)
-    order = rest + [lead]
+    """(first selected, the rest), in the order they were picked."""
+    order = pick_sequence(context, objs)
     return order[0], order[1:]
 
 

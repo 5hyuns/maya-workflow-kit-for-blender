@@ -140,12 +140,14 @@ MAYA_SOFT_RADIUS = 5.0
 BLENDER_SOFT_RADIUS = 1.0
 
 
-def maya_soft_radius(context):
+def maya_soft_radius(scene):
     """Turning soft select on with Blender's untouched default radius: use the Maya-style one (x maya_unit)."""
     from . import units
-    ts = context.scene.tool_settings
+    from .. import update_summary
+    ts = scene.tool_settings
     if abs(ts.proportional_size - BLENDER_SOFT_RADIUS) < 1e-9:
-        ts.proportional_size = MAYA_SOFT_RADIUS * units.maya_unit(context.scene)
+        update_summary.wrote()
+        ts.proportional_size = MAYA_SOFT_RADIUS * units.maya_unit(scene)
 
 
 def radius_from_drag(start_size, dx):

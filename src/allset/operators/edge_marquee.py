@@ -157,16 +157,12 @@ def apply_rect(context, rect, mode):
         if c.bm.is_valid:
             found.append((ob, c.bm, hits))
     # bm.edges runs in the cache's edge order; hidden edges keep their state
-    before = {ob.name: [e.select for e in bm.edges] for ob, bm, _hits in found}
-    from . import symmetry_select       # #445: with Symmetry on the partners of the touched edges too
-    if symmetry_select.applies(context):
+    from . import pick_finish       # Symmetry (#445) and the Angle constraint (#435)
+    if pick_finish.needed(context):
+        from . import symmetry_select
         picked = {ob.name: {int(k) for k in np.flatnonzero(hits)} for ob, _bm, hits in found}
-        for name, idx in symmetry_select.partners(context, 'EDGE', picked).items():
-            for ob, bm, hits in found:
-                if ob.name == name:
-                    for k in idx:
-                        if not bm.edges[k].hide:
-                            hits[k] = True
+        return pick_finish.finish(context, 'EDGE', symmetry_select.snapshot(context, 'EDGE'), picked, mode, box=True)
+    before = {ob.name: [e.select for e in bm.edges] for ob, bm, _hits in found}
     changed = False
     for ob, bm, hits in found:
         old = before[ob.name]

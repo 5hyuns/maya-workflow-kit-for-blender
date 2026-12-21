@@ -42,6 +42,10 @@ def meshes():
     return sorted(o.name for o in bpy.context.scene.objects if o.type == 'MESH')
 
 
+def rep_label():
+    return import_module(MODULE + ".operators.repeat_maya").label(bpy.context)
+
+
 def redraw():
     for a in win().screen.areas:
         a.tag_redraw()
@@ -99,7 +103,8 @@ step(redraw)
 
 @step
 def s_g_repeats_dup():
-    check(f"G after Ctrl+D repeats the duplicate ({meshes()})", len(meshes()) == 4)
+    check(f"G after Ctrl+D repeats the command before it, not the duplicate ({meshes()})",
+          len(meshes()) == 4 and rep_label() == 'Repeat "Cube"')
     ms = import_module(MODULE + ".ui.menu_sets")
     with override():
         bpy.ops.wm.call_menu(name=ms.menu_idname("mainEditMenu"))

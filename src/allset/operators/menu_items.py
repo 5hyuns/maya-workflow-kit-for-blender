@@ -211,9 +211,11 @@ class ALLSET_OT_object_display(bpy.types.Operator):
         if not obs:
             self.report({'WARNING'}, "Nothing selected.")
             return {'CANCELLED'}
+        from ..marking.rmb_items import BBOX_OWN     # the display before Bounding Box, as the right-click item keeps it
         for ob in obs:
             if self.kind == 'TEMPLATE':
-                ob[TEMPLATE_PROP] = ob.display_type
+                if TEMPLATE_PROP not in ob:
+                    ob[TEMPLATE_PROP] = ob.display_type
                 ob.display_type = 'WIRE'
                 ob.select_set(False)
                 ob.hide_select = True
@@ -222,9 +224,13 @@ class ALLSET_OT_object_display(bpy.types.Operator):
                 ob.display_type = ob.get(TEMPLATE_PROP) or 'TEXTURED'
                 del ob[TEMPLATE_PROP]
             elif self.kind == 'BBOX':
-                ob.display_type = 'BOUNDS'
+                if ob.display_type != 'BOUNDS':
+                    ob[BBOX_OWN] = ob.display_type
+                    ob.display_type = 'BOUNDS'
             elif ob.display_type == 'BOUNDS':
-                ob.display_type = 'TEXTURED'
+                ob.display_type = ob.get(BBOX_OWN) or 'TEXTURED'
+                if BBOX_OWN in ob:
+                    del ob[BBOX_OWN]
         return {'FINISHED'}
 
 

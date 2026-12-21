@@ -206,6 +206,9 @@ def toggle_dependent():
 
 def _first(objects, active):
     from .mesh_maya import _first_selected
+    if any(_hidden(ob) for ob in objects):       # Blender keeps no pick order for a hidden object: by name
+        rest = [ob for ob in objects if ob != active]
+        return min(rest, key=lambda ob: ob.name) if rest else active
     return _first_selected(objects, active)
 
 
@@ -281,7 +284,9 @@ def apply(context, action, dependent=None, kind='NONE'):
         # a kit skeleton picked (or the lead) with its root joints hidden: they come back
         skeletons = [ob for ob in objs if not ob.hide_viewport and (ob.select_get() or ob == act)
                      and joint_visibility.is_kit_skeleton(ob) and joint_visibility.roots_hidden(ob)]
-        return _show([ob for ob in hidden if KEPT in ob or ob == act], vl) + sum(
+        from .dag import hidden_picks
+        picks = hidden_picks(context)               # hidden while selected, and still the selection
+        return _show([ob for ob in hidden if ob in picks or ob == act], vl) + sum(
             joint_visibility.show_roots(ob) for ob in skeletons)
     if action == 'SHOW_LAST':        # the last hide may have been joints (Pose / Edit mode)
         return _show([ob for ob in hidden if LAST in ob], vl) + joint_visibility.show_last(context, in_mode=False)
@@ -463,6 +468,8 @@ class ALLSET_OT_select_all(bpy.types.Operator):
         return context.mode == 'OBJECT' and context.view_layer is not None
 
     def execute(self, context):
+        from .dag import drop_hidden_picks
+        drop_hidden_picks(context)
         result = bpy.ops.object.select_all(action=self.action)
         if 'FINISHED' in result and self.action != 'DESELECT':
             drop_hidden_skeletons(context)

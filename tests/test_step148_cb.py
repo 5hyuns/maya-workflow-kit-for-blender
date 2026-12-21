@@ -109,7 +109,7 @@ def test_85_ae_transform_rows_are_maya_numbers():
     ob.select_set(True)
     rec = _Rec()
     ae.draw_transform_channels(rec, bpy.context, ob)
-    assert [n for _o, n in rec.props] == ["location", "rotation_euler", "scale"], rec.props
+    assert [n for _o, n in rec.props] == ["location"] * 3 + ["rotation_euler"] * 3 + ["scale"] * 3, rec.props
     assert other is not ob
 
 

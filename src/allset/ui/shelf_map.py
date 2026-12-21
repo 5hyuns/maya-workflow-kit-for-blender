@@ -56,27 +56,27 @@ BY_COMMAND = {
     "CenterPivot": ("allset.center_pivot", 'PIVOT_BOUNDBOX'),
     "DeleteHistory": ("allset.delete_history", 'MODIFIER_OFF'),
     "FreezeTransformations": ("allset.freeze_transform", 'FREEZE'),
-    "CombinePolygons": ("allset.combine", 'AUTOMERGE_ON'),
+    "CombinePolygons": (("item", "Mesh/Combine"), 'AUTOMERGE_ON'),
     "ExtractFace": (("item", "Edit Mesh/Extract"), 'MOD_EXPLODE'),     # the menu's polyChipOff
-    "MirrorPolygonGeometry": ("allset.mirror", 'MOD_MIRROR'),
+    "MirrorPolygonGeometry": (("item", "Mesh/Mirror"), 'MOD_MIRROR'),
     "SmoothPolygon": (("item", "Mesh/Smooth"), 'MOD_SUBSURF'),     # the menu's polySmoothFace (#204)
     "ReducePolygon": (("item", "Mesh/Reduce"), 'MOD_DECIM'),
     "PolyRemesh": (("item", "Mesh/Remesh"), 'MOD_REMESH'),
-    "PolyExtrude": (("v3d", "allset.extrude", {}), 'FACESEL'),     # polyExtrudeFace
+    "PolyExtrude": (("item", "Edit Mesh/Extrude"), 'FACESEL'),     # polyExtrudeFace
     "BridgeOrFill": (("item", "Edit Mesh/Bridge"), 'MOD_LATTICE'),     # the menu's Bridge: two loops or one filled
     "BevelPolygon": (("item", "Edit Mesh/Bevel"), 'MOD_BEVEL'),
     "PolyMerge": (("item", "Edit Mesh/Merge"), 'AUTOMERGE_OFF'),
     "MergeToCenter": (("item", "Edit Mesh/Merge to Center"), 'PIVOT_MEDIAN'),
-    "FlipTriangleEdge": ("mesh.edge_rotate", 'MOD_TRIANGULATE'),
-    "DuplicateFace": (("v3d", "mesh.duplicate_move", {}), 'DUPLICATE'),
-    "PolygonCollapse": ("allset.collapse", 'FULLSCREEN_EXIT'),
+    "FlipTriangleEdge": (("item", "Edit Mesh/Flip Triangle Edge"), 'MOD_TRIANGULATE'),
+    "DuplicateFace": (("item", "Edit Mesh/Duplicate"), 'DUPLICATE'),
+    "PolygonCollapse": (("item", "Edit Mesh/Collapse"), 'FULLSCREEN_EXIT'),
     "MultiCutTool": (("tool", "allset.multi_cut_tool", True), 'SCULPTMODE_HLT'),
     "MergeVertexTool": (("tool", "allset.target_weld_tool", True), 'AUTOMERGE_OFF'),   # Target Weld
     "QuadDrawTool": ("allset.quad_draw_start", 'MESH_DATA'),        # #30
     "TextureViewWindow": (("allset.open_editor", {"ui_type": 'UV'}), 'UV'),    # = Windows > UV Editor
     "SetCutSewUVTool": ("allset.cut_sew_tool_set", 'UV_EDGESEL'),
     # --- Sculpting ---
-    "SetMeshSculptTool": (("object.mode_set", {"mode": 'SCULPT'}), 'SCULPTMODE_HLT'),
+    "SetMeshSculptTool": (("item", "Mesh Tools/Sculpting Tools/Sculpt Tool"), 'SCULPTMODE_HLT'),
     # --- Rigging ---
     "CreateLocator": (_create('LOCATOR'), 'EMPTY_AXIS'),
     "JointTool": ("allset.joint_tool", 'OUTLINER_OB_ARMATURE'),
@@ -86,9 +86,9 @@ BY_COMMAND = {
     "CreateBlendShape": ("allset.blend_shape", 'SHAPEKEY_DATA'),
     "SetDrivenKey": ("allset.sdk_window", 'DRIVER'),
     "QuickRigEditor": ("allset.quick_rig", 'OUTLINER_OB_ARMATURE'),
-    "CreateLattice": (("object.add", {"type": 'LATTICE'}), 'OUTLINER_OB_LATTICE'),
+    "CreateLattice": (("item", "Deform/Lattice"), 'OUTLINER_OB_LATTICE'),
     **_CONSTRAINTS,
-    "SetKey": ("anim.keyframe_insert", 'KEY_HLT'),
+    "SetKey": ("allset.set_key", 'KEY_HLT'),
     "PoleVectorConstraint": ("allset.pole_vector", 'CON_KINEMATIC'),     # Rigging and Animation shelves
     # --- Animation ---
     "PlayblastWindow": (("v3d", "allset.playblast", {}), 'RENDER_ANIMATION'),

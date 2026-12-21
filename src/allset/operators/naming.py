@@ -38,6 +38,15 @@ def next_number(base, taken, shape_taken=(), shape_base=None):
     return n
 
 
+def free_name(name, taken):
+    """``name`` when no node has it, else its base with one more than the highest number (Maya: a node renamed to a
+    taken pSphere1 becomes pSphere2)."""
+    if name not in taken:
+        return name
+    base = base_name(name)
+    return f"{base}{next_number(base, taken)}"
+
+
 def orphan(idb):
     """True for local data nothing uses and Blender won't save (users 0, no fake user)."""
     return idb.users == 0 and not idb.use_fake_user and idb.library is None

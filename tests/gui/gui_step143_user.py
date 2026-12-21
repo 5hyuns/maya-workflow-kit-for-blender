@@ -386,7 +386,14 @@ def s_f9_after_f12_result():
     print("GUI143 F9 after F12:", "sync", ts().use_uv_select_sync, "mode", m, "verts", nv, "of", len(bm.verts), flush=True)
     check(f"#80 F9 after F12: vertex mode with UV sync back on ({m}, sync {ts().use_uv_select_sync})",
           m == (True, False, False) and ts().use_uv_select_sync)
-    check(f"#80 F9 after F12: the edge selected before F12 is the selection again ({nv} vertices)", nv == 2)
+    check(f"#80 F9 after F12: Vertex mode shows its own selection, not the edge ({nv} vertices)", nv == 0)
+    tap('F10')
+
+
+@step
+def s_f10_after_f12_result():
+    ne = [e.index for e in bmesh.from_edit_mesh(cube().data).edges if e.select]
+    check(f"#80 F10 after F12: the edge selected before F12 is still selected ({ne})", ne == [0])
 
 
 # --- #84 double-click loop pick ---------------------------------------------------------------------------------

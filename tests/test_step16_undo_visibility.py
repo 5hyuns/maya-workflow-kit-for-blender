@@ -176,7 +176,7 @@ def test_show_selected_uses_kept():
     _vis('TOGGLE')
     _select(c)
     _vis('SHOW_SELECTED')
-    assert not a.hide_viewport and not b.hide_viewport
+    assert a.hide_viewport and b.hide_viewport      # only what is selected shows
 
 
 def test_outliner_visibility_keys():

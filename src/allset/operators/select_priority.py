@@ -316,8 +316,9 @@ def xray_face_pick(context, region, event):
     """#780: in face mode with X-ray (wireframe) a click picks the face the preselection highlight shows: the
     nearest one under the mouse, like Maya. Blender picks by face centre dot, and two faces whose dots fall on the
     same pixel (the caps of a cylinder seen down its axis in an orthographic view) go to either one. Maya's click
-    modifiers: none = replace, Shift = toggle, Ctrl = deselect, Ctrl+Shift = add. True when it handled the click;
-    a click on no face (or on the manipulator) stays Blender's."""
+    modifiers: none = replace, Shift = toggle, Ctrl = deselect, Ctrl+Shift = add; Symmetry, UV Shell and the Angle
+    constraint go with the pick (``pick_finish``). True when it handled the click; a click on no face (or on the
+    manipulator) stays Blender's."""
     if event.alt or tuple(context.tool_settings.mesh_select_mode) != (False, False, True):
         return False
     rv3d = context.region_data
@@ -341,6 +342,15 @@ def xray_face_pick(context, region, event):
         return False
     face = bm.faces[target[2]]
     shift, ctrl = event.shift, event.ctrl
+    from . import pick_finish
+    constrain = event.value != 'PRESS'         # the Tweak tool's press: Symmetry only
+    if pick_finish.needed(context, constrain):
+        from . import symmetry_select
+        pick_finish.finish(context, 'FACE', symmetry_select.snapshot(context, 'FACE'), {ob.name: {target[2]}},
+                           symmetry_select.pick_mode(shift, ctrl), {ob.name: face}, constrain=constrain)
+        if face.is_valid and face.select and context.view_layer.objects.active != ob:
+            context.view_layer.objects.active = ob
+        return True
     if not shift and not ctrl:
         for other in context.objects_in_mode_unique_data:
             if other.type != 'MESH':
@@ -399,14 +409,17 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
         if context.mode == 'EDIT_MESH' and space is not None and not toolbox.is_toolbox(space):
             if region is not None and region.type == 'WINDOW' and face_edge_pick(context, region, event):
                 return self._finish_pick(context, event, True)
-            from . import symmetry_select     # #445: with Symmetry on a pick takes the mirror partner too
-            if symmetry_select.applies(context) and region is not None and region.type == 'WINDOW':
-                changed = symmetry_select.click(context, event)
+            if region is not None and region.type == 'WINDOW' and xray_face_pick(context, region, event):
+                return self._finish_pick(context, event, True)
+            # Symmetry (#445) or the Angle constraint (#435) on; a UV Shell click is ``allset.uv_shell_pick``'s
+            from . import pick_finish, uv_shell_select
+            constrain = event.value != 'PRESS'       # the Tweak tool's press: Symmetry only
+            if (region is not None and region.type == 'WINDOW' and not uv_shell_select.active(context)
+                    and pick_finish.needed(context, constrain)):
+                changed = pick_finish.click(context, event, constrain)
                 if event.value == 'PRESS':           # Tweak tool: a drag from here moves the selection
                     return self._finish_pick(context, event, True)
                 return {'FINISHED'} if changed else {'CANCELLED'}
-            if region is not None and region.type == 'WINDOW' and xray_face_pick(context, region, event):
-                return self._finish_pick(context, event, True)
             return {'PASS_THROUGH'}
         if (context.mode not in {'OBJECT', 'POSE', 'EDIT_ARMATURE'} or space is None or space.type != 'VIEW_3D' or region is None
                 or region.type != 'WINDOW' or toolbox.is_toolbox(space)):
@@ -414,6 +427,9 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
         rv3d = context.region_data
         if rv3d is None:
             return {'PASS_THROUGH'}
+        if context.mode == 'OBJECT' and not (event.shift or event.ctrl):
+            from .dag import drop_hidden_picks
+            drop_hidden_picks(context)
         scale = context.preferences.system.ui_scale or 1.0
         from . import joint_selection
         mouse = (event.mouse_region_x, event.mouse_region_y)

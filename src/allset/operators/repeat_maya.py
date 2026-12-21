@@ -9,9 +9,9 @@ recorded; Edit > Repeat reads ``Repeat "<label>"``; Recent Commands lists the hi
 Blender's G (``screen.repeat_last``) repeats the last *registered* operator, and the kit's menu / shelf / marking-menu
 commands are never registered (``marking/modal.run_action`` calls operators from Python, undo_steps.py:4-6). So the kit
 keeps its own record of Maya commands (``record``) next to Blender's operator list: G repeats whichever is newer —
-the kit record unless a repeatable Blender operator was registered after it (key commands such as Ctrl+E,
-Ctrl+D). Selection, transform, view, undo and screen operators never count: Maya's repeatLast doesn't take selection
-clicks or manipulator drags; a manipulator drag on a kit node (Ctrl+E then drag) is a node edit, so
+the kit record unless a repeatable Blender operator was registered after it (key commands such as Ctrl+E). Some
+commands count from the menu only (``MENU_ONLY``). Selection, transform, view, undo and screen operators never
+count: Maya's repeatLast doesn't take selection clicks or manipulator drags; a manipulator drag on a kit node (Ctrl+E then drag) is a node edit, so
 G after it extrudes the new selection (like Maya; #184).
 """
 
@@ -51,6 +51,33 @@ NON_COMMANDS = frozenset({
 })
 
 
+# A pick is never what G repeats, in whatever editor it is made (``selects``): operators named select, and these.
+SELECT_WORDS = frozenset({"select", "deselect", "clickselect"})
+SELECTION_CLICKS = frozenset({
+    "ALLSET_OT_outliner_tree_click", "ALLSET_OT_outliner_tree_walk", "ALLSET_OT_pick_walk",
+    "ALLSET_OT_pick_walk_component", "ALLSET_OT_pick_walk_joint", "ALLSET_OT_cb_make_lead", "ALLSET_OT_le_pick",
+    "ALLSET_OT_loop_pick", "ALLSET_OT_uv_loop_pick", "ALLSET_OT_uv_shell_pick", "ALLSET_OT_graph_channel_click",
+    "ALLSET_OT_hs_item", "ALLSET_OT_mm_node", "ALLSET_OT_mm_clear_selection", "ALLSET_OT_image_plane_attributes",
+    "ALLSET_OT_ae_map_goto", "MESH_OT_shortest_path_pick", "UV_OT_shortest_path_pick", "ANIM_OT_channels_click",
+})
+NOT_A_PICK = frozenset({"ALLSET_OT_create_quick_select_set"})        # makes a set: a command
+
+
+# Repeated when a menu ran them (the kit record), not when a key did (Blender's operator list): Maya's Grow / Shrink,
+# Duplicate and Group hotkeys leave what G repeats as it was.
+MENU_ONLY = frozenset({
+    "ALLSET_OT_grow_selection", "ALLSET_OT_shrink_selection", "ALLSET_OT_duplicate", "ALLSET_OT_group",
+})
+
+
+def selects(idname):
+    """This operator only picks: a click in a view or an editor, a pick walk, a Select command."""
+    if idname in NOT_A_PICK:
+        return False
+    name = idname.partition("_OT_")[2]
+    return idname in SELECTION_CLICKS or name.startswith("select") or not SELECT_WORDS.isdisjoint(name.split("_"))
+
+
 def _node_edits():
     """bl_idnames of the operators that change a kit history node's values (manipulator, In-View Editor, Channel
     Box INPUTS). Maya's G runs the command again on the new selection, it never repeats a node edit (#184)."""
@@ -60,7 +87,7 @@ def _node_edits():
 
 def repeatable(idname):
     """Would Maya's G repeat this Blender operator (bl_idname 'MESH_OT_extrude' style)?"""
-    return not (idname in NON_COMMANDS or "_OT_select" in idname
+    return not (idname in NON_COMMANDS or selects(idname)
                 or idname.startswith(SKIP_PREFIXES) or idname in _node_edits())
 
 
@@ -101,7 +128,8 @@ def _recordable(action):
 
 
 def _operator_repeatable(op):
-    if not repeatable(op.bl_idname):
+    """Would G repeat this operator of Blender's list (a key ran it)?"""
+    if op.bl_idname in MENU_ONLY or not repeatable(op.bl_idname):
         return False
     if op.bl_idname in {"ALLSET_OT_component_command", "ALLSET_OT_menu_whole_mesh"}:
         return _recordable(("item", op.properties.item))

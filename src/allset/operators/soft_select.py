@@ -56,15 +56,20 @@ def push():
                 setattr(ts, f, want)
 
 
-def set_on(value, context=None):
-    """Turn Maya soft select on / off everywhere. Turning it on with Blender's untouched radius uses Maya's
-    (5 Maya units)."""
+def _switch(value, scene=None):
+    """The one place Soft Select turns on / off, whichever switch did it. Turning it on in ``scene`` with Blender's
+    untouched radius uses the start radius (5 Maya units)."""
     STATE["on"] = bool(value)
     push()
-    if STATE["on"] and context is not None:
+    if STATE["on"] and scene is not None:
         from . import taphold
-        taphold.maya_soft_radius(context)
+        taphold.maya_soft_radius(scene)
     return STATE["on"]
+
+
+def set_on(value, context=None):
+    """Turn Maya soft select on / off everywhere."""
+    return _switch(value, context.scene if context is not None else None)
 
 
 def pull(scene):
@@ -76,11 +81,7 @@ def pull(scene):
     ts = scene.tool_settings
     if not any(getattr(ts, f) != _wanted(f) for f in FLAGS):
         return False
-    if getattr(ts, EDIT_FLAG) != STATE["on"]:
-        STATE["on"] = getattr(ts, EDIT_FLAG)
-    else:
-        STATE["on"] = not STATE["on"]
-    push()
+    _switch(getattr(ts, EDIT_FLAG) if getattr(ts, EDIT_FLAG) != STATE["on"] else not STATE["on"], scene)
     return True
 
 
@@ -96,14 +97,7 @@ def _prop_get(_self):
 
 
 def _prop_set(self, value):
-    from . import taphold
-    STATE["on"] = bool(value)
-    push()
-    if STATE["on"]:
-        ts = self.tool_settings
-        if abs(ts.proportional_size - taphold.BLENDER_SOFT_RADIUS) < 1e-9:
-            from . import units
-            ts.proportional_size = taphold.MAYA_SOFT_RADIUS * units.maya_unit(self)
+    _switch(value, self)
 
 
 # --- handlers ------------------------------------------------------------------------------------

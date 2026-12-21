@@ -263,7 +263,7 @@ class ALLSET_OT_mm_paint(bpy.types.Operator):
             return {'CANCELLED'}
         if self.kind == 'SELECT':           # Maya's Paint Selection Tool paints components
             bpy.ops.object.mode_set(mode='EDIT')
-            bpy.ops.wm.tool_set_by_id(name="builtin.select_circle")
+            bpy.ops.allset.drag_tool(style='PAINT')
         elif self.kind == 'TEXTURE':
             bpy.ops.object.mode_set(mode='TEXTURE_PAINT')
         elif self.kind == 'COLOR':

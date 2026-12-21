@@ -172,7 +172,9 @@ def test_edit_commands_and_transforms():
     _select(ob)
     _run("extrude", thickness=2.0, divisions=2)
     # every face of a closed cube, faces kept together: the shell moves out by the thickness (no side faces)
-    assert abs(_size(ob).x - 5.0) < 1e-3 and bpy.context.mode == 'OBJECT', _size(ob)
+    assert bpy.context.mode == 'EDIT_MESH', "Maya ends in face mode"
+    bpy.ops.object.mode_set(mode='OBJECT')
+    assert abs(_size(ob).x - 5.0) < 1e-3, _size(ob)
     n0 = len(ob.data.polygons)
     _run("smooth", levels=2)        # real polySmoothFace geometry: every quad -> 4 x 4 quads
     assert len(ob.data.polygons) == 16 * n0 and not any(m.type == 'SUBSURF' for m in ob.modifiers),         (n0, len(ob.data.polygons), [m.type for m in ob.modifiers])

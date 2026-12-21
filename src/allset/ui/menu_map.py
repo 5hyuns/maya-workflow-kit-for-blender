@@ -245,7 +245,7 @@ MAP = {
     "Select/All by Type/Polygon Geometry": ("object.select_by_type", {"type": 'MESH'}),
     "Select/All by Type/Cameras": ("object.select_by_type", {"type": 'CAMERA'}),
     "Select/All by Type/Lights": ("object.select_by_type", {"type": 'LIGHT'}),
-    "Select/Deselect All": ("object.select_all", {"action": 'DESELECT'}),
+    "Select/Deselect All": "allset.select_none",
     "Select/Hierarchy": ("object.select_grouped", {"type": 'CHILDREN_RECURSIVE', "extend": True}),
     "Select/Inverse": ("allset.select_all", {"action": 'INVERT'}),
     "Select/Similar": ("object.select_grouped", {"type": 'TYPE'}),
@@ -266,7 +266,7 @@ MAP = {
     "Select/Convert Selection/To Edge Perimeter": _sel('EDGE_PERIMETER'),
     "Select/Convert Selection/To Faces": ("allset.convert_selection", {"type": 'FACE'}),
     "Select/Convert Selection/To Face Perimeter": _sel('FACE_PERIMETER'),
-    "Select/Convert Selection/To Shell": "mesh.select_linked",
+    "Select/Convert Selection/To Shell": _sel('SHELL'),
     "Select/Convert Selection/To Vertex Perimeter": _sel('VERTEX_PERIMETER'),
     "Select/Convert Selection/To Face Path": _sel('FACE_PATH'),
     "Select/Convert Selection/To UVs": _sel('UVS'),
@@ -425,10 +425,10 @@ MAP = {
     "Mesh Display/Soften Edge": ("allset.soften_harden", {"angle": 180.0, "method": 'ANGLE'}),
     "Mesh Display/Paint Vertex Color Tool": "paint.vertex_paint_toggle",
     # --- Curves ---
-    "Curves/Open/Close": "curve.cyclic_toggle",
+    "Curves/Open/Close": "allset.curve_open_close",        # operators/curve_tools.py (object mode: whole curves)
     "Curves/Insert Knot": "allset.curve_insert_knot",      # operators/curves_maya.py (knot insertion, same shape)
     "Curves/Smooth": "allset.curve_smooth_curves",    # Maya smoothCurve on CVs, ends kept
-    "Curves/Reverse Direction": "curve.switch_direction",
+    "Curves/Reverse Direction": "allset.curve_reverse",
     # --- Deform (Modeling, Rigging, Animation share it) ---
     "Deform/Blend Shape": "allset.blend_shape",          # targets, then the base (join_shapes)
     "Deform/Blend Shape#2/Add": "allset.blend_shape",
@@ -519,7 +519,7 @@ MAP = {
     "Key/Set Driven Key/Set...": "allset.sdk_window",
     "Key/Set Driven Key/Go to Previous": ("allset.sdk_go", {"direction": 'PREVIOUS'}),
     "Key/Set Driven Key/Go to Next": ("allset.sdk_go", {"direction": 'NEXT'}),
-    "Key/Insert Key": ("anim.keyframe_insert_by_name", {"type": "Available"}),
+    "Key/Insert Key": ("allset.insert_key", {"channels": "ALL"}),
     "Key/Cut Keys": ("allset.time_keys", {"action": "CUT", "time_range": 'ALL'}),
     "Key/Copy Keys": ("allset.time_keys", {"action": "COPY", "time_range": 'ALL'}),
     "Key/Paste Keys": ("allset.time_keys", {"action": "PASTE"}),
@@ -742,7 +742,7 @@ MAP.update({
     "Select/All by Type/Image Planes": ("object.select_by_type", {"type": 'EMPTY'}),
     # Modify
     "Modify/Transformation Tools/Proportional Modification Tool": _PROPORTIONAL,
-    "Modify/Transformation Tools/Soft Modification Tool": _PROPORTIONAL,
+    "Modify/Transformation Tools/Soft Modification Tool": "allset.soft_mod",
     "Modify/Transformation Tools/Move Normal Tool": ("v3d", "transform.shrink_fatten", {}),
     "Modify/Prefix Hierarchy Names...": "allset.prefix_hierarchy",
     "Modify/Search and Replace Names...": "allset.search_replace_names",
@@ -929,7 +929,7 @@ MAP.update({
     "Deform/Nonlinear/Flare": _deformer('FLARE'),
     "Deform/Nonlinear/Squash": _deformer('SQUASH'),
     "Deform/Nonlinear/Sine": _deformer('SINE'),
-    "Deform/Blend Shape#2/Remove": "object.shape_key_remove",
+    "Deform/Blend Shape#2/Remove": "allset.blend_shape_remove",
     # Paint Weights > <deformer>: Weight Paint on that deformer's vertex group (Maya's paint tool
     # "<type>"); Tension / Wire / Jiggle have no Blender deformer (greyed)
     **{f"Deform/Paint Weights/{label}": ("allset.paint_deformer_weights", {"kind": kind}) for label, kind in (
@@ -993,11 +993,11 @@ MAP.update({
     "Constrain/Closest Point": _con('SHRINKWRAP'),
     "Constrain/Point On Poly": _con('SHRINKWRAP'),
     # Key / Playback / Visualize
-    "Key/Insert Key on Translate": ("anim.keyframe_insert_by_name", {"type": "Location"}),
-    "Key/Insert Key on Rotate": ("anim.keyframe_insert_by_name", {"type": "Rotation"}),
-    "Key/Insert Key on Scale": ("anim.keyframe_insert_by_name", {"type": "Scaling"}),
-    "Playback/Select Next Key": ("screen.keyframe_jump", {"next": True}),
-    "Playback/Select Previous Key": ("screen.keyframe_jump", {"next": False}),
+    "Key/Insert Key on Translate": ("allset.insert_key", {"channels": "TRANSLATE"}),
+    "Key/Insert Key on Rotate": ("allset.insert_key", {"channels": "ROTATE"}),
+    "Key/Insert Key on Scale": ("allset.insert_key", {"channels": "SCALE"}),
+    "Playback/Select Next Key": ("allset.select_key", {"direction": 'NEXT'}),
+    "Playback/Select Previous Key": ("allset.select_key", {"direction": 'PREVIOUS'}),
     **{f"Playback/Playback Looping/{label}": ("prop", "scene.allset_playback_loop", {"value": value})
        for value, label in (("CONTINUOUS", "Continuous"), ("ONCE", "Once"), ("OSCILLATE", "Oscillate"))},
     "Playback/Enable Stepped Preview": ("prop", "scene.allset_stepped_preview", {}),

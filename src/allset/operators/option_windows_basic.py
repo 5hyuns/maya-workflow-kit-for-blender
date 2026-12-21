@@ -96,6 +96,12 @@ def _run_bevel(context, v):
     return _components(context, "allset.bevel", 'EDGE', **kw)
 
 
+def _click_bevels(context):
+    """Bevel on vertices chamfers them; only the window's own buttons bevel their edges."""
+    from .component import bevel_affect
+    return context.mode != 'EDIT_MESH' or bevel_affect(context.scene.tool_settings.mesh_select_mode) != 'VERTICES'
+
+
 def _run_smart_bevel(context, v):
     # Maya 2027 polySmartBevel with the window's values (allset.smart_bevel, editable afterwards)
     from .smart_bevel import FILTER_KEYS
@@ -118,18 +124,9 @@ def _run_extrude(context, v):
         return bpy.ops.allset.extrude('EXEC_DEFAULT', thickness=v["thickness"], offset=v["offset"],
                                         divisions=v["divisions"], curve=v.get("curve", "Selected").upper(),
                                         taper=v.get("taper", 1.0), twist=v.get("twist", 0.0))
-    if context.mode == 'EDIT_MESH':
-        return go()
-    meshes = [o for o in context.selected_objects if o.type == 'MESH']
-    if not meshes:
+    if context.mode != 'EDIT_MESH' and not any(o.type == 'MESH' for o in context.selected_objects):
         raise RuntimeError("Select faces (or a mesh) to extrude.")
-    bpy.ops.object.mode_set(mode='EDIT')
-    try:
-        bpy.ops.mesh.select_mode(type='FACE')
-        bpy.ops.mesh.select_all(action='SELECT')
-        return go()
-    finally:
-        bpy.ops.object.mode_set(mode='OBJECT')
+    return go()                         # on objects too (extrude.whole_objects)
 
 
 def _run_set_key(context, v):
@@ -324,7 +321,8 @@ WINDOWS = [
         _run_bevel,
         # like Maya: Miter along has no meaning with Mitering None
         enabled=lambda values, name: name != "miter_along" or values["mitering"] != "None",
-        paths=("Edit Mesh/Bevel",), missing=("Automatically fit bevel to object",)),
+        paths=("Edit Mesh/Bevel",), missing=("Automatically fit bevel to object",),
+        click_applies=_click_bevels),
     Window("smart_bevel", "Smart Bevel Options", "Smart Bevel", None, [
         F("width", "Width:", "float", 0.2, lo=0.0), F("segments", "Segments:", "int", 1, lo=1, hi=50),
         F("depth", "Depth:", "float", 0.5, lo=-1.0, hi=1.0),

@@ -1250,6 +1250,8 @@ class ALLSET_OT_manip_mmb_auto(bpy.types.Operator):
                                                                  "orient_type": self._otype}) != {'PASS_THROUGH'}):
                         return {'FINISHED'}
                     component_scale.start(context, kwargs, 'MIDDLEMOUSE')
+                elif self.mode == 'TRANSLATE' and self._constrained(context, kwargs["constraint_axis"]):
+                    return {'FINISHED'}
                 elif not (self.mode == 'TRANSLATE'
                           and kit_move(context, kwargs["constraint_axis"], self._otype, button='MIDDLEMOUSE',
                                        ctrl_kept=True)):
@@ -1266,6 +1268,21 @@ class ALLSET_OT_manip_mmb_auto(bpy.types.Operator):
         if event.type in {'ESC', 'RIGHTMOUSE'}:
             return {'CANCELLED'}
         return {'RUNNING_MODAL'}
+
+    def _constrained(self, context, axes):
+        """Move with a Transform Constraint on: the drag along that axis slides the components, as a drag on the handle
+        and the middle drag do. False without a constraint: the plain move."""
+        from . import xform_constraint
+        if not xform_constraint.active(context):
+            return False
+        kind = xform_constraint.mode(context)
+        if (kind in ('EDGE', 'SURFACE')
+                and not context.scene.tool_settings.use_transform_correct_face_attributes
+                and kit_move(context, axes, self._otype, button='MIDDLEMOUSE', ctrl_kept=True, edge=kind == 'EDGE',
+                             surface=kind == 'SURFACE')):
+            return True
+        xform_constraint.slide(context, kind)
+        return True
 
 
 OPTIONS = {'SMART_DUPLICATE': "smart_duplicate", 'SMART_EXTRUDE': "smart_extrude"}

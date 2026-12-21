@@ -180,16 +180,15 @@ def _run_action(context, action, option, path):
         if option and action[1] in menu_map.MAP:
             return run_action(context, menu_map.MAP[action[1]], option=True, path=action[1])
         return bpy.ops.allset.menu_item(item=action[1], hotkey=True)
-    from ..operators import option_windows
-    window = option_windows.find_path(path) if path else option_windows.find(action)
-    if window is not None:
-        if option:
+    from ..operators import option_windows, saved_options
+    if option:
+        window = option_windows.find_path(path) if path else option_windows.find(action)
+        if window is not None:
             mod, name = window.idname.split(".")
             return getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT')
-        if window.click_saved and option_windows.saved(window.key) is not None:
-            res = option_windows.run_saved(window, context)
-            if isinstance(res, str):
-                raise RuntimeError(res)
+    else:
+        res = saved_options.run(context, action, path)
+        if res is not None:
             return res
     kind, target, props = menu_map.normalize(action)
     if kind == "prop":     # a Maya check / radio item

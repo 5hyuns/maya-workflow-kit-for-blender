@@ -42,7 +42,7 @@ class F:
 
 class Window:
     def __init__(self, key, title, action, match, fields, run, paths=(), missing=(), width=440, apply_text="Apply",
-                 click_saved=True, pref_fields=None, enabled=None, extra=None, old_axes=None):
+                 click_saved=True, pref_fields=None, enabled=None, extra=None, old_axes=None, click_applies=None):
         self.key, self.title, self.action = key, title, action
         # old_axes(values): turns option values saved while the window read X / Y / Z in the Y-up frame into scene
         # axes in place (scene_axes)
@@ -52,6 +52,9 @@ class Window:
         # a plain menu click runs the window's command with the saved values (Maya); False = the click keeps running
         # the menu's own action (Display > Grid toggles the grid, its window only sets how it looks)
         self.click_saved = click_saved
+        # click_applies(context): False = a plain click runs the menu's own action here (Bevel on vertices chamfers
+        # them, its window always bevels edges)
+        self.click_applies = click_applies
         self.apply_text = apply_text  # Maya's middle button (Offset Edge Loop: "Enter Tool")
         self.match = match            # (operator id, props subset) of the menu action this window belongs to
         self.fields, self.run, self.paths = fields, run, tuple(paths)

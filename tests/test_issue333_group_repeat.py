@@ -56,24 +56,16 @@ def test_g_keys_follow_maya():
     assert [k.idname for k in _items("Dopesheet", "G")] == ["allset.dope_sheet_key"]
 
 
-def test_g_after_ctrl_g_groups_again():
+def test_ctrl_g_is_not_what_g_repeats():
+    """Ctrl+G leaves what G repeats as it was; Edit > Group from the menu is repeated (below)."""
     _clear()
     cube = _cube("pCube1")
     _select(cube)
+    before = rep.last(bpy.context)
     # Ctrl+G: a key command, registered like any operator run from a key
     assert bpy.ops.allset.group('EXEC_DEFAULT', True) == {'FINISHED'}
-    g1 = bpy.context.active_object
-    assert g1.name == "group1" and cube.parent == g1, _groups()
-    what = rep.last(bpy.context)
-    assert what[0] == "blender", what
-    assert bpy.context.window_manager.operators[what[1]].bl_idname == "ALLSET_OT_group"
-    assert rep.label(bpy.context) == 'Repeat "Group"'
-    assert bpy.ops.allset.repeat_last() == {'FINISHED'}
-    g2 = bpy.context.active_object
-    assert g2.name == "group2" and g1.parent == g2 and cube.parent == g1, _groups()
-    # and again
-    assert bpy.ops.allset.repeat_last() == {'FINISHED'}
-    assert _groups() == ["group1", "group2", "group3"] and g2.parent.name == "group3"
+    assert cube.parent is not None and cube.parent.name == "group1", _groups()
+    assert rep.last(bpy.context) == before and rep.label(bpy.context) != 'Repeat "Group"'
 
 
 def test_g_after_edit_group_menu():
@@ -91,7 +83,7 @@ def test_selecting_in_between_is_not_the_last_command():
     _clear()
     a, b = _cube("pCube1"), _cube("pCube2")
     _select(a)
-    assert bpy.ops.allset.group('EXEC_DEFAULT', True) == {'FINISHED'}
+    assert modal.run_action(bpy.context, menu_map.MAP["Edit/Group"], path="Edit/Group") == {'FINISHED'}
     # pick the other cube: a registered selection operator plus a click-style selection
     bpy.ops.object.select_all('EXEC_DEFAULT', True, action='DESELECT')
     _select(b)

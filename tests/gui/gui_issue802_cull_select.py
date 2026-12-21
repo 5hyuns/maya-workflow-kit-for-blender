@@ -304,6 +304,34 @@ def s_check_room():
     check(f"a click in the room takes the nearest wall, though it is culled ({got})", got == [(1, 0, 0)])
 
 
+# --- a double-click: two separate faces over each other, the near one seen from its back
+FRONT = Vector((0.0, 0.0, 1.0))
+
+
+@step
+def s_two_faces():
+    with override():
+        b = bm()
+        bmesh.ops.delete(b, geom=list(b.verts), context='VERTS')
+        for z, size, flip in ((0.0, 4, False), (1.0, 1, True)):
+            quad = [b.verts.new((x * size, y * size, z)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            b.faces.new(quad[::-1] if flip else quad)
+        b.normal_update()
+        bmesh.update_edit_mesh(bpy.context.edit_object.data)
+    set_mode('FACE')
+    x, y = point(FRONT)
+    ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+
+
+@step
+def s_double_click():
+    with override():
+        got = bpy.ops.allset.loop_pick('INVOKE_DEFAULT')     # the double-click's operator, at the mouse
+    heights = [round(f.calc_center_median().z) for f in bm().faces if f.select]
+    check(f"a double-click takes the near face's shell, though it is culled ({got}, heights {heights})", heights == [1])
+    culling_kept("double-click")
+
+
 # --- object mode: a plane seen from behind
 @step
 def s_plane():

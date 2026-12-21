@@ -32,9 +32,9 @@ from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, IntProper
 from mathutils import Euler, Quaternion, Vector
 
 from .. import results, undo_steps
-from . import naming, prim_history
+from . import dag, naming, prim_history, saved_options
 from .freeze import hierarchy
-from .group import make_group, selected_objects as group_selection   # + groups the Locators filter hides
+from .group import make_group
 
 # Last duplicates made by this module: {copy name: source name} (smart transform).
 PAIRS = {}
@@ -186,9 +186,9 @@ def _own_inputs(copies):
 def _history_records(new):
     """Kit records that rebuild a shape from its inputs (modelling history, a loft's curves): not on a plain copy."""
     from . import model_history, surfaces_maya
-    for key in (surfaces_maya.LOFT_KEY, surfaces_maya.SURF_KEY, surfaces_maya.INPUT_ID):
-        if key in new:
-            del new[key]
+    surfaces_maya.end_history(new)
+    if surfaces_maya.INPUT_ID in new:
+        del new[surfaces_maya.INPUT_ID]
     if new.type == 'MESH':
         for key in (model_history.KEY, model_history.BASE):
             if key in new.data:
@@ -354,13 +354,20 @@ def _bake_base(context, new, bake):
 def _bake_points(context, new):
     """Curves, surfaces and lattices: the shape-key mix and the deforming modifiers go into the points (a modifier
     that builds new geometry can't be applied to them and stays); switched-off modifiers as in _plan."""
+    from . import history, nonlinear_math
     plan = _plan(new)
     with context.temp_override(object=new, active_object=new, selected_objects=[new],
                                selected_editable_objects=[new]):
         if getattr(new.data, "shape_keys", None) is not None:
+            for md in new.modifiers:            # a nonlinear node shows its shape on a curve through a shape key
+                if nonlinear_math.kind_of(md):
+                    plan[md.name] = DROP
             bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
         for name, what in plan.items():
             if what == BAKE:
+                if history.move_control_points(new, new.modifiers[name]):
+                    plan[name] = DROP
+                    continue
                 try:
                     bpy.ops.object.modifier_apply(modifier=name)
                 except RuntimeError:
@@ -464,19 +471,10 @@ def offset_channels(ob, k, translate, rotate, scale):
     ob.scale = tuple(a * b ** k for a, b in zip(ob.scale, scale))
 
 
-def _select(context, objects):
-    for ob in list(context.view_layer.objects.selected):     # also a group the Locators filter hides
-        ob.select_set(False)
-    for ob in objects:
-        ob.select_set(True)
-    if objects:
-        context.view_layer.objects.active = objects[-1]
-
-
 def duplicate(context, instance=False):
     """Copy every selected root with its subtree in place, Maya names; returns the copies (Maya Duplicate: the
     geometry as it shows now, no inputs). Records source pairs so a following Shift+D repeats the move between them."""
-    roots = selected_roots(group_selection(context))
+    roots = selected_roots(dag.picked(context))
     made, pairs = [], {}
     for root in roots:
         new = copy_subtree(root, instance)
@@ -484,7 +482,7 @@ def duplicate(context, instance=False):
         pairs[new.name] = root.name
     PAIRS.clear()
     PAIRS.update(pairs)
-    _select(context, made)
+    dag.set_picked(context, made)
     return made
 
 
@@ -541,15 +539,22 @@ class ALLSET_OT_duplicate_special(bpy.types.Operator):
         name="Duplicate Input Connections",
         description="Each copy shares the original's inputs: the same animation drives both. Offsets apply to "
                     "plain copies only")
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
         return context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}
 
+    def invoke(self, context, event):
+        return saved_options.invoke(self, context, "Edit/Duplicate Special")
+
     def execute(self, context):
+        res = saved_options.execute(self, context, "Edit/Duplicate Special")
+        if res is not None:
+            return res
         if context.mode != 'OBJECT':
             return self._joints(context)
-        roots = selected_roots(group_selection(context))
+        roots = selected_roots(dag.picked(context))
         if not roots:
             self.report({'WARNING'}, "Nothing selected")
             return {'CANCELLED'}
@@ -574,7 +579,7 @@ class ALLSET_OT_duplicate_special(bpy.types.Operator):
             made = [grp]
         PAIRS.clear()
         PAIRS.update(pairs)
-        _select(context, made)
+        dag.set_picked(context, made)
         return {'FINISHED'}
 
     def _joints(self, context):
@@ -618,7 +623,7 @@ class ALLSET_OT_duplicate_with_transform(bpy.types.Operator):
                 self.report({'WARNING'}, "Nothing selected")
                 return {'CANCELLED'}
             return {'FINISHED'}
-        roots = selected_roots(group_selection(context))
+        roots = selected_roots(dag.picked(context))
         if not roots:
             self.report({'WARNING'}, "Nothing selected")
             return {'CANCELLED'}
@@ -634,7 +639,7 @@ class ALLSET_OT_duplicate_with_transform(bpy.types.Operator):
             pairs[new.name] = ob.name
         PAIRS.clear()
         PAIRS.update(pairs)
-        _select(context, made)
+        dag.set_picked(context, made)
         return {'FINISHED'}
 
 

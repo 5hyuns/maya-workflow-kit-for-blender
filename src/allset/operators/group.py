@@ -16,7 +16,7 @@ import bpy
 from mathutils import Matrix
 
 from .. import results
-from . import units
+from . import saved_options, units
 
 
 def hidden_groups(context):
@@ -267,11 +267,19 @@ class ALLSET_OT_group(bpy.types.Operator):
     bl_label = "Group"
     bl_options = {'REGISTER', 'UNDO'}
 
+    use_saved: saved_options.flag()
+
     @classmethod
     def poll(cls, context):
         return context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'} and context.view_layer is not None
 
+    def invoke(self, context, event):
+        return saved_options.invoke(self, context, "Edit/Group")
+
     def execute(self, context):
+        res = saved_options.execute(self, context, "Edit/Group")
+        if res is not None:
+            return res
         skeletons, in_mode = [], set()
         if context.mode != 'OBJECT':
             skeletons, warning = joint_selection(context)
@@ -281,12 +289,10 @@ class ALLSET_OT_group(bpy.types.Operator):
             # a skeleton in pose / edit mode counts through its picked joints only
             in_mode = {ob for ob in context.view_layer.objects if ob is not None and ob.mode != 'OBJECT'}
             bpy.ops.object.mode_set(mode='OBJECT')      # Maya selects the new group (an object)
-        objects = skeletons + [ob for ob in context.selected_objects if ob not in in_mode]
+        from . import dag
+        objects = skeletons + [ob for ob in dag.picked(context) if ob not in in_mode]
         grp = make_group(context, objects)
-        for ob in context.selected_objects:
-            ob.select_set(False)
-        grp.select_set(True)
-        context.view_layer.objects.active = grp
+        dag.set_picked(context, [grp])
         results.result(self, f"Result: {grp.name}")       # Maya: "// Result: group1 //" (the group command's return)
         from ..ui import view_message
         # Maya Edit > Group: success, or an empty group with "select objects first".

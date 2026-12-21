@@ -29,19 +29,12 @@ def test_shift_and_ctrl_tab_keep_their_items():
 
 
 def test_modifiers_at_the_click():
-    assert drag_select.mode_from_mods(False, False) == 'TOGGLE'
-    assert drag_select.mode_from_mods(True, False) == 'TOGGLE'
-    assert drag_select.mode_from_mods(False, True) == 'SUB'
-    assert drag_select.mode_from_mods(True, True) == 'ADD'
-
-
-def test_a_stroke_goes_on_from_the_selection():
-    """#797: untouched components keep their state; touched ones flip once, or are added / removed."""
-    for mode in ('TOGGLE', 'ADD', 'SUB'):
-        assert drag_select.wanted(mode, True, False) and not drag_select.wanted(mode, False, False)
-    assert drag_select.wanted('TOGGLE', False, True) and not drag_select.wanted('TOGGLE', True, True)
-    assert drag_select.wanted('ADD', False, True) and drag_select.wanted('ADD', True, True)
-    assert not drag_select.wanted('SUB', False, True) and not drag_select.wanted('SUB', True, True)
+    """Plain and Shift: a stroke that starts on a selected component removes, any other adds. Ctrl and Ctrl+Shift: add."""
+    for shift in (False, True):
+        assert drag_select.stroke_mode('TAB', shift, False, True) == 'SUB'
+        assert drag_select.stroke_mode('TAB', shift, False, False) == 'ADD'
+        for first in (True, False):
+            assert drag_select.stroke_mode('TAB', shift, True, first) == 'ADD'
 
 
 def test_alt_goes_to_the_camera_while_tab_is_held():

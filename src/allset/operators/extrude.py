@@ -37,7 +37,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty
 
 from .. import undo_steps
-from . import point_data, units
+from . import point_data, saved_options, units
 # the split-out parts, also read through this module by other operators and the tests (import order = SPECS order)
 from .extrude_spec import (COUNTER, DEFAULTS, DIRECTION, FACE, FIELDS, LABELS,  # noqa: F401
                            MANIP_DEFAULTS, MANIP_FIELDS, MANIP_LABELS, MAYA_Z, MORE_DEFAULTS, MORE_LABELS, NODE, NOTICE,
@@ -100,6 +100,29 @@ def _props():
     }
 
 
+def whole_objects(context, run):
+    """Extrude with objects selected, like Maya: ``run`` works on every face of the selected meshes. One mesh stays in
+    face mode with the extruded faces picked and the manipulator shown; several go back to Object Mode."""
+    from . import mode_selection
+    meshes = [ob for ob in context.selected_objects if ob.type == 'MESH']
+    if not meshes:
+        return {'CANCELLED'}
+    view_layer = context.view_layer
+    if view_layer.objects.active not in meshes:
+        view_layer.objects.active = meshes[0]
+    if not mode_selection.switch(context, 'FACE'):
+        return {'CANCELLED'}
+    stay = False
+    try:
+        bpy.ops.mesh.select_all(action='SELECT')
+        res = run()
+        stay = len(meshes) == 1 and 'FINISHED' in res
+    finally:
+        if not stay:
+            mode_selection.leave_components(context)
+    return res
+
+
 def _params(op, spec=None):
     return {k: getattr(op, k) for k in (spec or FACE).all_fields}
 
@@ -128,16 +151,23 @@ class ALLSET_OT_extrude(_ExtrudeProps, bpy.types.Operator):
     twist: FloatProperty(name="Twist", default=0.0, soft_min=-180.0, soft_max=180.0, options={'SKIP_SAVE'},
                          description="Turn of the last step along the curve, in degrees (the steps between turn "
                                      "evenly)")
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'EDIT_MESH'
+        return context.mode == 'EDIT_MESH' or (context.mode == 'OBJECT'
+                                               and any(ob.type == 'MESH' for ob in context.selected_objects))
 
     def invoke(self, context, event):
         # Maya extrudes edges / vertices at once too (no drag: #70)
-        return self.execute(context)
+        return saved_options.invoke(self, context, "Edit Mesh/Extrude")
 
     def execute(self, context):
+        if context.mode == 'OBJECT':
+            return whole_objects(context, lambda: self.execute(context))
+        res = saved_options.execute(self, context, "Edit Mesh/Extrude")
+        if res is not None:
+            return res
         unit = units.maya_unit(context.scene)
         mode = tuple(context.scene.tool_settings.mesh_select_mode)
         done = 0

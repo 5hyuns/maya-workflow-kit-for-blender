@@ -11,7 +11,8 @@ That is the default ("Maya" Parent Mode, parent inverse = identity); the
 import bpy
 from mathutils import Matrix
 
-from .. import undo_steps
+from .. import results, undo_steps
+from . import picked_nodes, saved_options
 
 EPS = 1e-6
 
@@ -111,6 +112,94 @@ def _mode(context):
         return 'MAYA'
 
 
+def _moves_as_object(arm, names):
+    """Joints ``names`` of ``arm`` stand for the whole skeleton: a kit skeleton with a root joint picked, any other
+    armature picked in Object Mode."""
+    from .joint_visibility import is_kit_skeleton
+    if not is_kit_skeleton(arm):
+        return arm.mode == 'OBJECT'
+    return any(b.parent is None and b.name in names for b in arm.data.bones)
+
+
+def _under_object(op, context, objects, parent, preserve):
+    if _mode(context) == 'BLENDER':
+        cycles = [ob for ob in objects if is_ancestor(ob, parent)]
+        if cycles:
+            op.report({'WARNING'}, f"Cannot parent {parent.name} under its own child")
+            return {'CANCELLED'}
+        if set(context.selected_objects) != {*objects, parent}:     # Blender's own command takes the selection only
+            from . import outliner_drag
+            return {'FINISHED'} if outliner_drag.reparent(objects, parent, 'BLENDER')[0] else {'CANCELLED'}
+        if not preserve:
+            return bpy.ops.object.parent_no_inverse_set(keep_transform=False)
+        return bpy.ops.object.parent_set(type='OBJECT', keep_transform=True)
+    context.view_layer.update()
+    done, cycles = parent_maya(objects, parent, preserve)
+    if cycles:
+        op.report({'WARNING'}, "Skipped (parent is their descendant): " + ", ".join(ob.name for ob in cycles))
+    return {'FINISHED'} if done else {'CANCELLED'}
+
+
+def _objects_under_joint(context, objects, arm, joint, preserve):
+    """Parent ``objects`` under ``joint``. A skeleton in Edit Mode leaves it meanwhile: its joints' places are up to
+    date in the other modes only."""
+    from ..ui.outliner_tree_edit import parent_to_bone
+    editing = arm.mode == 'EDIT'
+    if editing:
+        bpy.ops.object.mode_set(mode='OBJECT')
+    try:
+        context.view_layer.update()
+        local = {ob: ob.matrix_basis.copy() for ob in objects}
+        done = parent_to_bone(objects, arm, joint)
+        if not preserve:
+            for ob in done:
+                ob.matrix_world = arm.matrix_world @ arm.pose.bones[joint].matrix @ local[ob]
+    finally:
+        if editing:
+            bpy.ops.object.mode_set(mode='EDIT')
+    return done
+
+
+def parent_picked(op, context, preserve=True):
+    """Maya's Parent: every picked node goes under the one picked last, objects and joints alike, and stays where it is
+    (``preserve`` off: objects keep their local values). ``op`` reports what can't go there: a joint can only be under
+    a joint of its own skeleton, so under an object or another skeleton's joint the skeleton moves by its root joint."""
+    from . import dag
+    active = context.view_layer.objects.active
+    hidden = dag.hidden_picks(context)
+    nodes = [(ob, "") for ob in hidden] + picked_nodes.nodes(context)
+    lead = (active, "") if active in hidden else picked_nodes.lead(context)
+    children = [node for node in nodes if node != lead]
+    if lead is None or not children or not (lead[1] or lead in nodes):
+        op.report({'WARNING'}, "Select the child joints, then the parent joint last"
+                  if picked_nodes.skeleton(context) is not None else "Select the children, then the parent last")
+        return {'CANCELLED'}
+    parent, joint = lead
+    objects, picks = [], {}
+    for ob, name in children:
+        if name:
+            picks.setdefault(ob, []).append(name)
+        else:
+            objects.append(ob)
+    same = picks.pop(parent, []) if joint else []
+    left = False
+    for arm, names in picks.items():
+        if _moves_as_object(arm, names):
+            objects.append(arm)
+        else:
+            left = True
+    if left:
+        op.report({'WARNING'}, "Joints can only move under a joint of their own skeleton" if joint else
+                  "A joint inside a skeleton can't go under an object: drop its root joint to move the skeleton")
+    if not joint:
+        return _under_object(op, context, objects, parent, preserve) if objects else {'CANCELLED'}
+    if same:
+        from .joints import parent_joints
+        results.result(op, f"Parented {parent_joints(parent, same, joint)} joint(s) to {joint}")
+    done = _objects_under_joint(context, objects, parent, joint, preserve) if objects else []
+    return {'FINISHED'} if same or done else {'CANCELLED'}
+
+
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
 class ALLSET_OT_parent(bpy.types.Operator):
     """Parent the selected objects under the last selected one, keeping them in place
@@ -122,31 +211,20 @@ class ALLSET_OT_parent(bpy.types.Operator):
     preserve_position: bpy.props.BoolProperty(
         name="Preserve Position", default=True, options={'SKIP_SAVE'},
         description="Keep the children where they are (Maya Parent Options; off = keep their local values)")
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT'
+        return context.mode == 'OBJECT' or picked_nodes.skeleton(context) is not None
+
+    def invoke(self, context, event):
+        return saved_options.invoke(self, context, "Edit/Parent")
 
     def execute(self, context):
-        parent = context.view_layer.objects.active
-        children = [ob for ob in context.selected_objects if ob is not parent]
-        if parent is None or not parent.select_get() or not children:
-            self.report({'WARNING'}, "Select the children, then the parent last")
-            return {'CANCELLED'}
-        if _mode(context) == 'BLENDER':
-            cycles = [ob for ob in children if is_ancestor(ob, parent)]
-            if cycles:
-                self.report({'WARNING'}, f"Cannot parent {parent.name} under its own child")
-                return {'CANCELLED'}
-            if not self.preserve_position:
-                return bpy.ops.object.parent_no_inverse_set(keep_transform=False)
-            return bpy.ops.object.parent_set(type='OBJECT', keep_transform=True)
-        context.view_layer.update()
-        done, cycles = parent_maya(children, parent, self.preserve_position)
-        if cycles:
-            self.report({'WARNING'}, "Skipped (parent is their descendant): "
-                        + ", ".join(ob.name for ob in cycles))
-        return {'FINISHED'} if done else {'CANCELLED'}
+        res = saved_options.execute(self, context, "Edit/Parent")
+        if res is not None:
+            return res
+        return parent_picked(self, context, self.preserve_position)
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
@@ -163,11 +241,15 @@ class ALLSET_OT_unparent(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT'
+        return context.mode == 'OBJECT' or picked_nodes.skeleton(context) is not None
 
     def execute(self, context):
+        if picked_nodes.skeleton(context) is not None:
+            from . import joints
+            return joints.ALLSET_OT_unparent_joint.execute(self, context)     # joints picked: what Shift+P does there
+        from . import dag
         context.view_layer.update()
-        unparent(context.selected_objects, self.preserve_position)
+        unparent(dag.picked(context), self.preserve_position)
         return {'FINISHED'}
 
 

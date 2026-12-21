@@ -64,8 +64,6 @@ def test_dock_and_status_line_toggle():
 
 def test_mtk_buttons_are_menu_actions():
     for label, path, _icon in mtk.MESH + mtk.COMPONENTS + mtk.TOOLS:
-        if label == "Extrude":
-            continue
         assert path in menu_map.MAP, (label, path)   # Target Weld: a kit tool
 
 
@@ -278,20 +276,20 @@ def test_soft_select_maya_units():
     _create('CUBE')
     ts = bpy.context.scene.tool_settings
     ts.proportional_size = 1.0
-    taphold.maya_soft_radius(bpy.context)
+    taphold.maya_soft_radius(bpy.context.scene)
     k = units.maya_unit()
     assert abs(ts.proportional_size - 5.0 * k) < 1e-9, "factory radius 5"
     sc = bpy.context.scene
     assert abs(sc.allset_soft_radius - 5.0) < 1e-6
     sc.allset_soft_radius = 2.0
     assert abs(ts.proportional_size - 2.0 * k) < 1e-9
-    taphold.maya_soft_radius(bpy.context)
+    taphold.maya_soft_radius(bpy.context.scene)
     assert abs(sc.allset_soft_radius - 2.0) < 1e-6, "a radius the user set is kept"
     # cm scene (Maya Workflow Kit template units): 5 Maya units = 5 cm
     us = sc.unit_settings
     us.system, us.length_unit, us.scale_length = 'METRIC', 'CENTIMETERS', 1.0
     ts.proportional_size = 1.0
-    taphold.maya_soft_radius(bpy.context)
+    taphold.maya_soft_radius(bpy.context.scene)
     assert abs(ts.proportional_size - 0.05) < 1e-9 and abs(sc.allset_soft_radius - 5.0) < 1e-6
     us.length_unit = 'METERS'
     bpy.ops.allset.soft_select_reset()
@@ -303,8 +301,8 @@ def test_menus_shelf_marking():
     assert m["Mesh/Combine"] == "allset.combine" and m["Mesh/Separate"] == "allset.separate"
     assert m["Mesh/Mirror"] == "allset.mirror"
     assert m["Mesh/Booleans/Difference (A - B)"] == ("allset.boolean", {"operation": 'DIFFERENCE'})
-    assert shelf_map.BY_COMMAND["CombinePolygons"][0] == "allset.combine"
-    assert shelf_map.BY_COMMAND["MirrorPolygonGeometry"][0] == "allset.mirror"
+    assert shelf_map.BY_COMMAND["CombinePolygons"][0] == ("item", "Mesh/Combine")
+    assert shelf_map.BY_COMMAND["MirrorPolygonGeometry"][0] == ("item", "Mesh/Mirror")
     actions = [a for menu in mm.MENUS.values() for _n, a in getattr(menu, "items", lambda: [])()] \
         if False else []
     src = open(mm.__file__, encoding="utf-8").read()

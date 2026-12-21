@@ -57,7 +57,8 @@ MM_KEYMAPS = (("Object Mode", "VIEW3D_MT_object_context_menu"),
               ("Mesh", "VIEW3D_MT_edit_mesh_context_menu"),
               ("Curve", "VIEW3D_MT_edit_curve_context_menu"),
               ("Lattice", "VIEW3D_MT_edit_lattice_context_menu"),     # Lattice Point, Object Mode (#800)
-              ("Pose", "VIEW3D_MT_pose_context_menu"))      # joints (#578)
+              ("Pose", "VIEW3D_MT_pose_context_menu"),      # joints (#578)
+              ("Armature", "VIEW3D_MT_armature_context_menu"))      # joints picked with the Move tool
 MM_EVENTS = (("RMB", {}), ("SHIFT_RMB", {"shift": True}), ("CTRL_RMB", {"ctrl": True}),
              ("TOOL_OPTIONS", {"shift": True, "ctrl": True}))
 # Modes whose IC keymap sets the Q/W/E/R tools (IC _template_items_tool_select etc.).

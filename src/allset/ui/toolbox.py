@@ -286,6 +286,10 @@ def _make_activate_by_id(original, on=lambda: True):
             tool_keys.after_pick(context)
         if done and space_type == 'VIEW_3D' and note_tool_click(context, idname):
             _show_tool_settings_later(getattr(context, "window", None))
+        if done and space_type == 'VIEW_3D' and (clicked or before != idname):
+            from ..operators import drag_select
+            if idname == drag_select.CIRCLE:
+                drag_select.set_style('PAINT')
         # only a change: Blender sets the mode's tool again on every mode change (object.mode_set), which is no pick
         if done and not as_fallback and before is not None and before != idname:
             _sync_select_tool(original, context, space_type, idname)

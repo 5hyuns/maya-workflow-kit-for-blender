@@ -47,12 +47,15 @@ class ALLSET_OT_cut(bpy.types.Operator):
     def poll(cls, context):
         if context.mode == 'EDIT_MESH':
             return True
-        return context.mode == 'OBJECT' and bool(context.selected_objects)
+        from . import dag
+        return context.mode == 'OBJECT' and bool(dag.picked(context))
 
     def execute(self, context):
         if context.mode == 'EDIT_MESH':
             return self._cut_components(context)
-        targets = cut_targets(context.selected_objects)
+        from . import dag
+        picked = dag.picked(context)
+        targets = cut_targets(picked)
         for ob in targets:
             try:
                 ob.select_set(True)
@@ -61,12 +64,10 @@ class ALLSET_OT_cut(bpy.types.Operator):
         names = [ob.name for ob in targets]
         with context.temp_override(selected_objects=targets):
             bpy.ops.view3d.copybuffer()
-        datas = {ob.data for ob in targets if ob.data is not None}
-        for ob in targets:
-            bpy.data.objects.remove(ob)
-        # Maya deletes the shape with its transform: drop data left without users, or the paste gets "pCubeShape1.001".
-        bpy.data.batch_remove([d for d in datas if d.users == 0])
-        results.result(self, f"Cut {len(names)} object(s)")
+        # the Delete command: startup cameras stay, hidden Boolean inputs, helpers and unused data go with the objects
+        dag.delete_objects(self, context, picked)
+        gone = sum(name not in bpy.data.objects for name in names)
+        results.result(self, f"Cut {gone} object(s)")
         return {'FINISHED'}
 
     def _cut_components(self, context):
@@ -99,11 +100,7 @@ def pasted_name(orig, taken):
     """Maya Edit > Paste imports with every node renamed by the prefix "pasted_": every node becomes ``pasted__<name>``.
     Maya keeps a clashing short name under another group; Blender names are
     unique, so a taken one counts up like a new node (``pasted__pCube2``)."""
-    name = PASTE_PREFIX + orig
-    if name not in taken:
-        return name
-    base = naming.base_name(name)
-    return f"{base}{naming.next_number(base, taken)}"
+    return naming.free_name(PASTE_PREFIX + orig, taken)
 
 
 def paste_group_name(taken):

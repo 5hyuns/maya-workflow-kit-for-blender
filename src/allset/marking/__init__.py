@@ -358,10 +358,11 @@ def resolve(trigger, context, picked=None):
         return ("pie", idname("RMB_CURVE"))
     if mode == 'EDIT_LATTICE':
         return ("pie", idname("RMB_LATTICE"))
-    if mode == 'POSE':
+    if mode in {'POSE', 'EDIT_ARMATURE'}:       # (Edit Mode: joints picked with the Move tool)
         # joints: the joint menu over a joint or while a joint is selected, else Maya's empty-space menu
         joint = getattr(context.window_manager, "allset_mm_joint", "")
-        if joint or (ob is not None and ob.type == 'ARMATURE' and any(pb.select for pb in ob.pose.bones)):
+        from ..operators import picked_nodes
+        if joint or (ob is not None and ob.type == 'ARMATURE' and picked_nodes.joint_names(ob)):
             return ("pie", idname("RMB_JOINT"))
         return ("pie", idname("RMB_EMPTY"))
     if mode == 'OBJECT':
@@ -464,7 +465,7 @@ class ALLSET_OT_marking_menu(bpy.types.Operator):
             from ..ui import hypershade_hands      # the graph node under the mouse (Maya's node menus)
             node = hypershade_hands.pick(context, event)
             context.window_manager.allset_mm_node = node.name if node is not None else ""
-        elif self.trigger in {"RMB", "CTRL_RMB"} and context.mode in {'OBJECT', 'POSE'}:
+        elif self.trigger in {"RMB", "CTRL_RMB"} and context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}:
             hit = pick_joint(context, event)       # Maya: a joint under the mouse gets the joint menu
             if hit is not None:
                 picked, joint = hit
@@ -520,17 +521,17 @@ class ALLSET_OT_mm_component(bpy.types.Operator):
             return {'FINISHED'}
         if self.type == "NONE" or ob is None:
             return {'FINISHED'}
-        from ..operators import maya_errors
+        from ..operators import maya_errors, mode_selection
         if maya_errors.refuse_hidden(self, ob):        # #187
             return {'CANCELLED'}
         if self.type == "CV":
             if ob.type in {'CURVE', 'SURFACE'} and context.mode == 'OBJECT':
-                bpy.ops.object.mode_set(mode='EDIT')
+                return {'FINISHED'} if mode_selection.enter_components(self, context) else {'CANCELLED'}
             return {'FINISHED'}
         if self.type == "LATTICE":
             # #227: Lattice Point on a lattice = its edit mode
             if ob.type == 'LATTICE' and context.mode == 'OBJECT':
-                bpy.ops.object.mode_set(mode='EDIT')
+                return {'FINISHED'} if mode_selection.enter_components(self, context) else {'CANCELLED'}
             return {'FINISHED'}
         if ob.type != 'MESH':
             return {'CANCELLED'}

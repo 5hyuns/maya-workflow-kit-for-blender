@@ -38,7 +38,7 @@ from bpy.props import EnumProperty
 from . import uv_tools
 from .component import select_only
 from .. import compat
-from .. import i18n
+from .. import i18n, undo_steps
 
 KINDS = (
     ('GROW_LOOP', "Grow Along Loop", "Grow the selected region along its loops (Maya Select > Grow Along Loop)"),
@@ -48,6 +48,7 @@ KINDS = (
     ('EDGE_PERIMETER', "To Edge Perimeter", "The edges on the perimeter of the selection"),
     ('FACE_PERIMETER', "To Face Perimeter", "The faces on the perimeter of the selection"),
     ('FACE_PATH', "To Face Path", "The faces along the edge rings of the selected edges"),
+    ('SHELL', "To Shell", "Grow the selection to the whole mesh shells it touches, over UV borders and seams"),
     ('SHELL_BORDER', "To Shell Border", "The border components of the shells whose border is selected"),
     ('UV_SHELL_BORDER', "To UV Shell Border", "The border components of the UV shells of the selection"),
     ('UV_SHELL', "To UV Shell", "Grow the selection to the whole UV shells it touches"),
@@ -280,6 +281,25 @@ def shell_faces(seed_faces):
     return seen
 
 
+def shell(kind, elems):
+    """To Shell: the same kind, every shown one of the mesh shells the selection touches (UV borders don't stop it)."""
+    if kind == 'FACE':
+        return shell_faces(elems)
+    seen = verts_of(kind, elems)
+    stack = list(seen)
+    edges = set()
+    while stack:
+        for e in stack.pop().link_edges:
+            if e.hide:
+                continue
+            edges.add(e)
+            for v in e.verts:
+                if v not in seen:
+                    seen.add(v)
+                    stack.append(v)
+    return seen if kind == 'VERT' else edges
+
+
 def faces_touching(kind, elems):
     if kind == 'FACE':
         return set(elems)
@@ -409,6 +429,8 @@ def convert(bm, kind_in, elems, what, uv=None):
         return ('FACE', perimeter_faces(faces)) if faces else None
     if what == 'FACE_PATH':
         return 'FACE', face_path(kind_in, elems)
+    if what == 'SHELL':
+        return kind_in, shell(kind_in, elems)
     if what == 'SHELL_BORDER':
         return kind_in, shell_border(kind_in, elems)
     if what == 'UV_SHELL_BORDER':
@@ -476,6 +498,7 @@ def select_loops(bm, uv, loops):
             compat.set_uv_edge_selected(lp, uv, lp in loops and lp.link_loop_next in loops)
 
 
+@undo_steps.no_redo_panel
 class ALLSET_OT_select_convert(bpy.types.Operator):
     """Maya Select menu conversion (Grow / Shrink Along Loop, perimeters, face path, shell borders, UVs)"""
     bl_idname = "allset.select_convert"
@@ -520,7 +543,7 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
                 results.append((ob, bm, uv, ('LOOP', {lp for f in shells for lp in f.loops})))
                 continue
             res = convert(bm, kind_in, elems, self.kind, uv)
-            if res is not None and uv_mode and self.kind in ('GROW_LOOP', 'SHRINK_LOOP'):
+            if res is not None and uv_mode and self.kind in ('GROW_LOOP', 'SHRINK_LOOP', 'SHELL'):
                 res = ('LOOP', uv_loops('VERT', res[1], uv))      # UVs grow / shrink with their vertices
             results.append((ob, bm, uv, res))
         if self.kind in CONTAINED and not any(r[3] and r[3][1] for r in results):

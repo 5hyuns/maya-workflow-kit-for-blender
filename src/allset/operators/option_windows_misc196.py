@@ -66,26 +66,12 @@ def _keep_copies(context, suffix):
 
 
 def _run_reverse(context, v):
-    """Curves > Reverse Direction: Blender's Switch Direction in edit mode (the plain item); in object mode every
-    selected curve is reversed whole (CVs reversed, knots mirrored)."""
+    """Curves > Reverse Direction, the plain item's function; Keep original reverses copies."""
+    from . import curve_tools
     if v["keep_original"]:
         _keep_copies(context, "reversedCurve")
-    if context.mode == 'EDIT_CURVE':
-        return _op("curve.switch_direction")
-    from . import curves_maya as cmaya
-    from . import curves_math as cm
-    obs = [o for o in context.selected_objects if o.type == 'CURVE']
-    if not obs:
+    if not curve_tools.reverse_direction(context):
         raise RuntimeError("Select curves to reverse")
-    for ob in obs:
-        out = []
-        for sp in ob.data.splines:
-            c = cmaya.read_spline(sp)
-            if sp.type != 'BEZIER':
-                res = cm.reverse(c.cvs, c.knots, c.weights)
-                c = cmaya.MCurve(res[0], res[1], c.degree, res[2] if len(res) > 2 else None, c.periodic)
-            out.append(c)
-        cmaya._replace_splines(ob, out)
     return {'FINISHED'}
 
 

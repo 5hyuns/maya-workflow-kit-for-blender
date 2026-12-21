@@ -171,12 +171,15 @@ def restore_all():
 
 
 def drop_hidden_selection(context, event):
-    """Isolate Select: a replacing marquee / lasso in Object Mode replaces the whole selection, like Maya, also
-    objects the view hides (picked in the Outliner or selected before Ctrl+1). Blender's box and lasso only deselect
-    what the view shows. Returns the number of objects taken out."""
+    """A replacing marquee / lasso in Object Mode replaces the whole selection, like Maya, also the picked hidden
+    objects and, with Isolate Select, objects the view hides (picked in the Outliner or selected before Ctrl+1).
+    Blender's box and lasso only deselect what the view shows. Returns the number of selected objects taken out."""
     space = context.space_data
-    if (event.shift or event.ctrl or context.mode != 'OBJECT' or space is None or space.type != 'VIEW_3D'
-            or space.local_view is None):
+    if event.shift or event.ctrl or context.mode != 'OBJECT' or space is None or space.type != 'VIEW_3D':
+        return 0
+    from .dag import drop_hidden_picks
+    drop_hidden_picks(context)
+    if space.local_view is None:
         return 0
     n = 0
     for ob in context.view_layer.objects:
@@ -223,22 +226,23 @@ class ALLSET_OT_select_through(bpy.types.Operator):
     def invoke(self, context, event):
         from . import edge_marquee         # #438: an edge marquee picks every edge it touches
         from . import face_marquee         # #661: faces by Maya's Whole face / Center rule (marquee and lasso)
+        from . import symmetry_select
+        if self.lasso and edge_marquee.lasso_takes(context):
+            face_marquee.start_lasso(context, event, 'EDGES')
+            return {'FINISHED'}
+        if not self.lasso and edge_marquee.box_takes(context):
+            edge_marquee.start_box(context, event)
+            return {'FINISHED'}
+        # Symmetry (#445), UV Shell or the Angle constraint (#435) on: what goes with the picked components too
+        if symmetry_select.drag_takes(context):
+            symmetry_select.start_drag(context, event, self.lasso)
+            return {'FINISHED'}
         if self.lasso:
-            if edge_marquee.lasso_takes(context):
-                face_marquee.start_lasso(context, event, 'EDGES')
-                return {'FINISHED'}
             if face_marquee.lasso_takes(context):
                 face_marquee.start_lasso(context, event, 'VIEW_3D')
                 return {'FINISHED'}
-        elif edge_marquee.box_takes(context):
-            edge_marquee.start_box(context, event)
-            return {'FINISHED'}
         elif face_marquee.box_takes(context):
             face_marquee.start_box(context, event, 'VIEW_3D')
-            return {'FINISHED'}
-        from . import symmetry_select      # #445: with Symmetry on the partners of what the drag picks too
-        if symmetry_select.drag_takes(context):
-            symmetry_select.start_drag(context, event)
             return {'FINISHED'}
         # Whole face, not through: Blender's drag without X-ray
         begin(context, through=not face_marquee.blender_whole(context))

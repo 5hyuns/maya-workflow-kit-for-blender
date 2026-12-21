@@ -17,7 +17,7 @@ from . import notices
 
 MESH = (("Combine", "Mesh/Combine", 'AUTOMERGE_ON'), ("Separate", "Mesh/Separate", 'MOD_EXPLODE'),
         ("Smooth", "Mesh/Smooth", 'MOD_SUBSURF'), ("Boolean", "Mesh/Booleans/Union", 'MOD_BOOLEAN'))
-COMPONENTS = (("Extrude", None, 'FACESEL'), ("Bevel", "Edit Mesh/Bevel", 'MOD_BEVEL'),
+COMPONENTS = (("Extrude", "Edit Mesh/Extrude", 'FACESEL'), ("Bevel", "Edit Mesh/Bevel", 'MOD_BEVEL'),
               ("Smart Bevel", "Edit Mesh/Smart Bevel", 'MOD_BEVEL'),
               ("Bridge", "Edit Mesh/Bridge", 'MOD_LATTICE'), ("Add Divisions", "Edit Mesh/Add Divisions", 'MESH_GRID'))
 TOOLS = (("Multi-Cut", "Mesh Tools/Multi-Cut", 'SCULPTMODE_HLT'), ("Target Weld", "Mesh Tools/Target Weld", 'AUTOMERGE_OFF'),
@@ -175,10 +175,7 @@ def _grid(layout, items, context, active=None):
     grid = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
     ids = _tool_ids() if active is not None else {}
     for label, path, icon in items:
-        if label == "Extrude":
-            grid.operator("allset.extrude", text=label, icon=icon)   # polyExtrudeFace
-        else:
-            _button(grid, label, path, icon, depress=active is not None and ids.get(label) == active)
+        _button(grid, label, path, icon, depress=active is not None and ids.get(label) == active)
 
 
 def _section(layout, idname, label, default_closed=False):
@@ -213,11 +210,17 @@ def draw(layout, context):
 
     tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False) if context.workspace else None
     col = layout.column(align=True)
+    from ..operators import drag_select
     for label, idname in PICK:
-        col.operator("wm.tool_set_by_id", text=label, text_ctxt=i18n.CTX_SELECT_STYLE,
-                     depress=tool is not None and tool.idname == idname,
-                     icon='RADIOBUT_ON' if tool is not None and tool.idname == idname else 'RADIOBUT_OFF',
-                     emboss=False).name = idname
+        drag = idname == drag_select.CIRCLE         # the same tool as the Paint Selection Tool, in its own style
+        on = tool is not None and tool.idname == idname and (not drag or drag_select.style() == 'DRAG')
+        op = col.operator("allset.drag_tool" if drag else "wm.tool_set_by_id", text=label,
+                          text_ctxt=i18n.CTX_SELECT_STYLE, depress=on, icon='RADIOBUT_ON' if on else 'RADIOBUT_OFF',
+                          emboss=False)
+        if drag:
+            op.style = 'DRAG'
+        else:
+            op.name = idname
     _grey(layout, "Modeling Toolkit/Highlight Backfaces", "Highlight Backfaces")
     layout.prop(wm, "allset_mtk_nearest", text="Highlight Nearest Component")
     layout.prop(wm, "allset_mtk_camera_based", text="Camera Based Selection")

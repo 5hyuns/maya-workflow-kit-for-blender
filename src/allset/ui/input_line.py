@@ -81,18 +81,13 @@ def number_hash(name, taken):
 
 
 def rename_plan(name, objects, taken):
-    """New names for ``objects`` (lead first): the first gets ``name`` if free, every other one the
-    lowest free ``name<N>``."""
+    """New names for ``objects`` (lead first): ``name`` for the first when it is free, else the next number of its
+    base (``naming.free_name``: pSphere1 -> pSphere2)."""
+    from ..operators import naming
     used = set(taken)
     out = []
-    for i, _ob in enumerate(objects):
-        if i == 0 and name not in used:
-            new = name
-        else:
-            n = 1
-            while f"{name}{n}" in used:
-                n += 1
-            new = f"{name}{n}"
+    for _ob in objects:
+        new = naming.free_name(name, used)
         used.add(new)
         out.append(new)
     return out
@@ -156,25 +151,53 @@ def transform(context, texts, relative):
         return 0
     if context.mode == 'EDIT_MESH':
         return _transform_components(context, kind, vals, relative)
-    if context.mode != 'OBJECT':
+    from . import channel_box as cb
+    if context.mode == 'OBJECT':
+        nodes = [ob for ob in context.selected_objects if ob.visible_get()]
+    elif context.mode == 'POSE':
+        # the picked joints, a parent before the joints below it
+        nodes = sorted(cb.targets(context), key=lambda pb: len(pb.parent_recursive))
+    else:
         _say("The Input Line transforms objects, or mesh components in edit mode.")
         return 0
-    obs = [ob for ob in context.selected_objects if ob.visible_get()]
-    for ob in obs:
+    for node in nodes:
         if kind == 'MOVE':
-            mw = ob.matrix_world.copy()
-            t = mw.translation.copy()
-            for a, v in vals:
-                t[a] = t[a] + v if relative else v
-            mw.translation = t
-            ob.matrix_world = mw
-        elif kind == 'ROTATE':
-            for a, v in vals:
-                ob.rotation_euler[a] = ob.rotation_euler[a] + v if relative else v
-        else:
-            for a, v in vals:
-                ob.scale[a] = ob.scale[a] * v if relative else v
-    return len(obs)
+            _move_node(node, vals, relative)
+            if context.mode == 'POSE':
+                context.view_layer.update()     # the joints below are placed from this one's new matrix
+            continue
+        for a, v in vals:
+            key = ("rx", "ry", "rz")[a] if kind == 'ROTATE' else ("sx", "sy", "sz")[a]
+            if relative:
+                now = cb.get_value(node, key)
+                v = now + v if kind == 'ROTATE' else now * v
+            cb.enter_value(node, key, v, context)
+    return len(nodes)
+
+
+def _move_node(node, vals, relative):
+    """Move an object or a joint in world axes. Only its Translate changes, and a locked Translate channel keeps its
+    value."""
+    from . import channel_box as cb
+    held = [(key, cb.get_value(node, key)) for key in ("tx", "ty", "tz") if cb.is_locked(node, key)]
+    if len(held) == 3:
+        return
+    joint = cb.is_bone(node)
+    world = node.id_data.matrix_world @ node.matrix if joint else node.matrix_world.copy()
+    t = world.translation.copy()
+    for a, v in vals:
+        t[a] = t[a] + v if relative else v
+    world.translation = t
+    kept = {attr: tuple(getattr(node, attr)) for attr in ("rotation_euler", "rotation_quaternion",
+                                                          "rotation_axis_angle", "scale")}
+    if joint:
+        node.matrix = node.id_data.matrix_world.inverted_safe() @ world
+    else:
+        node.matrix_world = world
+    for attr, value in kept.items():
+        setattr(node, attr, value)
+    for key, value in held:
+        cb.set_value(node, key, value)
 
 
 def _transform_components(context, kind, vals, relative):

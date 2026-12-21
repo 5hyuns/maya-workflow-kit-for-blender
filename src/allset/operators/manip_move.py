@@ -7,8 +7,8 @@ reads snapping only when it starts, takes every key while it runs and draws a lo
 ``allset.manip_move`` therefore moves the selection itself (the handle's axis, plane or the view plane through the
 pivot, applied with ``transform.translate`` EXEC from the saved state, no undo step), snapping included:
 
-- V: the pivot goes onto the vertex drawn nearest the mouse, however far it is (Maya point snapping has no radius),
-  kept on the handle's axis or plane;
+- V: the pivot goes onto the vertex, locator, joint or shown CV drawn nearest the mouse, however far it is (Maya point
+  snapping has no radius), kept on the handle's axis or plane;
 - C: the pivot goes onto the edge or curve drawn near the mouse; on an axis handle where that edge's line passes the
   axis, on a plane handle where it crosses the plane, as Blender's edge snap places it;
 - X / J: each move is rounded the way Blender's grid / increment snap rounds it (the Maya grid's finest lines at every
@@ -150,10 +150,12 @@ def snap_kinds(ts, ctrl=False):
 
 
 def snap_geometry(context, edges=False):
-    """What snapping can land on, in world space: the vertices of the visible meshes as an (n, 3) array, or with
-    ``edges`` the two ends of each edge of the visible meshes and curves ((m, 3) arrays a, b). What the drag moves is
-    left out: the selected objects; in Edit Mode the selected vertices (and their edges) of the meshes being
-    edited and the selected points of the curves and lattices being edited (their other points are snap targets)."""
+    """What snapping can land on, in world space: the vertices of the visible meshes, the locators, the joints, the CVs
+    of the curves and surfaces that show them (the ones in Edit Mode) and the pivots with a selection handle shown as an
+    (n, 3) array, or with ``edges`` the two ends of each edge of the visible meshes and curves ((m, 3) arrays a, b).
+    Like Maya, any other object's pivot (a group's too) is no target. What the drag moves is left out: the selected
+    objects; in Edit Mode the selected vertices (and their edges) of the meshes being edited and the selected points of
+    the curves and lattices being edited (their other points are snap targets); the selected joints and those below."""
     import numpy as np
     depsgraph = context.evaluated_depsgraph_get()
     edit = context.mode == 'EDIT_MESH'
@@ -164,6 +166,15 @@ def snap_geometry(context, edges=False):
             own = own_points(ob)
             if len(own):
                 pts.append(own)
+            continue
+        if not edges and ob.type == 'ARMATURE':
+            own = joint_points(context, ob)
+            if len(own):
+                pts.append(own)
+            continue
+        if not edges and ob.type == 'EMPTY':
+            if is_snap_locator(ob) and not ob.select_get():
+                pts.append(np.array([tuple(ob.matrix_world.translation)], dtype=float))
             continue
         if ob.type != 'MESH' and not (edges and ob.type == 'CURVE'):
             continue
@@ -208,8 +219,58 @@ def snap_geometry(context, edges=False):
                 eb.append(w[e[:, 1]])
         elif len(co_pts):
             pts.append(co_pts @ mw[:3, :3].T + mw[:3, 3])
+    if not edges:
+        own = handle_pivots(context)
+        if len(own):
+            pts.append(own)
     cat = (lambda parts: np.concatenate(parts) if parts else np.empty((0, 3)))
     return (cat(ea), cat(eb)) if edges else cat(pts)
+
+
+def is_snap_locator(ob):
+    """Empty ``ob`` is a locator to snap to: one made as a locator, or one with nothing under it. An empty with children
+    is a group, whose pivot V passes over like Maya."""
+    from .shape_attrs import is_locator
+    return is_locator(ob) or not ob.children
+
+
+def joint_points(context, ob):
+    """World positions of the shown joints of armature ``ob`` that the drag doesn't move ((n, 3) array)."""
+    import numpy as np
+    from ..ui import layer_joints, maya_joints
+    if ob.mode == 'OBJECT' and ob.select_get():
+        return np.empty((0, 3))
+    joints = maya_joints.skeleton(ob, context.scene)
+    moved = _moved_joints(ob)
+    out = [tuple(j.centre) for name, j in joints.items() if j.state != layer_joints.HIDDEN and name not in moved]
+    return np.array(out, dtype=float) if out else np.empty((0, 3))
+
+
+def _moved_joints(ob):
+    """Names of the selected joints of ``ob`` and every joint below them, in Pose Mode and Edit Mode."""
+    if ob.mode == 'EDIT':
+        bones = ob.data.edit_bones
+        picked = [b for b in bones if b.select or b.select_head]
+    elif ob.mode == 'POSE':
+        from ..ui.channel_box import bone_selected
+        bones = ob.pose.bones
+        picked = [pb for pb in bones if bone_selected(pb)]
+    else:
+        return set()
+    return {b.name for b in picked} | {c.name for b in picked for c in b.children_recursive}
+
+
+def handle_pivots(context):
+    """World positions of the pivots whose selection handle is shown in the view, without the selected objects'
+    ((n, 3) array); a joint is a target anyway."""
+    import numpy as np
+    from ..ui import selection_handles
+    space = context.space_data
+    if space is None or space.type != 'VIEW_3D':
+        return np.empty((0, 3))
+    out = [tuple(ob.matrix_world.translation) for ob, joint, _point, _state in selection_handles.points(context)
+           if joint is None and not ob.select_get()]
+    return np.array(out, dtype=float) if out else np.empty((0, 3))
 
 
 def own_points(ob):
@@ -217,13 +278,13 @@ def own_points(ob):
     import numpy as np
     out = []
     if ob.type == 'LATTICE':
-        out = [p.co_deform for p in ob.data.points if not p.select and not getattr(p, "hide", False)]
+        out = [p.co_deform for p in ob.data.points if not (p.select or getattr(p, "hide", False))]
     elif ob.type in ('CURVE', 'SURFACE'):
         for spline in ob.data.splines:
             if spline.type == 'BEZIER':
-                out += [bp.co for bp in spline.bezier_points if not bp.hide and not bp.select_control_point]
+                out += [bp.co for bp in spline.bezier_points if not (bp.hide or bp.select_control_point)]
             else:
-                out += [p.co.xyz for p in spline.points if not p.hide and not p.select]
+                out += [p.co.xyz for p in spline.points if not (p.hide or p.select)]
     if not out:
         return np.empty((0, 3))
     mw = np.array(ob.matrix_world)
@@ -611,7 +672,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
         manip_scale.restore(self._state)
         try:
             self._apply(context, delta)
-            self._constrain()
+            self._keep_on_constraint()
         except RuntimeError as ex:
             print("allset: move preview failed", ex)
         if context.area is not None:
@@ -619,7 +680,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
             context.area.header_text_set(f"D: {d.x:.4f}  {d.y:.4f}  {d.z:.4f}")
             context.area.tag_redraw()
 
-    def _constrain(self):
+    def _keep_on_constraint(self):
         """The transform constraint after the plain move: every vertex onto its edge / the surface as it was."""
         if self._edge:
             from . import edge_constraint
@@ -671,7 +732,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
                 if self._edge or self._surface:
                     # the edge slide / surface changes the points after the move: one undo step for both
                     self._apply(context, self._delta)
-                    self._constrain()
+                    self._keep_on_constraint()
                     bpy.ops.ed.undo_push(message="Move")
                 else:
                     self._apply(context, self._delta, final=True)

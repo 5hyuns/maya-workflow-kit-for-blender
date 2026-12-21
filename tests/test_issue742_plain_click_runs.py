@@ -102,6 +102,15 @@ def _spy_option_box(calls):
     return orig
 
 
+def _one_cube():
+    """A new cube for each command: they run on whole objects too, and one mesh would grow with every one of them."""
+    if bpy.context.active_object is not None and bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.ops.mesh.primitive_cube_add()
+
+
 def test_held_shift_or_ctrl_opens_no_option_box_from_a_marking_menu():
     paths = sorted({a[1] for _l, a, _b in _marking_entries()
                     if _is_item(a) and a[1] in menu_tree.OPTION_BOXES and a[1] in menu_map.MAP})
@@ -118,6 +127,7 @@ def test_held_shift_or_ctrl_opens_no_option_box_from_a_marking_menu():
             assert calls == [paths[0]], (key, calls)
             del calls[:]
             for path in paths:
+                _one_cube()
                 try:
                     modal._run_action(bpy.context, ("item", path), False, None)
                 except RuntimeError:

@@ -9,8 +9,8 @@ loop gets its mirrored loop). Grow / Shrink, the Select menu commands and UV pic
   mirrors across the object's own axis, World across the world plane through the world origin (a mesh away from that
   plane has no partners), Topology uses Blender's topology mirror of the chosen axis.
 - The pick itself stays Blender's: a click runs ``view3d.select`` as a plain replace to learn what is under the mouse,
-  a marquee / lasso runs ``view3d.select_box`` / ``select_lasso`` the same way; then the kit writes the result of the
-  modifier from the selection before. One undo step.
+  a marquee / lasso runs ``view3d.select_box`` / ``select_lasso`` the same way; then ``pick_finish.finish`` writes the
+  result of the modifier from the selection before. One undo step.
 
 Entry points: ``allset.select_priority`` (click, first in front of ``view3d.select``), ``allset.select_through``
 (marquee / lasso drags, drawn by ``allset.symmetry_drag``), ``edge_marquee.apply_rect`` (the edge marquee) and
@@ -20,6 +20,7 @@ Entry points: ``allset.select_priority`` (click, first in front of ``view3d.sele
 import bmesh
 import bpy
 import gpu
+import numpy as np
 from bpy.props import BoolProperty, EnumProperty, IntProperty
 from mathutils import kdtree
 
@@ -187,57 +188,21 @@ def _write_set(bm, seq, final):
     bm.select_flush_mode()
 
 
-def apply(context, dom, before, picked, mode, active=None):
-    """Write ``mode`` applied with the picked components and their partners onto ``before`` (``snapshot``).
-    ``active``: {object name: element} the pick made active. Returns True when some selection changed."""
-    mirrored = partners(context, dom, picked)
-    changed = False
-    for ob in _meshes(context):
-        sel, hist = before.get(ob.name, (set(), []))
-        hits = set(picked.get(ob.name, ())) | mirrored.get(ob.name, set())
-        final = combine(sel, hits, mode)
-        bm = bmesh.from_edit_mesh(ob.data)
-        seq = _seq(bm, dom)
-        _write_set(bm, seq, final)
-        final_now = {i for i, el in enumerate(seq) if el.select}
-        lead = (active or {}).get(ob.name)
-        keep = [] if mode == 'SET' else [h for h in hist if h.is_valid and h.select]
-        bm.select_history.clear()
-        for h in keep:
-            if h is not lead:
-                bm.select_history.add(h)
-        if lead is not None and lead.is_valid and lead.select:
-            bm.select_history.add(lead)
-        bmesh.update_edit_mesh(ob.data, loop_triangles=False, destructive=False)
-        changed = changed or final_now != sel
-    return changed
-
-
 def pick_mode(shift, ctrl):
     """Maya modifiers as a select mode: plain replaces, Shift toggles, Ctrl removes, Ctrl+Shift adds."""
     return {(True, False): 'XOR', (False, True): 'SUB', (True, True): 'ADD'}.get((bool(shift), bool(ctrl)), 'SET')
 
 
-# --- click ---------------------------------------------------------------------------------------------------------
+# --- a pick that already ran ---------------------------------------------------------------------------------------
 
-def click(context, event):
-    """A click pick with its partners (``allset.select_priority``). Returns True when the selection changed."""
-    dom = domain(context.tool_settings.mesh_select_mode)
-    before = snapshot(context, dom)
-    try:
-        bpy.ops.view3d.select(deselect_all=True, location=(event.mouse_region_x, event.mouse_region_y))
-    except RuntimeError:
-        return False
-    picked = selected(context, dom)
-    active = {}
+def active_elements(context):
+    """{object name: active element} of the meshes in edit mode."""
+    out = {}
     for ob in _meshes(context):
         el = bmesh.from_edit_mesh(ob.data).select_history.active
         if el is not None:
-            active[ob.name] = el
-    mode = pick_mode(event.shift, event.ctrl)
-    if mode == 'SUB':
-        active = {}
-    return apply(context, dom, before, picked, mode, active)
+            out[ob.name] = el
+    return out
 
 
 def after_pick(context, before, dom, mode):
@@ -249,16 +214,14 @@ def after_pick(context, before, dom, mode):
         old = before.get(name, (set(), []))[0]
         return sel if mode == 'SET' else (old - sel if mode == 'SUB' else sel - old)
     picked = {name: _picked(name, sel) for name, sel in now.items()}
-    active = {}
-    for ob in _meshes(context):
-        el = bmesh.from_edit_mesh(ob.data).select_history.active
-        if el is not None:
-            active[ob.name] = el
+    active = active_elements(context)
     if mode == 'SET':
         base = {name: (set(), []) for name in now}
     else:
         base = {name: (now[name], hist) for name, (_sel, hist) in before.items() if name in now}
-    return apply(context, dom, base, picked, mode if mode in ('SET', 'SUB') else 'ADD', active)
+    from . import pick_finish
+    return pick_finish.finish(context, dom, base, picked, mode if mode in ('SET', 'SUB') else 'ADD', active,
+                              constrain=False)
 
 
 # --- marquee / lasso ---------------------------------------------------------------------------------------------
@@ -290,10 +253,14 @@ def _xray_off(saved):
 
 
 def region_pick(context, mode, rect=None, path=None):
-    """A marquee (``rect`` region px x0, y0, x1, y1) or lasso (``path`` region px points) with its partners."""
+    """A marquee (``rect`` region px x0, y0, x1, y1) or lasso (``path`` region px points), finished by
+    ``pick_finish``. Faces follow the Whole face / Center rule (``face_marquee``) where that rule is the kit's."""
     dom = domain(context.tool_settings.mesh_select_mode)
     before = snapshot(context, dom)
-    from . import cull_pick
+    from . import cull_pick, face_marquee, pick_finish
+    if dom == 'FACE' and face_marquee.lasso_takes(context):
+        face_marquee.apply_rect(context, rect if rect is not None else np.array(path, np.float64), 'SET')
+        return pick_finish.finish(context, dom, before, selected(context, dom), mode, box=True, mirrored=True)
     saved = _xray_on(context)
     try:
         with cull_pick.off(context):           # back faces too (#802)
@@ -307,22 +274,20 @@ def region_pick(context, mode, rect=None, path=None):
     finally:
         _xray_off(saved)
     picked = selected(context, dom)
-    return apply(context, dom, before, picked, mode)
+    return pick_finish.finish(context, dom, before, picked, mode, box=True)
 
 
 def drag_takes(context):
-    """The kit draws this marquee / lasso itself: Symmetry is on in a mesh's edit mode."""
+    """The kit draws this marquee / lasso itself: Symmetry, UV Shell or the Angle constraint changes what it takes."""
+    from . import pick_finish
     region = context.region
-    return applies(context) and region is not None and region.type == 'WINDOW' and context.region_data is not None
+    return pick_finish.needed(context) and region is not None and region.type == 'WINDOW' and context.region_data is not None
 
 
-def start_drag(context, event):
-    """Start ``allset.symmetry_drag`` from the drag that ``event`` (a LMB CLICK_DRAG) began."""
-    try:
-        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-    except (AttributeError, RuntimeError):
-        tool = None
-    shape = 'LASSO' if tool is not None and tool.idname == "builtin.select_lasso" else 'BOX'
+def start_drag(context, event, lasso=False):
+    """Start ``allset.symmetry_drag`` from the drag that ``event`` (a LMB CLICK_DRAG) began. ``lasso``: a Lasso keymap
+    took the drag (the Lasso tool, or a Move / Rotate / Scale tool whose drag is the lasso)."""
+    shape = 'LASSO' if lasso else 'BOX'
     x = getattr(event, "mouse_prev_press_x", event.mouse_x) - context.region.x
     y = getattr(event, "mouse_prev_press_y", event.mouse_y) - context.region.y
     bpy.ops.allset.symmetry_drag('INVOKE_DEFAULT', shape=shape, x=x, y=y, shift=event.shift, ctrl=event.ctrl)
@@ -331,6 +296,7 @@ def start_drag(context, event):
 class ALLSET_OT_symmetry_drag(bpy.types.Operator):
     """Marquee or lasso with Symmetry on: the components inside and their mirror partners (Shift toggles, Ctrl
     removes, Ctrl+Shift adds)"""
+    # also with UV Shell or the Angle constraint on (``pick_finish.needed``)
     bl_idname = "allset.symmetry_drag"
     bl_label = "Box Select"
     bl_options = {'INTERNAL'}

@@ -15,8 +15,11 @@ TOOLS = {"SelectTool": "builtin.select_box", "LassoTool": "builtin.select_lasso"
 def test_select_tools_are_bindable_commands():
     for command, tool in TOOLS.items():
         entry = kit_cmds.BY_COMMAND[command]
-        assert entry[2] == "Other items.Tools" and entry[3] == "wm.tool_set_by_id", entry
-        assert entry[4] == {"name": tool}, entry
+        assert entry[2] == "Other items.Tools", entry
+        if command == "ArtPaintSelectTool":         # the Modeling Toolkit's Drag style is the same tool
+            assert entry[3:5] == ("allset.drag_tool", {"style": "PAINT"}), entry
+        else:
+            assert entry[3:5] == ("wm.tool_set_by_id", {"name": tool}), entry
     rows = {r["command"]: r for r in rows_mod.command_rows(0)}
     for command in TOOLS:
         row = rows[command]

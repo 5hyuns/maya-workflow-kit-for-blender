@@ -40,7 +40,7 @@ def redraw():
 # the dock is its own area (no tab strip, another width): a spot's row (px below the content top) still
 # holds, its x is found by sweeping that row for the button's command.
 COMMANDS = {FACE_ICON: "type='FACE'", OBJECT_ICON: "mode='OBJECT'", COMBINE: "Mesh/Combine",
-            SEPARATE: "Mesh/Separate", EXTRUDE_EDIT: "allset.extrude"}
+            SEPARATE: "Mesh/Separate", EXTRUDE_EDIT: "Edit Mesh/Extrude"}
 
 
 def dock():

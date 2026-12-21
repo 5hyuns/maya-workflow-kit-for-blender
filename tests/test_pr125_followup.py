@@ -114,7 +114,8 @@ def test_priority_off_leaves_non_joint_clicks_to_blender():
     region = SimpleNamespace(type='WINDOW', width=400, height=300)
     ctx = SimpleNamespace(mode='OBJECT', space_data=space, region=region, region_data=SimpleNamespace(),
                           preferences=bpy.context.preferences, visible_objects=list(bpy.context.visible_objects),
-                          window_manager=bpy.context.window_manager)
+                          window_manager=bpy.context.window_manager, view_layer=bpy.context.view_layer,
+                          selected_objects=list(bpy.context.selected_objects))
     event = SimpleNamespace(mouse_region_x=10, mouse_region_y=10, shift=False, ctrl=False, value='CLICK',
                             mouse_x=10, mouse_y=10)
     calls = []
