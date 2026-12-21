@@ -55,7 +55,7 @@ def test_absolute_step_works_in_a_move_drag():
     ctx = SimpleNamespace(region_data=SimpleNamespace(is_perspective=False, view_rotation=Quaternion(), view_matrix=Matrix.Identity(4),
                                                       perspective_matrix=Matrix.Identity(4),
                                                       window_matrix=Matrix.Identity(4)))
-    drag = SimpleNamespace(mode='AXIS', _center=Vector((0.3, 0.0, 0.0)), _axis=lambda: Vector((1.0, 0.0, 0.0)))
+    drag = SimpleNamespace(_dmode='AXIS', _center=Vector((0.3, 0.0, 0.0)), _axis=lambda: Vector((1.0, 0.0, 0.0)))
     assert len(inspect.signature(cls._constrain).parameters) == 3
     off = move.step_offset(Vector((1.2, 0.0, 0.0)), drag._center, Matrix.Identity(3), 1.0, True,
                            lambda v: cls._constrain(drag, ctx, v))

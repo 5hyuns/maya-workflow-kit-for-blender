@@ -16,7 +16,6 @@ the options of the Maya tool. Pure bmesh parts (``polygon_points``, ``polygon_uv
 ``build_polygon``, ``append_face``) are tested headless (tests/test_step144_poly.py).
 """
 
-import math
 
 import bmesh
 import bpy
@@ -33,7 +32,6 @@ CREATE_TOOL = "allset.create_polygon_tool"
 APPEND_TOOL = "allset.append_polygon_tool"
 BASE_NAME = "polySurface"        # Maya polyCreateFacet result (kit Maya naming, like Separate)
 EDGE_PX = 16.0                   # border-edge pick radius (preselect.RADIUS_PX)
-SNAP_PX = 16.0                   # point snapping radius (V hold)
 POINT_RGB = (0.27, 0.82, 0.98)   # the tool's points / outline
 PREVIEW_RGB = (0.85, 0.85, 0.85)
 BORDER_RGB = (0.98, 0.65, 0.2)   # Append: the mesh's border edges
@@ -312,42 +310,19 @@ def _ui_scale(context):
 
 
 def construction_point(context, region, rv3d, coord):
-    """Maya's construction plane point under ``coord`` (joint_tool.click_point), with the snapping the user holds:
-    grid (X) rounds to one Maya unit, point (V) takes the nearest vertex of a visible mesh on screen."""
-    from . import joints, units
+    """Maya's construction plane point under ``coord`` (joint_tool.click_point), snapped like a Move drag
+    (``manip_move``: the held X / V / J or the Status Line snap buttons): V takes the point nearest ``coord`` on
+    screen, X / J round to the grid step of the view."""
+    from . import curve_draw, joints, manip_move
     p = joints.click_point(region, rv3d, coord)
-    ts = context.scene.tool_settings
-    if not ts.use_snap:
-        return p
-    elements = set(ts.snap_elements)
-    if 'VERTEX' in elements:
-        q = nearest_vertex(context, region, rv3d, coord, SNAP_PX * _ui_scale(context))
+    kinds = manip_move.snap_kinds(context.scene.tool_settings) or set()
+    if "point" in kinds:
+        q = manip_move.nearest_on_screen(region, rv3d, manip_move.snap_geometry(context, drag=False), coord)
         if q is not None:
             return q
-    if elements & {'GRID', 'INCREMENT'}:
-        step = units.maya_unit(context.scene)
-        return Vector(tuple(round(c / step) * step for c in p))
+    if kinds & {"grid", "step"}:
+        return curve_draw.snap_grid(p, curve_draw.view_step(context, context.area, region))
     return p
-
-
-def nearest_vertex(context, region, rv3d, coord, radius):
-    best = None
-    for ob in context.visible_objects:
-        if ob.type != 'MESH':
-            continue
-        mw = ob.matrix_world
-        if ob.mode == 'EDIT':
-            cos = [mw @ v.co for v in bmesh.from_edit_mesh(ob.data).verts]
-        else:
-            cos = [mw @ v.co for v in ob.data.vertices]
-        for w in cos:
-            xy = view3d_utils.location_3d_to_region_2d(region, rv3d, w)
-            if xy is None:
-                continue
-            d = math.hypot(xy.x - coord[0], xy.y - coord[1])
-            if d <= radius and (best is None or d < best[0]):
-                best = (d, w)
-    return best[1] if best else None
 
 
 def border_edge_at(context, region, rv3d, mouse, ob):

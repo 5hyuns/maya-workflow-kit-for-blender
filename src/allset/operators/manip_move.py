@@ -368,14 +368,19 @@ def grid_step(context):
     """The step X / Snap to grids and J move in, or None: the Maya grid's finest lines at every zoom, in the
     orthographic views and with the grid hidden too (#718). Where Blender's own grid is shown, its step (in an
     axis-aligned orthographic view the level that follows the zoom)."""
-    rv3d, space, region = context.region_data, context.space_data, context.region
-    if rv3d is None or space is None or region is None:
+    return grid_step_in(context.scene, context.space_data, context.region, context.region_data)
+
+
+def grid_step_in(scene, space, region, rv3d):
+    """``grid_step`` for the 3D View ``space`` / ``region`` / ``rv3d`` (the drawing tools' view): one X / J step for
+    every tool, the Move drag's, Create Polygon's, the curve tools' and the Measure tools'."""
+    if rv3d is None or space is None or region is None or getattr(space, "type", None) != 'VIEW_3D':
         return None
     if not (space.overlay.show_floor or space.overlay.show_ortho_grid):
         from . import curve_draw
-        return curve_draw.grid_step(context.scene)
+        return curve_draw.grid_step(scene)
     if not rv3d.is_perspective and rv3d.is_orthographic_side_view:
-        step = view_grid_step(context.scene, space, region, rv3d)
+        step = view_grid_step(scene, space, region, rv3d)
     else:
         step = space.overlay.grid_scale_unit
     return step if step > 1e-12 else None

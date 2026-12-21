@@ -82,6 +82,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and V held change nothing in Rotate and Scale.
 - Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
   paste in a key editor leaves channels locked in the Channel Box alone.
+- **Create Polygon, Quad Draw, the curve tools and the Measure tools snap like the Move tool**: V on Create Polygon
+  takes the point nearest the mouse however far (it needed the mouse within a few pixels), and X on all of them
+  rounds to the same grid step as a Move drag in that view.
 - With Preferences > Tool Settings Tab on, the Status Line button, Windows > General Editors > Tool Settings, the marking
   menu and the tools' option boxes show the Tool Settings tab of the right dock too, instead of opening a window of
   their own, and the Status Line button shows it as open.
