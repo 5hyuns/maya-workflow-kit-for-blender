@@ -82,6 +82,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and V held change nothing in Rotate and Scale.
 - Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
   paste in a key editor leaves channels locked in the Channel Box alone.
+- **The UV projection manipulator follows the mouse during a drag in Edit Mode** (#805), not only after the release.
 - **Edit Pivot (D) snaps like the Move tool** (#872): V, C, X and J, held before or pressed during the drag, put the pivot
   on the nearest point, curve or grid line along the handle's axis, with no snap circle or axis lines of Blender's move.
 - **Right-click in the key area of the Graph Editor and the Dope Sheet opens Maya's menu** (Insert Key, Tangents, Snap

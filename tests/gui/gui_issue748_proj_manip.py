@@ -113,6 +113,10 @@ def drag_steps(name, vec, done):
             gap = drawn_gap()
             check(f"{name}: the manipulator follows while the button is down (#805; {gap} px off)",
                   gap is not None and gap < 0.5)
+            # ... and lays out from the values the drag shows, not the ones from before the press (the gap above
+            # compares the drawn handles with the stored values)
+            check(f"{name}: the values the manipulator is laid out from move with the drag (#805)",
+                  params() != hold["before"])
             (x, y), (dx, dy) = hold["p"], hold["v"]
             ev('LEFTMOUSE', 'RELEASE', x=x + round(dx), y=y + round(dy))
 

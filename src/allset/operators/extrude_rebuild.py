@@ -147,6 +147,8 @@ def preview(ob, rec, params, unit):
     mode), else rebuild (object mode: always, without entering edit mode, so ``object_record`` keeps the state)."""
     if ob.mode == 'EDIT' and rec.spec.preview is not None and rec.spec.preview(ob, rec, params, unit):
         rec.fast_preview = True
+        # the node now shows ``params``: what its manipulator lays out from during the drag (#805)
+        rec.params = dict(params)
     elif ob.mode == 'EDIT':
         run(ob, rec, params, unit, persist=False)
     else:
@@ -180,7 +182,6 @@ def _preview_face(ob, rec, params, unit):
     else:
         ob.data.update()
         _smooth_preview(ob.data.polygon_normals, ob.data.edges, rec, params, bmesh_data=False)
-    rec.params = dict(params)
     return True
 
 
