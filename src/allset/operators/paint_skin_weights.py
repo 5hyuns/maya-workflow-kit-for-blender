@@ -10,7 +10,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty
 
 from .. import compat
 from . import units
-from .skin_cluster import (NORMALIZE, NORMALIZE_PROP, PAINT_SEEN, armature_modifier, influences, normalize_mode,
+from .skin_cluster import (NORMALIZE, PAINT_SEEN, armature_modifier, influences, normalize_mode,
                            show_pose_in_components, skinned_mesh)
 
 PAINT_WIRE = "allset_paint_wire"     # mesh ID prop: Paint Skin Weights turned its wireframe on once
@@ -161,7 +161,8 @@ def apply_paint_settings(context, mesh, arm, v):
         ups.use_locked_size = 'SCENE'            # Maya's radius is a world size (cm) unless Screen projection is on
         compat.set_unprojected_radius(ups, max(1e-4, v["radius"] * units.maya_unit(context.scene)))
     if v["normalize"] is not None:              # None: deformer weights, never normalized
-        mesh[NORMALIZE_PROP] = v["normalize"]
+        from .skin_normalize_weights import set_normalize_mode
+        set_normalize_mode(context, mesh, v["normalize"], always=False)
         ts.use_auto_normalize = v["normalize"] == "INTERACTIVE"
     else:
         ts.use_auto_normalize = False

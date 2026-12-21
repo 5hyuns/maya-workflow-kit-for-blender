@@ -457,8 +457,9 @@ def _object_mode(context):
 
 
 def _deformed(context, exclude=None):
-    """[(object, selected vertex indices or None = every point)] Maya deforms: the selected components in edit
-    mode, else the selected deformable objects. Leaves object mode."""
+    """[(object, selected vertex / lattice point indices or None = every point)] Maya deforms: the selected
+    components in edit mode, else the selected deformable objects. Leaves object mode. A curve / surface gives every
+    point: Blender keeps no weights on its CVs."""
     out = []
     if context.mode == 'EDIT_MESH':
         for ob in context.objects_in_mode:
@@ -469,6 +470,13 @@ def _deformed(context, exclude=None):
             if idx:
                 out.append((ob, idx))
         _object_mode(context)
+    elif context.mode == 'EDIT_LATTICE':
+        obs = [ob for ob in context.objects_in_mode_unique_data if ob != exclude]
+        _object_mode(context)                  # leaving Edit Mode writes the picked points to the data
+        for ob in obs:
+            idx = [i for i, p in enumerate(ob.data.points) if p.select]
+            if idx:
+                out.append((ob, idx))
     else:
         _object_mode(context)
         out = [(ob, None) for ob in context.selected_objects if ob.type in _DEFORMABLE and ob != exclude]
@@ -484,7 +492,8 @@ def _points(items):
             vs = ob.data.vertices
             pts.extend(mw @ vs[i].co for i in (idx if idx is not None else range(len(vs))))
         elif ob.type == 'LATTICE':
-            pts.extend(mw @ p.co for p in ob.data.points)
+            ps = ob.data.points
+            pts.extend(mw @ ps[i].co for i in (idx if idx is not None else range(len(ps))))
         else:
             pts.extend(mw @ Vector(c) for c in ob.bound_box)
     return pts
@@ -524,7 +533,8 @@ def _base_hook(ob, name, driver, group):
     if group:
         hk.vertex_group = group
     else:
-        hk.vertex_indices_set(list(range(len(ob.data.vertices))) if ob.type == 'MESH' else [])
+        from .cluster_soft_mod import _control_places
+        hk.vertex_indices_set(list(range(len(ob.data.vertices))) if ob.type == 'MESH' else _control_places(ob, False)[1])
     hk.center = ob.matrix_world.inverted_safe() @ driver.matrix_world.translation     # scale 0
     hk.matrix_inverse = driver.matrix_world.inverted() @ ob.matrix_world
     return hk
@@ -576,7 +586,7 @@ def _lattice(context, v):
     context.view_layer.update()
     for ob, idx in items:
         group = _weights(ob, name, idx)
-        if group:
+        if group or ob.type in ('CURVE', 'SURFACE'):
             # Maya deforms by the lattice relative to ffd1Base: moving / scaling ffd1Lattice carries the points.
             # Blender's lattice space moves with the lattice object (moving it changes nothing), so a Hook to the
             # lattice in front of the Lattice modifier is that base: it applies the lattice's transform since
@@ -584,6 +594,8 @@ def _lattice(context, v):
             _base_hook(ob, name, lob, group)
         md = ob.modifiers.new(name, 'LATTICE')
         md.object = lob
+        if ob.type in ('CURVE', 'SURFACE'):
+            md.use_apply_on_spline = True          # Maya deforms the CVs, not the finished curve
         if group:
             md.vertex_group = group
     if v["auto_parent"]:

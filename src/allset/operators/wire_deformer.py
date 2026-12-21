@@ -289,11 +289,14 @@ def reset(md):
 
 
 def remove(md):
-    """Maya Remove: the node and its base wire go, the curve stays (curve1 kept, no BaseWire left)."""
+    """Maya Remove: the node, its weights, its keys and its base wire go, the curve stays (curve1 kept, no BaseWire
+    left)."""
+    from .history import drop_modifier_curves
     ob = md.id_data
     curve, base = get(md, "Wire"), get(md, "Base Wire")
     name = md.name
     ob.modifiers.remove(md)
+    drop_modifier_curves(ob, [name])
     vg = ob.vertex_groups.get(name)
     if vg is not None:
         ob.vertex_groups.remove(vg)

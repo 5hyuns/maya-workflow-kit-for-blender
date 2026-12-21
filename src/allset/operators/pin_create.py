@@ -100,7 +100,7 @@ def _axes(normal_axis, tangent_axis):
 
 def _geometry_and_targets(context):
     """(geometry, transforms) in Maya selection order: the geometry = a selected mesh that isn't the active object
-    (the first by name when there are several, operators/modify_maya.selection_order), the transforms = the rest."""
+    (the first picked when there are several, operators/modify_maya.selection_order), the transforms = the rest."""
     from .modify_maya import selection_order
     obs = selection_order(context)
     lead = obs[-1] if obs and obs[-1] is context.view_layer.objects.active else None

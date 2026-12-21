@@ -128,13 +128,16 @@ def remove_sum_modifier(mesh, keep_tree=False):
         bpy.data.node_groups.remove(tree)
 
 
-def set_normalize_mode(context, mesh, mode):
+def set_normalize_mode(context, mesh, mode, always=True):
     """Maya skinCluster.normalizeWeights for one skin: the mode only (weights are not touched, switching
-    to Interactive or Post leaves unnormalised weights as they are)."""
+    to Interactive or Post leaves unnormalised weights as they are). Everything that sets the mode comes here.
+    ``always`` off (a new bind, the paint tool's settings): a skin that was Interactive and stays so gets no weight-sum
+    modifier, its weights are kept at a sum of 1."""
+    before = skin.normalize_mode(mesh)
     mesh[skin.NORMALIZE_PROP] = mode
     if mode == "POST":
         remove_sum_modifier(mesh)
-    else:
+    elif always or mode == "NONE" or before != mode:
         ensure_sum_modifier(mesh)
 
 

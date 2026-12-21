@@ -97,10 +97,9 @@ def wire_curves(scene):
 
 
 def delete_wires(objects):
-    from . import wire_deformer
+    from . import history
     pairs = _modifiers_of(list(objects), _is_wire)
-    for _ob, md in pairs:
-        wire_deformer.remove(md)
+    history.remove_nodes(bpy.context.scene, pairs)
     return len(pairs)
 
 
@@ -205,17 +204,11 @@ def delete_ik_handles(scene):
 
 
 def delete_clusters(scene, objects=None):
-    """Remove the cluster Hooks of ``objects`` (None: the scene) and their handles once nothing else uses them."""
+    """Delete the clusters of ``objects`` (None: the scene) with their handles (a plain Hook's empty too)."""
+    from . import history
     pairs = [(o, m) for o, m in cluster_modifiers(scene) if objects is None or o in objects]
-    handles = [m.object for _o, m in pairs if m.object is not None]
-    ignore = [m for _o, m in pairs]
-    removable = [h for h in dict.fromkeys(handles) if _unused_empty(h, scene, ignore)]
-    for ob, md in pairs:
-        if md.name in ob.vertex_groups and md.vertex_group == md.name:
-            ob.vertex_groups.remove(ob.vertex_groups[md.name])   # the kit cluster's own weights
-        ob.modifiers.remove(md)
-    for h in removable:
-        bpy.data.objects.remove(h)
+    handles = [m.object for _o, m in pairs if m.object is not None and m.object.type == 'EMPTY']
+    history.remove_nodes(scene, pairs, handles)
     return len(pairs)
 
 

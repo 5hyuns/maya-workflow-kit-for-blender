@@ -441,15 +441,9 @@ class ALLSET_OT_shape_key(_TargetOp, bpy.types.Operator):
         if not picked:
             self.report({'WARNING'}, "Select targets to key")
             return {'CANCELLED'}
-        frame = context.scene.frame_current
-        from ..operators import graph_key_menu
+        from .cb_values import insert_key
         for key, i in picked:
-            kb = key.key_blocks[i]
-            kb.keyframe_insert("value", frame=frame)
-            try:
-                graph_key_menu.after_insert(kb, "value", -1, frame)
-            except (AttributeError, RuntimeError, TypeError):
-                pass
+            insert_key(key.key_blocks[i], "value", -1)
         redraw(context)
         return {'FINISHED'}
 
@@ -749,10 +743,52 @@ class ALLSET_PT_shape_editor(bpy.types.Panel):
         draw_tree(layout, context)
 
 
+def remove_target(key, name):
+    """Delete target ``name`` of blendShape ``key`` with its in-betweens, its combination record and its weight's
+    animation curve."""
+    from .. import compat
+    from ..operators import blend_shapes_227
+    ob = owner(key)
+    blend_shapes_227.remove_combination(key, name)
+    items = blend_shapes_227.inbetweens(key).get(name, [])
+    if items:
+        blend_shapes_227.rebuild_inbetweens_missing(key, name, items, ob)
+    path = f'key_blocks["{bpy.utils.escape_identifier(name)}"].value'
+    curves = compat.id_fcurve_collection(key)
+    for fc in [f for f in curves or () if f.data_path == path]:
+        curves.remove(fc)
+    blend_shapes_227._undrive(key, name)
+    ob.shape_key_remove(key.key_blocks[name])
+
+
+class ALLSET_OT_blend_shape_remove(bpy.types.Operator):
+    """Remove the selected target shapes from the base mesh selected last (Maya Deform > Blend Shape > Remove)"""
+    bl_idname = "allset.blend_shape_remove"
+    bl_label = "Remove Blend Shape Target"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT'
+
+    def execute(self, context):
+        base = context.active_object
+        key = base.data.shape_keys if base is not None and base.type == 'MESH' and base.select_get() else None
+        targets = {key.key_blocks[i].name for _k, i in _target_indices(key)} if key is not None else set()
+        names = [o.name for o in context.selected_objects if o != base and o.type == 'MESH' and o.name in targets]
+        if not names:
+            self.report({'WARNING'}, "Select the target shapes to remove, then the base mesh last")
+            return {'CANCELLED'}
+        for name in names:
+            remove_target(key, name)
+        redraw(context)
+        return {'FINISHED'}
+
+
 classes = (ALLSET_OT_shape_editor, ALLSET_OT_shape_pick, ALLSET_OT_shape_expand, ALLSET_OT_shape_create,
            ALLSET_OT_shape_add_target, ALLSET_OT_shape_add_selection, ALLSET_OT_shape_edit, ALLSET_OT_shape_key,
            ALLSET_OT_shape_reset, ALLSET_OT_shape_duplicate, ALLSET_OT_shape_rebuild, ALLSET_OT_shape_flip,
-           ALLSET_OT_shape_mirror, ALLSET_PT_shape_editor)
+           ALLSET_OT_shape_mirror, ALLSET_OT_blend_shape_remove, ALLSET_PT_shape_editor)
 
 _WM_PROPS = ("allset_se_current", "allset_se_edit", "allset_se_filter")
 

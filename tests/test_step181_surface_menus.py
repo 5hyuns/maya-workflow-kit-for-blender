@@ -109,7 +109,7 @@ def test_surfaces_menu_mapped():
     for path in ("Surfaces/Revolve", "Surfaces/Reverse Direction", "Surfaces/Insert Isoparms"):
         assert menu_map.spec(path)[1].startswith("allset."), path
     # the Curves menu keeps its own Reverse Direction / Insert Knot
-    assert menu_map.spec("Curves/Reverse Direction")[1] == "curve.switch_direction"
+    assert menu_map.spec("Curves/Reverse Direction")[1] == "allset.curve_reverse"
     leaves = _surface_leaves()
     working = sum(leaves.values())
     print(f"Surfaces menu: {working} / {len(leaves)} working")

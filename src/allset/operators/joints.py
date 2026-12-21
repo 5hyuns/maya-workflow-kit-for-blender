@@ -382,14 +382,8 @@ class ALLSET_OT_parent_joint(bpy.types.Operator):
         return _armature(context) is not None
 
     def execute(self, context):
-        ob = _armature(context)
-        active = active_joint_name(ob)
-        names = [n for n in selected_joint_names(ob) if n != active]
-        if active is None or not names:
-            self.report({'WARNING'}, "Select the child joints, then the parent joint last")
-            return {'CANCELLED'}
-        results.result(self, f"Parented {parent_joints(ob, names, active)} joint(s) to {active}")
-        return {'FINISHED'}
+        from . import parenting
+        return parenting.parent_picked(self, context)
 
 
 class ALLSET_OT_unparent_joint(bpy.types.Operator):

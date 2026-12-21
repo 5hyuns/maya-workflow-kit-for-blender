@@ -206,7 +206,8 @@ class _SurfaceConstraint:
 
     def _targets(self, context, owner):
         want = {'MESH'} if self.kind == "normal" else {'CURVE'}
-        return [o for o in context.selected_objects if o is not owner and o.type in want]
+        from . import picked_nodes
+        return [o for o, joint in picked_nodes.nodes(context) if not joint and o != owner and o.type in want]
 
     def execute(self, context):
         owner = context.active_object

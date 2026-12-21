@@ -205,16 +205,16 @@ def unused_influences(mesh):
 
 
 def _selected_bone_names(context):
-    arm = None
-    for o in context.selected_objects:
-        if o.type == 'ARMATURE':
-            arm = o
-    if context.active_object is not None and context.active_object.type == 'ARMATURE':
-        arm = context.active_object
-    if arm is None:
+    """The picked joints of one skeleton: the one picked last that has any. A skeleton picked as an object stands for
+    the joints left selected on it."""
+    from . import picked_nodes
+    picked = picked_nodes.joints(context)
+    if picked:
+        return [name for ob, name in picked if ob == picked[-1][0]]
+    arm = context.active_object
+    if arm is None or arm.type != 'ARMATURE' or not arm.select_get():
         return []
-    from ..ui import channel_box      # Bone.select is gone in 5.x: the shim
-    return [pb.name for pb in arm.pose.bones if channel_box.bone_selected(pb)]
+    return picked_nodes.joint_names(arm)
 
 
 class ALLSET_OT_add_influence(bpy.types.Operator):

@@ -14,16 +14,13 @@ from mathutils import Vector
 from . import units
 
 SOFT_MOD_RADIUS = 5.0          # Maya softMod falloffRadius default (Maya units)
+CLUSTER_TYPES = {'MESH', 'LATTICE', 'CURVE', 'SURFACE'}
 
 
 # --- Cluster / Soft Mod (Hook modifiers + handle empties) ------------------------------------------
 
-def _hook(context, ob, base, centre_world, vertex_indices=None):
-    """Hook modifier ``<base>N`` driven by the empty ``<base>NHandle`` at ``centre_world`` (rest = no change).
-
-    #34: a mesh's points are the vertex group ``<base>N`` (weight 1, the default deformer weight),
-    which Deform > Paint Weights paints; ``vertex_indices`` None = every point (a Hook with neither a group nor
-    indices moves nothing)."""
+def _handle(context, base, centre_world):
+    """(node name ``<base>N``, its handle ``<base>NHandle``, an empty at ``centre_world``)."""
     from . import deformers
     name = deformers.new_name(base)
     handle = bpy.data.objects.new(f"{name}Handle", None)
@@ -32,6 +29,17 @@ def _hook(context, ob, base, centre_world, vertex_indices=None):
     handle.empty_display_size = 0.5 * units.maya_unit(context.scene)
     handle.location = centre_world
     context.view_layer.update()
+    return name, handle
+
+
+def _hook(ob, name, handle, vertex_indices=None):
+    """Hook modifier ``name`` on ``ob`` driven by ``handle`` where that is now (rest = no change); one node on several
+    objects = one Hook of this name on each, driven by the same handle.
+
+    #34: a mesh's points are the vertex group ``name`` (weight 1, the default deformer weight),
+    which Deform > Paint Weights paints; ``vertex_indices`` None = every point (a Hook with neither a group nor
+    indices moves nothing)."""
+    centre_world = handle.matrix_world.translation
     md = ob.modifiers.new(name, 'HOOK')
     md.object = handle
     # inverted_safe: an object scaled to 0 on an axis still gets its cluster1 in Maya
@@ -44,26 +52,46 @@ def _hook(context, ob, base, centre_world, vertex_indices=None):
         md.vertex_group = vg.name
     elif vertex_indices is not None:
         md.vertex_indices_set(vertex_indices)
-    return md, handle
+    return md
 
 
-def _selection(ob):
-    """World centroid of the selected vertices and their indices (object mode: all vertices, the object's centre)."""
-    if ob.mode == 'EDIT':
-        bm = bmesh.from_edit_mesh(ob.data)
-        idx = [v.index for v in bm.verts if v.select]
-        cos = [v.co for v in bm.verts if v.select]
+def _centre(cos, box):
+    """The mean of the points ``cos``, or with ``box`` the centre of the box around them."""
+    if box:
+        cos = [Vector([f(v[a] for v in cos) for a in range(3)]) for f in (min, max)]
+    return sum(cos, Vector()) / len(cos)
+
+
+def _picked(ob):
+    """(places, indices) a cluster takes from ``ob``: in Edit Mode the selected points in the object's space and their
+    Hook indices, else all its undeformed points and None for a mesh / every index."""
+    edit = ob.mode == 'EDIT'
+    if ob.type == 'MESH':
+        if edit:
+            bm = bmesh.from_edit_mesh(ob.data)
+            picked = [v for v in bm.verts if v.select]
+            return [v.co.copy() for v in picked], [v.index for v in picked]
+        return [v.co.copy() for v in ob.data.vertices], None
+    if edit:
+        ob.update_from_editmode()              # writes the CV selection to the data
+    return _control_places(ob, edit)
+
+
+def _members(context):
+    """[(object, places in its own space, indices)] one Cluster takes: in Edit Mode every edited object with points
+    selected, else every selected object that can have one."""
+    if context.mode == 'OBJECT':
+        obs = [o for o in context.selected_objects if o.type in CLUSTER_TYPES] or [context.active_object]
     else:
-        idx = None
-        vs = [v.co for v in ob.data.vertices]          # undeformed points (bound_box follows the modifiers)
-        cos = []
-        if vs:   # the bounding-box corners: their mean is the box centre
-            cos = [Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs))),
-                   Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))]
-    if not cos:
-        return None, None
-    c = sum(cos, Vector()) / len(cos)
-    return ob.matrix_world @ c, idx
+        obs = context.objects_in_mode_unique_data
+    out = []
+    for ob in obs:
+        if ob.type not in CLUSTER_TYPES:
+            continue
+        cos, idx = _picked(ob)
+        if cos:
+            out.append((ob, cos, idx))
+    return out
 
 
 def control_points(ob):
@@ -88,24 +116,20 @@ def control_points(ob):
     return out
 
 
-def _point_selection(ob, selected_only):
-    """Maya cluster on CVs: the handle pivot is the centre
-    of the selected CVs, the Hook acts on exactly those indices; object mode = every CV (pivot = their box centre,
-    like a mesh). Returns (world centre, indices) or (None, None)."""
+def _control_places(ob, selected_only):
+    """(places, Hook indices) of the control points of ``ob`` (``selected_only``: the selected ones)."""
     pts = [p for p in control_points(ob) if p[2] or not selected_only]
-    if not pts:
-        return None, None
     idx = []
     for k, _co, _sel in pts:
         idx.extend(k if isinstance(k, tuple) else (k,))
-    cos = [co for _k, co, _sel in pts]
-    if selected_only:
-        c = sum(cos, Vector()) / len(cos)
-    else:
-        lo = Vector([min(v[a] for v in cos) for a in range(3)])
-        hi = Vector([max(v[a] for v in cos) for a in range(3)])
-        c = (lo + hi) / 2
-    return ob.matrix_world @ c, idx
+    return [co for _k, co, _sel in pts], idx
+
+
+def _point_selection(ob, selected_only):
+    """(world centre, Hook indices) of a cluster on ``ob``'s selected CVs, or on every CV (then the centre of the box
+    around them, like a mesh); (None, None) without a point."""
+    cos, idx = _control_places(ob, selected_only)
+    return (ob.matrix_world @ _centre(cos, not selected_only), idx) if cos else (None, None)
 
 
 def _select_handle(context, handle):
@@ -118,8 +142,8 @@ def _select_handle(context, handle):
 
 
 class ALLSET_OT_cluster(bpy.types.Operator):
-    """Make a cluster of the selected components (or the whole object): a Hook modifier ``clusterN`` driven by the
-    handle ``clusterNHandle`` at their centre (Maya Deform > Cluster)"""
+    """Make one cluster of the selected components, or of the whole selected objects: a Hook modifier ``clusterN`` on
+    each object, driven by the one handle ``clusterNHandle`` at their centre (Maya Deform > Cluster)"""
     bl_idname = "allset.cluster"
     bl_label = "Cluster"
     bl_options = {'REGISTER', 'UNDO'}
@@ -130,25 +154,24 @@ class ALLSET_OT_cluster(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         ob = context.active_object
-        return ob is not None and ob.type in {'MESH', 'LATTICE', 'CURVE', 'SURFACE'}
+        return ob is not None and ob.type in CLUSTER_TYPES
 
     def execute(self, context):
-        ob = context.active_object
-        if ob.type == 'MESH':
-            centre, idx = _selection(ob)
-            if ob.mode == 'EDIT':
-                bpy.ops.object.mode_set(mode='OBJECT')
-        else:
-            if ob.mode == 'EDIT':     # leaving edit mode writes the CV selection back to the data
-                bpy.ops.object.mode_set(mode='OBJECT')
-                centre, idx = _point_selection(ob, True)
-            else:
-                centre, idx = _point_selection(ob, False)
-        if centre is None:
+        members = _members(context)
+        if not members:
             self.report({'WARNING'}, "Select components or an object")
             return {'CANCELLED'}
-        md, handle = _hook(context, ob, "cluster", centre, idx)
-        md.strength = self.envelope
+        whole = context.mode == 'OBJECT'
+        if len(members) == 1:
+            ob, cos, _idx = members[0]
+            centre = ob.matrix_world @ _centre(cos, whole)
+        else:
+            centre = _centre([ob.matrix_world @ c for ob, cos, _idx in members for c in cos], whole)
+        if not whole:
+            bpy.ops.object.mode_set(mode='OBJECT')
+        name, handle = _handle(context, "cluster", centre)
+        for ob, _cos, idx in members:
+            _hook(ob, name, handle, idx).strength = self.envelope
         handle.empty_display_type = 'SPHERE'
         _select_handle(context, handle)       # Maya: the new handle is selected
         return {'FINISHED'}
@@ -185,7 +208,8 @@ class ALLSET_OT_soft_mod(bpy.types.Operator):
     def execute(self, context):
         ob = context.active_object
         if ob.mode == 'EDIT':
-            centre, _idx = _selection(ob)
+            cos, _idx = _picked(ob)
+            centre = ob.matrix_world @ _centre(cos, False) if cos else None
             bpy.ops.object.mode_set(mode='OBJECT')
         else:
             centre = ob.matrix_world.translation.copy()
@@ -193,8 +217,10 @@ class ALLSET_OT_soft_mod(bpy.types.Operator):
             self.report({'WARNING'}, "Select components or an object")
             return {'CANCELLED'}
         # a Hook with neither a vertex group nor indices moves nothing: every vertex, weighted by falloff
-        md, handle = _hook(context, ob, "softMod", centre, None)
+        name, handle = _handle(context, "softMod", centre)
+        md = _hook(ob, name, handle)
         md.falloff_type = 'CURVE'
+        md.use_falloff_uniform = True          # the radius is a distance in the world, whatever the object's scale
         md.falloff_radius = self.radius * units.maya_unit(context.scene)
         cosine_falloff(md.falloff_curve)
         handle.empty_display_type = 'CUBE'

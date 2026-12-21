@@ -12,7 +12,7 @@ from bpy.props import EnumProperty, FloatProperty, StringProperty
 
 from .. import results
 from .. import undo_steps
-from . import deformers, wire_deformer
+from . import deformers, history, wire_deformer
 from .. import i18n
 
 
@@ -238,10 +238,7 @@ def shrink_wrap_edit(context, action):
         for ob in surfaces:
             for md in _shrinkwraps(ob):
                 if md.target == target or md.name in names:
-                    vg = ob.vertex_groups.get(md.vertex_group) if md.vertex_group else None
-                    ob.modifiers.remove(md)
-                    if vg is not None:
-                        ob.vertex_groups.remove(vg)
+                    history.remove_nodes(bpy.context.scene, [(ob, md)])
                     n += 1
     if not n:
         raise RuntimeError(f"No shrinkwrap deformer is associated with surface "

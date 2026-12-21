@@ -192,7 +192,6 @@ def bind_skin(context, arm, meshes, max_influences=5, only_bones=None, normalize
             from .rig_maya import unused_influences
             for name in unused_influences(mesh):
                 mesh.vertex_groups.remove(mesh.vertex_groups[name])
-        mesh[NORMALIZE_PROP] = normalize
         from . import rig_maya, skin_basics
         mesh[rig_maya.MAX_INFLUENCES_PROP] = int(max_influences)
         mesh[skin_basics.MAINTAIN_MAX] = bool(maintain_max)
@@ -200,6 +199,8 @@ def bind_skin(context, arm, meshes, max_influences=5, only_bones=None, normalize
             mesh[rig_maya.DROPOFF_PROP] = {vg.name: float(dropoff) for vg in influences(mesh)}
         from . import skin_method
         skin_method.set_method(mesh, skinning)       # Classic linear / Dual quaternion / Weight blended
+        from .skin_normalize_weights import set_normalize_mode
+        set_normalize_mode(context, mesh, normalize, always=False)
         show_pose_in_components(mesh)
     context.view_layer.update()
     for mesh in meshes:
@@ -331,15 +332,12 @@ class ALLSET_OT_bind_skin(bpy.types.Operator):
     colorize: BoolProperty(name="Colorize skeleton", default=True)
 
     def execute(self, context):
-        cb = _cb()
-        arm = cb.pose_armature(context)
-        picked = [pb.name for pb in arm.pose.bones if cb.bone_selected(pb)] if arm is not None else []
+        from . import picked_nodes
         sel = list(context.selected_objects)
-        if arm is None:
-            arm = next((o for o in sel if o.type == 'ARMATURE'), None)
-            if arm is not None and arm.mode == 'EDIT':
-                # an unskinned skeleton's joints are picked in Edit mode
-                picked = [eb.name for eb in arm.data.edit_bones if eb.select]
+        joints = picked_nodes.joints(context)       # whichever tool picked them, the mesh picked before or after
+        arm = (picked_nodes.skeleton(context) or (joints[-1][0] if joints else None)
+               or next((o for o in sel if o.type == 'ARMATURE'), None))
+        picked = [name for ob, name in joints if ob == arm]
         meshes = [o for o in sel if o.type == 'MESH']
         if not sel and not picked:
             from .maya_errors import SELECT_TO_BIND        # Maya 2026

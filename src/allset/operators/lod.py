@@ -137,11 +137,8 @@ class ALLSET_OT_lod(bpy.types.Operator):
                                           ('UNGROUP', "Ungroup LOD Group", "")), options={'SKIP_SAVE'})
 
     def execute(self, context):
-        sel = sorted(context.selected_objects, key=lambda o: o.name)
-        act = context.view_layer.objects.active
-        if act in sel:      # Blender's active = Maya's last pick: keep the others first, by name
-            sel.remove(act)
-            sel.append(act)
+        from .modify_maya import selection_order
+        sel = selection_order(context)
         if self.action == 'UNGROUP':
             # like Maya: the LOD group or one of its level transforms; an object inside a level is not enough
             groups = {picked_group(o) for o in sel} - {None}

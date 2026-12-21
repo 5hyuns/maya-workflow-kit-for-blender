@@ -135,8 +135,28 @@ def set_rotation(ob, quat):
         ob.rotation_euler = quat.to_euler(ob.rotation_mode, ob.rotation_euler)
 
 
+def carry_hooks(ob, matrix):
+    """The points of ``ob`` go through ``matrix`` while the object's own matrix takes the reverse: its Hooks (Cluster,
+    Soft Modification, the Base of a Lattice) keep moving the same points by the same amount in the world. The Base of
+    a Wrap stays as it is: the Wrap gives it the points as they were when it was bound."""
+    back, bound = None, set()
+    for md in ob.modifiers:
+        if md.type == 'SURFACE_DEFORM' and md.is_bound:
+            bound.add(md.target)
+        if md.type != 'HOOK' or (md.object is not None and md.object in bound):
+            continue
+        back = back or matrix.inverted_safe()
+        rest = md.matrix_inverse @ back
+        md.center = matrix @ md.center
+        if not md.use_falloff_uniform:          # the radius is in the object's own space
+            md.falloff_radius *= abs(matrix.to_3x3().determinant()) ** (1 / 3)
+        md.matrix_inverse = rest
+
+
 def bake_into_data(ob, matrix):
-    """``ob.data.transform(matrix)`` (single user first); keeps normals pointing out."""
+    """``ob.data.transform(matrix)`` (single user first); keeps normals pointing out and the deformers' points in place
+    (``carry_hooks``)."""
+    carry_hooks(ob, matrix)
     copied = False
     if ob.data.users > 1:
         ob.data = ob.data.copy()

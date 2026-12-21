@@ -432,6 +432,15 @@ def record_history(ob, op, curves, opts):
     return ob
 
 
+def end_history(ob):
+    """``ob`` stops following its input curves and keeps its shape (Delete History, a plain copy). True when it had
+    such a history."""
+    keys = [key for key in (LOFT_KEY, SURF_KEY) if key in ob]
+    for key in keys:
+        del ob[key]
+    return bool(keys)
+
+
 def surface_history(ob):
     """The history record of a kit surface, or None."""
     try:

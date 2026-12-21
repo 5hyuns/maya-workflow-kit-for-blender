@@ -7,6 +7,7 @@ operators/joint_tool.py; re-exported by cmds_rig.py."""
 import bpy
 from mathutils import Vector
 
+from .. import compat
 from .cmds_shim import _Flags, _flatten, _selection, _view_layer, _to_bu, _from_bu, _from_rad, linear_factor
 from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, _KEY, _cb, _taken_names, _channel_values, find_joint,
                               joint_world, joint_local)
@@ -31,7 +32,7 @@ def _joint_attr(arm, bone, attr, time=None):
         jo = bone.get(JOINT_ORIENT, (0.0, 0.0, 0.0))
         return _from_rad(float(jo["XYZ".index(attr[-1].upper())]))
     if attr in ("visibility", "v"):
-        return not bone.hide
+        return not compat.bone_hidden(arm.pose.bones[bone.name])
     raise ValueError(f"No attribute '{attr}' on {bone.name}")
 
 

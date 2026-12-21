@@ -77,6 +77,11 @@ for _key, (_label, _op) in ACTIONS.items():
                                 {'__annotations__': _ann, '__module__': __name__}))
 
 
+def _set_mode(mesh, mode):
+    from .skin_normalize_weights import set_normalize_mode
+    set_normalize_mode(bpy.context, mesh, mode, always=False)
+
+
 def _normalize_get(self):
     return bpy.context.tool_settings.use_auto_normalize
 
@@ -85,7 +90,7 @@ def _normalize_set(self, value):
     bpy.context.tool_settings.use_auto_normalize = value
     mesh = bpy.context.active_object
     if mesh is not None and mesh.type == 'MESH':
-        mesh[skin.NORMALIZE_PROP] = 'INTERACTIVE' if value else 'NONE'
+        _set_mode(mesh, 'INTERACTIVE' if value else 'NONE')
 
 
 def _normalize_mode_get(self):
@@ -104,7 +109,7 @@ def _normalize_mode_set(self, value):
     bpy.context.tool_settings.use_auto_normalize = key == 'INTERACTIVE'
     mesh = bpy.context.active_object
     if mesh is not None and mesh.type == 'MESH':
-        mesh[skin.NORMALIZE_PROP] = key
+        _set_mode(mesh, key)
 
 
 def _numbers_update(self, context):

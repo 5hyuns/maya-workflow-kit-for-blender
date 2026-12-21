@@ -6,6 +6,7 @@ picks another object. Registered by ``toolbox`` (timers, header draw function)."
 
 import bpy
 
+from .. import compat
 from .toolbox_column import _enabled, is_toolbox
 
 
@@ -172,7 +173,7 @@ def _click_hits_joint(context, obj, x, y):
     if obj.mode == 'EDIT':
         segments = ((b.head, b.tail) for b in obj.data.edit_bones if not b.hide and shown(b))
     else:
-        segments = ((b.head, b.tail) for b in obj.pose.bones if not b.bone.hide and shown(b.bone))
+        segments = ((b.head, b.tail) for b in obj.pose.bones if not compat.bone_hidden(b) and shown(b.bone))
 
     point = Vector((x, y))
     # Bone handles have nonzero screen size; allow a modest hit margin.

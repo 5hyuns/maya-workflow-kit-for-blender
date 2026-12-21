@@ -204,11 +204,13 @@ class ALLSET_OT_ik_spline_handle(bpy.types.Operator):
         return next((o for o in context.selected_objects if o.type == 'CURVE'), None)
 
     def execute(self, context):
+        from . import picked_nodes
         from .skin import selected_pair
-        pair = selected_pair(context)
+        pair = selected_pair(context, edit=True)
         if pair is None:
             self.report({'WARNING'}, "Select the start joint, then the end joint (pose mode)")
             return {'CANCELLED'}
+        picked_nodes.to_pose(context, stay=False)
         return self._make(context, *pair, self._existing_curve(context))
 
     def _make(self, context, arm, start, end, curve):
@@ -241,7 +243,7 @@ class ALLSET_OT_ik_spline_handle(bpy.types.Operator):
 
     def invoke(self, context, event):
         from .skin import selected_pair
-        pair = selected_pair(context)
+        pair = selected_pair(context, edit=True)
         curve = self._existing_curve(context)
         if context.window is None or (pair is not None and (self.create_curve or curve is not None)):
             return self.execute(context)

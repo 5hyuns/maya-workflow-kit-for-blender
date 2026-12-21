@@ -236,9 +236,8 @@ class ALLSET_OT_curve_attach(_CurveOp, bpy.types.Operator):
         if len(obs) != 2:
             self.report({'WARNING'}, "Select two curves to attach")
             return {'CANCELLED'}
-        active = context.view_layer.objects.active
-        first = next(o for o in obs if o is not active) if active in obs else obs[0]
-        second = obs[1] if first is obs[0] else obs[0]
+        from .modify_maya import selection_order
+        first, second = [o for o in selection_order(context) if o in obs]
         a = read_spline(first.data.splines[0], first.matrix_world)
         b = read_spline(second.data.splines[0], second.matrix_world)
         if a.degree != b.degree or a.periodic or b.periodic:

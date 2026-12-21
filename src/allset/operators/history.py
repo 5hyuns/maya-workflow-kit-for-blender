@@ -7,6 +7,8 @@ History (``cmds.delete(constructionHistory=True)``, Alt+Shift+D) bakes them; Non
 (``BakeNonDefHistory``) bakes the modelling operations and keeps the deformers.
 """
 
+import re
+
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
@@ -118,18 +120,172 @@ def drop_modifier_curves(ob, names):
     return n
 
 
+def _own_weights(ob, mds):
+    """The vertex groups that hold the weights of kit deformers ``mds`` (named like the node)."""
+    from . import deformers
+    return [md.name for md in mds if (deformers.base_of(md) is not None or deformers.is_base(md))
+            and md.name in getattr(ob, "vertex_groups", ())]        # a curve has none
+
+
+def _drop_traces(ob, names, weights):
+    """Delete what the removed modifiers ``names`` leave on ``ob``: their animation curves and the vertex groups
+    ``weights`` no other modifier uses."""
+    drop_modifier_curves(ob, names)
+    for group in weights:
+        if group in ob.vertex_groups and not any(getattr(md, "vertex_group", "") == group for md in ob.modifiers):
+            ob.vertex_groups.remove(ob.vertex_groups[group])
+
+
+def _drop_helpers(helpers, scene, keep=()):
+    """Delete the handles / lattices ``helpers`` that nothing uses any more, not those in ``keep``."""
+    for helper in dict.fromkeys(h for h in helpers if h not in keep):
+        if helper.name in bpy.data.objects and not _used(helper, scene):
+            bpy.data.objects.remove(helper)
+
+
+def _node_parts(ob, md):
+    """``md`` and the modifiers that belong to its node: a lattice's / wrap's Base, a wrap's further influences."""
+    from . import deformers
+    part = re.compile(re.escape(md.name) + r"(Influence\d+)?(Base)?")
+    return [md] + [m for m in ob.modifiers if m != md and deformers.is_base(m) and part.fullmatch(m.name)]
+
+
+def remove_nodes(scene, pairs, handles=(), keep=()):
+    """Delete the nodes of ``pairs`` = [(object, modifier)] without baking them: every command that deletes a deformer
+    node goes through here. Like Delete History it takes the modifier, its weights, its animation curves and the
+    handle / lattice nothing else uses; a wire takes its base wire, the wire curve stays. ``handles``: further handle
+    objects to delete once unused; ``keep``: handles the caller deletes itself."""
+    from . import nonlinear_math, wire_deformer
+    helpers, removed = list(handles), {}
+    for ob, md in pairs:
+        if wire_deformer.is_wire(md):
+            wire_deformer.remove(md)
+            continue
+        helper = _helper(md)
+        if helper is not None:
+            helpers.append(helper)
+        removed.setdefault(ob, []).extend(_node_parts(ob, md))
+    for ob, mds in removed.items():
+        names, weights = [md.name for md in mds], _own_weights(ob, mds)
+        for md in mds:
+            ob.modifiers.remove(md)
+        _drop_traces(ob, names, weights)
+        if ob.type in ('LATTICE', 'SURFACE'):
+            nonlinear_math.sync(ob)            # the shape key of a nonlinear node goes with it
+    _drop_helpers(helpers, scene, set(keep))
+
+
+def nodes_of_handles(objects):
+    """[(object, modifier)] of the deformer nodes driven by one of ``objects`` as their handle / lattice, on the objects
+    that are not in ``objects`` themselves."""
+    from . import by_type
+    gone = set(objects)
+    out = []
+    for ob in bpy.data.objects:
+        if ob in gone:
+            continue
+        for md in getattr(ob, "modifiers", ()):
+            helper = _helper(md)
+            if helper is None and by_type.is_cluster(md) and md.object is not None and md.object.type == 'EMPTY':
+                helper = md.object             # a Hook made in Blender is a cluster too
+            if helper in gone:
+                out.append((ob, md))
+    return out
+
+
+def release_handles(scene, objects):
+    """``objects`` are about to be deleted: the deformer nodes they are the handle / lattice of go first, with their
+    weights and keys, and the deformed objects take their undeformed shape back, like Maya. Every way to delete an
+    object calls this before it removes ``objects`` (it leaves them alone itself). Returns the number of nodes."""
+    objects = list(objects)
+    pairs = nodes_of_handles(objects)
+    remove_nodes(scene, pairs, keep=objects)
+    return len(pairs)
+
+
+_POINT_TYPES = {'CURVE', 'SURFACE', 'LATTICE'}
+
+
+def move_control_points(ob, md):
+    """Write what kit nonlinear node ``md`` makes of curve ``ob``'s control points into them (a Bezier point takes its
+    handles along). False when ``md`` is no such node."""
+    from . import bend_deformer, nonlinear_math, nonlinear_nodes
+    if ob.type != 'CURVE' or not (bend_deformer.is_bend(md) or nonlinear_nodes.is_nonlinear(md)):
+        return False
+    for sp in ob.data.splines:
+        bezier = sp.type == 'BEZIER'
+        points = sp.bezier_points if bezier else sp.points
+        old = [p.co.copy() if bezier else p.co.xyz for p in points]
+        new = nonlinear_math.moved_by_nodes(ob, md, old)
+        for p, a, b in zip(points, old, new):
+            if bezier:
+                left, right = p.handle_left + b - a, p.handle_right + b - a
+                p.co, p.handle_left, p.handle_right = b, left, right
+            else:
+                p.co = (*b, p.co.w)
+    ob.data.update_tag()
+    return True
+
+
+def _bake_points(context, ob, share=False):
+    """Delete History on curve / surface / lattice ``ob``: its shape keys and deformers go into the control points, then
+    the nodes go like in ``_bake`` (weights, animation curves, unused handles). A modifier that builds new geometry
+    can't go into control points and stays. Returns the names of the modifiers that stayed. ``share``: see ``_bake``."""
+    from . import nonlinear_math
+    old, name = ob.data, ob.data.name
+    sharers = [o for o in bpy.data.objects if o is not ob and o.data == old]
+    if sharers or old.users > 1:
+        ob.data = old.copy()
+    context.view_layer.update()
+    gone, stay, helpers, weights = [], [], [], _own_weights(ob, ob.modifiers)
+    with context.temp_override(object=ob, active_object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
+        if ob.data.shape_keys is not None:
+            nodes = [md.name for md in ob.modifiers if nonlinear_math.kind_of(md)]     # their shape is a shape key
+            bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+        else:
+            nodes = []
+        for md_name in [md.name for md in ob.modifiers]:
+            md = ob.modifiers[md_name]
+            helper = _helper(md)
+            if md_name in nodes or not md.show_viewport or (md.type == 'NODES' and ob.type == 'CURVE'
+                                                            and move_control_points(ob, md)):
+                ob.modifiers.remove(md)
+            elif md.type in DEFORMERS:
+                try:
+                    bpy.ops.object.modifier_apply(modifier=md_name)
+                except RuntimeError:
+                    pass
+            if ob.modifiers.get(md_name) is not None:
+                stay.append(md_name)
+                continue
+            gone.append(md_name)
+            if helper is not None:
+                helpers.append(helper)
+    _drop_traces(ob, gone, [n for n in weights if n in gone])
+    if share:
+        for other in sharers:
+            for md in [m for m in other.modifiers if m.name in gone]:
+                other.modifiers.remove(md)
+            other.data = ob.data
+            drop_modifier_curves(other, gone)
+    if ob.data != old and old.users == 0:
+        bpy.data.batch_remove([old])
+        ob.data.name = name
+    _drop_helpers(helpers, context.scene)
+    return stay
+
+
 def _bake(context, ob, keep, share=False):
     """Replace ``ob``'s mesh with its evaluated result, with the modifiers in ``keep``
     (names) switched off for the evaluation and kept afterwards. The removed modifiers' animation curves go too, and
     so do the handles / lattices and the weights of the removed kit deformers (Maya deletes them with the node).
     ``share``: the other objects using the same mesh (instances) get the baked mesh too and lose the same modifiers,
     like the shared shape of Maya's instances losing its history."""
-    from . import deformers
     sharers = [o for o in bpy.data.objects if o is not ob and o.data is ob.data] if share else []
     removed = [md for md in ob.modifiers if md.name not in keep]
     removed_names = [md.name for md in removed]
     helpers = [h for h in (_helper(md) for md in removed) if h is not None]
-    weights = [md.name for md in removed if deformers.base_of(md) is not None and md.name in ob.vertex_groups]
+    weights = _own_weights(ob, removed)
     saved = {}
     for md in ob.modifiers:
         if md.name in keep:
@@ -162,17 +318,21 @@ def _bake(context, ob, keep, share=False):
     if old.users == 0:
         bpy.data.meshes.remove(old)
     mesh.name = name
-    drop_modifier_curves(ob, removed_names)
-    for group in weights:
-        if group in ob.vertex_groups and not any(getattr(md, "vertex_group", "") == group for md in ob.modifiers):
-            ob.vertex_groups.remove(ob.vertex_groups[group])
-    for helper in dict.fromkeys(helpers):
-        if helper.name in bpy.data.objects and not _used(helper, context.scene):
-            bpy.data.objects.remove(helper)
+    _drop_traces(ob, removed_names, weights)
+    _drop_helpers(helpers, context.scene)
+
+
+def _end_construction(ob, share):
+    """A surface made from curves (Loft, Revolve, Planar ...) stops following them and keeps its shape; ``share``: so
+    do the objects that share its shape. True when there was such a history."""
+    from . import surfaces_maya
+    obs = [ob] + ([o for o in bpy.data.objects if o is not ob and o.data == ob.data]
+                  if share and ob.data is not None and ob.data.users > 1 else [])
+    return any([surfaces_maya.end_history(o) for o in obs])
 
 
 def delete_history(context, objects, non_deformer=False, before_only=False, share=False):
-    """Bake history on mesh ``objects``. Returns (baked, notes). ``share``: see ``_bake``.
+    """Bake history on ``objects``. Returns (baked, notes). ``share``: see ``_bake``.
 
     ``non_deformer``: Maya Delete Non-Deformer History keeps the deformers. Its option window:
     "All non-deformer history" (default, ``bakePartialHistory
@@ -185,26 +345,37 @@ def delete_history(context, objects, non_deformer=False, before_only=False, shar
     # a primitive still being drawn is not in Maya's scene yet: its creation node stays (#577)
     objects = [ob for ob in objects if not interactive_create.drawing(ob)]
     for ob in objects:
+        keys = ob.type in _POINT_TYPES | {'MESH'} and ob.data.shape_keys is not None
+        # the node that made a surface from curves is history before any deformer: every kind of Delete History ends it
+        ended = _end_construction(ob, share)
         # #124: the kit's polyExtrudeFace / polyBevel record is a non-deformer
         # history node too — Maya's Delete History (both kinds) removes it from the Channel Box INPUTS
         rec = extrude.park(ob.name)              # kept for Ctrl+Z
         if rec is not None:
-            if not ob.modifiers and not (ob.type == 'MESH' and ob.data.shape_keys) and prim_history.owner_of(ob) is None:
+            if not ob.modifiers and not keys and prim_history.owner_of(ob) is None:
                 baked += 1
                 continue
         # The primitive's creation node (polyCube1, makeNurbCircle1) is history too: both kinds drop it, the shape
         # stays as it is
-        if prim_history.drop(ob) and not ob.modifiers and not (ob.type == 'MESH' and ob.data.shape_keys):
+        if prim_history.drop(ob) and not ob.modifiers and not keys:
             baked += 1
             continue
         # Smooth Mesh Preview (1/2/3) is a display attribute in Maya, not history
         # (Maya): never baked, always kept.
         preview = {md.name for md in ob.modifiers if is_preview(md)}
         history = [md for md in ob.modifiers if md.name not in preview]
-        if not history and not (ob.type == 'MESH' and ob.data.shape_keys):
+        if not history and not keys:
+            baked += ended
+            continue
+        if ob.type in _POINT_TYPES and not non_deformer:
+            stay = _bake_points(context, ob, share)
+            if stay:
+                notes.append(f"{ob.name}: modifiers that make new geometry kept")
+            baked += 1
             continue
         if ob.type != 'MESH':
             notes.append(f"{ob.name}: not a mesh, modifiers kept")
+            baked += ended
             continue
         if not non_deformer:
             _bake(context, ob, share=share, keep=preview)
@@ -215,6 +386,7 @@ def delete_history(context, objects, non_deformer=False, before_only=False, shar
         if not before_only:
             deformers = {md.name for md in history if is_deformer(md)}
             if len(deformers) == len(history):
+                baked += ended
                 continue
             if ob.data.shape_keys:
                 notes.append(f"{ob.name}: has shape keys, modelling modifiers kept")
@@ -228,6 +400,7 @@ def delete_history(context, objects, non_deformer=False, before_only=False, shar
                 break
             prefix.append(md.name)
         if not prefix:
+            baked += ended
             continue
         if ob.data.shape_keys:
             notes.append(f"{ob.name}: has shape keys, modelling modifiers kept")
@@ -289,7 +462,6 @@ TYPES = (
 _DELETE_OBJECTS = {'JOINTS': lambda o: o.type == 'ARMATURE', 'LATTICES': lambda o: o.type == 'LATTICE',
                    'CAMERAS': lambda o: o.type == 'CAMERA', 'LIGHTS': lambda o: o.type == 'LIGHT',
                    'IMAGE_PLANES': lambda o: o.type == 'EMPTY' and o.empty_display_type == 'IMAGE'}
-_REMOVE_MODIFIERS = {'NONLINEARS': NONLINEARS, 'PARTICLES': {'PARTICLE_SYSTEM'}}
 
 
 def delete_by_type(context, kind, objects):
@@ -308,15 +480,20 @@ def delete_by_type(context, kind, objects):
         from . import by_type
         return by_type.DELETERS[kind](objects), []
     if kind in _DELETE_OBJECTS:
-        for ob in [o for o in objects if _DELETE_OBJECTS[kind](o)]:
+        targets = [o for o in objects if _DELETE_OBJECTS[kind](o)]
+        release_handles(context.scene, targets)
+        for ob in targets:
             bpy.data.objects.remove(ob)
             n += 1
-    elif kind in _REMOVE_MODIFIERS:
+    elif kind == 'NONLINEARS':
         from . import bend_deformer, nonlinear_nodes
+        pairs = [(ob, m) for ob in objects for m in ob.modifiers
+                 if m.type in NONLINEARS or bend_deformer.is_bend(m) or nonlinear_nodes.is_nonlinear(m)]
+        remove_nodes(context.scene, pairs)
+        n = len(pairs)
+    elif kind == 'PARTICLES':
         for ob in objects:
-            for md in [m for m in ob.modifiers if m.type in _REMOVE_MODIFIERS[kind]
-                       or (kind == 'NONLINEARS' and (bend_deformer.is_bend(m)          # a mesh's nonlinear: nodes
-                                                     or nonlinear_nodes.is_nonlinear(m)))]:
+            for md in [m for m in ob.modifiers if m.type == 'PARTICLE_SYSTEM']:
                 ob.modifiers.remove(md)
                 n += 1
     elif kind == 'CHANNELS':

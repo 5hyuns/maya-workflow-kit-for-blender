@@ -151,9 +151,10 @@ def _run_blend_shape(context, v):
 
 
 def _run_aim(context, v):
-    from . import constrain_multi, rig_tools
+    from . import constrain_multi, picked_nodes, rig_tools
     world_up = v["world_up_type"]
-    bone = context.mode == 'POSE'
+    lead = picked_nodes.lead(context)
+    bone = lead is not None and bool(lead[1])
     up_object = None
     if world_up in ("Object up", "Object rotation up"):
         name = v.get("world_up_object", "").strip()

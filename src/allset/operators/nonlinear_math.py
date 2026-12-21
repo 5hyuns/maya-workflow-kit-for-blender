@@ -236,6 +236,38 @@ def _shape(ob, md, kind, pts):
     return out
 
 
+def moved_by_nodes(ob, md, pts):
+    """``pts`` (object space) of curve ``ob`` moved like its kit bend / nonlinear Geometry Nodes modifier ``md`` moves
+    the control points."""
+    from mathutils import Vector
+    from . import bend_deformer
+    if bend_deformer.is_bend(md):
+        c, low, high = (float(bend_deformer.get(md, n)) for n in ("Curvature", "Low Bound", "High Bound"))
+
+        def shape(x, y, z):
+            return (*bend_deformer.bent(x, y, c, low, high), z)
+    else:
+        kind = nl.kind_of(md)
+        v = {n: float(bend_deformer.get(md, n)) for n in names(kind)}
+
+        def shape(x, y, z):
+            return deform(kind, v, x, y, z)
+    h = bend_deformer.get(md, "Handle")
+    if h is None:
+        return list(pts)
+    env = float(bend_deformer.get(md, "Envelope"))
+    if nl.kind_of(md) == "squash":
+        env = _clamp(env, -1.0, 1.0)
+    to_h = h.matrix_world.inverted_safe() @ ob.matrix_world
+    back = to_h.inverted_safe()
+    out = []
+    for p in pts:
+        q = to_h @ Vector(p)
+        x, y, z = shape(q.x, q.z, -q.y)
+        out.append(Vector(p) + (back @ Vector((x, -z, y)) - Vector(p)) * env)
+    return out
+
+
 def _ours(key):
     """Names of the kit nonlinear keys on Key datablock ``key`` (a key block can't hold properties of its own)."""
     try:
