@@ -3,8 +3,8 @@
 
 Maya's creation tools snap while a snap key is held, like the Move Tool: X = grid (curve_draw.snap_grid), C = curves
 (the point lands on the nearest curve or polygon edge under the cursor and slides along it while dragged), V = points
-(the nearest CV, polygon vertex or object pivot on screen). The Status Line snap buttons (= Blender's scene snapping)
-snap the same way, and Ctrl while clicking inverts them, like Blender's snapping.
+(the nearest one on screen of what the Move Tool snaps to: ``manip_move.snap_geometry``). The Status Line snap
+buttons (= Blender's scene snapping) snap the same way, and Ctrl while clicking inverts them, like Blender's snapping.
 
 Pure parts (headless-tested in tests/test_issue208_curve_snap.py) take world points and a 4 x 4 perspective matrix;
 ``gather`` / ``snap`` read the scene.
@@ -201,25 +201,21 @@ def _mesh_world(ob, depsgraph):
 
 
 def gather(context, space=None, modes=(POINT, CURVE)):
-    """Snap targets of the visible objects: CVs, polygon vertices and object pivots (V); curves and polygon
-    edges (C)."""
-    from . import curves_maya
+    """Snap targets of the visible objects: what V snaps a Move drag to (V); curves and polygon edges (C)."""
+    from . import curves_maya, manip_move
     view_layer = context.view_layer
     depsgraph = context.evaluated_depsgraph_get()
-    points, ea, eb, curves = [], [], [], []
-    for ob in context.scene.objects:
+    points = manip_move.snap_geometry(context, drag=False) if POINT in modes else ()
+    ea, eb, curves = [], [], []
+    for ob in context.scene.objects if CURVE in modes else ():
         if ob is None or not _visible(ob, view_layer, space):
             continue
-        if POINT in modes:
-            points.append(np.asarray(ob.matrix_world.translation, dtype=np.float64).reshape(1, 3))
         if ob.type == 'MESH':
             try:
                 co, e = _mesh_world(ob, depsgraph)
             except (RuntimeError, AttributeError):
                 continue
-            if POINT in modes:
-                points.append(co)
-            if CURVE in modes and len(e):
+            if len(e):
                 ea.append(co[e[:, 0]])
                 eb.append(co[e[:, 1]])
         elif ob.type == 'CURVE':
@@ -228,15 +224,9 @@ def gather(context, space=None, modes=(POINT, CURVE)):
                     mc = curves_maya.read_spline(sp, ob.matrix_world)
                 except (ValueError, IndexError, ZeroDivisionError):
                     continue
-                if POINT in modes:
-                    pts = [tuple(ob.matrix_world @ Vector(p.co[:3])) for p in sp.points] if sp.type != 'BEZIER' \
-                        else [tuple(ob.matrix_world @ p.co) for p in sp.bezier_points]
-                    if pts:
-                        points.append(np.asarray(pts, dtype=np.float64))
-                if CURVE in modes:
-                    curves.append(mc.math())
+                curves.append(mc.math())
     cat = (lambda parts: np.concatenate(parts) if parts else np.zeros((0, 3)))
-    return Targets(cat(points), cat(ea), cat(eb), curves)
+    return Targets(points, cat(ea), cat(eb), curves)
 
 
 def surface_under(context, region, rv3d):

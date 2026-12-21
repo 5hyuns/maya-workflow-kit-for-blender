@@ -80,6 +80,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Drag selection with Tab, the Drag style and the Paint Selection Tool follows Maya's Shift and Ctrl rules.**
 - **V snaps to joints and to shown selection handles too**, no longer to the pivots of groups or to CVs that aren't shown. X, C
   and V held change nothing in Rotate and Scale.
+- V in the curve tools and the Distance Tool snaps to the same things as a Move drag: joints too, no longer pivots or CVs
+  that aren't shown. C still joins a new curve to an old one.
 - Stack Shells and Distribute Shells treat several meshes as one set.
 - Pin Selection on an edge pins the UVs on both of its sides; Copy UVs takes faces only.
 - **Cluster on several objects makes one cluster with one handle.**

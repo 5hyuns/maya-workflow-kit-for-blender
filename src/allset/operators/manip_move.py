@@ -149,13 +149,14 @@ def snap_kinds(ts, ctrl=False):
     return {SNAP_KINDS[e] for e in elements}
 
 
-def snap_geometry(context, edges=False):
+def snap_geometry(context, edges=False, drag=True):
     """What snapping can land on, in world space: the vertices of the visible meshes, the locators, the joints, the CVs
     of the curves and surfaces that show them (the ones in Edit Mode) and the pivots with a selection handle shown as an
     (n, 3) array, or with ``edges`` the two ends of each edge of the visible meshes and curves ((m, 3) arrays a, b).
     Like Maya, any other object's pivot (a group's too) is no target. What the drag moves is left out: the selected
     objects; in Edit Mode the selected vertices (and their edges) of the meshes being edited and the selected points of
-    the curves and lattices being edited (their other points are snap targets); the selected joints and those below."""
+    the curves and lattices being edited (their other points are snap targets); the selected joints and those below.
+    ``drag`` False = a tool that places a new point: it moves nothing, so nothing is left out."""
     import numpy as np
     depsgraph = context.evaluated_depsgraph_get()
     edit = context.mode == 'EDIT_MESH'
@@ -163,17 +164,17 @@ def snap_geometry(context, edges=False):
     for ob in context.visible_objects:
         if not edges and ob.mode == 'EDIT' and context.mode in manip_scale.POINT_MODES:
             # the curve / lattice being edited: its points the drag doesn't move
-            own = own_points(ob)
+            own = own_points(ob, drag)
             if len(own):
                 pts.append(own)
             continue
         if not edges and ob.type == 'ARMATURE':
-            own = joint_points(context, ob)
+            own = joint_points(context, ob, drag)
             if len(own):
                 pts.append(own)
             continue
         if not edges and ob.type == 'EMPTY':
-            if is_snap_locator(ob) and not ob.select_get():
+            if is_snap_locator(ob) and not (drag and ob.select_get()):
                 pts.append(np.array([tuple(ob.matrix_world.translation)], dtype=float))
             continue
         if ob.type != 'MESH' and not (edges and ob.type == 'CURVE'):
@@ -190,10 +191,12 @@ def snap_geometry(context, edges=False):
             e = np.empty(len(me.edges) * 2, dtype=np.int64)
             me.edges.foreach_get("vertices", e)
             e = e.reshape(-1, 2)
+            if not drag:
+                sel[:] = False
             e = e[~(sel[e[:, 0]] | sel[e[:, 1]])]
             co_pts = co[~sel]
         else:
-            if ob.select_get():
+            if drag and ob.select_get():
                 continue
             ev = ob.evaluated_get(depsgraph)
             try:
@@ -220,7 +223,7 @@ def snap_geometry(context, edges=False):
         elif len(co_pts):
             pts.append(co_pts @ mw[:3, :3].T + mw[:3, 3])
     if not edges:
-        own = handle_pivots(context)
+        own = handle_pivots(context, drag)
         if len(own):
             pts.append(own)
     cat = (lambda parts: np.concatenate(parts) if parts else np.empty((0, 3)))
@@ -234,14 +237,15 @@ def is_snap_locator(ob):
     return is_locator(ob) or not ob.children
 
 
-def joint_points(context, ob):
-    """World positions of the shown joints of armature ``ob`` that the drag doesn't move ((n, 3) array)."""
+def joint_points(context, ob, drag=True):
+    """World positions of the shown joints of armature ``ob``, with ``drag`` only those it doesn't move ((n, 3)
+    array)."""
     import numpy as np
     from ..ui import layer_joints, maya_joints
-    if ob.mode == 'OBJECT' and ob.select_get():
+    if drag and ob.mode == 'OBJECT' and ob.select_get():
         return np.empty((0, 3))
     joints = maya_joints.skeleton(ob, context.scene)
-    moved = _moved_joints(ob)
+    moved = _moved_joints(ob) if drag else set()
     out = [tuple(j.centre) for name, j in joints.items() if j.state != layer_joints.HIDDEN and name not in moved]
     return np.array(out, dtype=float) if out else np.empty((0, 3))
 
@@ -260,31 +264,32 @@ def _moved_joints(ob):
     return {b.name for b in picked} | {c.name for b in picked for c in b.children_recursive}
 
 
-def handle_pivots(context):
-    """World positions of the pivots whose selection handle is shown in the view, without the selected objects'
-    ((n, 3) array); a joint is a target anyway."""
+def handle_pivots(context, drag=True):
+    """World positions of the pivots whose selection handle is shown in the view, with ``drag`` without the selected
+    objects' ((n, 3) array); a joint is a target anyway."""
     import numpy as np
     from ..ui import selection_handles
     space = context.space_data
     if space is None or space.type != 'VIEW_3D':
         return np.empty((0, 3))
     out = [tuple(ob.matrix_world.translation) for ob, joint, _point, _state in selection_handles.points(context)
-           if joint is None and not ob.select_get()]
+           if joint is None and not (drag and ob.select_get())]
     return np.array(out, dtype=float) if out else np.empty((0, 3))
 
 
-def own_points(ob):
-    """World positions of the unselected, shown points of a curve / surface / lattice in edit mode ((n, 3) array)."""
+def own_points(ob, drag=True):
+    """World positions of the shown points of a curve / surface / lattice in edit mode, with ``drag`` only the
+    unselected ones ((n, 3) array)."""
     import numpy as np
     out = []
     if ob.type == 'LATTICE':
-        out = [p.co_deform for p in ob.data.points if not (p.select or getattr(p, "hide", False))]
+        out = [p.co_deform for p in ob.data.points if not (drag and p.select or getattr(p, "hide", False))]
     elif ob.type in ('CURVE', 'SURFACE'):
         for spline in ob.data.splines:
             if spline.type == 'BEZIER':
-                out += [bp.co for bp in spline.bezier_points if not (bp.hide or bp.select_control_point)]
+                out += [bp.co for bp in spline.bezier_points if not (bp.hide or drag and bp.select_control_point)]
             else:
-                out += [p.co.xyz for p in spline.points if not (p.hide or p.select)]
+                out += [p.co.xyz for p in spline.points if not (p.hide or drag and p.select)]
     if not out:
         return np.empty((0, 3))
     mw = np.array(ob.matrix_world)
