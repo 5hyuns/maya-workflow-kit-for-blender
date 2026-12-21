@@ -82,6 +82,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and V held change nothing in Rotate and Scale.
 - Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
   paste in a key editor leaves channels locked in the Channel Box alone.
+- Select > Convert Selection > To UV Shell from edges takes the UV shells of the faces each edge borders, like Maya
+  (it also took those of every face touching the edge's ends).
 - **Create Polygon, Quad Draw, the curve tools and the Measure tools snap like the Move tool**: V on Create Polygon
   takes the point nearest the mouse however far (it needed the mouse within a few pixels), and X on all of them
   rounds to the same grid step as a Move drag in that view.

@@ -341,8 +341,11 @@ def uv_shell_faces_in(bm, uv, faces):
 
 
 def uv_shell(kind, elems, uv, bm):
-    """To UV Shell on vertices / edges / faces: the same kind, every one of the UV shells the selection touches."""
-    faces = uv_shell_faces_in(bm, uv, faces_touching(kind, elems))
+    """To UV Shell on vertices / edges / faces: the same kind, every one of the UV shells the selection touches (like
+    Maya: a vertex's shells are those of the faces round it, an edge's those of the faces it borders)."""
+    seeds = ({f for e in elems for f in e.link_faces if not f.hide} if kind == 'EDGE'
+             else faces_touching(kind, elems))
+    faces = uv_shell_faces_in(bm, uv, seeds)
     if kind == 'FACE':
         return faces
     if kind == 'EDGE':
