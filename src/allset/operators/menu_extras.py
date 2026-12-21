@@ -229,8 +229,8 @@ class ALLSET_OT_increment_save(bpy.types.Operator):
 
     def invoke(self, context, event):
         if not bpy.data.filepath:
-            # Never saved: Maya opens Save As.
-            return bpy.ops.wm.save_as_mainfile('INVOKE_DEFAULT')
+            # Never saved: Maya opens Save As, in the project's scenes folder like Save Scene
+            return bpy.ops.allset.save_scene_as('INVOKE_DEFAULT')
         return self.execute(context)
 
     def execute(self, context):

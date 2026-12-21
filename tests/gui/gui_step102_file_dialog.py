@@ -1,6 +1,7 @@
 """In a real UI: File > Import opens the Maya file dialog (Blender file browser window) in the default
 project's scenes folder, with Files of type + the Maya preset in the Options panel and the Current Project folder
-list on the left; File > Export Selection with OBJ starts in the project's data folder (Maya file rule);
+list on the left; File > Export Selection with OBJ starts in the project's data folder (Maya file rule); Open Scene and
+Increment and Save of a scene never saved start in the scenes folder;
 screenshots (ALLSET_GUI_SHOTS) to compare with Maya's File > Open dialog."""
 
 import os
@@ -136,6 +137,33 @@ def s_open_shot():
     want = os.path.normcase(os.path.normpath(C["project"].scenes_dir()))
     check(f"Open Scene starts in the project's scenes folder, not Documents ({got})", got == want)
     shot("gui_step102_open_dialog.png")
+    close()
+
+
+@step
+def s_increment():
+    with bpy.context.temp_override(window=win()):
+        bpy.ops.allset.increment_save('INVOKE_DEFAULT')
+
+
+@step
+def s_wait7():
+    pass
+
+
+@step
+def s_wait8():
+    pass
+
+
+@step
+def s_increment_check():
+    w, a = browser()
+    space = a.spaces.active if a else None
+    got = os.path.normcase(os.path.normpath(space.params.directory.decode())) if space else ""
+    want = os.path.normcase(os.path.normpath(C["project"].scenes_dir()))
+    check(f"Increment and Save of a scene never saved asks for a name in the project's scenes folder ({got})",
+          not bpy.data.filepath and got == want)
     close()
 
 
