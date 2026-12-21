@@ -69,8 +69,20 @@ def find_any(wm=None):
     return None, None
 
 
+def as_tab():
+    """The Tool Settings open as a tab of the Maya dock on the right (the Tool Settings Tab preference): then the
+    dock shows, hides and raises it like its other panels (``maya_dock.show`` / ``toggle``)."""
+    from . import maya_dock
+    return 'TOOL_SETTINGS' in maya_dock.tab_kinds()
+
+
 def shown_anywhere(wm=None):
-    return find_any(wm)[1] is not None
+    """The Tool Settings show somewhere: their own window or dock, or the selected tab of the Maya dock."""
+    wm = wm or bpy.context.window_manager
+    if find_any(wm)[1] is not None:
+        return True
+    from . import maya_dock
+    return as_tab() and maya_dock.kind_visible(wm, 'TOOL_SETTINGS')
 
 
 def set_docked(on):
@@ -316,18 +328,29 @@ def show(context, width=None):
     window, area = find_any(context.window_manager)
     if area is not None:
         return _to_front(context, window, area)
-    from . import maya_dock
-    main = maya_dock.main_window(context.window_manager)
-    if 'TOOL_SETTINGS' in maya_dock.tab_kinds() and (
-            'TOOL_SETTINGS' in maya_dock.floating_kinds() or (main is not None and maya_dock.find_stack(main.screen))):
-        maya_dock.show(context, 'TOOL_SETTINGS')      # the Tool Settings Tab preference: a tab of the right dock
-        return maya_dock.find_stack(main.screen) if main is not None else None
+    if as_tab():
+        return _show_tab(context)
     return open_tool_settings(context, width=width)
 
 
+def _show_tab(context):
+    """The Tool Settings as the selected tab of the Maya dock (or its floating panel when the layout has none)."""
+    from . import maya_dock
+    if maya_dock.show(context, 'TOOL_SETTINGS') is None:
+        return None
+    main = maya_dock.main_window(context.window_manager)
+    stack = maya_dock.find_stack(main.screen) if main is not None else None
+    return stack if stack is not None else True
+
+
 def toggle(context, show_only=False):
-    """Maya ToggleToolSettings (``show_only``: open without closing). True = shown after."""
+    """Maya ToggleToolSettings (``show_only``: open without closing). True = shown after. The Status Line button,
+    Windows > General Editors > Tool Settings, the marking menu and the tools' option boxes come here; they open the
+    Tool Settings where a Tool Box double-click does (``show``)."""
     window, area = find_any(context.window_manager)
+    if area is None and as_tab():
+        from . import maya_dock
+        return bool(maya_dock.toggle(context, 'TOOL_SETTINGS', show_only=show_only))
     if area is not None:
         if show_only:
             _to_front(context, window, area)

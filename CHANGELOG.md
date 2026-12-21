@@ -82,6 +82,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and V held change nothing in Rotate and Scale.
 - Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
   paste in a key editor leaves channels locked in the Channel Box alone.
+- With Preferences > Tool Settings Tab on, the Status Line button, Windows > General Editors > Tool Settings, the marking
+  menu and the tools' option boxes show the Tool Settings tab of the right dock too, instead of opening a window of
+  their own, and the Status Line button shows it as open.
 - **Option boxes open as windows that stay open, like Maya** (#875): a click elsewhere no longer closes them; Close
   or the command's button does. Opening the same option box again brings its window to the front, and the marking
   menus' option boxes open the same window as the menu and the shelf. Preferences > Option Boxes in Floating Windows
