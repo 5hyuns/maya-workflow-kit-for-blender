@@ -6014,7 +6014,7 @@ STRINGS = {
     "Move the first selected UV's shell so that UV lands on the second (Maya Snap Together)": '移動第一個選定 UV 所在的殼，使該 UV 落在第二個 UV 上 (Maya 捕捉到一起)',
     'Move the first selected curve onto the nearest end of the second with matching tangent (Maya Curves > Align;\ndefault position + tangent)': '將第一條選定曲線移到第二條曲線最近的端點上並符合切線 (Maya 曲線 > 對齊；\n預設為位置 + 切線)',
     'Move the pivot (origin) to the centre of the bounding box without moving the\ngeometry or changing translate (Maya Modify > Center Pivot)': '將樞軸 (原點) 移到邊界框中心，不移動\n幾何體，也不改變平移值 (Maya 修改 > 居中樞軸)',
-    'Move the pivot only; hold J for discrete steps and release J to move freely': '僅移動樞軸；按住 J 按離散步長移動，鬆開 J 則自由移動',
+    'Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)': '只移動樞軸，捕捉方式與移動拖曳相同（按住 V / C / X / J，或狀態列的捕捉按鈕）',
     'Move the pivots of the selected objects onto the pivot of the last selected object or joint\n(Maya Modify > Match Transformations > Match Pivots)': '將選定對象的樞軸移到最後一個選定對象或關節的樞軸上\n(Maya 修改 > 符合變換 > 符合樞軸)',
     "Move the pointer for a held option box: onto the hold menu's row, away (closes the menu) and back": '為按住的選項框移動指針：移到按住選單的行上、移開 (關閉選單)，然後移回',
     'Move the selected edges so they follow the curvature of the surrounding surface\n(Maya Edit Mesh > Edit Edge Flow)': '移動選定邊，使其跟隨周圍表面的曲率\n(Maya 編輯網格 > 編輯邊流)',

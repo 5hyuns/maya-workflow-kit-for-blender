@@ -13627,7 +13627,7 @@
    "Rotate the pivot axes live without rotating the object": "Rotate the pivot axes live without rotating the object"
   },
   "Tooltips/operators/pivot_translate": {
-   "Move the pivot only; hold J for discrete steps and release J to move freely": "Move the pivot only; hold J for discrete steps and release J to move freely"
+   "Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)": "Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)"
   },
   "Tooltips/operators/playback_maya": {
    "Playback looping: Continuous, Once, Oscillate (click for the next one)": "Playback looping: Continuous, Once, Oscillate (click for the next one)"

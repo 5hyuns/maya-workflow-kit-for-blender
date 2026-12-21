@@ -1,4 +1,5 @@
-"""J steps preserve pivot-only transforms, cursor selection, and persistent snap settings."""
+"""J steps (the Move drag's steps, along the pivot's own axes) preserve pivot-only transforms, cursor selection, and
+persistent snap settings."""
 from importlib import import_module
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ from test_pivot_tap_components import _cube, _world, _selection
 hold = import_module(kit.MODULE+'.operators.hold')
 pivot = import_module(kit.MODULE+'.operators.pivot')
 move = import_module(kit.MODULE+'.operators.pivot_translate')
+manip_move = import_module(kit.MODULE+'.operators.manip_move')
 
 
 def test_j_hold_uses_the_settings_from_before_the_temporary_hold():
@@ -38,9 +40,9 @@ def test_j_translate_uses_custom_axes_and_keeps_geometry_channels_and_children()
     location, scale, rotation = ob.location.copy(), ob.scale.copy(), ob.rotation_euler.copy()
     session = SimpleNamespace(constraint_axis=(False, True, False))
     move.ALLSET_OT_pivot_translate._capture(session, bpy.context)
-    session._raw_delta = session._frame @ Vector((.6, .63, -.3))
-    session._step_held = True
-    delta = move.ALLSET_OT_pivot_translate._drag_value(session, bpy.context, SimpleNamespace(ctrl=False))
+    axis = session._frame.col[1]
+    raw = axis * (session._frame @ Vector((.6, .63, -.3))).dot(axis)      # the drag on the Y handle
+    delta = manip_move.step_offset(raw, session._origin, session._frame, 1.0, False)
     assert (session._frame.transposed() @ delta-Vector((0, 1, 0))).length < 1e-5
     move.ALLSET_OT_pivot_translate._apply(session, bpy.context, delta)
     assert (ob.matrix_world.translation-session._origin-delta).length < 1e-5
@@ -61,14 +63,11 @@ def test_j_in_component_pivot_edit_changes_only_the_cursor():
     bpy.context.scene.cursor.rotation_euler = (.2, -.3, .4)
     session = SimpleNamespace(constraint_axis=(False, False, False))
     move.ALLSET_OT_pivot_translate._capture(session, bpy.context)
-    session._raw_delta = session._frame @ Vector((.63, .21, -.8))
-    session._step_held = True
-    snapped = move.ALLSET_OT_pivot_translate._drag_value(session, bpy.context, SimpleNamespace(ctrl=False))
+    raw = session._frame @ Vector((.63, .21, -.8))
+    snapped = manip_move.step_offset(raw, session._origin, session._frame, 1.0, False)
     assert (session._frame.transposed() @ snapped-Vector((1, 0, -1))).length < 1e-5
     move.ALLSET_OT_pivot_translate._apply(session, bpy.context, snapped)
-    session._step_held = session._baseline_step = False
-    free = move.ALLSET_OT_pivot_translate._drag_value(session, bpy.context, SimpleNamespace(ctrl=False))
-    move.ALLSET_OT_pivot_translate._apply(session, bpy.context, free)
-    assert (bpy.context.scene.cursor.location-session._origin-session._raw_delta).length < 1e-5
+    move.ALLSET_OT_pivot_translate._apply(session, bpy.context, raw)
+    assert (bpy.context.scene.cursor.location-session._origin-raw).length < 1e-5
     assert _selection(ob) == selected and all((a-b).length < 1e-5 for a, b in zip(before, _world(ob)))
     hold.COMPONENT.finish(bpy.context)

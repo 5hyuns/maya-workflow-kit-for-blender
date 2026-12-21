@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Move pivot handles with momentary J steps, including J pressed during a drag."""
+"""Move pivot handles: the offset and snapping of a Move drag (operators/manip_move.py), applied to the pivot."""
 import bpy
-from bpy_extras import view3d_utils
 from mathutils import Vector
-from mathutils.geometry import intersect_line_line, intersect_line_plane
 
-from . import freeze, hold, pivot, snap_align, units
+from . import freeze, hold, manip_move, pivot, units
 
 
-class ALLSET_OT_pivot_translate(bpy.types.Operator):
-    """Move the pivot only; hold J for discrete steps and release J to move freely"""
+class ALLSET_OT_pivot_translate(manip_move.DragOffset, bpy.types.Operator):
+    """Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)"""
     bl_idname = "allset.pivot_translate"
     bl_label = "Move Custom Pivot"
     bl_options = {'REGISTER', 'UNDO', 'BLOCKING'}
@@ -31,10 +29,7 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
         self._origin = (context.scene.cursor.location.copy() if self._component
                         else context.active_object.matrix_world.translation.copy())
         self._origins = {ob.name: ob.matrix_world.translation.copy() for ob in context.selected_objects} if not self._component else {}
-        self._step_held, self._baseline_step = hold.step_state(context.tool_settings, 'TRANSLATE')
         self._unit = units.maya_unit(context.scene)
-        self._absolute = (context.tool_settings.use_snap_grid_absolute
-                          and snap_align.absolute_offered(context.scene, 'TRANSLATE'))
 
     def _apply(self, context, delta):
         self.value = delta
@@ -48,63 +43,47 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
             context.view_layer.update()
         hold._redraw()
 
-    def _drag_value(self, context, event):
-        local = self._frame.transposed() @ self._raw_delta
-        mask = tuple(self.constraint_axis)
-        for i in range(3):
-            if any(mask) and not mask[i]:
-                local[i] = 0
-        if self._step_held or (self._baseline_step != event.ctrl):
-            offset = self._frame.transposed() @ self._origin if self._absolute else Vector()
-            for i in range(3):
-                if not any(mask) or mask[i]:
-                    local[i] = round((local[i]+offset[i])/self._unit)*self._unit-offset[i]
-        return self._frame @ local
-
-    def _point(self, context, event):
-        mouse = (event.mouse_region_x, event.mouse_region_y)
-        region, rv = context.region, context.region_data
-        origin = view3d_utils.region_2d_to_origin_3d(region, rv, mouse)
-        direction = view3d_utils.region_2d_to_vector_3d(region, rv, mouse)
-        enabled = [i for i, value in enumerate(self.constraint_axis) if value]
-        if len(enabled) == 1:
-            axis = self._frame.col[enabled[0]]
-            points = intersect_line_line(origin, origin+direction, self._origin, self._origin+axis)
-            if points is not None and abs(direction.dot(axis)) < .9999:
-                return points[1]
-        if len(enabled) == 2:
-            normal = self._frame.col[next(i for i in range(3) if i not in enabled)]
-            point = intersect_line_plane(origin, origin+direction, self._origin, normal)
-            if point is not None:
-                return point
-        return view3d_utils.region_2d_to_location_3d(region, rv, mouse, self._origin)
-
     def execute(self, context):
         self._capture(context)
         self._apply(context, Vector(self.value))
         return {'FINISHED'}
 
     def invoke(self, context, event):
-        # Keep Blender's geometry snapping for X/C/V and persistent surface snaps.
-        # J-only gestures use our frame so snap can change during the modal drag.
-        if snap_align.other_snaps_on(context.tool_settings):
-            component = hold.component_mode(context)
-            frame = context.scene.cursor.matrix.to_3x3() if component else pivot.axes_for(context.active_object)
-            pivot.origins_for_groups(context)
-            if component:          # Ctrl+Z takes the snapped drag back (operators/pivot_follow.py)
-                from . import pivot_follow
-                pivot_follow.watch_transform(context)
-            bpy.ops.transform.translate('INVOKE_DEFAULT', constraint_axis=self.constraint_axis,
-                    orient_type='GLOBAL', orient_matrix_type='GLOBAL', orient_matrix=frame,
-                    cursor_transform=component, release_confirm=True)
-            # the translate pushes the drag's one undo step when it ends: this call pushes none of its own
-            return {'CANCELLED'}
+        # the same snapping as a Move drag (V / C / X / J and the Status Line buttons, operators/manip_move.py), on
+        # the pivot's own axes; Blender's move only for a snap kind or option that only it has
+        ts = context.tool_settings
+        if (context.region is None or context.region_data is None
+                or manip_move.snap_kinds(ts, event.ctrl) is None):
+            return self._blender(context)
         self._capture(context)
-        self._start = self._point(context, event)
-        self._raw_delta = Vector()
+        enabled = [i for i, on in enumerate(self.constraint_axis) if on]
+        self._dmode = {1: 'AXIS', 2: 'PLANE'}.get(len(enabled), 'CENTER')
+        self._daxis = 'XYZ'[enabled[0]] if len(enabled) == 1 else 'X'
+        self._dplane = {(0, 1): 'XY', (1, 2): 'YZ', (0, 2): 'XZ'}.get(tuple(enabled), 'XY')
+        self._center = self._origin.copy()
+        self._step_frame = self._frame
+        self._moves_geometry = False             # the pivot snaps onto its own object's points too
+        self._ctrl = bool(event.ctrl)
+        self._press = self._anchor = self._base = (event.mouse_x, event.mouse_y)
+        self._precise = False
+        self._points = self._edges = None
+        self._holds = manip_move.hold_items(context)
         self._text = ""
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
+
+    def _blender(self, context):
+        component = hold.component_mode(context)
+        frame = context.scene.cursor.matrix.to_3x3() if component else pivot.axes_for(context.active_object)
+        pivot.origins_for_groups(context)
+        if component:          # Ctrl+Z takes the snapped drag back (operators/pivot_follow.py)
+            from . import pivot_follow
+            pivot_follow.watch_transform(context)
+        bpy.ops.transform.translate('INVOKE_DEFAULT', constraint_axis=self.constraint_axis,
+                orient_type='GLOBAL', orient_matrix_type='GLOBAL', orient_matrix=frame,
+                cursor_transform=component, release_confirm=True)
+        # the translate pushes the drag's one undo step when it ends: this call pushes none of its own
+        return {'CANCELLED'}
 
     def _done(self, context):
         if self._component:            # Ctrl+Z takes the component pivot back (operators/pivot_follow.py)
@@ -112,37 +91,65 @@ class ALLSET_OT_pivot_translate(bpy.types.Operator):
             pivot_follow.record_step(self, context, self._before)
         return {'FINISHED'}
 
+    def _follow(self, context, event):
+        if not self._text:
+            self._apply(context, self._offset(context, event.mouse_x, event.mouse_y))
+
     def modal(self, context, event):
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             self._apply(context, Vector())
             return {'CANCELLED'}
         if (event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS') or (
                 event.type == self.button and event.value == 'RELEASE'):
+            self._follow(context, event)
             return self._done(context)
+        if event.type in manip_move.MOVES:
+            if event.type == 'MOUSEMOVE':
+                self._follow(context, event)
+            return {'RUNNING_MODAL'}
         if event.type == 'D':
             return {'RUNNING_MODAL'}
-        if event.type == 'J' and event.value in {'PRESS', 'RELEASE'}:
-            if not event.is_repeat:
-                self._step_held = event.value == 'PRESS'
-                if not self._text:
-                    self._apply(context, self._drag_value(context, event))
+        ts = context.scene.tool_settings
+        if event.type in manip_move.CTRL_KEYS and event.value in {'PRESS', 'RELEASE'}:
+            self._ctrl = event.value == 'PRESS'      # Ctrl inverts the snapping while it is held
+            self._follow(context, event)
             return {'RUNNING_MODAL'}
-        if event.type == 'MOUSEMOVE':
-            if not self._text:
-                self._raw_delta = self._point(context, event)-self._start
-                self._apply(context, self._drag_value(context, event))
+        if event.type in manip_move.SHIFT_KEYS and event.value in {'PRESS', 'RELEASE'}:
+            precise = event.value == 'PRESS'
+            if precise != self._precise:
+                self._base = self._virtual(event.mouse_x, event.mouse_y)
+                self._anchor = (event.mouse_x, event.mouse_y)
+                self._precise = precise
             return {'RUNNING_MODAL'}
-        if event.value == 'PRESS':
-            char = getattr(event, 'unicode', '')
-            if (char and char in '0123456789.-') or event.type == 'BACK_SPACE':
-                self._text = self._text[:-1] if event.type == 'BACK_SPACE' else self._text+char
-                try:
-                    axis = next((i for i, value in enumerate(self.constraint_axis) if value), 0)
-                    self._apply(context, self._frame.col[axis]*(float(self._text)*self._unit))
-                except ValueError:
-                    pass
-                return {'RUNNING_MODAL'}
-        return {'PASS_THROUGH'}
+        if event.value == 'RELEASE':
+            name = manip_move.hold_for(self._holds, event, release=True)
+            if name is not None:
+                # a snap key let go of during the drag: the drag stops snapping that way at once
+                hold.end(ts, name)
+                self._follow(context, event)
+                return {'PASS_THROUGH'}
+            return {'RUNNING_MODAL'}
+        if event.value != 'PRESS' or event.is_repeat:
+            return {'RUNNING_MODAL'}
+        name = manip_move.hold_for(self._holds, event)
+        if name is not None:
+            # X / C / V / J: the drag snaps that way from now on, until the key is released
+            try:
+                bpy.ops.allset.hold('INVOKE_DEFAULT', name=name)
+            except RuntimeError:
+                pass
+            self._follow(context, event)
+            return {'RUNNING_MODAL'}
+        char = getattr(event, 'unicode', '')
+        if (char and char in '0123456789.-') or event.type == 'BACK_SPACE':
+            self._text = self._text[:-1] if event.type == 'BACK_SPACE' else self._text+char
+            try:
+                axis = next((i for i, value in enumerate(self.constraint_axis) if value), 0)
+                self._apply(context, self._frame.col[axis]*(float(self._text)*self._unit))
+            except ValueError:
+                pass
+            return {'RUNNING_MODAL'}
+        return {'RUNNING_MODAL'}
 
 
 classes = (ALLSET_OT_pivot_translate,)

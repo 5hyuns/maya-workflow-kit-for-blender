@@ -6014,7 +6014,7 @@ STRINGS = {
     "Move the first selected UV's shell so that UV lands on the second (Maya Snap Together)": '最初に選択した UV のシェルを移動して、その UV を 2 番目の UV に重ねます (Maya スナップして結合)',
     'Move the first selected curve onto the nearest end of the second with matching tangent (Maya Curves > Align;\ndefault position + tangent)': '最初に選択したカーブを 2 番目のカーブの最も近い端にタンジェントを合わせて移動 (Maya カーブ > 整列。\nデフォルトは位置 + タンジェント)',
     'Move the pivot (origin) to the centre of the bounding box without moving the\ngeometry or changing translate (Maya Modify > Center Pivot)': 'ジオメトリを動かさず移動値も変えずに、ピボット (原点) をバウンディングボックスの中心に移動\n(Maya 修正 > ピボットを中央に移動)',
-    'Move the pivot only; hold J for discrete steps and release J to move freely': 'ピボットのみを移動。J を押し続けるとステップ移動、J を離すと自由に移動',
+    'Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)': 'ピボットだけを移動します。移動ドラッグと同じようにスナップします (V / C / X / J を押したまま、またはステータス ラインのスナップ ボタン)',
     'Move the pivots of the selected objects onto the pivot of the last selected object or joint\n(Maya Modify > Match Transformations > Match Pivots)': '選択オブジェクトのピボットを最後に選択したオブジェクトまたはジョイントのピボットに移動\n(Maya 修正 > トランスフォームの一致 > ピボットを一致)',
     "Move the pointer for a held option box: onto the hold menu's row, away (closes the menu) and back": '長押しオプションボックス用にポインタを移動: ホールドメニューの行へ、離れて (メニューを閉じる)、戻る',
     'Move the selected edges so they follow the curvature of the surrounding surface\n(Maya Edit Mesh > Edit Edge Flow)': '選択エッジを周囲のサーフェスの曲率に沿うように移動\n(Maya メッシュの編集 > エッジフローの編集)',
