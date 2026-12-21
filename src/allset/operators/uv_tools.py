@@ -5,8 +5,10 @@
   once. Maya's UV / UV Shell components are UVs picked apart from the mesh
   vertices: Blender needs sync off for that (and then draws only the selected faces' UVs, so every face is selected).
 - UV Shell = Blender UV island. Blender's island operators group UVs by shared coordinates and ignore seams
-  (pack_islands / average_islands_scale), only unwrap reads seams. So Cut = seam + the smaller side moved
-  2e-4 off the cut (a real split that still looks in place), Sew = seam cleared + the UVs on the edge joined half-way.
+  (pack_islands / average_islands_scale), only unwrap reads seams. So Cut = seam + the UVs at the
+  cut split, the smaller side 2e-4 off it (a real split that still looks in place; ``cut`` over uv_206.map_cut), Sew =
+  seam cleared + the UVs on the edge joined half-way. Every join (Sew, Move and Sew, Stitch, Merge) ends with
+  ``end_join``: no seam stays on an edge it closed, and a cut it left open stays one.
 - Unfold = Blender Unwrap (Conformal) relaxed against the 3D surface on the chosen shells with their borders kept as
   seams, each shell put back where it was; Layout = operators/uv_layout.py (Pack Islands with the Layout options: by default the shells scaled to one
   texel density, packed together into 0-1 without turning, no padding);
@@ -29,8 +31,8 @@ from .. import results
 from .. import undo_steps
 from . import units
 from .uv_islands import (EPS, NUDGE, _edit_meshes, _island_loops, _picked_faces, _same, _uv_area,  # noqa: F401
-                         _uv_at, _with_faces, islands, picked_anywhere, selected_edges, selected_faces, sync,
-                         target_islands, uv_bounds, uv_centre)
+                         _uv_at, _with_faces, edge_joined, islands, mesh_selection, picked_anywhere,
+                         selected_edges, selected_faces, sync, target_islands, uv_bounds, uv_centre)
 from . import uv_components
 from .uv_components import (COMPONENTS, UV_SELECT_MODES, _UV_MODE,  # noqa: F401
                             ALLSET_OT_uv_component, _in_uv_editor, find_uv_editor,
@@ -73,8 +75,10 @@ def unregister_props():
 # --- Cut / Sew ---------------------------------------------------------------------------------------
 
 def cut(bm, uv, edges):
-    """Maya Cut UVs: seams on ``edges``; where that splits a shell, the smaller side moves NUDGE off the cut.
-    Returns the number of edges that now separate two shells."""
+    """Maya Cut UVs: seams on ``edges`` and the UVs at them split (uv_206.map_cut), also where the shell still holds
+    together; where the cut splits a shell the smaller side moves off it. Returns the number of edges that now separate
+    two shells."""
+    from .uv_206 import map_cut
     shown = [f for f in bm.faces if not f.hide]
     # faces already in different shells before the cut are left where they are (nothing to split there)
     was = {f: i for i, isl in enumerate(islands(bm, uv, shown)) for f in isl}
@@ -82,33 +86,44 @@ def cut(bm, uv, edges):
         e.seam = True
     groups = islands(bm, uv, shown, seams=True)
     owner = {f: i for i, isl in enumerate(groups) for f in isl}
-    moved = set()
-    split = 0
-    centres = {}      # island -> UV centre, taken before its first nudge (each nudge is NUDGE)
-    for e in edges:
+
+    def sides(e):
+        """The two parts of one shell that ``e`` separates now, else None."""
         fs = [f for f in e.link_faces if f in owner]
         if len(fs) != 2 or owner[fs[0]] == owner[fs[1]] or was[fs[0]] != was[fs[1]]:
-            continue
-        split += 1
-        small = min(fs, key=lambda f: len(groups[owner[f]]))
-        side = owner[small]
-        if side not in centres:
-            centres[side] = uv_centre(groups[side], uv)
-        centre = centres[side]
-        for v in e.verts:
-            key = (side, v.index)
-            if key in moved:
-                continue
-            moved.add(key)
-            c = _uv_at(small, v, uv).copy()
-            d = centre - c
-            d = d.normalized() * NUDGE if d.length > 1e-9 else Vector((NUDGE, 0.0))
-            # the island's loops at v are v's own loops in that island: no scan of the whole island per vertex
-            # (that made Cut UV Edges O(edges x island), 36 s on 48 k faces)
-            for loop in v.link_loops:
-                if owner.get(loop.face) == side and _same(loop[uv].uv, c):
-                    loop[uv].uv = c + d
-    return split
+            return None
+        return frozenset(owner[f] for f in fs)
+
+    parts = [p for p in map(sides, edges) if p]
+    every = set(edges)
+    if parts:       # the rest of the line between those parts, cut before but with its UVs still on each other
+        found = set(parts)
+        every.update(e for e in bm.edges if e.seam and sides(e) in found)
+    map_cut(bm, uv, every, size=lambda f: len(groups[owner[f]]))
+    return len(parts)
+
+
+def keep_cut(bm, uv, edges):
+    """Cut ``edges`` whose two sides a command laid on each other: split them again, or the cut is lost."""
+    closed = [e for e in edges if edge_joined(e, uv, NUDGE / 2)]
+    if closed:
+        from .uv_206 import map_cut
+        map_cut(bm, uv, closed)
+
+
+def open_seams(bm, uv):
+    """The seams whose two sides are apart (taken before a join, for ``end_join``)."""
+    return [e for e in bm.edges if e.seam and not edge_joined(e, uv)]
+
+
+def end_join(bm, uv, opened, sewn):
+    """After a join: of the seams ``opened`` before it, those with both ends among the joined vertices ``sewn`` are
+    closed now and go; one that a moved shell only came to lie on stays a cut."""
+    inside = [e for e in opened if all(v in sewn for v in e.verts)]
+    for e in inside:
+        if edge_joined(e, uv):
+            e.seam = False
+    keep_cut(bm, uv, [e for e in opened if e.seam])
 
 
 def weld_edge(e, a, b, uv):
@@ -131,6 +146,7 @@ def sew(bm, uv, edges, move=False):
     """Maya Sew UVs: clear the seams and join the UVs on each edge, every pair meeting half-way; the shells stay
     where they are. ``move`` (the 3D Cut and Sew tool) first moves (rotates, scales) the smaller shell on the other
     side of an edge onto it. Returns the number of edges sewn."""
+    opened = open_seams(bm, uv)
     for e in edges:
         e.seam = False
     sewn = 0
@@ -167,6 +183,7 @@ def sew(bm, uv, edges, move=False):
                     loop[uv].uv = q.copy()
         groups = None          # the two shells are one now
         sewn += 1
+    end_join(bm, uv, opened, {v for e in edges for v in e.verts})
     return sewn
 
 
@@ -202,6 +219,7 @@ def unfold(context, ob, fallback=True, iterations=1, no_flip=True, no_cross=True
     bm = bmesh.from_edit_mesh(ob.data)
     uv = bm.loops.layers.uv.verify()
     bm.faces.index_update()
+    bm.edges.index_update()
     synced = sync(context)
     cuts = set()
     every = islands(bm, uv, [f for f in bm.faces if not f.hide], cuts=cuts)
@@ -227,13 +245,15 @@ def unfold(context, ob, fallback=True, iterations=1, no_flip=True, no_cross=True
             for l in held:
                 l[uv].pin_uv = True
     mark_shell_borders(bm, uv, faces, every, cuts)
+    fs = set(faces)
+    cut_ids = [e.index for e in cuts if any(f in fs for f in e.link_faces)]
     # Maya Unfold keeps each shell's UV area and the mean of its UVs, and a shell whose UVs were laid out facing
     # the right way keeps its direction; a mirrored or collapsed shell takes the direction the unfold gives it.
     # (A shell selected in part is held in place by its pinned UVs instead.)
     before, old_uvs, upright = [], [], []
     for isl in whole:
-        mean, area, signed, uvs = _shell_uvs(isl, uv)
-        before.append(([f.index for f in isl], mean, area))
+        mean, area, signed, uvs, own = _shell_uvs(isl, uv)
+        before.append(([f.index for f in isl], mean, area, own))
         old_uvs.append(uvs)
         upright.append(area > 1e-12 and signed > 0.9 * area)    # facing the right way nearly everywhere
     bmesh.update_edit_mesh(ob.data)
@@ -270,18 +290,22 @@ def unfold(context, ob, fallback=True, iterations=1, no_flip=True, no_cross=True
             bm.faces[fi].loops[i][uv].pin_uv = on
     # one factor for all unfolded shells: Maya's rule keeps the *total* area (one-shell cases), and a common
     # factor keeps the even texel density Blender's unwrap gives the shells (Unfold then Layout)
-    area = sum(a for _i, _m, a in before)
-    after = [_shell_uvs([bm.faces[i] for i in idx], uv) for idx, _m, _a in before]
-    now = sum(a for _m, a, _s, _u in after)
+    area = sum(a for _i, _m, a, _o in before)
+    after = [_shell_uvs([bm.faces[i] for i in idx], uv) for idx, _m, _a, _o in before]
+    now = sum(a for _m, a, _s, _u, _o in after)
     k = math.sqrt(area / now) if now > 1e-12 and area > 1e-12 else 1.0
-    for (idx, mean, _area), old, keep_turn, (c, _a, _s, now_uvs) in zip(before, old_uvs, upright, after):
+    for (idx, mean, _area, own), old, keep_turn, (c, _a, _s, now_uvs, now_own) in zip(before, old_uvs, upright, after):
         isl = [bm.faces[i] for i in idx]
         cx, cy = c
+        if len(now_own) < len(own):     # the sides of a cut came out on each other: they still count as two UVs
+            cx, cy = (sum(now_uvs[i][k] for i in own) / len(own) for k in (0, 1))
         loops = _island_loops(isl)
         m = (_best_turn(old, now_uvs) if keep_turn else complex(1.0, 0.0)) * k
         for loop, (x, y) in zip(loops, now_uvs):
             z = complex(x - cx, y - cy) * m
             loop[uv].uv = (mean.x + z.real, mean.y + z.imag)
+    bm.edges.ensure_lookup_table()
+    keep_cut(bm, uv, [bm.edges[i] for i in cut_ids])
     bmesh.update_edit_mesh(ob.data)
     return len(shells)
 
@@ -416,10 +440,10 @@ def _border_crosses(U, E, chunk=256):
 
 def _shell_uvs(faces, uv):
     """One pass over a shell's UVs: (``_point_mean``, UV area, signed UV area (counter-clockwise > 0), the UV of
-    every corner in face order)."""
+    every corner in face order, the corners in that order that bring a new UV)."""
     by_vert = {}
     tx = ty = 0.0
-    n = 0
+    own = []
     area = signed = 0.0
     uvs = []
     for f in faces:
@@ -437,14 +461,15 @@ def _shell_uvs(faces, uv):
                 seen.append(p)
             tx += x
             ty += y
-            n += 1
+            own.append(len(uvs) - 1)
         px, py = uvs[-1]
         for x, y in uvs[first:]:
             a += px * y - x * py
             px, py = x, y
         signed += a
         area += abs(a)
-    return Vector((tx / max(n, 1), ty / max(n, 1))), area / 2, signed / 2, uvs
+    n = max(len(own), 1)
+    return Vector((tx / n, ty / n)), area / 2, signed / 2, uvs, own
 
 
 def _best_turn(old, new):
@@ -494,6 +519,17 @@ def unfold_with(context, ob, fallback, v):
     if v.get("method") == uv_optimize.UNFOLD_LEGACY:
         return uv_optimize.unfold_legacy_mesh(context, ob, v, fallback)
     return unfold(context, ob, fallback, v["iterations"], v["prevent_flips"], v.get("prevent_border", True))
+
+
+def unfold_selected(context, v, then_layout=None):
+    """Unfold with the option values ``v`` on the selection of every mesh in edit mode (all shells when nothing is
+    selected in any), then Layout on the same selection (``then_layout``; None = the Layout UVs option). Returns the
+    number of shells unfolded."""
+    fb = not picked_anywhere(context)
+    n = sum(unfold_with(context, ob, fb, v) for ob in _edit_meshes(context))
+    if n and (v["layout_uvs"] if then_layout is None else then_layout):
+        layout(context, fallback=fb)      # with its own option values
+    return n
 
 
 def option_values(key):
@@ -605,12 +641,8 @@ class ALLSET_OT_uv_unfold(bpy.types.Operator):
 
     def execute(self, context):
         v = {**option_values("uv_unfold"), **(json.loads(self.options) if self.options else {})}
-        fb = not picked_anywhere(context)
-        n = sum(unfold_with(context, ob, fb, v) for ob in _edit_meshes(context))
-        if not n:
+        if not unfold_selected(context, v):
             return {'CANCELLED'}
-        if v["layout_uvs"]:
-            layout(context, fallback=fb)      # Layout UVs: then Layout with its own option values
         results.result(self, NOTICE_UNFOLD)
         return {'FINISHED'}
 

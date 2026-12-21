@@ -7,6 +7,8 @@ hotkeys); shell borders (Texture Borders) show thick. The cut / sew themselves a
 ``sew``; the edge under the mouse is the pre-selection pick, so the red highlight is the edge a press takes.
 """
 
+from contextlib import nullcontext
+
 import bmesh
 import bpy
 import gpu
@@ -292,10 +294,11 @@ class ALLSET_OT_uv_unfold_layout(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
-        # both with their saved option values (the Unfold / Layout option windows)
+        # both with their saved option values (the Unfold / Layout option windows), on the 3D View selection like the
+        # tool's x and s (the picked UVs in the UV component mode)
         v = uv_tools.option_values("uv_unfold")
-        n = sum(uv_tools.unfold_with(context, ob, True, v) for ob in uv_tools._edit_meshes(context))
-        uv_tools.layout(context)
+        with nullcontext() if uv_tools.in_uv_mode(context.scene) else uv_tools.mesh_selection():
+            n = uv_tools.unfold_selected(context, v, then_layout=True)
         return {'FINISHED'} if n else {'CANCELLED'}
 
 

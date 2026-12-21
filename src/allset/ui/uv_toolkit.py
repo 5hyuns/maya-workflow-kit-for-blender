@@ -396,7 +396,8 @@ def _align_snap(layout, context):
         _item(group.split(factor=0.75, align=True), path, text)
     split = group.split(factor=0.75, align=True)
     along = 'UV' if tk.normalize_u == tk.normalize_v else ('U' if tk.normalize_u else 'V')
-    _op(split, "allset.uv_normalize", text="Normalize").along = along
+    op = _op(split, "allset.uv_normalize", text="Normalize")
+    op.along, op.use_options = along, True
     sub = split.row(align=True)
     sub.prop(tk, "normalize_u", toggle=True)
     sub.prop(tk, "normalize_v", toggle=True)
@@ -525,14 +526,14 @@ class ALLSET_PT_uv_toolkit(bpy.types.Panel):
         if body:
             col = body.column(align=True)
             left, right = _pair(col)
-            _op(left, "uv.pin", text="Pin")
+            _op(left, "allset.uv_pin_selection", text="Pin")
             _item(right, "Tools/Pin", text="Pin Tool")
             left, right = _pair(col)
-            _op(left, "uv.pin", text="Invert Pinning").invert = True
+            _op(left, "allset.uv_pin_selection", text="Invert Pinning").mode = 'INVERT'
             right.label(text="")
             _gap(body)
             left, right = _pair(body)
-            _op(left, "uv.pin", text="Unpin").clear = True
+            _op(left, "allset.uv_pin_selection", text="Unpin").mode = 'UNPIN'
             _op(right, "allset.uv_unpin_all", text="Unpin All")
         body = _section(layout, "ALLSET_uvtk_type", "Select By Type")
         if body:

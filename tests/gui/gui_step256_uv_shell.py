@@ -189,6 +189,22 @@ box("box_ctrl_right", a1, b1, lambda: check(f"Ctrl+box over the right face remov
                                             sel() == set()), ctrl=True)
 
 
+def wireframe(on):
+    def set_shading():
+        view3d()[0].spaces.active.shading.type = 'WIREFRAME' if on else 'SOLID'
+    return set_shading
+
+
+add(wireframe(True), "wireframe")
+click("wire_front", lambda: face_px(0), lambda: check(f"wireframe: click front -> shell A ({sorted(sel())})",
+                                                      sel() == A))
+click("wire_shift_top", lambda: face_px(1), lambda: check(f"wireframe: Shift+click top adds B ({sorted(sel())})",
+                                                          sel() == A | B), shift=True)
+click("wire_ctrl_right", lambda: face_px(4), lambda: check(f"wireframe: Ctrl+click right removes A ({sorted(sel())})",
+                                                           sel() == B), ctrl=True)
+add(wireframe(False), "solid")
+
+
 @step
 def s_uv_open():
     with ctx():

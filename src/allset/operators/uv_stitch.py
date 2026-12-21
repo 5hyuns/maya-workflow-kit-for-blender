@@ -41,7 +41,7 @@ def border_edges(edges, uv):
         if len(fs) != 2:
             continue
         n = _split_ends(e, fs[0], fs[1], uv)
-        if n:
+        if n or e.seam:         # a seam = cut before, its UVs still on each other: the sew clears it
             out.append((e, fs[0], fs[1], n))
     return out
 
@@ -92,6 +92,7 @@ def stitch_together(bm, uv, edges, order='SMALL_TO_LARGE'):
     border = border_edges(edges, uv)
     if not border:
         return 0
+    opened = uv_tools.open_seams(bm, uv)
     groups = islands(bm, uv, [f for f in bm.faces if not f.hide])
     where = {f: i for i, g in enumerate(groups) for f in g}
     area = [sum(abs(_uv_area(f, uv)) for f in g) for g in groups]
@@ -126,7 +127,7 @@ def stitch_together(bm, uv, edges, order='SMALL_TO_LARGE'):
         members[rf] += members[rm]
         area[rf] = kept
         joined += 1
-    sewn = uv_shells.move_sew(bm, uv, [e for e, _a, _b, _n in border])
+    sewn = uv_shells.move_sew(bm, uv, [e for e, _a, _b, _n in border], opened=opened)
     return joined + sewn
 
 

@@ -1,6 +1,6 @@
 """#513: the UV Editor Cut and Sew tools have Maya's Steady Stroke (with its Distance), Cut Open Ratio (Cut) and
 Display All Shell Borders. A cut opens a gap of Cut Open Ratio times the cut edges' length between the split UVs (0 =
-they stay on each other), the ends of a cut inside a shell stay joined; with Steady Stroke the stroke point trails
+the hair's breadth of Cut UV Edges, two UVs still), the ends of a cut inside a shell stay joined; with Steady Stroke the stroke point trails
 the mouse by the Distance; Display All Shell Borders lists every shell border and open edge."""
 
 from importlib import import_module
@@ -55,7 +55,8 @@ def test_cut_opens_by_the_ratio():
         end = _uvs_at(bm, uv, Vector((0.0, 0.6)))
         edge_len = 0.1
         if ratio == 0.0:
-            assert len(mid) == 1, mid
+            us = sorted(p[0] for p in mid)
+            assert len(mid) == 2 and us[1] - us[0] < 3e-4, mid
         else:
             assert len(mid) == 2, mid
             us = sorted(p[0] for p in mid)

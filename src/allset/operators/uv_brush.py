@@ -32,8 +32,8 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, Po
 from gpu_extras.batch import batch_for_shader
 
 from .. import compat, live_refs, results
-from . import taphold, uv_brush_math, uv_symmetrize, uv_tools
-from .uv_islands import sync
+from . import taphold, uv_206, uv_brush_math, uv_symmetrize, uv_tools
+from .uv_islands import NUDGE, sync
 from .uv_selection import loop_test
 
 PREFIX = "allset.uv_brush_"
@@ -267,6 +267,13 @@ class MeshUVs:
                                  for c, k in enumerate(("a", "b", "edge", "kind"))}
         return self._edge_arrays
 
+    def seams(self):
+        """Per row of ``edge_arrays()``: the edge is a seam."""
+        if getattr(self, "_seams", None) is None:
+            on = np.fromiter((e.seam for e in self.bm.edges), bool, len(self.bm.edges))
+            self._seams = on[self.edge_arrays()["edge"]]
+        return self._seams
+
     def segments(self, picked):
         """The UV segments of the ``picked`` edge indices (the stroke drawing)."""
         arr = self.edge_arrays()
@@ -349,12 +356,14 @@ def relax_held(meshes):
 
 
 def collect_sew_edges(mesh, p, r, picked):
-    """Sew stroke point ``p``: adds the shell border edges the brush of radius ``r`` touches to the set ``picked``."""
+    """Sew stroke point ``p``: adds the shell border edges and cuts the brush of radius ``r`` touches to the set
+    ``picked``."""
     if not mesh.edges():
         return
     arr = mesh.edge_arrays()
     a, b = mesh.U[arr["a"]], mesh.U[arr["b"]]
-    hit = uv_brush_math.sew_pick(p, a, b, r) & (arr["kind"] == 1)       # only borders between two shells sew
+    # only edges cut between two faces sew: their UVs apart, or a seam whose sides still lie on each other
+    hit = uv_brush_math.sew_pick(p, a, b, r) & ((arr["kind"] == 1) | ((arr["kind"] == 0) & mesh.seams()))
     picked.update(int(e) for e in arr["edge"][hit])
 
 
@@ -374,45 +383,23 @@ def cut_edges(pick, sensitivity, length):
 
 def open_cut(bm, uv, edges, ratio):
     """The Cut brush on release: ``edges`` become UV cuts, and at each vertex of the cut the UVs on either side move
-    apart, away from the cut, by half of ``ratio`` times the cut edges' mean UV length there (Cut Open Ratio; 0 = they
-    stay on each other). The ends of a cut inside a shell stay joined. Returns the number of edges cut."""
+    apart, away from the cut, by half of ``ratio`` times the cut edges' mean UV length there (Cut Open Ratio), at least
+    as far as Cut splits them, or the UVs would still be one. The ends of a cut inside a shell stay joined. Returns the
+    number of edges cut."""
     for e in edges:
         e.seam = True
     cut = set(edges)
     verts = {v for e in edges for v in e.verts}
     moves = []                          # (loops, new UV): worked out on the UVs before any of them moves
     for v in verts:
-        loops = [l for l in v.link_loops if not l.face.hide]
-        if len(loops) < 2:
-            continue
-        parent = list(range(len(loops)))
-
-        def find(i):
-            while parent[i] != i:
-                parent[i] = parent[parent[i]]
-                i = parent[i]
-            return i
-        at = {l.face: i for i, l in enumerate(loops)}
-        for e in v.link_edges:
-            if e in cut or e.seam:
-                continue
-            fs = [f for f in e.link_faces if f in at]
-            if len(fs) == 2:
-                a, b = loops[at[fs[0]]], loops[at[fs[1]]]
-                if (a[uv].uv - b[uv].uv).length < 1e-6:
-                    parent[find(at[fs[0]])] = find(at[fs[1]])
-        fans = {}
-        for i, l in enumerate(loops):
-            fans.setdefault(find(i), []).append(l)
-        if len(fans) < 2 or ratio <= 0.0:
+        split = [fan for fans in uv_206.fans(v, uv, cut) if len(fans) > 1 for fan in fans]
+        if not split:
             continue
         lengths = [_edge_uv_length(e, uv) for e in v.link_edges if e in cut]
-        along = sum((_edge_uv_dir(e, v, uv) for e in v.link_edges if e in cut), loops[0][uv].uv * 0.0)
-        step = 0.5 * ratio * (sum(lengths) / len(lengths)) if lengths else 0.0
-        for fan in fans.values():
+        along = sum((_edge_uv_dir(e, v, uv) for e in v.link_edges if e in cut), split[0][0][uv].uv * 0.0)
+        step = max(0.5 * ratio * (sum(lengths) / len(lengths)), NUDGE / 2)
+        for fan in split:
             here = fan[0][uv].uv.copy()
-            if any((l[uv].uv - here).length > 1e-6 for l in fan):
-                continue
             centre = sum((_face_uv_centre(l.face, uv) for l in fan), here * 0.0) / len(fan)
             d = centre - here
             if along.length > 1e-12:            # straight off the cut line, not along it
