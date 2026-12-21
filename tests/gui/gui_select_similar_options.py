@@ -37,6 +37,7 @@ def _selected():
 @step
 def s_setup():
     setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
     key('ESC')                                   # the factory splash eats events until ESC
 
 

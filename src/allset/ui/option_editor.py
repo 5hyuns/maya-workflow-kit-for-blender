@@ -132,7 +132,16 @@ class ALLSET_OT_option_editor_open(bpy.types.Operator):
         spec = option_windows._BY_KEY.get(self.key)
         if spec is None or context.window is None or bpy.app.background:
             return {'CANCELLED'}
-        if find(context, self.key) is not None:
+        found = find(context, self.key)
+        if found is not None:
+            # Maya raises the command's open option window (with the values it shows)
+            data = _sessions.pop(found.as_pointer(), None)
+            from . import maya_dock_windows
+            new = maya_dock_windows.to_front(context, found, any_editor=True) or found
+            if data is not None:
+                _sessions[new.as_pointer()] = data
+                if new != found:
+                    remember(new, data)
             return {'FINISHED'}
         source = context.area
         if source is None or source.type not in {'VIEW_3D', 'IMAGE_EDITOR', 'GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR'}:

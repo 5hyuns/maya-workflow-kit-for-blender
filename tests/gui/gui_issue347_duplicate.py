@@ -62,6 +62,7 @@ def set_last_key(idb, path, value, index=0):
 @step
 def s_setup():
     C["x"], C["y"] = setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
     load_maya_layout()
 
 

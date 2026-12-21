@@ -28,6 +28,7 @@ def faces():
 @step
 def s_setup():
     setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
     C["old"] = ow().saved("duplicate_face")
     ow().store("duplicate_face", {"separate": False, "offset": 0.0})
     bpy.context.view_layer.objects.active = bpy.data.objects["Cube"]

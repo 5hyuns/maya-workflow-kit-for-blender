@@ -42,6 +42,7 @@ def call_menu(name):
 @step
 def s_setup():
     setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
     a, r = view3d()
     C["mid"] = (a.x + a.width // 2, a.y + a.height // 2)
     ev('MOUSEMOVE', 'NOTHING', x=C["mid"][0], y=C["mid"][1])

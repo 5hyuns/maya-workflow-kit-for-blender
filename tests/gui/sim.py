@@ -299,6 +299,15 @@ def px(v):
     return round(v * scale() / MEASURED_SCALE)
 
 
+
+def dialog_option_boxes():
+    """Option boxes open the kit's dialog (Preferences > Option Boxes in Floating Windows off): for the tests that
+    drive the dialog; the floating window (the default) is tested by gui_option_window_stays and
+    gui_attribute_options."""
+    import importlib
+    importlib.import_module(MODULE + ".preferences").get().option_boxes_floating = False
+
+
 def setup():
     """Close the splash, enable the add-on, fake key state, park the mouse mid-viewport."""
     tap('ESC')

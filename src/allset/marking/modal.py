@@ -178,7 +178,8 @@ def _run_action(context, action, option, path):
         # is the menu's (option window / dialog for that path). A plain run never opens the option box: the Shift /
         # Ctrl still held from opening a Shift+RMB / Ctrl+RMB marking menu is not a Shift / Ctrl+click (#742).
         if option and action[1] in menu_map.MAP:
-            return run_action(context, menu_map.MAP[action[1]], option=True, path=action[1])
+            # the same option box as the menu's and the shelf's (option window, generic window, whole-mesh option)
+            return bpy.ops.allset.menu_option_box(item=action[1])
         return bpy.ops.allset.menu_item(item=action[1], hotkey=True)
     from ..operators import option_windows, saved_options
     if option:

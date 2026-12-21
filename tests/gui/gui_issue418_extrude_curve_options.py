@@ -46,6 +46,7 @@ def _box(name):
 @step
 def s_setup():
     C["x"], C["y"] = setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
     key('ESC')
     a, r = view3d()
     C["mid"] = (a.x + a.width // 2, a.y + a.height // 2)
