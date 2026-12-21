@@ -1,5 +1,5 @@
 """Keys of a locked animation layer stay with the mouse and keys of the Graph Editor and the Dope Sheet: a left drag on
-a selected key, Delete and Ctrl+C / Ctrl+V. With the layer unlocked the same events change them, and a paste skips a
+a selected key, Delete, Ctrl+C / Ctrl+V and Ctrl+Shift+V. With the layer unlocked the same events change them, and a paste skips a
 channel locked in the Channel Box."""
 
 import os
@@ -135,12 +135,12 @@ def release():
     ev('LEFTMOUSE', 'RELEASE', x=C["xy"][0] + 160, y=C["xy"][1])
 
 
-def key(name, ctrl=False):
+def key(name, ctrl=False, shift=False):
     def down():
-        ev(name, 'PRESS', x=C["xy"][0], y=C["xy"][1], ctrl=ctrl)
+        ev(name, 'PRESS', x=C["xy"][0], y=C["xy"][1], ctrl=ctrl, shift=shift)
 
     def up():
-        ev(name, 'RELEASE', x=C["xy"][0], y=C["xy"][1], ctrl=ctrl)
+        ev(name, 'RELEASE', x=C["xy"][0], y=C["xy"][1], ctrl=ctrl, shift=shift)
     return [down, up]
 
 
@@ -156,12 +156,18 @@ DRAG = [press, *(drag(k) for k in range(1, 5)), release]
 DELETE = key('DEL')
 PASTE = [lambda: ev('LEFT_CTRL', 'PRESS', ctrl=True), *key('C', ctrl=True), *key('V', ctrl=True),
          lambda: ev('LEFT_CTRL', 'RELEASE')]
+FLIPPED = [lambda: ev('LEFT_CTRL', 'PRESS', ctrl=True), *key('C', ctrl=True),
+           lambda: ev('LEFT_SHIFT', 'PRESS', ctrl=True, shift=True), *key('V', ctrl=True, shift=True),
+           lambda: ev('LEFT_SHIFT', 'RELEASE', ctrl=True), lambda: ev('LEFT_CTRL', 'RELEASE')]
 for _ui in ('FCURVES', 'DOPESHEET'):
     for _lock, _name, _acts, _changed in (
             ("open", "unlocked layer, drag", DRAG, True), ("layer", "locked layer, drag", DRAG, False),
             ("open", "unlocked layer, Delete", DELETE, True), ("layer", "locked layer, Delete", DELETE, False),
             ("open", "unlocked layer, paste", PASTE, True), ("layer", "locked layer, paste", PASTE, False),
-            ("channel", "Channel Box lock, paste", PASTE, False)):
+            ("channel", "Channel Box lock, paste", PASTE, False),
+            ("open", "unlocked layer, Ctrl+Shift+V", FLIPPED, True),
+            ("layer", "locked layer, Ctrl+Shift+V", FLIPPED, False),
+            ("channel", "Channel Box lock, Ctrl+Shift+V", FLIPPED, False)):
         for _f in (reset(_ui, _lock), lambda: None, frame_view, lambda: None,
                    *((find_row,) if _ui == 'DOPESHEET' else ()), hover, lambda: None, *_acts, lambda: None,
                    result(_name, _changed)):

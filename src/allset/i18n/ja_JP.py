@@ -8305,6 +8305,8 @@ STRINGS = {
     'Use namespaces off / merge into a namespace': 'ネームスペースを使用しない / ネームスペースにマージ',
     'the file name': 'ファイル名',
     'this string:': 'この文字列:',
+    'Flipped': '反転',
+    'Paste the mirrored pose': 'ミラーしたポーズをペースト',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

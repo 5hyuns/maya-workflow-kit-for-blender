@@ -694,10 +694,19 @@ class ALLSET_OT_graph_driven_paste(bpy.types.Operator):
     bl_label = "Paste Keys"
     bl_options = {'UNDO', 'INTERNAL'}
 
+    flipped: bpy.props.BoolProperty(name="Flipped", description="Paste the mirrored pose", options={'SKIP_SAVE'})
+
     def invoke(self, context, event):
         from . import graph_key_edits
         if not _key_window(context):
             return {'PASS_THROUGH'}
+        if self.flipped:                        # Blender's mirrored paste of its own buffer, with every lock
+            from . import key_nodes
+            if graph_key_edits.kit_clipboard() or has_clip() or not key_nodes.has_held_curves(context):
+                return {'PASS_THROUGH'}
+            n = graph_key_edits.paste_editor_native(context, flipped=True)
+            _redraw(context)
+            return {'FINISHED'} if n else {'CANCELLED'}
         if graph_key_edits.kit_clipboard():         # keys copied outside the key editors: that copy is the last one
             if not graph_key_edits.paste_editor(context):
                 self.report({'WARNING'}, "Nothing keyable selected")

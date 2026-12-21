@@ -193,8 +193,9 @@ def _own_target(context):
     return any(free[0].data_path.endswith(rel) and free[0].array_index == index for _part, rel, index in copied)
 
 
-def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
-    """Paste Keys from the editor's own key buffer."""
+def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge",
+                        flipped=False):
+    """Paste Keys from the editor's own key buffer; ``flipped`` = the mirrored pose (left and right swapped)."""
     space = _space(context)
     graph = space.type == 'GRAPH_EDITOR'
     paste = bpy.ops.graph.paste if graph else bpy.ops.action.paste
@@ -208,7 +209,7 @@ def paste_editor_native(context, time_range="Current", time_offset=0.0, value_of
             with key_nodes.locks_held('CHANNEL', context) as held:
                 if held and not _own_target(context):
                     return n
-                paste(offset=offset, merge=merge)
+                paste(offset=offset, merge=merge, flipped=flipped)
         except RuntimeError:
             return n
         pasted = []

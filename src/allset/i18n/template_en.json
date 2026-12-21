@@ -6529,8 +6529,10 @@
    "Copy Keys": "Copy Keys",
    "Delete Keys": "Delete Keys",
    "Deselect": "Deselect",
+   "Flipped": "Flipped",
    "Marquee Driven Keys": "Marquee Driven Keys",
    "Paste Keys": "Paste Keys",
+   "Paste the mirrored pose": "Paste the mirrored pose",
    "Select Driven Keys": "Select Driven Keys",
    "Set": "Set",
    "Toggle": "Toggle"

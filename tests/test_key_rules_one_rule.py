@@ -161,7 +161,7 @@ def _set_key(ob):
     bpy.ops.allset.set_key()
 
 
-def _editor_paste(ui_type, outside=False):
+def _editor_paste(ui_type, outside=False, flipped=False):
     def paste(ob):
         _pick(ob, (10,))
         if outside:
@@ -170,8 +170,11 @@ def _editor_paste(ui_type, outside=False):
             if not outside:
                 edits.copy_selected(bpy.context)
             bpy.context.scene.frame_set(15)
-            edits.paste_editor(bpy.context)
-    paste.__name__ = f"paste_{ui_type}_{outside}"
+            if flipped:             # Ctrl+Shift+V
+                edits.paste_editor_native(bpy.context, flipped=True)
+            else:
+                edits.paste_editor(bpy.context)
+    paste.__name__ = f"paste_{ui_type}_{outside}{'_flipped' if flipped else ''}"
     return paste
 
 
@@ -195,6 +198,7 @@ def _blender_move(ui_type):
 
 def test_pastes_and_blenders_own_commands_follow_the_locks():
     pastes = [_editor_paste(ui, outside) for ui in ('FCURVES', 'DOPESHEET') for outside in (False, True)]
+    pastes += [_editor_paste(ui, flipped=True) for ui in ('FCURVES', 'DOPESHEET')]
     rest = [_slider_paste, _dope_delete, _blender_move('FCURVES'), _blender_move('DOPESHEET')]
     #        in a key editor, the others, Set Key
     want = {None: (True, True, True), _channel_box: (False, True, False), _layer: (False, False, False),

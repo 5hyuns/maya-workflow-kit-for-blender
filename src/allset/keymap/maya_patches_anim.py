@@ -366,6 +366,9 @@ def patch_graph_driven_keys(kd):
     for km in ("Graph Editor", "Dopesheet"):
         _add(kd, km, "allset.graph_driven_copy", make_event("C", ctrl=True), first=True, shadows=(km,))
         _add(kd, km, "allset.graph_driven_paste", make_event("V", ctrl=True), first=True, shadows=(km,))
+        # Ctrl+Shift+V = Blender's mirrored paste: kept, with the locks it doesn't know
+        _add(kd, km, "allset.graph_driven_paste", make_event("V", ctrl=True, shift=True), {"flipped": True},
+             first=True, shadows=(km,))
 
 
 # --- Blender's own key drags and locked animation layers -----------------------------------------------------------

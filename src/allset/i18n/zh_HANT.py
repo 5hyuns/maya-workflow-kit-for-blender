@@ -8306,6 +8306,8 @@ STRINGS = {
     'Use namespaces off / merge into a namespace': '不使用命名空間 / 合併到命名空間',
     'the file name': '檔案名稱',
     'this string:': '此字串:',
+    'Flipped': '翻轉',
+    'Paste the mirrored pose': '貼上鏡像姿勢',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
