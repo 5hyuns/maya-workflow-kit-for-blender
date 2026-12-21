@@ -149,6 +149,10 @@ def result(label, changed):
         now = keys()
         check(f"{C['ui']}, {label}: the keys {'change' if changed else 'stay'} ({now})", (now != START) == changed)
         check(f"{C['ui']}, {label}: no lock is left on the curve", curve() is None or not curve().lock)
+        if C.setdefault("rows", set()) != C["rows"] | {C["ui"]}:     # once per editor: the area switched editors
+            C["rows"].add(C["ui"])
+            check(f"{C['ui']}: one toolbar row, on top under the menus",
+                  mod("ui.editor_headers").toolbar_row(C["area"]))
     return f
 
 

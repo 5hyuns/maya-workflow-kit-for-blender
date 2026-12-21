@@ -108,7 +108,7 @@ def test_toolbar_row_and_selected_key_handles():
     win, area = _graph_area()
     sp = area.spaces.active
     sp.use_only_selected_keyframe_handles = False
-    chrome._set_up.discard(area.as_pointer())
+    chrome._set_up.discard((area.as_pointer(), sp.type))
     assert not chrome.toolbar_row(area)
     assert chrome.setup_toolbar_row(win, area)
     assert sp.use_only_selected_keyframe_handles, "Maya View > Tangents = On Active Keys"
@@ -120,6 +120,19 @@ def test_toolbar_row_and_selected_key_handles():
     chrome.release_toolbar_rows()
     foot = next(r for r in area.regions if r.type == 'FOOTER')
     assert foot.alignment == 'BOTTOM' and not sp.show_region_footer
+    area.type = 'VIEW_3D'
+
+
+def test_an_area_switched_to_the_dope_sheet_gets_its_toolbar_row_too():
+    win, area = _graph_area()
+    chrome._set_up.clear()
+    assert chrome.setup_toolbar_row(win, area) and chrome.toolbar_row(area)
+    area.ui_type = 'DOPESHEET'                  # the same area: another editor with its own footer
+    assert chrome.setup_toolbar_row(win, area), "the Dope Sheet is set up as well"
+    assert chrome.toolbar_row(area), "one toolbar row, on top"
+    chrome.release_toolbar_rows()
+    assert not area.spaces.active.show_region_footer
+    assert all(not sp.show_region_footer for sp in area.spaces if sp.type in {'GRAPH_EDITOR', 'DOPESHEET_EDITOR'})
     area.type = 'VIEW_3D'
 
 
