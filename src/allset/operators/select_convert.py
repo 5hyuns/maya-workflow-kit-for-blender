@@ -36,7 +36,7 @@ import bpy
 from bpy.props import EnumProperty
 
 from . import uv_tools
-from .component import _MODES, select_only
+from .component import select_only
 from .. import compat
 from .. import i18n
 
@@ -531,8 +531,7 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
         if any(r[3] is not None and r[3][0] == 'LOOP' for r in results):
             # a UV selection: Maya's UV component = sync off, every face shown (uv_components.set_component)
             if not (from_uvs and uv_tools.in_uv_mode(context.scene)):
-                uv_tools.forget_mesh_selection()      # a conversion: no F12 selection to bring back (#80)
-                uv_tools.set_component(context, 'UV')
+                uv_tools.set_component(context, 'UV', convert=True)
                 ts.uv_select_mode = 'VERTEX'
             for ob, bm, uv, res in results:
                 if res is not None:
@@ -542,13 +541,11 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
                 bpy.ops.allset.open_editor(ui_type='UV')
             return {'FINISHED'}
         targets = {r[3][0] for r in results if r[3] is not None}
+        if len(targets) == 1:
+            from . import mode_selection       # the type converted from keeps its selection, like Maya (#750)
+            mode_selection.switch(context, targets.pop(), convert=True)
         if from_uvs and targets:
             uv_tools.sync_on(ts)
-        if len(targets) == 1:
-            if not from_uvs:
-                from . import mode_selection
-                mode_selection.remember(context, mode)  # #750: the mode converted from keeps its selection, like Maya
-            ts.mesh_select_mode = _MODES[targets.pop()]
         uv_tools.match_sticky(ts)
         for ob, bm, _uv, res in results:
             if res is not None:
@@ -603,7 +600,13 @@ class ALLSET_OT_uv_convert(bpy.types.Operator):
 
     def execute(self, context):
         if context.mode != 'EDIT_MESH':
-            # object mode: nothing to convert yet, the object goes into that component type (allset.uv_component)
+            # object mode: nothing to convert yet, the object goes into that component type (allset.uv_component);
+            # a hidden object (Blender can't edit it) stays as it is and only the type changes, without a message
+            from . import maya_errors, mode_selection
+            kind = {'VERTEX': 'VERT'}.get(self.to, self.to)
+            if kind in mode_selection.MASKS and maya_errors.is_hidden(context.view_layer.objects.active):
+                context.scene.tool_settings.mesh_select_mode = mode_selection.MASKS[kind]
+                return {'FINISHED'}
             return bpy.ops.allset.uv_component('EXEC_DEFAULT', mode=self.to)
         ts = context.scene.tool_settings
         mode = tuple(ts.mesh_select_mode)
@@ -624,10 +627,11 @@ class ALLSET_OT_uv_convert(bpy.types.Operator):
         if not found:
             self.report({'WARNING'}, "Select a mesh")
             return {'CANCELLED'}
-        uv_tools.forget_mesh_selection()      # a conversion: no F12 selection to bring back
-        uv_tools.set_component(context, self.to)
+        uv_tools.set_component(context, self.to, convert=True)      # the type converted from keeps its selection
         if self.to == 'UV':
             ts.uv_select_mode = 'VERTEX'
+        else:
+            uv_tools.sync_on(ts)
         for ob, bm, uv, elems in found:
             if self.to == 'UV':
                 if uv is not None:

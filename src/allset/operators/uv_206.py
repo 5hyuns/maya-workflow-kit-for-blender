@@ -34,7 +34,7 @@ from bpy.props import EnumProperty, StringProperty
 from mathutils import Vector
 
 from .. import compat, results, undo_steps
-from . import uv_tools
+from . import uv_selection, uv_tools
 from .uv_shells import _index_loops, _meshes, _poll
 from .uv_tools import EPS, NUDGE, islands, sync
 
@@ -109,7 +109,8 @@ def _picked_faces(bm, uv, synced, uv_mode):
     shown = [f for f in bm.faces if not f.hide and (synced or f.select)]
     if synced:
         own = [f for f in shown if f.select]
-        return own or [f for f in shown if any(v.select for v in f.verts)]
+        test = uv_selection.synced_test(bm)
+        return own or [f for f in shown if any(test(l) for l in f.loops)]
     if uv_mode == 'FACE':
         own = [f for f in shown if all(compat.uv_vert_selected(l, uv) for l in f.loops)]
         if own:

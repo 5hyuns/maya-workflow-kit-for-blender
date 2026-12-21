@@ -5,6 +5,23 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Changed
+- **Every way into a component mode does the same**, like Maya: the keys in the 3D View and in the UV Editor, the marking
+  menus, F8 and the Object / Component buttons of the Status Line. Each type (Vertex, Edge, Face, UV) shows its own
+  selection again on each object, also after UV mode and Object Mode, and nothing is converted on the way; a type used for
+  the first time starts with nothing selected.
+- **UV Shell mode adds the faces picked in it to Face mode's selection**, and **Multi-Component mode** adds what was picked to
+  the selection of each type, like Maya.
+
+### Fixed
+- The Object button of the Status Line takes every object out of component mode, like F8.
+- A live object isn't edited through the Component button or the UV Editor's keys any more, and a hidden object says why
+  its components can't be edited there too.
+- **A picked edge moves only its own UVs in the UV Editor**, like Maya: the UVs of other shells that share just a vertex with
+  it stay. The manipulator, the UV statistics, Frame Selected and the UV brushes take the same UVs.
+- **A tool picked in the Tool Box or a menu does what its key does**: the manipulator of the last extrusion goes away and a
+  pivot edit left on ends.
+
 ## [0.34.0] — 2026-12-21
 
 ### Added

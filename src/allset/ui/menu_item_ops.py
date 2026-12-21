@@ -626,9 +626,10 @@ class ALLSET_OT_menu_tool(ClickModifiers, bpy.types.Operator):
             if target_space == 'VIEW_3D' and context.mode != 'OBJECT':
                 tool = COMPONENT_TWIN.get(tool, tool)
             if target_space == 'VIEW_3D':
-                from ..operators import joint_selection
-                joint_selection.tool_picked(context, tool, again=True)    # ends Move Skinned Joints
-            result = bpy.ops.wm.tool_set_by_id(name=tool, space_type=target_space)
+                from ..operators import tool_keys
+                result = tool_keys.pick(context, tool)
+            else:
+                result = bpy.ops.wm.tool_set_by_id(name=tool, space_type=target_space)
         except RuntimeError as ex:
             self.report({'WARNING'}, str(ex).strip())
             return {'CANCELLED'}

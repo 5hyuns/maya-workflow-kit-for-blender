@@ -27,7 +27,19 @@ from .uv_tools import EPS
 class Arrays:
     """One edit mesh: faces F, loops L (face order), verts V."""
     __slots__ = ("loop_start", "loop_total", "corner_vert", "corner_edge", "corner_face", "corner_next", "uv",
-                 "face_hide", "face_sel", "vert_sel", "edge_seam", "_uv_sel", "_uv_loops", "_uv_sel_epoch")
+                 "face_hide", "face_sel", "vert_sel", "edge_seam", "_uv_sel", "_uv_loops", "_uv_sel_epoch",
+                 "_mesh_sel")
+
+    def mesh_sel(self, bm, kind, epoch=None):
+        """Selection flags of the mesh's 'VERT' / 'EDGE' / 'FACE' elements, read again when ``epoch`` moved on (as for
+        ``uv_sel``: a pick in the UV Editor may leave these arrays in use)."""
+        kept = self._mesh_sel.get(kind)
+        if kept is not None and (epoch is None or epoch == kept[0]):
+            return kept[1]
+        seq = {'VERT': bm.verts, 'EDGE': bm.edges, 'FACE': bm.faces}[kind]
+        out = np.fromiter((el.select for el in seq), bool, len(seq))
+        self._mesh_sel[kind] = (epoch, out)
+        return out
 
     def uv_sel(self, bm, uv, shown, epoch=None):
         """Per-loop UV selection (UV Sync off), read from the BMesh for the loops of ``shown`` faces only.
@@ -88,6 +100,7 @@ def _finish(a, n_loops):
     a.corner_next = nxt
     a._uv_sel = None
     a._uv_loops = None
+    a._mesh_sel = {}
     a._uv_sel_epoch = None
     return a
 
@@ -268,12 +281,8 @@ def statistics(a, bm, uv, synced, stack_eps, epoch=None):
     lab = components(len(a.loop_start), lface, a.corner_face[first][pid])
     shell_of_face = lab
     shells = np.unique(shell_of_face[faces])
-    if compat.uv_selection_on_loops(bm, synced):
-        picked = a.uv_sel(bm, uv, shown, epoch=epoch)[loops]
-    elif bm.select_mode == {'FACE'}:
-        picked = a.face_sel[lface]        # a face's own UVs, not its neighbours' at the same vertices (#684)
-    else:
-        picked = a.vert_sel[a.corner_vert[loops]]
+    from .uv_selection import loop_mask
+    picked = loop_mask(a, bm, uv, shown, synced, epoch)[loops]
     psel = np.zeros(npts, bool)
     np.logical_or.at(psel, pid, picked)
     shells_sel = np.unique(shell_of_face[lface[psel[pid]]])

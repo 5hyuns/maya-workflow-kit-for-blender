@@ -267,8 +267,7 @@ class ALLSET_OT_convert_selection(bpy.types.Operator):
             bm = bmesh.from_edit_mesh(ob.data)
             found.append((ob, bm, touching(bm, mode, self.type)))
         from . import mode_selection
-        mode_selection.remember(context, mode)      # #750: the mode converted from keeps its selection, like Maya
-        ts.mesh_select_mode = _MODES[self.type]
+        mode_selection.switch(context, self.type, convert=True)     # the type converted from keeps its own (#750)
         for ob, bm, elements in found:
             select_only(bm, self.type, elements)
             bmesh.update_edit_mesh(ob.data)

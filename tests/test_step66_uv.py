@@ -277,7 +277,8 @@ def test_uv_components():
     assert bpy.ops.allset.uv_component(mode='UV') == {'FINISHED'}
     assert ts.uv_select_mode == 'VERTEX' and not compat.uv_island_mode(ts)
     bpy.ops.object.mode_set(mode='OBJECT')
-    assert uvt.prepare(bpy.context) and ob.mode == 'EDIT' and ts.use_uv_select_sync
+    assert uvt.prepare(bpy.context) and ob.mode == 'EDIT'
+    assert uvt.in_uv_mode(bpy.context.scene) and ob.data.total_face_sel == 2, "UV mode stays, every UV shows"
 
 
 def _ctx(space_mode='UV', sync=True, island=False):

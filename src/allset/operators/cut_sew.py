@@ -179,7 +179,8 @@ class ALLSET_OT_cut_sew_stroke(bpy.types.Operator):
             return {'PASS_THROUGH'}
         mode = tuple(context.scene.tool_settings.mesh_select_mode)
         if not mode[1]:        # Maya's tool works on edges: the pick follows the select mode
-            context.scene.tool_settings.mesh_select_mode = (False, True, False)
+            from . import mode_selection
+            mode_selection.switch(context, 'EDGE')
         _stroke["edges"] = {}
         self._mouse = (event.mouse_region_x, event.mouse_region_y)
         self._collect(context, [self._mouse], first=True)
@@ -327,9 +328,8 @@ class ALLSET_OT_cut_sew_tool_set(bpy.types.Operator):
             return {'CANCELLED'}
         region = next(r for r in area.regions if r.type == 'WINDOW')
         with context.temp_override(window=window, area=area, region=region):
-            if context.mode != 'EDIT_MESH':
-                bpy.ops.object.mode_set(mode='EDIT')
-            context.scene.tool_settings.mesh_select_mode = (False, True, False)   # Maya 3D Cut and Sew tool: edges
+            from . import mode_selection
+            mode_selection.switch(context, 'EDGE')      # Maya 3D Cut and Sew tool: edges
             bpy.ops.wm.tool_set_by_id(name=TOOL)
         self.report({'INFO'}, "3D Cut and Sew UV Tool: drag = cut, Ctrl+drag = sew, x / s / d = Cut / Sew / Unfold")
         return {'FINISHED'}

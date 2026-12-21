@@ -534,8 +534,7 @@ class ALLSET_OT_mm_component(bpy.types.Operator):
             return {'FINISHED'}
         if ob.type != 'MESH':
             return {'CANCELLED'}
-        bpy.ops.allset.component_mode(type=self.type)
-        return {'FINISHED'}
+        return bpy.ops.allset.component_mode(type=self.type)
 
 
 class ALLSET_OT_mm_python(bpy.types.Operator):
@@ -592,45 +591,21 @@ class ALLSET_OT_mm_clear_selection(bpy.types.Operator):
 
 # --- Q/W/E/R hold + LMB (tap/hold framework) -------------------------------------
 
-HANDLE_KINDS = {"builtin.move": 'TRANSLATE', "builtin.rotate": 'ROTATE', "builtin.scale": 'RESIZE'}
-
-
 class ToolOptionsBinding(taphold.TapHoldBinding):
     """Key press = this tool (Maya activates it on press); hold + LMB = its options
     marking menu (Maya's tool hold menus)."""
     tool = ""
     menu = ""
 
-    def _set_tool(self):
-        # Maya: a tool key ends the Channel Box middle-drag on the picked channels (they stay highlighted)
-        from ..ui import channel_box
-        channel_box.disarm_slider()
-        # Maya: a tool key ends Skin > Move Skinned Joints, also the Move tool's key while it is active
-        from ..operators import joint_selection
-        joint_selection.tool_picked(bpy.context, self.tool, again=True)
+    def _set_tool(self, tap=False):
+        from ..operators import tool_keys
         try:
-            bpy.ops.wm.tool_set_by_id(name=self.tool, space_type='VIEW_3D')
+            tool_keys.pick(bpy.context, self.tool, tap)
         except RuntimeError:  # e.g. the tool doesn't exist in this mode
             pass
-        # Maya: a tool key after an extrusion / bevel shows that tool's manipulator instead of the extrude one
-        # (issue #80: the hidden Move manipulator left W without a way to move the new faces)
-        from ..operators import extrude
-        if extrude.dismiss(bpy.context):
-            for area in bpy.context.screen.areas if bpy.context.screen else ():
-                if area.type == 'VIEW_3D':
-                    area.tag_redraw()
 
     def tap(self, context):
-        # Tapping the key of the active tool again goes back to the centre handle (free MMB
-        # drag), like Maya.
-        kind = HANDLE_KINDS.get(self.tool)
-        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-        if kind and tool is not None and tool.idname == self.tool:
-            from ..operators import manip
-            manip.reset_handle(kind)
-        from ..operators import hold
-        hold.end_pivot_edit(context)
-        self._set_tool()
+        self._set_tool(tap=True)
 
     def click(self, context, event):
         self._set_tool()
@@ -674,21 +649,20 @@ class SelectComponentBinding(ToolOptionsBinding):
     tool = "builtin.select_box"
     menu = "SELECT_COMPONENT"
 
-    def _set_tool(self):
+    def _set_tool(self, tap=False):
         context = bpy.context
         ob = context.active_object
-        from ..operators import maya_errors
-        if context.mode == 'OBJECT' and maya_errors.is_hidden(ob):
+        from ..operators import live, maya_errors, mode_selection
+        hidden = maya_errors.is_hidden(ob)
+        if context.mode == 'OBJECT' and (hidden or live.contains(context.scene, ob)):
             from ..ui import view_message      # #187: stay in object mode, say why
-            view_message.show(context, maya_errors.hidden_text(ob), 'TOP_CENTER')
+            text = maya_errors.hidden_text(ob) if hidden else mode_selection.live_text(ob)
+            view_message.show(context, text, 'TOP_CENTER')
         elif context.mode == 'OBJECT' and ob is not None and ob.type == 'MESH':
-            bpy.ops.object.mode_set(mode='EDIT')     # selectMode -component
+            mode_selection.into_edit(context)     # selectMode -component
             # a tool is set for the mode the call starts in: set the edit-mode tool once in it
             bpy.app.timers.register(lambda: _tool_later(self.tool), first_interval=0.0)
-        super()._set_tool()
-
-    def tap(self, context):
-        self._set_tool()
+        super()._set_tool(tap)
 
 
 class SelectPolygonBinding(ToolOptionsBinding):
@@ -698,9 +672,6 @@ class SelectPolygonBinding(ToolOptionsBinding):
     label = "Select Tool / Polygon Components"
     tool = "builtin.select_box"
     menu = "SELECT_POLYGON"
-
-    def tap(self, context):
-        self._set_tool()
 
 
 SELECT_BINDINGS = (SelectComponentBinding, SelectPolygonBinding)

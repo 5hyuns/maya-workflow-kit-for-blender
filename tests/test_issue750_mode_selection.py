@@ -99,11 +99,13 @@ def test_changed_mesh_starts_the_mode_empty():
     assert _picked(ob)["VERT"] == set(), "kept indices of a mesh whose elements changed are dropped"
 
 
-def test_multi_component_mode_converts_as_before():
+def test_multi_component_mode_adds_to_each_mode():
     ob = _sphere()
     _pick(ob, "FACE", [0])
     _mode("VERT")
     assert bpy.ops.allset.component_mode(type='MULTI') == {'FINISHED'}
     _pick(ob, "FACE", [3])
     _mode("VERT")
-    assert len(_picked(ob)["VERT"]) == 4, "out of Multi-Component the vertices of the picked face stay picked"
+    assert _picked(ob)["VERT"] == set(), "out of Multi-Component nothing is converted"
+    _mode("FACE")
+    assert _picked(ob)["FACE"] == {0, 3}, "the face picked there is Face mode's too"

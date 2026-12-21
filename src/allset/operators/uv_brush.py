@@ -34,7 +34,7 @@ from gpu_extras.batch import batch_for_shader
 from .. import compat, live_refs, results
 from . import taphold, uv_brush_math, uv_symmetrize, uv_tools
 from .uv_islands import sync
-from .uv_shells import _loop_selected
+from .uv_selection import loop_test
 
 PREFIX = "allset.uv_brush_"
 MODES = ("UNFOLD", "OPTIMIZE", "CUT", "SEW", "PIN", "SMEAR", "SMUDGE", "GRAB", "PINCH", "SYMMETRIZE")
@@ -209,6 +209,7 @@ class MeshUVs:
         keys, loops, U, P, pins, sel = {}, [], [], [], [], []
         mw = ob.matrix_world
         point_of = {}
+        picked = loop_test(bm, uv, synced)
         for f in faces:
             for l in f.loops:
                 c = l[uv].uv
@@ -223,7 +224,7 @@ class MeshUVs:
                     sel.append(False)
                 loops[i].append(l)
                 pins[i] = pins[i] or l[uv].pin_uv
-                sel[i] = sel[i] or _loop_selected(l, uv, synced)
+                sel[i] = sel[i] or picked(l)
                 point_of[l] = i
         self.loops = loops
         self.U = np.array(U, float).reshape(-1, 2)

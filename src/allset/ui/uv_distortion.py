@@ -30,7 +30,7 @@ import numpy as np
 from bpy.props import BoolProperty
 from gpu_extras.batch import batch_for_shader
 
-from .. import compat, update_summary
+from .. import update_summary
 from ..operators import uv_arrays
 
 WHITE = 235.0 / 255.0                            # r = 1
@@ -187,9 +187,8 @@ def edit_arrays(ob, synced):
 
 def loop_selection(bm, uv, arrays, shown, synced):
     """Per-loop UV selection as the UV Editor shows it."""
-    if compat.uv_selection_on_loops(bm, synced):
-        return arrays.uv_sel(bm, uv, shown, uv_arrays.selection_epoch())
-    return arrays.vert_sel[arrays.corner_vert]
+    from ..operators.uv_selection import loop_mask
+    return loop_mask(arrays, bm, uv, shown, synced, uv_arrays.selection_epoch())
 
 
 # --- drawing -----------------------------------------------------------------------------------------------------

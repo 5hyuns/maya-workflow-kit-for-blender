@@ -16,18 +16,13 @@ from mathutils import Vector
 
 from .. import compat, undo_steps
 from . import uv_tools
+from .uv_selection import loop_test, synced_test  # noqa: F401
 from .uv_tools import EPS, islands, sync, uv_bounds
 
 DELETED = Vector((0.0, 0.0))      # Delete UVs: Blender has no unmapped face — its UVs collapse here
 
 
 # --- selection -----------------------------------------------------------------------------------------
-
-def _loop_selected(loop, uv, synced):
-    if synced:
-        return loop.vert.select
-    return compat.uv_vert_selected(loop, uv)
-
 
 def uv_points(bm, uv, loops):
     """Group ``loops`` into Maya UVs (same vertex, same coordinate), ordered by their first loop index."""
@@ -52,22 +47,6 @@ def uv_points(bm, uv, loops):
     return pts
 
 
-def _all_loops(bm):
-    return [l for f in bm.faces if not f.hide for l in f.loops]
-
-
-def synced_test(bm):
-    """With UV Sync Selection the mesh selection picks the UVs like Maya converts it: a selected vertex = every UV
-    on it, a selected edge = the UVs at its ends on the faces beside it, a selected face = the UVs of its corners
-    (UVs of other faces on the same vertex stay out)."""
-    mode = bm.select_mode
-    if 'VERT' in mode:
-        return lambda l: l.vert.select
-    if 'EDGE' in mode:
-        return lambda l: l.edge.select or l.link_loop_prev.edge.select
-    return lambda l: l.face.select
-
-
 def selected_loops(bm, uv, synced):
     """The loops of the selected UVs (a UV shared by several faces of a shell: all its loops), on shown faces."""
     if not synced:
@@ -76,7 +55,9 @@ def selected_loops(bm, uv, synced):
         return {l for f in bm.faces if not f.hide for l in f.loops if l.vert.select}
     test = synced_test(bm)
     _index_loops(bm)
-    return {l for ls in uv_points(bm, uv, _all_loops(bm)) if any(test(l) for l in ls) for l in ls}
+    verts = {l.vert for f in bm.faces if not f.hide for l in f.loops if test(l)}
+    near = [l for v in verts for l in v.link_loops if not l.face.hide]
+    return {l for ls in uv_points(bm, uv, near) if any(test(l) for l in ls) for l in ls}
 
 
 def selected_points(bm, uv, synced):
@@ -457,7 +438,7 @@ def delete_faces(bm, uv, synced, uv_mode='VERTEX'):
         return uv_tools.selected_faces(bm, uv, False)
     if uv_mode == 'EDGE':
         return [f for f in bm.faces if not f.hide and f.select and any(compat.uv_edge_selected(l, uv) for l in f.loops)]
-    return [f for f in bm.faces if not f.hide and f.select and any(_loop_selected(l, uv, False) for l in f.loops)]
+    return [f for f in bm.faces if not f.hide and f.select and any(compat.uv_vert_selected(l, uv) for l in f.loops)]
 
 
 def delete_uvs(faces, uv):

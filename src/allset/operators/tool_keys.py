@@ -136,6 +136,44 @@ def _watch():
     return _TICK
 
 
+# --- picking a 3D View tool: the same from a key, the Tool Box, a menu, a shelf or the hotbox --------------------------
+
+HANDLE_KINDS = {"builtin.move": 'TRANSLATE', "builtin.rotate": 'ROTATE', "builtin.scale": 'RESIZE'}
+
+
+def before_pick(context, idname, tap=True):
+    """What picking tool ``idname`` ends, like Maya: the Channel Box middle drag on the picked channels (they stay
+    highlighted), Skin > Move Skinned Joints and a pivot edit left on; the tool that is active already goes back to its
+    centre handle. ``tap`` False: a key still held, for its marking menu."""
+    from ..ui import channel_box
+    from . import hold, joint_selection, manip
+    if tap:
+        kind = HANDLE_KINDS.get(idname)
+        if kind and _tool_of(context.workspace, context.mode) == idname:
+            manip.reset_handle(kind)
+        hold.end_pivot_edit(context)
+    channel_box.disarm_slider()
+    joint_selection.tool_picked(context, idname, again=True)
+
+
+def after_pick(context):
+    """The picked tool's manipulator shows instead of the one of an extrusion / bevel (#80)."""
+    from . import extrude
+    if extrude.dismiss(context):
+        for area in context.screen.areas if context.screen else ():
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+
+
+def pick(context, idname, tap=True):
+    """Pick the 3D View tool ``idname``; RuntimeError when this mode has no such tool."""
+    before_pick(context, idname, tap)
+    try:
+        return bpy.ops.wm.tool_set_by_id(name=idname, space_type='VIEW_3D')
+    finally:
+        after_pick(context)
+
+
 # --- one tool across object / component modes -------------------------------------------
 # Maya's tool is one global context: W then F9 / F10 / F11 / F8 / RMB Vertex keeps the Move tool (and E / R / Q / T
 # their own) in either selection mode. Blender keeps a tool per mode and a
@@ -272,7 +310,7 @@ class ALLSET_OT_last_tool(bpy.types.Operator):
             results.result(self, "No previous tool in this mode")
             return {'CANCELLED'}
         try:
-            bpy.ops.wm.tool_set_by_id(name=tool, space_type='VIEW_3D')
+            pick(context, tool)
         except RuntimeError as ex:
             self.report({'WARNING'}, str(ex).strip())
             return {'CANCELLED'}
@@ -308,24 +346,24 @@ class ALLSET_OT_menu_set(bpy.types.Operator):
         return {'FINISHED'}
 
 
-def _left_in_edit(context):
-    """Objects in Edit Mode while the active object is not (#782): the view still shows their components."""
-    vl = getattr(context, "view_layer", None)
-    if vl is None or context.mode != 'OBJECT':
-        return []
-    return [o for o in vl.objects if o.mode == 'EDIT' and o is not vl.objects.active]
-
-
-def _leave_edit(context, other):
-    """Object Mode on every object in Edit Mode, through one of them; the active object stays the active one."""
-    vl = context.view_layer
-    active = vl.objects.active
-    vl.objects.active = other
-    try:
-        result = bpy.ops.object.mode_set(mode='OBJECT')
-    finally:
-        vl.objects.active = active
-    return 'FINISHED' in result
+def toggle(op, context):
+    """Objects <-> components on the active object, without a message; False when nothing changed."""
+    from . import mode_selection
+    ob = context.view_layer.objects.active
+    if ob is not None and ob.type == 'ARMATURE' and not mode_selection.left_in_edit(context):
+        if mode_selection.refused(op, context, ob):
+            return False
+        # Maya joints are objects. Pose mode is their object-selection state;
+        # Edit mode exposes the rest skeleton as components.
+        if ob.mode == 'EDIT':
+            # F8 also ends Skin > Move Skinned Joints, and Pose stays while the Move tool is on
+            ob.pop("allset_move_skinned", None)
+            if ob.pop("allset_joint_move_edit", None):
+                ob["allset_joint_pose_pin"] = True
+        return 'FINISHED' in bpy.ops.object.mode_set(mode='POSE' if ob.mode == 'EDIT' else 'EDIT')
+    if context.mode.startswith('EDIT') or mode_selection.left_in_edit(context):
+        return mode_selection.leave_components(context)
+    return mode_selection.enter_components(op, context)
 
 
 class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
@@ -340,7 +378,8 @@ class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        if bpy.ops.object.editmode_toggle.poll() or _left_in_edit(context):
+        from . import mode_selection
+        if bpy.ops.object.editmode_toggle.poll() or mode_selection.left_in_edit(context):
             return True
         from . import maya_errors       # a hidden active object: run, to say why nothing happens (#187)
         vl = getattr(context, "view_layer", None)
@@ -354,35 +393,9 @@ class ALLSET_OT_toggle_sel_mode(bpy.types.Operator):
         return self.execute(context)
 
     def execute(self, context):
-        ob = context.view_layer.objects.active
-        left = _left_in_edit(context)
-        if left:
-            # #782: objects still show their components while the active object is outside Edit Mode; Blender's
-            # toggle would take the active object in too, so one press leaves components on every object, like Maya
-            if not _leave_edit(context, left[0]):
-                return {'CANCELLED'}
-            return self._done(context)
-        from . import maya_errors
-        if maya_errors.refuse_hidden(self, ob):        # Blender can't edit a hidden object (#187)
-            return {'CANCELLED'}
-        from . import live
-        if context.mode == 'OBJECT' and live.contains(context.scene, ob):
-            self.report({'WARNING'}, f"{ob.name} is live: turn off Make Live to edit its components.")
-            return {'CANCELLED'}
-        # Maya joints are objects. Pose mode is their object-selection state;
-        # Edit mode exposes the rest skeleton as components.
-        if ob is not None and ob.type == 'ARMATURE':
-            if ob.mode == 'EDIT':
-                # F8 also ends Skin > Move Skinned Joints, and Pose stays while the Move tool is on
-                ob.pop("allset_move_skinned", None)
-                if ob.pop("allset_joint_move_edit", None):
-                    ob["allset_joint_pose_pin"] = True
-            result = bpy.ops.object.mode_set(mode='POSE' if ob.mode == 'EDIT' else 'EDIT')
-        else:
-            result = bpy.ops.object.editmode_toggle()
-        if 'FINISHED' not in result:
-            return {'CANCELLED'}
-        return self._done(context)
+        # one press takes every object out of (or into) its components, also when objects were left in Edit Mode
+        # beside an active object that is not (#782)
+        return self._done(context) if toggle(self, context) else {'CANCELLED'}
 
     def _done(self, context):
         from ..ui import view_message

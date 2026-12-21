@@ -884,7 +884,7 @@ def shown_uv_bounds(context, selected_only=False):
     """(u min, v min, u max, v max) of the UVs the UV Editor shows, or None: in object mode those of the selected
     meshes (#603), in edit mode those of the faces it draws (all faces with UV Sync Selection, else the selected
     ones); ``selected_only`` (edit mode): only the selected UVs among them."""
-    from .. import compat
+    from ..operators.uv_selection import loop_test
     lo = hi = None
 
     def grow(a):
@@ -900,8 +900,9 @@ def shown_uv_bounds(context, selected_only=False):
             uv = bm.loops.layers.uv.active
             if uv is None:
                 continue
+            picked = loop_test(bm, uv, synced)
             pts = [tuple(lp[uv].uv) for f in bm.faces if not f.hide and (synced or f.select) for lp in f.loops
-                   if not selected_only or (lp.vert.select if synced else compat.uv_vert_selected(lp, uv))]
+                   if not selected_only or picked(lp)]
             grow(np.array(pts, dtype=np.float64).reshape(-1, 2))
     elif context.mode == 'OBJECT':
         from . import uv_object_mode

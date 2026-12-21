@@ -35,7 +35,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-from . import manip_move, manip_scale
+from . import manip_move, manip_scale, uv_selection
 
 KINDS = (('TRANSLATE', "Move", ""), ('ROTATE', "Rotate", ""), ('RESIZE', "Scale", ""))
 HANDLES = (('U', "U", ""), ('V', "V", ""), ('UV', "Free", ""),
@@ -344,7 +344,8 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
         kw = self._kwargs()
         kw["release_confirm"] = self.release_confirm
         try:
-            return getattr(bpy.ops.transform, OPS[self.kind])('INVOKE_DEFAULT', **kw)
+            with uv_selection.ForTransform(context):
+                return getattr(bpy.ops.transform, OPS[self.kind])('INVOKE_DEFAULT', **kw)
         except (RuntimeError, TypeError):
             return {'CANCELLED'}
 
@@ -501,7 +502,10 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
             return self._blender(context)
         self._meshes = edit_meshes(context)
         self._aspect = Vector(uv_aspect(space))
+        self._uvs = uv_selection.ForTransform(context)
+        self._uvs.__enter__()          # until the drag ends (modal, cancel)
         if not self._meshes or not self._probe(context):
+            self._uvs.__exit__()
             return self._blender(context)
         if self._slide:
             self._slide_pts, self._slide_owners = slide_points(self._meshes, self._loops, self._saved, self._picked,
@@ -782,6 +786,19 @@ class ALLSET_OT_uv_manip_drag(bpy.types.Operator):
     def modal(self, context, event):
         if getattr(self, "_pivot_drag", False):
             return self._pivot_modal(context, event)
+        result = {'CANCELLED'}
+        try:
+            result = self._modal(context, event)
+        finally:
+            if 'RUNNING_MODAL' not in result:
+                self._uvs.__exit__()
+        return result
+
+    def cancel(self, _context):
+        if getattr(self, "_uvs", None) is not None:
+            self._uvs.__exit__()
+
+    def _modal(self, context, event):
         ts = context.scene.tool_settings
         if event.type in manip_move.MOVES or event.type.startswith('TIMER'):
             if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:

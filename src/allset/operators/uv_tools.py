@@ -32,10 +32,10 @@ from .uv_islands import (EPS, NUDGE, _edit_meshes, _island_loops, _picked_faces,
                          _uv_at, _with_faces, islands, picked_anywhere, selected_edges, selected_faces, sync,
                          target_islands, uv_bounds, uv_centre)
 from . import uv_components
-from .uv_components import (COMPONENTS, UV_SELECT_MODES, _MESH_SELECTION, _UV_MODE,  # noqa: F401
-                            ALLSET_OT_uv_component, _in_uv_editor, find_uv_editor, forget_mesh_selection,
+from .uv_components import (COMPONENTS, UV_SELECT_MODES, _UV_MODE,  # noqa: F401
+                            ALLSET_OT_uv_component, _in_uv_editor, find_uv_editor,
                             forget_uv_mode, in_uv_mode, leave_uv_mode, mesh_selection_wanted, prepare,
-                            remember_mesh_selection, set_component, match_sticky,
+                            set_component, match_sticky,
                             sync_off, sync_on)
 from .uv_projection import (AUTOPROJ, PLANE_ITEMS, ALLSET_OT_uv_automatic,  # noqa: F401
                             ALLSET_OT_uv_automatic_edit, ALLSET_OT_uv_contour, ALLSET_OT_uv_cylindrical,

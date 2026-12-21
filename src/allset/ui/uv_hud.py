@@ -30,7 +30,6 @@ import bpy
 from bpy.props import BoolProperty
 
 from ..operators import uv_arrays, uv_shells
-from .. import compat
 
 TEXT_RGB = (0.81, 0.81, 0.81)        # #cfcfcf (HUD text)
 FONT_PX = 10                         # HUD caps ~7 px high
@@ -201,13 +200,7 @@ def mesh_statistics(bm, uv, synced):
     pts = uv_shells.uv_points(bm, uv, [l for f in faces for l in f.loops])
     owner = maya_shells(faces, pts)
 
-    on_loops = compat.uv_selection_on_loops(bm, synced)
-    face_mode = bm.select_mode == {'FACE'}
-
-    def picked(l):
-        if on_loops:
-            return compat.uv_vert_selected(l, uv)
-        return l.face.select if face_mode else l.vert.select
+    picked = uv_shells.loop_test(bm, uv, synced)
 
     sel = [any(picked(l) for l in p) for p in pts]
     shells_sel = {owner[l.face] for p, s in zip(pts, sel) if s for l in p}

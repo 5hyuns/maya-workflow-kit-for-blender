@@ -186,11 +186,11 @@ def _make_tools_from_context(previous, on):
 
 
 def _end_move_skinned(context, idname):
-    """A tool picked in a 3D View (the toolbar, the Tool Box, a key or menu entry) ends Skin > Move Skinned Joints,
-    like picking another tool in Maya; a toolbar click on the active tool ends it too."""
+    """A tool set in a 3D View by a command or script ends Skin > Move Skinned Joints, like picking another tool in
+    Maya (keys, menus and the toolbar: ``tool_keys.before_pick``)."""
     from ..operators import joint_selection
     try:
-        joint_selection.tool_picked(context, idname, again=getattr(context, TOOLBAR_MEMBER, None) is not None)
+        joint_selection.tool_picked(context, idname)
     except (AttributeError, RuntimeError, ReferenceError, TypeError):
         pass
 
@@ -274,10 +274,16 @@ def _make_activate_by_id(original, on=lambda: True):
                 and idname in MAYA_TOOLS and not as_fallback and not KEEP_PAINT[0]):
             from ..operators.skin import leave_weight_paint
             leave_weight_paint(context)
-        if space_type == 'VIEW_3D' and not as_fallback:
+        clicked = space_type == 'VIEW_3D' and not as_fallback and getattr(context, TOOLBAR_MEMBER, None) is not None
+        if clicked:
+            from ..operators import tool_keys
+            tool_keys.before_pick(context, idname)
+        elif space_type == 'VIEW_3D' and not as_fallback:
             _end_move_skinned(context, idname)
         before = _active_tool_id(context, space_type) if idname in SYNC_SELECT_TOOLS else None
         done = original(context, space_type, idname, as_fallback=as_fallback)
+        if clicked:
+            tool_keys.after_pick(context)
         if done and space_type == 'VIEW_3D' and note_tool_click(context, idname):
             _show_tool_settings_later(getattr(context, "window", None))
         # only a change: Blender sets the mode's tool again on every mode change (object.mode_set), which is no pick

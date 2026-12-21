@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Maya UV components on Blender's UV Editor: ``allset.uv_component`` (open the UV Editor, Vertex / Edge / Face / UV /
-UV Edge / UV Face / UV Shell), the kit's UV component mode per scene (``in_uv_mode``), the mesh selection kept across
-it (``remember_mesh_selection``, ``leave_uv_mode``), ``find_uv_editor`` / ``prepare`` and ``mesh_selection_wanted``
-(which selection a UV edge command reads). The UV Shell mask itself is operators/uv_shell_select.py.
+UV Edge / UV Face / UV Shell), the kit's UV component mode per scene (``in_uv_mode``), ``find_uv_editor`` /
+``prepare`` and ``mesh_selection_wanted`` (which selection a UV edge command reads). The mode switch itself, with each
+type's own selection, is operators/mode_selection.py; the UV Shell mask is operators/uv_shell_select.py.
 """
 
 import bmesh
@@ -93,17 +93,21 @@ def _tool_set_in(win, area, idname):
 
 
 def prepare(context):
-    """Edit mode on the active mesh with UV Sync Selection on (the UVs show in the UV Editor at once)."""
+    """Edit mode on the active mesh with UV Sync Selection on (the UVs show in the UV Editor at once); UV and UV Shell
+    mode show them already and stay."""
+    from . import mode_selection
     ob = context.view_layer.objects.active
     if ob is None or ob.type != 'MESH':
         return False
-    if ob.mode != 'EDIT' and not ob.visible_get():
-        return False            # a hidden mesh can't enter Edit Mode: the UV Editor just opens
     if ob.mode != 'EDIT':
+        if not ob.visible_get():
+            return False        # a hidden mesh can't enter Edit Mode: the UV Editor just opens
         if not ob.select_get():
             ob.select_set(True)
-        bpy.ops.object.mode_set(mode='EDIT')
-    sync_on(context.scene.tool_settings)
+        if not mode_selection.into_edit(context):
+            return False
+    if mode_selection.current(context) not in ('UV', 'SHELL'):
+        sync_on(context.scene.tool_settings)
     return True
 
 
@@ -125,8 +129,9 @@ def match_sticky(ts):
 
 def _sticky_wanted(ts):
     """The sticky mode ``match_sticky`` sets, None when it would set nothing (UV Sync Selection off, or already
-    set: a write is an update)."""
-    if not ts.use_uv_select_sync:
+    set: a write is an update; or a move in the UV Editor holds it)."""
+    from .uv_selection import HELD
+    if not ts.use_uv_select_sync or HELD:
         return None
     vert, edge, _face = ts.mesh_select_mode
     want = 'SHARED_VERTEX' if vert or edge else 'SHARED_LOCATION'
@@ -221,11 +226,6 @@ def sync_off(ts):
     ts.uv_sticky_select_mode = 'SHARED_LOCATION'
 
 
-# Maya keeps each component type's selection: F12 (UV) and back to F9 / F10 / F11 shows the vertices / edges / faces
-# selected before. Kit UV mode selects every face (sync off draws only selected faces' UVs), so the mesh selection
-# from before it is kept here and put back when a mesh component mode comes back (issue #80).
-_MESH_SELECTION = {}     # object name -> ((verts, edges, faces) counts, selected vert / edge / face indices)
-
 # Scenes the kit's UV component (F12, the UV / UV Edge / UV Face / island modes) put in UV mode: the 3D View then
 # shows the UV selection. UV Sync Selection off alone doesn't mean UV mode (the Maya layout scene starts with it off).
 _UV_MODE = set()         # scene pointers
@@ -242,90 +242,17 @@ def forget_uv_mode():
     _UV_MODE.clear()
 
 
-def _counts(bm):
-    return len(bm.verts), len(bm.edges), len(bm.faces)
-
-
-def remember_mesh_selection(context):
-    _MESH_SELECTION.clear()
-    for ob in _edit_meshes(context):
-        bm = bmesh.from_edit_mesh(ob.data)
-        _MESH_SELECTION[ob.name] = (_counts(bm), [v.index for v in bm.verts if v.select],
-                                    [e.index for e in bm.edges if e.select], [f.index for f in bm.faces if f.select])
-
-
-def forget_mesh_selection():
-    _MESH_SELECTION.clear()
-
-
 def leave_uv_mode(context):
-    """Maya F9 / F10 / F11 after F12 / Alt+F12: UV Sync Selection back on and the mesh selection from before UV mode
-    back (when the mesh still has the same element counts)."""
-    ts = context.scene.tool_settings
-    _UV_MODE.discard(context.scene.as_pointer())
-    from . import uv_shell_select
-    was_shell = uv_shell_select.flag(context)
-    uv_shell_select.set_flag(context, False)      # another component mode ends the UV Shell mask
-    if ts.use_uv_select_sync and not was_shell:
-        sync_on(ts)
-        return
-    sync_on(ts)
-    for ob in _edit_meshes(context):
-        saved = _MESH_SELECTION.get(ob.name)
-        bm = bmesh.from_edit_mesh(ob.data)
-        if saved is None or saved[0] != _counts(bm):
-            continue
-        seqs = (bm.verts, bm.edges, bm.faces)
-        for seq in seqs:      # all off first: a face's / edge's ``select = False`` also drops its vertices
-            for el in seq:
-                el.select = False
-        for seq, chosen in zip(seqs, saved[1:]):
-            seq.ensure_lookup_table()
-            for i in chosen:
-                seq[i].select = True
-        bmesh.update_edit_mesh(ob.data, loop_triangles=False, destructive=False)
-    _MESH_SELECTION.clear()
+    """UV Sync Selection back on and the mesh selection from before UV / UV Shell mode back."""
+    from . import mode_selection
+    mode_selection.leave_uv(context)
 
 
-def set_component(context, mode):
-    """'SHELL' = Maya's UV Shell mask (operators/uv_shell_select.py); 'ISLAND' = Blender's UV island
-    selection in the UV Editor (UV Sync off; Move UV Shell)."""
-    from . import uv_shell_select
-    ts = context.scene.tool_settings
-    if mode == 'SHELL':
-        _UV_MODE.discard(context.scene.as_pointer())
-        if not _MESH_SELECTION:       # from a mesh component mode: F9 / F10 / F11 bring its selection back (#80)
-            remember_mesh_selection(context)
-        uv_shell_select.enter(context)
-        return
-    uv_shell_select.set_flag(context, False)
-    if mode in ('VERTEX', 'EDGE', 'FACE'):
-        leave_uv_mode(context)
-        ts.mesh_select_mode = (mode == 'VERTEX', mode == 'EDGE', mode == 'FACE')
-        match_sticky(ts)
-    elif mode in ('UV', 'UV_EDGE', 'UV_FACE', 'ISLAND'):
-        # from a mesh component mode the UV selection starts empty: like Maya, switching the component type converts
-        # nothing (F9 / F10 / F11 bring the mesh selection back); with UV Sync Selection already off the UVs picked
-        # there stay
-        from_mesh = ts.use_uv_select_sync
-        sync_off(ts)
-        _UV_MODE.add(context.scene.as_pointer())
-        # the 3D View shows UVs as points now: Blender's face select mode would add its face centre dots (X-ray,
-        # wireframe), which Maya's UV mode doesn't show. F9 / F10 / F11 set the mesh mode again on the way out.
-        if ts.mesh_select_mode[2] and not ts.mesh_select_mode[0]:
-            ts.mesh_select_mode = (True, False, False)
-        compat.set_uv_island_mode(ts, mode == 'ISLAND')
-        if mode in UV_SELECT_MODES:
-            ts.uv_select_mode = UV_SELECT_MODES[mode]
-        # without sync Blender draws only the selected faces' UVs: Maya shows them all
-        for ob in _edit_meshes(context):
-            bm = bmesh.from_edit_mesh(ob.data)
-            for f in bm.faces:
-                if not f.hide:
-                    f.select_set(True)
-                if from_mesh:
-                    compat.set_uv_face_selected(f, None, False)
-            bmesh.update_edit_mesh(ob.data)
+def set_component(context, mode, convert=False):
+    """The component type ``mode`` (COMPONENTS, or 'ISLAND' = Blender's UV island selection for Move UV Shell);
+    ``convert``: the caller writes the selection itself."""
+    from . import mode_selection
+    return mode_selection.switch(context, {'VERTEX': 'VERT'}.get(mode, mode), convert)
 
 
 class ALLSET_OT_uv_component(bpy.types.Operator):
@@ -359,34 +286,14 @@ class ALLSET_OT_uv_component(bpy.types.Operator):
                     o.select_set(False)
             target.select_set(True)
             context.view_layer.objects.active = target
-        ts = context.scene.tool_settings
+        from . import mode_selection
         ob = context.view_layer.objects.active
-        if ob is not None and ob.type == 'MESH' and ob.mode != 'EDIT' and not ob.visible_get():
-            # a hidden object: Maya converts silently; Blender can't enter
-            # edit mode on it, so only the component type is set
-            if self.mode in ('VERTEX', 'EDGE', 'FACE'):
-                ts.mesh_select_mode = (self.mode == 'VERTEX', self.mode == 'EDGE', self.mode == 'FACE')
-            return {'FINISHED'}
-        if (self.mode in ('UV', 'UV_EDGE', 'UV_FACE') and context.mode == 'EDIT_MESH'
-                and in_uv_mode(context.scene)):
-            # already in UV mode: only the UV component type (Maya changes nothing else; prepare() would turn UV Sync
-            # Selection on and back off, which picks every UV)
-            if compat.uv_island_mode(ts):
-                compat.set_uv_island_mode(ts, False)
-            if ts.uv_select_mode != UV_SELECT_MODES[self.mode]:      # a write re-flushes the UV selection
-                ts.uv_select_mode = UV_SELECT_MODES[self.mode]
-            return {'FINISHED'}
-        # coming from a mesh component mode (or object mode): keep its selection for F9 / F10 / F11 (#80)
-        remember = self.mode in ('UV', 'UV_EDGE', 'UV_FACE') and (context.mode != 'EDIT_MESH' or ts.use_uv_select_sync)
-        if self.mode in ('VERTEX', 'EDGE', 'FACE') and context.mode == 'EDIT_MESH':
-            leave_uv_mode(context)     # before prepare() turns UV Sync Selection on
+        if self.mode != 'OPEN' and ob is not None and ob.type == 'MESH' and ob.mode != 'EDIT' \
+                and mode_selection.refused(self, context, ob):
+            return {'CANCELLED'}
         if not prepare(context):
             self.report({'WARNING'}, "Select a mesh")
             return {'CANCELLED'}
-        if remember:
-            remember_mesh_selection(context)
-        # open the editor first: its prepare() turns UV Sync Selection on, which undid F12's UV mode the first time
-        # (issue #80)
         # Maya's UV Shell mask picks shells in the 3D View too: no UV Editor needed
         if (self.mode != 'SHELL' and find_uv_editor(context)[1] is None and context.window is not None
                 and not bpy.app.background):
