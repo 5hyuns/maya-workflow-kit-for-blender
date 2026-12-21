@@ -20,8 +20,8 @@ Supported: Blender 5.2 LTS and 5.3. Other versions are not tested: the extension
 
 - **Joint Tool: Symmetry (#792)**, Off / X-Axis / Y-Axis / Z-Axis in Skeleton > Create Joints (option box): every click also
   places a joint on the other side, and a drag, undo and redo take both.
-- **Remember Active Handle After Reselection (#804)**, Maya's setting, in the Preferences window (Manipulators). It is on at
-  first; off, selecting something else in the 3D View makes the centre of the manipulator the active handle again.
+- **Remember Active Handle After Reselection (#804)** in the Preferences window (Manipulators), like Maya's. On, the handle
+  used last stays active when you select something else; off, the centre of the manipulator becomes the active handle again.
 
 ## Changed
 

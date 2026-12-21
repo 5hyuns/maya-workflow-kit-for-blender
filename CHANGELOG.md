@@ -12,9 +12,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   every click also places a joint on the other side, and a drag, undo and redo take both. A new skeleton mirrors across
   the world origin; joints that branch from an existing joint mirror across that joint. The other side is oriented like
   Mirror Joints with Behavior.
-- **Remember Active Handle After Reselection** (#804), Maya's setting, on at first, in the Preferences window (
-  Manipulators) and the add-on preferences. Off, selecting something else in the 3D View makes the centre of the
-  Move, Rotate and Scale manipulators the active handle again.
+- **Remember Active Handle After Reselection** (#804), in the Preferences window (Manipulators) and the add-on
+  preferences, like Maya's. On, the handle used last stays active when something else is selected; off, selecting
+  something else in the 3D View makes the centre of the Move, Rotate and Scale manipulators the active handle again.
 
 ### Changed
 - **Blender starts in the workspace you used last** (#773), like Maya: with Start in Maya Layout on it was always Maya Classic.
