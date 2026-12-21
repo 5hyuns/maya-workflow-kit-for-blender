@@ -8308,6 +8308,11 @@ STRINGS = {
     'this string:': '此字符串:',
     'Flipped': '翻转',
     'Paste the mirrored pose': '粘贴镜像姿态',
+    'Key Editor Menu': '关键帧编辑器菜单',
+    "Insert a key on the selected curves at the clicked frame, keeping the curve's shape": '在点击的帧上为选定曲线插入关键帧，保持曲线形状',
+    "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": '关键帧区域的菜单（曲线图编辑器和摄影表中的鼠标右键）',
+    'Snap Buffer': '捕捉缓冲区',
+    'Swap Buffer': '交换缓冲区',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

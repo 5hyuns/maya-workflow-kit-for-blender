@@ -31,7 +31,7 @@ from .maya_patches_mesh import (  # noqa: F401
     patch_component_pick_walk, patch_key_batch_3, patch_mesh_components, patch_uv, patch_weight_paint_exit)
 from .maya_patches_anim import (
     patch_global_set_key, patch_graph_driven_keys, patch_graph_handles, patch_graph_key_tool_everywhere,
-    patch_graph_keys, patch_locked_key_drag,
+    patch_graph_keys, patch_locked_key_drag, patch_key_editor_menu,
     patch_graph_prefer_click, patch_graph_tools,
     patch_graph_keys_2, patch_graph_outliner, patch_key_insert, patch_key_stepping, patch_motion_trail_keys,
     patch_motion_trail_mmb, patch_time_range, patch_time_slider)
@@ -57,7 +57,7 @@ PASS_THROUGH_FIRST = ("allset.pivot_pick", "allset.camera_wheel_note", "allset.t
                       "allset.hg_frame", "allset.marking_menu", "allset.uv_component", "allset.toggle_sel_mode",
                       "allset.graph_handle_drag", "allset.graph_handle_box", "allset.motion_trail_key",
                       "allset.graph_driven_click", "allset.graph_driven_box", "allset.graph_driven_delete",
-                      "allset.graph_driven_copy", "allset.graph_driven_paste", "allset.locked_key_drag",
+                      "allset.graph_driven_copy", "allset.graph_driven_paste", "allset.locked_key_drag", "allset.key_editor_menu",
                       "allset.nav_2d", "allset.graph_hover", "allset.graph_marquee_watch",
                       "allset.graph_prefer_click", "allset.time_slider_bookmark_click",
                       "allset.time_slider_bookmark_hover", "allset.time_slider_bookmark_drag",
@@ -111,6 +111,7 @@ PATCHES += (patch_component_slide, patch_tool_nav)
 PATCHES += (patch_uv_shell_hover,)
 PATCHES += (patch_graph_driven_keys,)
 PATCHES += (patch_locked_key_drag,)
+PATCHES += (patch_key_editor_menu,)
 PATCHES += (patch_graph_handles,)
 PATCHES += (patch_graph_tools,)
 PATCHES += (patch_hypershade_graph,)

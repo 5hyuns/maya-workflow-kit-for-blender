@@ -8307,6 +8307,11 @@ STRINGS = {
     'this string:': 'この文字列:',
     'Flipped': '反転',
     'Paste the mirrored pose': 'ミラーしたポーズをペースト',
+    'Key Editor Menu': 'キーエディタメニュー',
+    "Insert a key on the selected curves at the clicked frame, keeping the curve's shape": 'クリックしたフレームで、選択したカーブに形を保ったままキーを挿入',
+    "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": 'キー領域のメニュー（グラフエディタとドープシートでの右マウスボタン）',
+    'Snap Buffer': 'バッファのスナップ',
+    'Swap Buffer': 'バッファのスワップ',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

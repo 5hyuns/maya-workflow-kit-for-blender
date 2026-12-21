@@ -10034,6 +10034,13 @@
    "Drag in a view to place and size the polygon primitive picked from the Create menu or shelf, drag again for its height (Maya Interactive Creation)": "Drag in a view to place and size the polygon primitive picked from the Create menu or shelf, drag again for its height (Maya Interactive Creation)",
    "Interactive Creation": "Interactive Creation"
   },
+  "Labels/ui/key_editor_menu": {
+   "Frame": "Frame",
+   "Insert Key": "Insert Key",
+   "Key Editor Menu": "Key Editor Menu",
+   "Snap Buffer": "Snap Buffer",
+   "Swap Buffer": "Swap Buffer"
+  },
   "Labels/ui/layer_editor": {
    "Add Selected Objects": "Add Selected Objects",
    "Assign Selected": "Assign Selected",
@@ -14365,6 +14372,10 @@
   },
   "Tooltips/ui/input_line": {
    "Toggle construction history on / off (Maya Status Line): off = new primitives, extrusions and bevels keep no\nhistory node": "Toggle construction history on / off (Maya Status Line): off = new primitives, extrusions and bevels keep no\nhistory node"
+  },
+  "Tooltips/ui/key_editor_menu": {
+   "Insert a key on the selected curves at the clicked frame, keeping the curve's shape": "Insert a key on the selected curves at the clicked frame, keeping the curve's shape",
+   "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)"
   },
   "Tooltips/ui/layer_editor": {
    "Add (or remove) the selected objects to the active display layer": "Add (or remove) the selected objects to the active display layer",

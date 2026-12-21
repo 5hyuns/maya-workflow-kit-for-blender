@@ -82,6 +82,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and V held change nothing in Rotate and Scale.
 - Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
   paste in a key editor leaves channels locked in the Channel Box alone.
+- **Right-click in the key area of the Graph Editor and the Dope Sheet opens Maya's menu** (Insert Key, Tangents, Snap
+  / Swap Buffer; Cut, Copy, Paste, Delete, Snap, Channels, Keys ...) instead of Blender's, with the same commands as
+  the editor's menu bar.
 - A Graph Editor switched to a Dope Sheet in the same panel shows the toolbar row once, under the menus.
 - Delete History in a deformer's Attribute Editor tab keeps its shape and takes the handle, weights and keys with the
   node, like every other way to delete it.

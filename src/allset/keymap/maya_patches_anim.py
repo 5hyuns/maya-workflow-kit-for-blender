@@ -371,6 +371,15 @@ def patch_graph_driven_keys(kd):
              first=True, shadows=(km,))
 
 
+# --- the key area's right-click menu ----------------------------------------------------------------------------------
+# Maya: a plain list of the editor's commands on the press (ui/key_editor_menu.py), in place of Blender's context menu;
+# it passes through outside the key area and in the editors' other modes.
+
+def patch_key_editor_menu(kd):
+    for km in ("Graph Editor", "Dopesheet"):
+        _add(kd, km, "allset.key_editor_menu", make_event("RIGHTMOUSE"), first=True, shadows=(km,))
+
+
 # --- Blender's own key drags and locked animation layers -----------------------------------------------------------
 # Blender's drag of the selected keys comes after its marquee in the keymap; the kit's item goes right before the drag
 # and takes it only while keys of a locked layer are selected (those stay).
