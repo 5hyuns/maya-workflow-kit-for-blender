@@ -324,7 +324,7 @@ PASTE_METHODS = ("Insert", "Replace", "Merge")
 
 
 def paste_scope(context, frame=None, time_range="Current", start=0.0, end=10.0, time_offset=0.0, value_offset=0.0,
-                copies=1, method="Merge", replace_region="Time range"):
+                copies=1, method="Merge", replace_region="Time range", edit='KEYS'):
     """Maya pasteKey with the Paste Keys Options values:
 
     * time: Current = the current frame (or ``frame``), Start / Start/End = the Start time field, Clipboard = where
@@ -334,7 +334,8 @@ def paste_scope(context, frame=None, time_range="Current", start=0.0, end=10.0, 
       the earlier copy's key stays.
     * Replace: keys in the pasted region (Start/End: the fields' range) go first; Entire curve: every key goes.
 
-    One copied node goes onto every target node, several in order. Returns the number of pasted keys."""
+    One copied node goes onto every target node, several in order; ``edit`` = the locks that keep a curve out
+    (``key_nodes.may_edit``). Returns the number of pasted keys."""
     copied = _CLIPBOARD.get("nodes") or []
     if not copied:
         return 0
@@ -352,9 +353,13 @@ def paste_scope(context, frame=None, time_range="Current", start=0.0, end=10.0, 
         curves = copied[0] if len(copied) == 1 else (copied[i] if i < len(copied) else None)
         if curves is None:
             break
+        held = channel_box_locked(node) if edit == 'CHANNEL' else ()
         for (part, rel, index), recs in curves.items():
             fc = _target_curve(node, part, rel, index, t + time_offset + recs[0][0])
             if fc is None:
+                continue
+            if not may_edit(fc, edit, held):
+                drop_empty(fc)          # made just now
                 continue
             dv = value_offset * value_unit(fc)
             pts = list(fc.keyframe_points)

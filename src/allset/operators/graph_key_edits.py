@@ -88,6 +88,16 @@ def delete_selected(context):
     return n
 
 
+def delete_dope(context):
+    """Delete Keys in a Dope Sheet: Blender's own delete, which takes the keys of folded rows too; a locked animation
+    layer's keys stay."""
+    with key_nodes.locks_held('KEYS', context):
+        try:
+            return bpy.ops.action.delete(confirm=False)
+        except RuntimeError:
+            return {'CANCELLED'}        # no key it may delete
+
+
 # Where the last copy was made: "editor" (a key editor: Blender's key buffer, and the kit's clipboard for a paste
 # outside the editor) or "kit" (the Time Slider, the Key menu: the kit's clipboard). Every paste gives the last copy.
 _clip = {"from": None}
@@ -162,7 +172,7 @@ def paste_editor(context, time_range="Current", time_offset=0.0, value_offset=0.
         return 0
     if kit_clipboard():
         return key_scope.paste_scope(context, time_range=time_range, time_offset=time_offset,
-                                     value_offset=value_offset, copies=copies, method=method)
+                                     value_offset=value_offset, copies=copies, method=method, edit='CHANNEL')
     graph = space.type == 'GRAPH_EDITOR'
     from . import graph_driven_keys
     if graph and graph_driven_keys.has_clip():      # driven keys copied: the kit's clipboard (time keys along)
@@ -171,6 +181,16 @@ def paste_editor(context, time_range="Current", time_offset=0.0, value_offset=0.
             return n
         return n + paste_editor_native(context, time_range, time_offset, value_offset, copies, method)
     return paste_editor_native(context, time_range, time_offset, value_offset, copies, method)
+
+
+def _own_target(context):
+    """False when the one curve a lock leaves in the editor isn't one of the copied channels: Blender pastes a single
+    copied curve into a single target whatever its channel."""
+    free = [fc for fc in editor_curves(context) if not key_nodes.channel_locked(fc)]
+    copied = [key for node in key_scope._CLIPBOARD["nodes"] for key in node]
+    if len(free) != 1 or not copied:
+        return True
+    return any(free[0].data_path.endswith(rel) and free[0].array_index == index for _part, rel, index in copied)
 
 
 def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
@@ -185,11 +205,16 @@ def paste_editor_native(context, time_range="Current", time_offset=0.0, value_of
     for _i in range(max(1, int(copies))):
         before = {fc.as_pointer(): {kp.as_pointer() for kp in fc.keyframe_points} for fc in editor_curves(context)}
         try:
-            paste(offset=offset, merge=merge)
+            with key_nodes.locks_held('CHANNEL', context) as held:
+                if held and not _own_target(context):
+                    return n
+                paste(offset=offset, merge=merge)
         except RuntimeError:
             return n
         pasted = []
         for fc in editor_curves(context):
+            if fc in held:
+                continue
             old = before.get(fc.as_pointer(), set())
             pasted += [(fc, kp) for kp in fc.keyframe_points if kp.as_pointer() not in old or kp.select_control_point]
         if not pasted:

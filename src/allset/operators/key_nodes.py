@@ -14,8 +14,12 @@ Who may edit a key (``may_edit``, ``editable``), like Maya:
 
 CHANNEL = edits that name a node's channels: the Time Slider's drag / Delete / Cut / Snap / Inbetween and the Key menu.
 KEYS = moving, adding or deleting picked keys: the Graph Editor, Nudge Keys. TANGENT = tangent and key types.
+Paste: in a key editor CHANNEL, from the Time Slider and the Key menu KEYS.
+Blender's own key commands know only Lock Channel: ``locks_held`` puts the other locks on the curves while one runs.
 Used by key_scope and time_keys (which re-exports these names for key_insert, graph_key_menu and ui/time_slider).
 """
+
+from contextlib import contextmanager
 
 import bpy
 
@@ -115,6 +119,45 @@ def may_edit(fc, edit, held=()):
         return False
     from .anim_layer_keys import layer_locked
     return not layer_locked(fc)
+
+
+def _held_curves(edit, context=None):
+    """The curves a lock Blender doesn't know keeps from ``edit``: those of the locked animation layers and, for
+    'CHANNEL', the selected nodes' channels locked in the Channel Box."""
+    from .. import compat
+    from .anim_layer_keys import action_locked
+    out = [fc for act in bpy.data.actions if action_locked(act) for fc in compat.action_fcurves(act)]
+    if edit == 'CHANNEL':
+        for node in nodes(context):
+            held = channel_box_locked(node)
+            out += [fc for fc in node_fcurves(node) if fc.as_pointer() in held]
+    return out
+
+
+@contextmanager
+def locks_held(edit, context=None):
+    """Lock Channel on every curve another lock keeps from ``edit``, for the time one of Blender's own key commands
+    takes its keys: they stay out of it. A drag reads its keys when it starts, so it only needs this at its start."""
+    held = [fc for fc in _held_curves(edit, context) if not fc.lock]
+    for fc in held:
+        fc.lock = True
+    try:
+        yield held
+    finally:
+        # a command may have removed curves: only those still there
+        for fc in _held_curves(edit, context):
+            if fc in held:
+                fc.lock = False
+
+
+def has_held_curves(context=None):
+    """True when some curve is kept from a paste in a key editor by a lock Blender doesn't know."""
+    return bool(_held_curves('CHANNEL', context))
+
+
+def layer_keys_picked():
+    """True when keys of a locked animation layer are selected."""
+    return any(kp.select_control_point for fc in _held_curves('KEYS') for kp in fc.keyframe_points)
 
 
 def editable(curves, edit, node=None):

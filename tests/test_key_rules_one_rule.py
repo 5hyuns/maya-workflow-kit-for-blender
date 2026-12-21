@@ -1,6 +1,6 @@
 """One rule for who may edit a key and what a moved key replaces, whichever entry runs the edit: a Channel Box lock stops
 the Time Slider and the Key menu but not the Graph Editor, Lock Channel stops every edit, a locked animation layer stops
-moving and deleting keys but not their tangent type; Nudge Keys moves driven keys too; a drag with only tangents selected
+moving, adding and deleting keys but not their tangent type; Nudge Keys moves driven keys too; a drag with only tangents selected
 leaves the keys where they are."""
 
 import math
@@ -146,6 +146,98 @@ def test_who_may_edit():
                     assert _changed(edit, lock) == may, (getattr(lock, "__name__", None), edit.__name__)
     finally:
         _fresh()
+
+
+# --- pastes, and the commands that are Blender's own ---------------------------------------------------------------
+
+def _slider_paste(ob):
+    time_keys.copy_keys(bpy.context, 10, 10)
+    time_keys.paste_keys(bpy.context, 15)
+
+
+def _set_key(ob):
+    bpy.context.scene.frame_set(15)
+    ob.location.x = 3
+    bpy.ops.allset.set_key()
+
+
+def _editor_paste(ui_type, outside=False):
+    def paste(ob):
+        _pick(ob, (10,))
+        if outside:
+            time_keys.copy_keys(bpy.context, 10, 10)
+        with Editor(ui_type):
+            if not outside:
+                edits.copy_selected(bpy.context)
+            bpy.context.scene.frame_set(15)
+            edits.paste_editor(bpy.context)
+    paste.__name__ = f"paste_{ui_type}_{outside}"
+    return paste
+
+
+def _dope_delete(ob):
+    _pick(ob, (10,))
+    with Editor('DOPESHEET'):
+        bpy.ops.allset.key_edit(action="DELETE")
+
+
+def _blender_move(ui_type):
+    def drag(ob):
+        _pick(ob, (10,))
+        with Editor(ui_type), nodes.locks_held('KEYS'):
+            if ui_type == 'FCURVES':
+                bpy.ops.transform.translate(value=(3, 0, 0))
+            else:
+                bpy.ops.transform.transform(mode='TIME_TRANSLATE', value=(3, 0, 0, 0))
+    drag.__name__ = f"drag_{ui_type}"
+    return drag
+
+
+def test_pastes_and_blenders_own_commands_follow_the_locks():
+    pastes = [_editor_paste(ui, outside) for ui in ('FCURVES', 'DOPESHEET') for outside in (False, True)]
+    rest = [_slider_paste, _dope_delete, _blender_move('FCURVES'), _blender_move('DOPESHEET')]
+    #        in a key editor, the others, Set Key
+    want = {None: (True, True, True), _channel_box: (False, True, False), _layer: (False, False, False),
+            _lock_channel: (False, False, False)}
+    try:
+        for lock, row in want.items():
+            for group, may in zip((pastes, rest, [_set_key]), row):
+                for edit in group:
+                    assert _changed(edit, lock) == may, (getattr(lock, "__name__", None), edit.__name__)
+                    if lock is not _lock_channel:
+                        assert not _fc(bpy.context.active_object).lock, "the curve is unlocked again"
+    finally:
+        _fresh()
+
+
+def test_a_paste_makes_no_curve_on_a_locked_layer():
+    try:
+        ob = _fresh()
+        time_keys.copy_keys(bpy.context, 10, 10)
+        _layer(ob)
+        time_keys._CLIPBOARD["nodes"][0] = {(part, rel, 1): recs for (part, rel, _i), recs
+                                            in time_keys._CLIPBOARD["nodes"][0].items()}
+        assert time_keys.paste_keys(bpy.context, 15) == 0
+        assert [fc.array_index for fc in kit.fcurves(ob)] == [0]
+    finally:
+        _fresh()
+
+
+def test_a_key_of_a_locked_channel_goes_into_no_other():
+    for ui_type in ('FCURVES', 'DOPESHEET'):
+        ob = _fresh()
+        ob.keyframe_insert("location", index=1, frame=10)
+        ty = next(fc for fc in kit.fcurves(ob) if fc.array_index == 1)
+        ty.keyframe_points[0].select_control_point = False
+        _pick(ob, (10,))
+        with Editor(ui_type):
+            edits.copy_selected(bpy.context)
+        _channel_box(ob)
+        ty.select = True
+        with Editor(ui_type):
+            bpy.context.scene.frame_set(15)
+            edits.paste_editor(bpy.context)
+        assert len(ty.keyframe_points) == 1 and _keys(ob) == START, ui_type
 
 
 def test_a_channel_box_lock_holds_only_its_channel():

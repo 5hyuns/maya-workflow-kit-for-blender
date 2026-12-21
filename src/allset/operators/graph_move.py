@@ -753,7 +753,29 @@ class ALLSET_OT_graph_move_snap(bpy.types.Operator):
         return {'PASS_THROUGH'}
 
 
-classes = (ALLSET_OT_graph_axis_drag, ALLSET_OT_graph_move_snap, ALLSET_OT_graph_shift_press,
+class ALLSET_OT_locked_key_drag(bpy.types.Operator):
+    """Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay"""
+    bl_idname = "allset.locked_key_drag"
+    bl_label = "Move Keys"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        from . import graph_key_edits, key_nodes
+        space = graph_key_edits._space(context)
+        if space is None or not key_nodes.layer_keys_picked():
+            return {'PASS_THROUGH'}
+        with key_nodes.locks_held('KEYS'):
+            try:
+                if space.type == 'GRAPH_EDITOR':
+                    bpy.ops.transform.translate('INVOKE_DEFAULT')
+                else:
+                    bpy.ops.transform.transform('INVOKE_DEFAULT', mode='TIME_TRANSLATE')
+            except RuntimeError:
+                return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+classes = (ALLSET_OT_locked_key_drag, ALLSET_OT_graph_axis_drag, ALLSET_OT_graph_move_snap, ALLSET_OT_graph_shift_press,
            ALLSET_OT_graph_key_tool, ALLSET_OT_graph_key_drag)
 
 

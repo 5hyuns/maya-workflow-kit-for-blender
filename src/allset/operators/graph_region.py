@@ -23,7 +23,7 @@ from functools import partial
 import bpy
 from bpy.props import EnumProperty
 
-from . import graph_move
+from . import graph_move, key_nodes
 
 CLICK_PX = 10.0          # Blender's key pick distance (x pixel size)
 
@@ -247,7 +247,8 @@ class ALLSET_OT_graph_prefer_click(bpy.types.Operator):
             if self._can_move and max(abs(x - self._press[0]), abs(y - self._press[1])) >= self._drag_px:
                 # a drag from the picked key moves the selected keys, like a drag from a key
                 try:
-                    bpy.ops.transform.translate('INVOKE_DEFAULT')
+                    with key_nodes.locks_held('KEYS'):
+                        bpy.ops.transform.translate('INVOKE_DEFAULT')
                 except RuntimeError:
                     pass
                 return {'FINISHED'}

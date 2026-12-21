@@ -6630,6 +6630,7 @@
    "Left": "Left",
    "Maya Time Snap": "Maya Time Snap",
    "Middle": "Middle",
+   "Move Keys": "Move Keys",
    "Move Keys (Axis Lock)": "Move Keys (Axis Lock)",
    "Shift Press on Keys": "Shift Press on Keys",
    "Tool": "Tool",
@@ -13279,7 +13280,7 @@
   },
   "Tooltips/operators/graph_driven_keys": {
    "Copy the selected keys in the Graph Editor, the keys of driven-key curves too": "Copy the selected keys in the Graph Editor, the keys of driven-key curves too",
-   "Delete the selected keys in the Graph Editor, the keys of driven-key curves too": "Delete the selected keys in the Graph Editor, the keys of driven-key curves too",
+   "Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet": "Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet",
    "Paste keys in the Graph Editor, the copied keys of driven-key curves too": "Paste keys in the Graph Editor, the copied keys of driven-key curves too",
    "Pick and drag the keys of a driven-key curve in the Graph Editor like any other key": "Pick and drag the keys of a driven-key curve in the Graph Editor like any other key",
    "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)": "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)"
@@ -13325,6 +13326,7 @@
    "Select the keys that aren't on whole frames (Maya Edit > Select Unsnapped)": "Select the keys that aren't on whole frames (Maya Edit > Select Unsnapped)"
   },
   "Tooltips/operators/graph_move": {
+   "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay": "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay",
    "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)": "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)",
    "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames": "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames",
    "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press": "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press",

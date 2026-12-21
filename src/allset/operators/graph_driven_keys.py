@@ -704,8 +704,13 @@ class ALLSET_OT_graph_driven_paste(bpy.types.Operator):
                 return {'CANCELLED'}
             _redraw(context)
             return {'FINISHED'}
-        if not has_clip() or not graph_move._graph_window(context):
-            return {'PASS_THROUGH'}
+        if not (has_clip() and graph_move._graph_window(context)):
+            from . import key_nodes
+            if not key_nodes.has_held_curves(context):
+                return {'PASS_THROUGH'}         # Blender's own paste (it knows no layer and Channel Box locks)
+            n = graph_key_edits.paste_editor(context)
+            _redraw(context)
+            return {'FINISHED'} if n else {'CANCELLED'}
         if not graph_key_edits.paste_editor(context):
             self.report({'WARNING'}, "No driven-key curve to paste into: select one of its keys")
             return {'CANCELLED'}
@@ -714,15 +719,20 @@ class ALLSET_OT_graph_driven_paste(bpy.types.Operator):
 
 
 class ALLSET_OT_graph_driven_delete(bpy.types.Operator):
-    """Delete the selected keys in the Graph Editor, the keys of driven-key curves too"""
+    """Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet"""
     bl_idname = "allset.graph_driven_delete"
     bl_label = "Delete Keys"
     bl_options = {'UNDO', 'INTERNAL'}
 
     def invoke(self, context, event):
         from . import graph_key_edits
-        if not graph_move._graph_window(context):
+        if not _key_window(context):
             return {'PASS_THROUGH'}
+        if not graph_move._graph_window(context):
+            from . import key_nodes
+            if not key_nodes.layer_keys_picked():
+                return {'PASS_THROUGH'}
+            return graph_key_edits.delete_dope(context)
         if not _gd().has_selection(context) and not graph_key_edits.held_keys(context):
             return {'PASS_THROUGH'}             # Blender's own delete (it knows no animation layer locks)
         return self.execute(context)

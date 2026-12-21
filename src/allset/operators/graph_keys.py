@@ -148,7 +148,7 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
             if act == "PASTE":
                 graph_key_menu.paste_editor(context)
             elif act == "DELETE" or (act == "CUT" and copied):
-                bpy.ops.action.delete(confirm=False)
+                graph_key_menu.delete_dope(context)
             _redraw(context)
             return {'FINISHED'}
         if act in {"ADD_INBETWEEN", "REMOVE_INBETWEEN"} and graph_key_menu.in_key_editor(context):

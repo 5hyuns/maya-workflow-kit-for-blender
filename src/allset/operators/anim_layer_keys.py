@@ -15,7 +15,11 @@ from .anim_layer_tracks import BASE, _evaluate, _fcurve, is_scale, layers, _leaf
 
 def layer_locked(fc, scene=None):
     """True for a curve that sits on an animation layer locked in the Layer Editor."""
-    act = getattr(fc, "id_data", None)
+    return action_locked(getattr(fc, "id_data", None), scene)
+
+
+def action_locked(act, scene=None):
+    """True for the action of an animation layer locked in the Layer Editor."""
     name = act.get(MARK) if isinstance(act, bpy.types.Action) else None
     if not name:
         return False
