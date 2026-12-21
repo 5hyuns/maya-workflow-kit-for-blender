@@ -10,6 +10,7 @@ import bpy
 
 from .. import results
 from ..operators import taphold
+from ..operators.graph_move import drag_cancelled
 from .time_slider_view import _is_timeline, playback_range
 
 
@@ -111,7 +112,7 @@ class ALLSET_OT_time_scrub(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type == self._button and event.value == 'RELEASE':
             return {'FINISHED'}
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             self._set_frame(scene, self._old[0])
             set_range(wm, *self._old[1], on=self._old[2])
             _tag(context)
@@ -168,7 +169,7 @@ class ALLSET_OT_time_range_drag(bpy.types.Operator):
         a, b = sorted(wm.allset_time_range)
         curves, seen = [], set()
         for node in time_keys.nodes(context):
-            for fc in time_keys.slider_fcurves(node):
+            for fc in time_keys.editable(time_keys.slider_fcurves(node), 'CHANNEL', node):
                 if fc.as_pointer() in seen:
                     continue
                 seen.add(fc.as_pointer())
@@ -215,7 +216,7 @@ class ALLSET_OT_time_range_drag(bpy.types.Operator):
             results.result(self, f"{'Moved' if self._mode == 'MOVE' else 'Scaled'} {n} key(s)")
             _tag(context)
             return {'FINISHED'}
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             self._drag.cancel()
             set_range(wm, *self._range)
             _tag(context)

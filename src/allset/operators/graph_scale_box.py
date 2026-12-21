@@ -247,7 +247,7 @@ class ALLSET_OT_graph_scale_box(bpy.types.Operator):
                 return {'PASS_THROUGH'}
         self._keys = graph_move.KeySet(context)
         if not self._keys:
-            return {'PASS_THROUGH'}
+            return {'CANCELLED'} if self._keys.held else {'PASS_THROUGH'}       # locked keys stay
         if name is not None:
             # the scaling itself runs in view units (frames, display values): exact pivots whatever the zoom
             px, py, ex, ey, _t, _v = pivot_of(view, name)
@@ -297,7 +297,7 @@ class ALLSET_OT_graph_scale_box(bpy.types.Operator):
         graph_region.store(context, view)
 
     def modal(self, context, event):
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if graph_move.drag_cancelled(event):
             self._keys.restore()
             self._keys.finish()
             graph_move._redraw(context)

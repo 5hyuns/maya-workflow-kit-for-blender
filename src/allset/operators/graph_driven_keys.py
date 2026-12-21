@@ -30,6 +30,8 @@ key edit menus and F / A framing take the selected driven keys along (their own 
 Each edit is one undo step.
 """
 
+from functools import partial
+
 import bpy
 from bpy.props import EnumProperty
 
@@ -327,7 +329,7 @@ class ALLSET_OT_graph_driven_click(bpy.types.Operator):
         return True
 
     def modal(self, context, event):
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if graph_move.drag_cancelled(event):
             if self._keys:
                 self._keys.restore()
                 self._keys.finish()
@@ -372,7 +374,6 @@ class ALLSET_OT_graph_driven_click(bpy.types.Operator):
 
 # --- marquee ----------------------------------------------------------------------------------------------------
 
-_PENDING = {}
 _SEQ = [0]                # left presses seen: a marquee is read only until the next press
 WAIT_TICKS = 3000         # 60 s: a marquee may be dragged slowly
 
@@ -383,41 +384,8 @@ def apply_box(context, p, xmin, ymin, xmax, ymax):
     return set_state(context, box_rule(p["mode"], set(p["before"]), inside))
 
 
-def _finish_box():
-    from .. import live_refs
-    p = _PENDING.get("box")
-    if p is None:
-        return None
-    wm = bpy.context.window_manager
-    running = any(op.bl_idname == "GRAPH_OT_select_box" for w in wm.windows for op in live_refs.running_modals(w))
-    if not p["started"]:
-        last = wm.operators[-1].as_pointer() if len(wm.operators) else 0
-        p["started"] = running or last != p["last"]
-        p["ticks"] += 1
-        if not p["started"]:
-            if _SEQ[0] != p["seq"] or p["ticks"] > WAIT_TICKS:
-                _PENDING.pop("box", None)       # the drag was no marquee (a newer press came)
-                return None
-            return 0.02
-    if running:
-        return 0.02
-    _PENDING.pop("box", None)
-    last = wm.operators[-1] if len(wm.operators) else None
-
-    if last is None or last.as_pointer() == p["last"] or last.bl_idname != "GRAPH_OT_select_box":
-        return None
-    win, area = live_refs.find_area(p["area"], p["window"])
-    if area is None:
-        return None
-    region = next((r for r in area.regions if r.type == 'WINDOW'), None)
-    props = last.properties
-    try:
-        with bpy.context.temp_override(window=win, area=area, region=region, space_data=area.spaces.active):
-            if apply_box(bpy.context, p, props.xmin, props.ymin, props.xmax, props.ymax):
-                area.tag_redraw()
-    except (AttributeError, ReferenceError, RuntimeError, TypeError, IndexError):
-        pass
-    return None
+def _finish_box(p, context, props):
+    return apply_box(context, p, props.xmin, props.ymin, props.xmax, props.ymax)
 
 
 def _draw_box(op):
@@ -453,14 +421,12 @@ class ALLSET_OT_graph_driven_box(bpy.types.Operator):
                 or not press.get("keys")):
             return {'PASS_THROUGH'}
         wm = context.window_manager
-        p = {"mode": self.mode, "before": press["before"], "keys": press["keys"],
-             "last": wm.operators[-1].as_pointer() if len(wm.operators) else 0,
-             "started": False, "ticks": 0, "seq": _SEQ[0], "window": context.window.as_pointer(),
-             "area": context.area.as_pointer()}
-        if bpy.ops.graph.select_box.poll():
-            _PENDING["box"] = p                 # Blender's marquee runs; its box is read when it ends
-            if not bpy.app.timers.is_registered(_finish_box):
-                bpy.app.timers.register(_finish_box, first_interval=0.02)
+        p = {"mode": self.mode, "before": press["before"], "keys": press["keys"]}
+        if bpy.ops.graph.select_box.poll():     # Blender's marquee runs; its box is read when it ends
+            from . import select_2d
+            seq = _SEQ[0]
+            select_2d.watch_marquee(context, event, "GRAPH_OT_select_box", 'DRIVEN', partial(_finish_box, p),
+                                    ticks=WAIT_TICKS, stale=lambda: _SEQ[0] != seq)
             return {'PASS_THROUGH'}
         # only driven-key curves shown: Blender's marquee has nothing to pick and doesn't start, the kit runs it
         region = context.region
@@ -484,7 +450,7 @@ class ALLSET_OT_graph_driven_box(bpy.types.Operator):
             self._now = (event.mouse_x - self._region.x, event.mouse_y - self._region.y)
             self._region.tag_redraw()
             return {'RUNNING_MODAL'}
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if graph_move.drag_cancelled(event):
             self._end()
             return {'CANCELLED'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
@@ -492,7 +458,8 @@ class ALLSET_OT_graph_driven_box(bpy.types.Operator):
             (x0, y0), (x1, y1) = self._start, self._now
             apply_box(context, self._p, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
             _redraw(context)
-            return {'FINISHED'}
+            # one undo step when the selection isn't the one from before the press
+            return {'FINISHED'} if _gd().key_state(context) != set(self._p["before"]) else {'CANCELLED'}
         return {'RUNNING_MODAL'}
 
 
@@ -699,6 +666,15 @@ def paste(context, time_range="Current", time_offset=0.0, value_offset=0.0, copi
     return n
 
 
+def _key_window(context):
+    """The key area of a Graph Editor or a Dope Sheet (not the Time Slider)."""
+    if graph_move._graph_window(context):
+        return True
+    from . import graph_key_edits
+    space, region = graph_key_edits._space(context), getattr(context, "region", None)
+    return space is not None and space.type == 'DOPESHEET_EDITOR' and region is not None and region.type == 'WINDOW'
+
+
 class ALLSET_OT_graph_driven_copy(bpy.types.Operator):
     """Copy the selected keys in the Graph Editor, the keys of driven-key curves too"""
     bl_idname = "allset.graph_driven_copy"
@@ -706,11 +682,9 @@ class ALLSET_OT_graph_driven_copy(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
-        if not graph_move._graph_window(context) or not _gd().has_selection(context):
-            clear_clip()                        # Blender's own copy: the time keys are the clipboard now
-            return {'PASS_THROUGH'}
         from . import graph_key_edits
-        graph_key_edits.copy_selected(context)
+        if not _key_window(context) or not graph_key_edits.copy_selected(context):
+            return {'PASS_THROUGH'}
         return {'FINISHED'}
 
 
@@ -721,9 +695,17 @@ class ALLSET_OT_graph_driven_paste(bpy.types.Operator):
     bl_options = {'UNDO', 'INTERNAL'}
 
     def invoke(self, context, event):
-        if not graph_move._graph_window(context) or not has_clip():
-            return {'PASS_THROUGH'}
         from . import graph_key_edits
+        if not _key_window(context):
+            return {'PASS_THROUGH'}
+        if graph_key_edits.kit_clipboard():         # keys copied outside the key editors: that copy is the last one
+            if not graph_key_edits.paste_editor(context):
+                self.report({'WARNING'}, "Nothing keyable selected")
+                return {'CANCELLED'}
+            _redraw(context)
+            return {'FINISHED'}
+        if not has_clip() or not graph_move._graph_window(context):
+            return {'PASS_THROUGH'}
         if not graph_key_edits.paste_editor(context):
             self.report({'WARNING'}, "No driven-key curve to paste into: select one of its keys")
             return {'CANCELLED'}
@@ -738,18 +720,18 @@ class ALLSET_OT_graph_driven_delete(bpy.types.Operator):
     bl_options = {'UNDO', 'INTERNAL'}
 
     def invoke(self, context, event):
-        if not graph_move._graph_window(context) or not _gd().has_selection(context):
+        from . import graph_key_edits
+        if not graph_move._graph_window(context):
             return {'PASS_THROUGH'}
+        if not _gd().has_selection(context) and not graph_key_edits.held_keys(context):
+            return {'PASS_THROUGH'}             # Blender's own delete (it knows no animation layer locks)
         return self.execute(context)
 
     def execute(self, context):
-        native = any(kp.select_control_point for fc in (getattr(context, "editable_fcurves", None) or ())
-                     for kp in fc.keyframe_points)
-        n = delete_selected(context)
-        if native:
-            bpy.ops.graph.delete(confirm=False)
+        from . import graph_key_edits
+        n = graph_key_edits.delete_selected(context)        # the Delete menu's command
         _redraw(context)
-        return {'FINISHED'} if n or native else {'CANCELLED'}
+        return {'FINISHED'} if n else {'CANCELLED'}
 
 
 classes = (ALLSET_OT_graph_driven_click, ALLSET_OT_graph_driven_box, ALLSET_OT_graph_driven_delete,
@@ -758,7 +740,4 @@ classes = (ALLSET_OT_graph_driven_click, ALLSET_OT_graph_driven_box, ALLSET_OT_g
 
 def unregister_timers():
     clear_clip()
-    _PENDING.clear()
     _PRESS.clear()
-    if bpy.app.timers.is_registered(_finish_box):
-        bpy.app.timers.unregister(_finish_box)

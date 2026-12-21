@@ -361,10 +361,10 @@ def patch_graph_driven_keys(kd):
     for key in ("DEL", "BACK_SPACE"):
         _add(kd, "Graph Editor", "allset.graph_driven_delete", make_event(key), first=True, shadows=("Graph Editor",))
     # #645: Ctrl+C / Ctrl+V take the driven keys (the kit's clipboard); pass through to Blender's copy / paste else
-    _add(kd, "Graph Editor", "allset.graph_driven_copy", make_event("C", ctrl=True), first=True,
-         shadows=("Graph Editor",))
-    _add(kd, "Graph Editor", "allset.graph_driven_paste", make_event("V", ctrl=True), first=True,
-         shadows=("Graph Editor",))
+    # In the Dope Sheet too: the last keys copied are the ones pasted, wherever they were copied
+    for km in ("Graph Editor", "Dopesheet"):
+        _add(kd, km, "allset.graph_driven_copy", make_event("C", ctrl=True), first=True, shadows=(km,))
+        _add(kd, km, "allset.graph_driven_paste", make_event("V", ctrl=True), first=True, shadows=(km,))
 
 
 # --- Graph Editor Region Keys tool, Pre-Select Highlight, Prefer Selected Curves ----------------------------------

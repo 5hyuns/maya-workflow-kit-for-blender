@@ -68,7 +68,8 @@ def test_212_shift_w_e_r_global():
 
 def _invoke(context, channels):
     calls = []
-    me = types.SimpleNamespace(global_key=True, channels=channels,
+    props = types.SimpleNamespace(bl_rna=types.SimpleNamespace(properties=()))
+    me = types.SimpleNamespace(global_key=True, channels=channels, properties=props,
                                execute=lambda c: calls.append(c) or {'FINISHED'})
     return time_keys.ALLSET_OT_set_key.invoke(me, context, None), calls
 

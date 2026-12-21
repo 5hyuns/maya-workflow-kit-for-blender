@@ -94,11 +94,11 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
         md = ob.modifiers.get(self.modifier)
         if md is None:
             return {'CANCELLED'}
-        from ..operators import mesh_maya
+        from ..operators import history, mesh_maya
         inputs = mesh_maya.bool_inputs(ob) if md.type == 'BOOLEAN' else []
         inputs = [o for o in inputs if o is md.object]
         if self.action == 'REMOVE':
-            ob.modifiers.remove(md)
+            history.remove_nodes(context.scene, [(ob, md)])
             for o in inputs:              # a kit Boolean's hidden input comes back as an ordinary object
                 mesh_maya.release_bool_input(o)
             return {'FINISHED'}

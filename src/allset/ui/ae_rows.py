@@ -76,18 +76,31 @@ def _maya_number_rows(layout, context, ob):
     return True
 
 
+def _channel_cells(layout, ob, attr, label, keys):
+    """A Translate / Rotate / Scale row on ``ob``'s own values: each field with its channel's lock and key colour.
+    ``keys``: the channel of each field, None = the first number of a quaternion / axis-angle rotation."""
+    split = layout.split(factor=0.3, align=True)
+    split.label(text=label)
+    row = split.row(align=True)
+    for i, key in enumerate(keys):
+        cell = row.row(align=True)
+        cell.alert = channel_box.state_alert(channel_box.channel_state(ob, key or "rx"))
+        cell.enabled = not (channel_box.is_locked(ob, key) if key is not None
+                            else all(channel_box.is_locked(ob, k) for k in keys if k is not None))
+        cell.prop(ob, attr, index=i, text="")
+
+
 def draw_transform_channels(layout, context, ob):
     if _maya_number_rows(layout, context, ob):
         return
     col = layout.column(align=True)
-    _vector_row(col, ob, "location", "Translate")
-    if ob.rotation_mode == 'QUATERNION':
-        _vector_row(col, ob, "rotation_quaternion", "Rotate")
-    elif ob.rotation_mode == 'AXIS_ANGLE':
-        _vector_row(col, ob, "rotation_axis_angle", "Rotate")
+    _channel_cells(col, ob, "location", "Translate", ("tx", "ty", "tz"))
+    turn = {'QUATERNION': "rotation_quaternion", 'AXIS_ANGLE': "rotation_axis_angle"}.get(ob.rotation_mode)
+    if turn is not None:
+        _channel_cells(col, ob, turn, "Rotate", (None, "rx", "ry", "rz"))
     else:
-        _vector_row(col, ob, "rotation_euler", "Rotate")
-    _vector_row(col, ob, "scale", "Scale")
+        _channel_cells(col, ob, "rotation_euler", "Rotate", ("rx", "ry", "rz"))
+    _channel_cells(col, ob, "scale", "Scale", ("sx", "sy", "sz"))
 
 
 def draw_world_pivot(layout, context, ob):
@@ -116,7 +129,10 @@ def draw_limit(layout, context, ob, kind):
 
 def draw_visibility(layout, context, ob):
     if channel_box.is_bone(ob):
-        layout.prop(ob.bone, "hide", text="Visibility", invert_checkbox=True)
+        if ob == channel_box.lead(context):     # the Channel Box Visibility, on this joint only
+            layout.prop(context.scene.allset_cb, "lead_visible", text="Visibility")
+        else:
+            layout.prop(ob, "hide", text="Visibility", invert_checkbox=True)
     else:
         layout.prop(ob, "hide_viewport", text="Visibility", invert_checkbox=True)
 

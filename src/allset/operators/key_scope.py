@@ -7,7 +7,7 @@ used by option_windows_edit, graph_key_menu and time_keys (which re-exports thes
 
 import math
 
-from .key_nodes import _cb, _move, node_fcurves, nodes, prefix, slider_fcurves
+from .key_nodes import _cb, channel_box_locked, may_edit, _move, node_fcurves, nodes, prefix, slider_fcurves
 
 _CLIPBOARD = {"nodes": [], "span": 0.0, "start": 0.0}
 
@@ -92,7 +92,8 @@ def _channel_filter(context, node):
     return allowed or None      # nothing selected in the Channel Box: every channel
 
 
-def scope_curves(context, scope):
+def scope_curves(context, scope, on=None):
+    """The curves in ``scope``; ``on``: of these nodes instead of the scope's own."""
     from .. import compat
     out, seen = [], set()
 
@@ -101,7 +102,7 @@ def scope_curves(context, scope):
             seen.add(fc.as_pointer())
             out.append(CurveRef(node, part, coll, fc, rel))
 
-    for node in scope_nodes(context, scope):
+    for node in scope_nodes(context, scope) if on is None else on:
         pre = prefix(node)
         allowed = _channel_filter(context, node) if scope.channels == "From Channel Box" else None
         coll = _cb()._fcurves(node)
@@ -121,6 +122,18 @@ def scope_curves(context, scope):
                     continue
                 for fc in compat.id_fcurves(idb):
                     add(node, part, compat.id_fcurve_collection(idb), fc, fc.data_path)
+    return out
+
+
+def _edit_curves(context, scope):
+    """``scope_curves`` without those a lock keeps from being edited (``key_nodes.may_edit``)."""
+    held, out = {}, []
+    for ref in scope_curves(context, scope):
+        node = ref.node.as_pointer()
+        if node not in held:
+            held[node] = channel_box_locked(ref.node)
+        if may_edit(ref.fc, 'CHANNEL', held[node]):
+            out.append(ref)
     return out
 
 
@@ -145,9 +158,13 @@ def _within(x, rng):
 
 def value_unit(fc):
     """Blender value per Maya value of a curve: the display length unit for translations, radians per degree."""
-    import math
+    return path_unit(fc.data_path)
+
+
+def path_unit(path):
+    """``value_unit`` of a channel's data path (with or without its index)."""
     from . import units
-    path = fc.data_path.rsplit(".", 1)[-1]
+    path = path.rsplit(".", 1)[-1].split("[")[0]
     if path in ("location", "delta_location"):
         return units.maya_unit()
     if path in ("rotation_euler", "delta_rotation_euler"):
@@ -160,11 +177,22 @@ def _remove_points(fc, pts):
         fc.keyframe_points.remove(kp, fast=True)
 
 
+def drop_empty(fc):
+    """Remove animation curve ``fc`` when it lost its last key: like Maya its channel is no longer animated, so Auto
+    Key leaves it alone. True when it went (a driven-key curve stays: ``graph_driven_keys.drop_curve``)."""
+    import bpy
+    from .. import compat
+    if len(fc.keyframe_points) or not isinstance(fc.id_data, bpy.types.Action):
+        return False
+    for owner in compat.fcurve_owners(fc.id_data):
+        if any(other == fc for other in owner.fcurves):
+            owner.fcurves.remove(fc)
+            return True
+    return False
+
+
 def _drop_empty(ref):
-    if ref.part != "driver" and ref.coll is not None and len(ref.fc.keyframe_points) == 0:
-        ref.coll.remove(ref.fc)
-        return
-    if len(ref.fc.keyframe_points):
+    if not drop_empty(ref.fc) and len(ref.fc.keyframe_points):
         ref.fc.update()
 
 
@@ -212,7 +240,6 @@ def copy_scope(context, scope, method="Keys", pad=0.0):
     _note_kit_copy()
     rng = scope_range(context, scope)
     refs = scope_curves(context, scope)
-    per_node, order = {}, []
     if rng is None:
         frames = [kp.co.x for r in refs for kp in r.fc.keyframe_points]
         if not frames:
@@ -221,7 +248,7 @@ def copy_scope(context, scope, method="Keys", pad=0.0):
         origin, span = min(frames), max(frames) - min(frames)
     else:
         origin, span = rng[0], rng[1] - rng[0]
-    n = 0
+    copied = []
     for ref in refs:
         pts = _points(ref, rng, pad)
         recs = [_key_record(kp, origin) for kp in pts]
@@ -231,16 +258,38 @@ def copy_scope(context, scope, method="Keys", pad=0.0):
                 if round(t, 4) not in have:
                     recs.append(_segment_record(ref.fc, t, origin))
             recs.sort(key=lambda r: r[0])
-        if not recs:
-            continue
-        key = id(ref.node)
-        if key not in per_node:
-            per_node[key] = {}
-            order.append(key)
-        per_node[key][ref.key] = recs
-        n += len(recs)
-    _CLIPBOARD.update(nodes=[per_node[k] for k in order], span=span, start=origin)
+        copied.append((ref, recs))
+    return _fill_clipboard(copied, span, origin)
+
+
+def _fill_clipboard(copied, span, origin):
+    """``copied`` = [(CurveRef, key records)] becomes the animation clipboard. Count of keys."""
+    per_node = {}
+    n = 0
+    for ref, recs in copied:
+        if recs:
+            per_node.setdefault(ref.node.as_pointer(), {})[ref.key] = recs
+            n += len(recs)
+    _CLIPBOARD.update(nodes=list(per_node.values()), span=span, start=origin)
     return n
+
+
+def copy_picked(context, picked):
+    """The keys ``picked`` = [(F-curve, keys)] copied in a key editor go onto the animation clipboard too, so a paste
+    outside the editor gives the last copy, like Maya's one clipboard. Count of keys."""
+    want = {fc.as_pointer(): pts for fc, pts in picked}
+    scope = KeyScope()
+    refs = [r for r in scope_curves(context, scope) if r.fc.as_pointer() in want]
+    have = {r.fc.as_pointer() for r in refs}
+    if len(have) < len(want):           # curves of nodes that aren't selected (Only Show Selected off)
+        refs += [r for r in scope_curves(context, scope, context.scene.objects)
+                 if r.fc.as_pointer() in want and r.fc.as_pointer() not in have]
+    frames = [kp.co.x for pts in want.values() for kp in pts]
+    if not frames:
+        return _fill_clipboard([], 0.0, 0.0)
+    origin = min(frames)
+    copied = [(r, [_key_record(kp, origin) for kp in want[r.fc.as_pointer()]]) for r in refs]
+    return _fill_clipboard(copied, max(frames) - origin, origin)
 
 
 def _target_curve(node, part, rel, index, t0):
@@ -344,7 +393,7 @@ def delete_scope(context, scope, method="Keys", adjustment="None", connect=False
         copy_scope(context, scope, method)
     rng = scope_range(context, scope)
     n = 0
-    for ref in scope_curves(context, scope):
+    for ref in _edit_curves(context, scope):
         fc = ref.fc
         if rng is None:
             n += len(fc.keyframe_points)
@@ -393,7 +442,7 @@ def scale_scope(context, scope, method="Scale/Pivot", only_specified=True, time_
     (All: first..last key) onto New start / end. With Only scale specified keys off, keys before / after the range
     move with the first / last scaled key. Returns the number of keys scaled."""
     rng = scope_range(context, scope)
-    refs = scope_curves(context, scope)
+    refs = _edit_curves(context, scope)
     if method == "Start/End":
         if rng is None:
             frames = [kp.co.x for r in refs for kp in r.fc.keyframe_points]
@@ -451,7 +500,7 @@ def snap_scope(context, scope, snap="Times", time_multiple=1.0, value_multiple=1
     number of keys that moved."""
     rng = scope_range(context, scope)
     n = 0
-    for ref in scope_curves(context, scope):
+    for ref in _edit_curves(context, scope):
         fc = ref.fc
         u = value_unit(fc)
         for kp in _points(ref, rng):

@@ -167,8 +167,8 @@ def test_sculpt_keys():
 
 
 def test_graph_editor_lock_keys():
-    _one("Graph Editor", 'H', "anim.channels_setting_enable", {"type": 'PROTECT'})
-    _one("Graph Editor", 'J', "anim.channels_setting_disable", {"type": 'PROTECT'})
+    _one("Graph Editor", 'H', "allset.lock_channel", {"lock": True})
+    _one("Graph Editor", 'J', "allset.lock_channel", {"lock": False})
 
 
 def test_bookmark_keys_and_ranges():

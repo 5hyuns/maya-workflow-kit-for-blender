@@ -4,7 +4,8 @@
 Maya runtime commands:
 InsertKeyTranslate / Rotate / Scale = ``cmds.setKeyframe(insert=True, attribute="translate" / ...)``, InsertKey =
 Insert Key (curves with selected Graph Editor keys, else the Graph Editor's curves, else the selection's),
-Nudge = ``cmds.keyframe(animation="keys", relative=True, option="over", timeChange=±1)``, SelectNext/PreviousKey
+Nudge (a moved key replaces the one it lands on; a driven key moves one frame's worth of its driver's value) =
+``cmds.keyframe(animation="keys", relative=True, option="over", timeChange=±1)``, SelectNext/PreviousKey
 (from the last selected key: find the next / previous key, select only it, go there).
 
 An insert keeps the curve's shape: the segment is split here (de Casteljau) and, like Maya, the new key and the keys
@@ -16,7 +17,8 @@ from bpy.props import EnumProperty, IntProperty
 
 from .. import results
 from .. import undo_steps
-from . import time_keys
+from . import key_nodes, time_keys, time_range
+from .graph_keys import _driven_curves
 from .. import i18n
 
 CHANNELS = {"TRANSLATE": ("location",),
@@ -149,15 +151,21 @@ def insert_curves(context, channels):
         return [fc for node in time_keys.nodes(context) for fc in channel_curves(node, channels)]
     if _graph(context):
         editable = list(getattr(context, "editable_fcurves", None) or ())
-        chosen = [fc for fc in editable if any(kp.select_control_point for kp in fc.keyframe_points)]
-        return chosen or list(getattr(context, "visible_fcurves", None) or editable)
+        driven = _driven_curves(context)
+        chosen = [fc for fc in editable + driven if any(kp.select_control_point for kp in fc.keyframe_points)]
+        return chosen or list(getattr(context, "visible_fcurves", None) or editable) + driven
     return node_curves(context)
 
 
 def insert_keys(context, channels='ALL'):
     frame = context.scene.frame_current
     curves = insert_curves(context, channels)
-    added = sum(insert_keep_shape(fc, frame) for fc in curves if not fc.lock)
+    added = 0
+    for fc in curves:
+        if key_nodes.may_edit(fc, 'KEYS') and insert_keep_shape(fc, frame):
+            added += 1
+            if fc.driver is not None:
+                fc.id_data.update_tag()         # a driven-key curve: its channel is evaluated again
     return curves, added
 
 
@@ -167,33 +175,62 @@ def _matches(x, xs):
     return any(abs(x - v) < EPS for v in xs)
 
 
-def move_keys(fc, xs, dx):
-    """Move the keys at frames ``xs`` by dx; other keys where they land are removed first (Maya -option over).
-    Keys are found by frame: removing a point invalidates the references to the later ones."""
-    dest = [x + dx for x in xs]
-    clash = [kp.co.x for kp in fc.keyframe_points
-             if not _matches(kp.co.x, xs) and any(abs(kp.co.x - d) < 0.5 for d in dest)]
-    for cx in clash:
-        fc.keyframe_points.remove(next(kp for kp in fc.keyframe_points if abs(kp.co.x - cx) < EPS))
-    for kp in [kp for kp in fc.keyframe_points if _matches(kp.co.x, xs)]:
-        time_keys._move(kp, dx)
+def move_keys(fc, xs, dx, step=1.0):
+    """Move the keys at frames ``xs`` by dx; they replace the keys where they land (``time_range.clashes``).
+    ``step`` = one frame along the curve's axis."""
+    pts = fc.keyframe_points
+    moved = {i for i, kp in enumerate(pts) if _matches(kp.co.x, xs)}
+    for i in moved:
+        time_keys._move(pts[i], dx)
+    for i in time_range.clashes([kp.co.x for kp in pts], moved, step):
+        pts.remove(pts[i])
     fc.update()
 
 
+def driver_frame(fc, scene):
+    """What one frame is along a driven-key curve's axis, like Maya: one frame in seconds (1/24 at 24 fps) of the
+    driver's value in its Maya unit."""
+    from . import driven_key_channels as dkc
+    from .key_scope import path_unit
+    seconds = (scene.render.fps_base or 1.0) / scene.render.fps
+    if not dkc.is_sdk(fc):
+        return seconds                  # a driver made elsewhere: its value as it is
+    return seconds * path_unit(dkc._target(fc).data_path) * dkc.fcurve_scale(fc)
+
+
+def _nudge_driven(fc, xs, frames, scene):
+    """``move_keys`` on a driven-key curve; its Maya auto tangents stay automatic."""
+    from . import graph_driven_keys as gdk
+    step = driver_frame(fc, scene)
+    dx = frames * step
+    auto = [fc.keyframe_points[i].co.x for i in gdk.auto_indices(fc)]
+    auto = [x + dx if _matches(x, xs) else x for x in auto]
+    move_keys(fc, xs, dx, step)
+    gdk.keep_auto(fc, {i for i, kp in enumerate(fc.keyframe_points) if _matches(kp.co.x, auto)})
+    time_keys._maya_auto(fc)
+    fc.update()
+    fc.id_data.update_tag()
+
+
 def nudge(context, dx):
-    """Move the selected keys (Graph Editor / Dope Sheet), else the Channel Box nodes' Time Slider keys
+    """Move the selected keys (Graph Editor / Dope Sheet; driven keys too), else the Channel Box nodes' Time Slider keys
     (Shift range or current frame; the range / frame moves with them). Returns the number of keys moved."""
     n = 0
     if _key_editor(context):
-        for fc in getattr(context, "editable_fcurves", None) or ():
+        for fc in key_nodes.editable(getattr(context, "editable_fcurves", None) or (), 'KEYS'):
             xs = [kp.co.x for kp in fc.keyframe_points if kp.select_control_point]
             if xs:
                 n += len(xs)
                 move_keys(fc, xs, dx)
+        for fc in _driven_curves(context):
+            xs = [kp.co.x for kp in fc.keyframe_points if kp.select_control_point]
+            if xs:
+                n += len(xs)
+                _nudge_driven(fc, xs, dx, context.scene)
         return n
     a, b = time_keys.time_range(context)
     for node in time_keys.nodes(context):
-        for fc, keys in time_keys.keys_in(node, a, b):
+        for fc, keys in time_keys.keys_in(node, a, b, 'KEYS'):
             n += len(keys)
             move_keys(fc, [kp.co.x for kp in keys], dx)
     if n:
@@ -210,7 +247,8 @@ def nudge(context, dx):
 
 def select_curves(context):
     if _key_editor(context):
-        return list(getattr(context, "visible_fcurves", None) or getattr(context, "editable_fcurves", None) or ())
+        return list(getattr(context, "visible_fcurves", None) or getattr(context, "editable_fcurves", None) or ()) \
+            + _driven_curves(context)
     return node_curves(context)
 
 

@@ -14,12 +14,17 @@ Blender's own key moves (MMB / LMB drags) and drops the fraction afterwards.
 ``ALLSET_OT_graph_axis_drag`` = Shift+MMB anywhere in the canvas and Shift+LMB drag on a selected key: the kit applies
 the move itself (Blender's transform would read the held Shift as precision mode). Pure rules: ``decide``,
 ``snapped_time``, ``whole_frame``, ``normalization``.
+
+With only tangents selected a middle drag with the Move Keys or Rotate Tangents tool turns them and the keys stay
+(``operators/graph_handle_drag.py``); with Shift only a weighted tangent changes, in length. The Scale Keys tool scales
+the keys those tangents belong to, with and without Shift. The keys of a locked animation layer don't move
+(``key_nodes.may_edit``).
 """
 
 import math
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import BoolProperty, EnumProperty
 
 from .. import live_refs
 
@@ -149,20 +154,41 @@ def _offset(context, fc):
     return normalization(pts)[1]
 
 
+SAME_TIME = 2e-4            # keys closer than this (in frames) are at the same time
+
+
+def _key_picked(kp):
+    return kp.select_control_point
+
+
+def _tangent_picked(kp):
+    return kp.select_left_handle or kp.select_right_handle
+
+
 class KeySet:
-    """The selected keys of the editable curves with their positions at the press."""
+    """The selected keys of the editable curves with their positions at the press. ``tool`` = what the drag does; with
+    'SCALE' and only tangents selected these are the tangents' keys. ``held`` = a lock keeps selected keys out."""
 
     auto = ()                   # (driven-key curve, indices of its keys with Maya auto tangents)
+    held = False
 
-    def __init__(self, context):
-        fcs = [fc for fc in (getattr(context, "editable_fcurves", None) or ())
-               if any(kp.select_control_point for kp in fc.keyframe_points)]
+    def __init__(self, context, tool='MOVE'):
+        from . import key_nodes
+        curves = list(getattr(context, "editable_fcurves", None) or ())
+        picked = _key_picked
+        fcs = [fc for fc in curves if any(picked(kp) for kp in fc.keyframe_points)]
+        if not fcs and tool == 'SCALE':
+            picked = _tangent_picked
+            fcs = [fc for fc in curves if any(picked(kp) for kp in fc.keyframe_points)]
+        allowed = key_nodes.editable(fcs, 'TANGENT' if tool == 'ROTATE' else 'KEYS')
+        self.held = len(allowed) < len(fcs)
+        fcs = allowed
         self.curves = []
         self.offsets = []
         self.types = {}
         for fc, scale in zip(fcs, _value_scales(context, fcs) if fcs else ()):
             keys = [(i, tuple(kp.co), tuple(kp.handle_left), tuple(kp.handle_right))
-                    for i, kp in enumerate(fc.keyframe_points) if kp.select_control_point]
+                    for i, kp in enumerate(fc.keyframe_points) if picked(kp)]
             self.curves.append((fc, scale, keys))
             self.offsets.append(_offset(context, fc))
             for i, *_rest in keys:
@@ -248,7 +274,13 @@ class KeySet:
         self.apply(0.0, 0.0, False)
 
     def finish(self):
-        for fc, _scale, _keys in self.curves:
+        """Ends the drag: a key dropped on another key's time replaces it (``time_range.clashes``)."""
+        from .time_range import clashes
+        for fc, _scale, keys in self.curves:
+            pts = fc.keyframe_points
+            moved = [i for i, co, *_rest in keys if abs(pts[i].co.x - co[0]) > SAME_TIME]
+            for i in clashes([kp.co.x for kp in pts], moved, 2.0 * SAME_TIME) if moved else ():
+                pts.remove(pts[i], fast=True)
             fc.update()
             fc.id_data.update_tag()
         from . import maya_tangents
@@ -260,6 +292,12 @@ def _redraw(context):
     for area in context.screen.areas if context.screen else ():
         if area.type in {'GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'VIEW_3D'}:
             area.tag_redraw()
+
+
+def drag_cancelled(event, keys=('ESC', 'RIGHTMOUSE')):
+    """True when ``event`` ends a kit drag without its result: one of ``keys`` pressed, or Blender's window lost the
+    focus (the button's release then goes to another program and never comes)."""
+    return event.type == 'WINDOW_DEACTIVATE' or (event.type in keys and event.value == 'PRESS')
 
 
 def _graph_window(context):
@@ -315,7 +353,11 @@ class ALLSET_OT_graph_axis_drag(bpy.types.Operator):
             px, py = event.mouse_x - region.x, event.mouse_y - region.y
         self._keys = KeySet(context)
         if not self._keys:
-            return {'PASS_THROUGH'} if self.button == 'LEFT' else {'CANCELLED'}
+            if self._keys.held:
+                return {'CANCELLED'}                # locked keys stay
+            if self.button == 'LEFT':
+                return {'PASS_THROUGH'}
+            return self._drag_tangents(context)
         self._region = region
         self._press = (px, py)
         self._axis = None
@@ -331,12 +373,21 @@ class ALLSET_OT_graph_axis_drag(bpy.types.Operator):
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
+    def _drag_tangents(self, context):
+        """No key selected: Shift+middle drag of the selected tangents. The operator that runs the drag makes the undo
+        step."""
+        if key_tool(context) == 'SCALE':
+            bpy.ops.allset.graph_key_drag('INVOKE_DEFAULT', axis=True)
+        else:
+            bpy.ops.allset.graph_handle_drag('INVOKE_DEFAULT', button='MIDDLE', length=True)
+        return {'CANCELLED'}
+
     def _view(self, x, y):
         return self._region.view2d.region_to_view(x, y)
 
     def modal(self, context, event):
         release = 'MIDDLEMOUSE' if self.button == 'MIDDLE' else 'LEFTMOUSE'
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             self._keys.restore()
             self._keys.finish()
             _redraw(context)
@@ -455,18 +506,22 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
     bl_label = "Drag Keys"
     bl_options = {'UNDO', 'INTERNAL'}
 
+    axis: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})     # along time or value only (Shift)
+
     def invoke(self, context, event):
         if not _graph_window(context):
             return {'PASS_THROUGH'}
-        self._keys = KeySet(context)
+        self._keys = KeySet(context, key_tool(context))
         if not self._keys:
+            if self._keys.held:
+                return {'CANCELLED'}        # locked keys stay
             return {'PASS_THROUGH'}         # nothing to drag: Blender's own drag (selected handles) still runs
         region = self._region = context.region
         self._press = (event.mouse_x - region.x, event.mouse_y - region.y)
         self._tool = key_tool(context)
         if self._tool == 'REGION':
             self._tool = 'MOVE'                 # the Region Keys tool's middle drag moves the keys
-        self._lock = not unconstrained(context) and self._tool != 'ROTATE'
+        self._lock = self.axis or (not unconstrained(context) and self._tool != 'ROTATE')
         self._axis = None
         self._origin = self._press
         self._moved = False
@@ -513,7 +568,7 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
         return True
 
     def modal(self, context, event):
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             self._keys.restore()
             self._keys.finish()
             _redraw(context)

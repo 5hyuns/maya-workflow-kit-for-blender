@@ -2,14 +2,25 @@
 """How the layer stack gives a channel's value and how a key on one layer is solved: ``compose`` / ``solve``
 (Additive, Override, scale multiplies), ``result``, ``key`` / ``key_quaternion`` (the layer value that makes the
 result the displayed value), ``key_pose_bone`` for joints and ``settle_base`` after a bake. Used by the Channel
-Box, Auto Key, playback and Bake Simulation; built on anim_layer_tracks and anim_layer_members.
+Box, Auto Key, playback and Bake Simulation; ``layer_locked`` = a curve on a locked layer; built on
+anim_layer_tracks and anim_layer_members.
 """
 
 import bpy
 
 from .. import compat
 from .anim_layer_members import bone_path, target_layer
-from .anim_layer_tracks import BASE, _evaluate, _fcurve, is_scale, layers, _leaf, _slot, _strip, strip_weight, tracks
+from .anim_layer_tracks import BASE, _evaluate, _fcurve, is_scale, layers, _leaf, MARK, _slot, _strip, strip_weight, tracks
+
+
+def layer_locked(fc, scene=None):
+    """True for a curve that sits on an animation layer locked in the Layer Editor."""
+    act = getattr(fc, "id_data", None)
+    name = act.get(MARK) if isinstance(act, bpy.types.Action) else None
+    if not name:
+        return False
+    entry = layers(scene or bpy.context.scene).get(name)
+    return entry is not None and bool(entry.lock)
 
 
 def settle_base(scene, ob, prefixes):

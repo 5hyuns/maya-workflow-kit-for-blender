@@ -23,6 +23,7 @@ rules: ``strip_zone``, ``tip_text``, ``drag_zone``, ``dragged``.
 import bpy
 
 from ..operators import bookmarks
+from ..operators.graph_move import drag_cancelled
 from .time_slider_view import _is_timeline
 
 _hover = {}             # area pointer -> (bookmark name, region x of the mouse)
@@ -309,7 +310,7 @@ class ALLSET_OT_time_slider_bookmark_drag(bpy.types.Operator):
             if dragged(self._mode, *self._range, self._f - self._f0) != tuple(self._range):
                 bpy.ops.ed.undo_push(message="Move Bookmark")
             return {'FINISHED'}
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             self._apply(context, self._range)
             return {'CANCELLED'}
         return {'RUNNING_MODAL'}

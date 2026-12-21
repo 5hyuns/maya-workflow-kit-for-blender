@@ -38,7 +38,7 @@ from .. import update_summary
 from . import playback_maya
 
 EPS = 1e-5
-_pending = {}       # object name -> frame the change was seen at
+_pending = {}       # node key (``_node_key``) -> frame the change was seen at
 _seen = {}          # (object name, pointer) -> {(data path, index): value} when Auto Key last looked at it
 _pending_points = {}    # edit-mode object name -> frame its points changed at
 _seen_points = {}       # (object name, pointer) -> {(data path, index): point value} (component mode)
@@ -46,6 +46,30 @@ _seen_points = {}       # (object name, pointer) -> {(data path, index): point v
 
 def _id(ob):
     return ob.name, ob.as_pointer()      # a new object under an old name is a new object
+
+
+# Object data that is a Maya node with keyable attributes of its own: a light's Intensity, a camera's Focal Length
+DATA_NODES = {"lights": bpy.types.Light, "cameras": bpy.types.Camera}
+
+
+def _node_key(node):
+    """What names ``node`` in ``_pending``: an object by its name, a light or camera node by (collection, name)."""
+    kind = next((coll for coll, cls in DATA_NODES.items() if isinstance(node, cls)), None)
+    return node.name if kind is None else (kind, node.name)
+
+
+def _node_of(scene, key):
+    return scene.objects.get(key) if isinstance(key, str) else getattr(bpy.data, key[0]).get(key[1])
+
+
+def _animated_nodes(scene):
+    """The scene's objects and their light / camera nodes that have animation."""
+    out = {}
+    for ob in scene.objects:
+        for node in (ob, ob.data if isinstance(ob.data, tuple(DATA_NODES.values())) else None):
+            if node is not None and node.animation_data is not None:
+                out[node.as_pointer()] = node
+    return list(out.values())
 
 
 def enabled(scene=None):
@@ -70,7 +94,7 @@ def _playing():
 
 # the kit's own drags that change channels or keys: Auto Key waits for them to end, like for Blender's transforms
 WAIT_FOR = frozenset({"ALLSET_OT_cb_field_drag", "ALLSET_OT_graph_key_drag", "ALLSET_OT_graph_axis_drag",
-                      "ALLSET_OT_graph_scale_box", "ALLSET_OT_dolly"})
+                      "ALLSET_OT_graph_scale_box", "ALLSET_OT_dolly", "ALLSET_OT_attribute_field_drag"})
 
 
 def waits_for(bl_idname):
@@ -242,9 +266,11 @@ def remember_all(scene=None):
     _seen.clear()
     _seen_points.clear()
     scene = scene if scene is not None else bpy.context.scene
-    for ob in scene.objects if scene is not None else ():
-        if ob.animation_data is not None:
-            remember(ob)
+    if scene is None:
+        return
+    for node in _animated_nodes(scene):
+        remember(node)
+    for ob in scene.objects:
         if _edit_points(ob):
             remember_points(ob)
 
@@ -254,9 +280,8 @@ def keep_held(scene):
     change is compared with, so the time change itself keys nothing (#801)."""
     if not enabled(scene):
         return
-    for ob in scene.objects:
-        if ob.animation_data is not None:
-            remember(ob)
+    for node in _animated_nodes(scene):
+        remember(node)
 
 
 def moved(ob, path, index, value):
@@ -332,7 +357,7 @@ def _flush():
                 points[name] = tuple(done)
         remember_points(ob)
     for name, frame in items:
-        ob = scene.objects.get(name)
+        ob = _node_of(scene, name)
         if ob is not None and frame == scene.frame_current:
             values = []
             count += key_changed(ob, frame, values)
@@ -366,7 +391,7 @@ def _matches(scene, keyed, points=None):
             if v is None or abs(v - value) > 1e-4 * max(1.0, abs(value)):
                 return False
     for name, values in keyed.items():
-        ob = scene.objects.get(name)
+        ob = _node_of(scene, name)
         if ob is None:
             return False
         for path, index, value in values:
@@ -418,6 +443,8 @@ def _on_depsgraph(scene, depsgraph):
             else:
                 _pending_points[ob.name] = scene.frame_current
                 found = True
+        if ob is None and isinstance(update.id, tuple(DATA_NODES.values())):
+            ob = update.id.original
         if ob is None or ob.animation_data is None:
             continue
         if ob.animation_data.action is None and not ob.animation_data.nla_tracks:
@@ -426,7 +453,7 @@ def _on_depsgraph(scene, depsgraph):
             if _id(ob) in _seen:
                 remember_curves(ob, scene.frame_current)
             continue
-        _pending[ob.name] = scene.frame_current
+        _pending[_node_key(ob)] = scene.frame_current
         found = True
     if found and not bpy.app.timers.is_registered(_flush):
         bpy.app.timers.register(_flush, first_interval=0.05)

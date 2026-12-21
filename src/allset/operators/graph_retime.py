@@ -24,6 +24,7 @@ import time
 import bpy
 
 from .. import live_refs
+from .graph_move import drag_cancelled
 
 MIN_GAP = 0.01            # frames; Blender merges keys closer than 0.01 in x
 SNAP_GAP = 1.0
@@ -349,7 +350,7 @@ class ALLSET_OT_retime_tool(bpy.types.Operator):
 
     def _modal_drag(self, context, event, win, area, region, marks, x):
         k, part, snap, orig = self._drag
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             if snap is not None:
                 restore(snap)
             marks[k] = orig

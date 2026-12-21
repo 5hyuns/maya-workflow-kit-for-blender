@@ -20,11 +20,12 @@ from bpy.props import BoolProperty, EnumProperty
 from .. import results
 from .. import undo_steps
 from .. import i18n
-from .key_nodes import (_cb, _in, keys_in, _move, node_fcurves, nodes, prefix, slider_fcurves,  # noqa: F401
+from . import saved_options
+from .key_nodes import (_cb, editable, _in, keys_in, _move, node_fcurves, nodes, prefix, slider_fcurves,  # noqa: F401
                         time_range, without_deformer_curves)
-from .key_scope import (_CLIPBOARD, copy_scope, CurveRef, delete_scope, EPS, KeyScope, _offset_value,  # noqa: F401
-                        PASTE_METHODS, paste_scope, scale_scope, scope_curves, scope_nodes, scope_range, _snap,
-                        snap_scope, value_unit)
+from .key_scope import (_CLIPBOARD, copy_scope, CurveRef, delete_scope, drop_empty, EPS, KeyScope,  # noqa: F401
+                        _offset_value, PASTE_METHODS, paste_scope, scale_scope, scope_curves, scope_nodes, scope_range,
+                        _snap, snap_scope, value_unit)
 
 # Maya tangent -> (interpolation, handle type or None); FLAT also levels the handles.
 # (reused by the Graph Editor tangent buttons)
@@ -132,14 +133,11 @@ def set_key(context, breakdown=False, channels=""):
 def delete_keys(context, a, b):
     n = 0
     for node in nodes(context):
-        fcs = _cb()._fcurves(node)
-        for fc, pts in keys_in(node, a, b):
+        for fc, pts in keys_in(node, a, b, 'CHANNEL'):
             for kp in sorted(pts, key=lambda p: -p.co.x):
                 fc.keyframe_points.remove(kp, fast=True)
                 n += 1
-            if len(fc.keyframe_points) == 0 and fcs is not None:
-                fcs.remove(fc)
-            else:
+            if not drop_empty(fc):
                 fc.update()
                 _maya_auto(fc)
     return n
@@ -164,7 +162,7 @@ def _find_curve(node, path, index):
 def snap_keys(context, a, b):
     n = 0
     for node in nodes(context):
-        for fc, pts in keys_in(node, a, b):
+        for fc, pts in keys_in(node, a, b, 'CHANNEL'):
             for kp in pts:
                 dx = round(kp.co.x) - kp.co.x
                 if dx:
@@ -177,7 +175,7 @@ def snap_keys(context, a, b):
 def set_key_type(context, a, b, ktype):
     n = 0
     for node in nodes(context):
-        for _fc, pts in keys_in(node, a, b):
+        for _fc, pts in keys_in(node, a, b, 'TANGENT'):
             for kp in pts:
                 kp.type = ktype
                 n += 1
@@ -189,7 +187,7 @@ def inbetween(context, frame, delta):
     (Remove only where the next key is more than one frame away, so keys never collide)."""
     n = 0
     for node in nodes(context):
-        for fc in slider_fcurves(node):
+        for fc in editable(slider_fcurves(node), 'CHANNEL', node):
             later = [kp for kp in fc.keyframe_points if kp.co.x > frame + 0.5]
             if not later:
                 continue
@@ -205,7 +203,7 @@ def inbetween(context, frame, delta):
 def set_tangent(context, a, b, kind):
     n = 0
     for node in nodes(context):
-        for fc, pts in keys_in(node, a, b):
+        for fc, pts in keys_in(node, a, b, 'TANGENT'):
             for kp in pts:
                 apply_tangent(kp, kind, fc)
                 n += 1
@@ -255,6 +253,7 @@ class ALLSET_OT_set_key(bpy.types.Operator):
                              description="Run from a global hotkey: only in object / pose mode (S also in component "
                                          "mode)",
                              options={'HIDDEN', 'SKIP_SAVE'})
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
@@ -263,9 +262,12 @@ class ALLSET_OT_set_key(bpy.types.Operator):
     def invoke(self, context, _event):
         if self.global_key and not global_key_applies(context, self.channels):
             return {'PASS_THROUGH'}
-        return self.execute(context)
+        return saved_options.invoke(self, context, "Key/Set Key")
 
     def execute(self, context):
+        res = saved_options.execute(self, context, "Key/Set Key")
+        if res is not None:
+            return res
         n = set_key(context, self.breakdown, "" if self.channels == 'ALL' else self.channels)
         if n == 0:
             from . import point_keys
