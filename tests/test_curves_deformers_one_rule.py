@@ -13,6 +13,7 @@ compat = import_module(kit.MODULE + ".compat")
 curve_tools = import_module(kit.MODULE + ".operators.curve_tools")
 deformer_order = import_module(kit.MODULE + ".operators.deformer_order")
 deformers = import_module(kit.MODULE + ".operators.deformers")
+history = import_module(kit.MODULE + ".operators.history")
 duplicate = import_module(kit.MODULE + ".operators.duplicate")
 modify = import_module(kit.MODULE + ".operators.modify_maya")
 ow = import_module(kit.MODULE + ".operators.option_windows")
@@ -286,6 +287,10 @@ def _ae_delete(cube, name):
     assert bpy.ops.allset.ae_modifier(modifier=name, action='REMOVE') == {'FINISHED'}
 
 
+def _ae_apply(cube, name):           # the Attribute Editor's Delete History of the node
+    assert bpy.ops.allset.ae_modifier(modifier=name, action='APPLY') == {'FINISHED'}
+
+
 def _by_type(kind):
     def run(_cube_, _name):
         assert bpy.ops.allset.delete_by_type(type=kind, all=True) == {'FINISHED'}
@@ -297,16 +302,26 @@ def _history(_cube_, _name):
 
 
 def test_every_way_to_delete_a_deformer_node_leaves_the_same():
-    for kind, routes in {'CLUSTER': (_ae_delete, _by_type('CLUSTERS'), _history),
-                         'SQUASH': (_ae_delete, _by_type('NONLINEARS'), _history),
-                         'BEND': (_ae_delete, _by_type('NONLINEARS'), _history),
-                         'LATTICE': (_ae_delete, _history),
-                         'DELTA_MUSH': (_ae_delete, _history)}.items():
+    for kind, routes in {'CLUSTER': (_ae_delete, _ae_apply, _by_type('CLUSTERS'), _history),
+                         'SQUASH': (_ae_delete, _ae_apply, _by_type('NONLINEARS'), _history),
+                         'BEND': (_ae_delete, _ae_apply, _by_type('NONLINEARS'), _history),
+                         'LATTICE': (_ae_delete, _ae_apply, _history),
+                         'DELTA_MUSH': (_ae_delete, _ae_apply, _history)}.items():
         for i, route in enumerate(routes):
             cube, name = _deformed(kind)
+            _plain = _shape(cube)
+            helper = history._helper(cube.modifiers[name])
+            if helper is not None:              # something to keep: the node deforms the cube
+                helper.location.z += 0.3
+                bpy.context.view_layer.update()
+            dg = bpy.context.evaluated_depsgraph_get()
+            shape = [c for v in cube.evaluated_get(dg).data.vertices for c in v.co]
             route(cube, name)
             assert _left(cube) == {"modifiers": [], "weights": [], "keys": [], "objects": ["pCube1"]}, \
                 (kind, i, _left(cube))
+            if route in (_ae_apply, _history):  # Delete History keeps the deformed shape
+                assert _near(_shape(cube), shape, 1e-4), (kind, i)
+                assert kind not in ("CLUSTER", "LATTICE") or _shape(cube) != _plain, (kind, i, "the node deformed")
 
 
 def test_a_deleted_wire_leaves_only_its_curve():

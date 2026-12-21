@@ -175,6 +175,25 @@ def remove_nodes(scene, pairs, handles=(), keep=()):
     _drop_helpers(helpers, scene, set(keep))
 
 
+def apply_node(context, ob, md):
+    """Delete History of one node (the Attribute Editor): its effect stays in the shape and the node goes with what
+    every node delete takes (``remove_nodes``): its parts, weights, animation curves and unused handle / lattice.
+    Returns the result of Blender's apply."""
+    parts = sorted(_node_parts(ob, md), key=lambda m: ob.modifiers.find(m.name))
+    names = [m.name for m in parts]
+    helpers = [h for h in (_helper(m) for m in parts) if h is not None]
+    weights = _own_weights(ob, parts)
+    done = {'CANCELLED'}
+    for name in names:                     # in stack order: each part adds its share of the deformation
+        with context.temp_override(object=ob, active_object=ob):
+            done = bpy.ops.object.modifier_apply(modifier=name)
+        if 'FINISHED' not in done:
+            return done
+    _drop_traces(ob, names, weights)
+    _drop_helpers(helpers, context.scene)
+    return done
+
+
 def nodes_of_handles(objects):
     """[(object, modifier)] of the deformer nodes driven by one of ``objects`` as their handle / lattice, on the objects
     that are not in ``objects`` themselves."""

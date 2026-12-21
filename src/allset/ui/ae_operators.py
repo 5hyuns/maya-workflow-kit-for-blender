@@ -102,8 +102,7 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
             for o in inputs:              # a kit Boolean's hidden input comes back as an ordinary object
                 mesh_maya.release_bool_input(o)
             return {'FINISHED'}
-        with context.temp_override(object=ob, active_object=ob):
-            done = bpy.ops.object.modifier_apply(modifier=self.modifier)
+        done = history.apply_node(context, ob, md)
         for o in inputs:                  # Delete History: the input goes with the node, like Maya
             if 'FINISHED' in done and not mesh_maya.bool_users(o):
                 mesh_maya.delete_bool_input(o)
