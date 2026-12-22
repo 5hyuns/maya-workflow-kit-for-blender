@@ -150,30 +150,28 @@ def _last_constraint(context):
     return owner.constraints[-1] if owner is not None and owner.constraints else None
 
 
-def _group_axes(cons, ctype, v):
-    """Constraint axes on every Blender constraint of a kit multi-target group: the parent group's Copy
-    Location members take Translate, its Copy Rotation members Rotate (X / Y / Z = the scene axes)."""
-    for con in cons:
-        if ctype == 'CHILD_OF':
-            pre = "all_t" if con.type == 'COPY_LOCATION' else "all_r"
-            keys = ("tx", "ty", "tz") if con.type == 'COPY_LOCATION' else ("rx", "ry", "rz")
-            con.use_x, con.use_y, con.use_z = (v[pre] or v[k] for k in keys)
-        else:
-            con.use_x, con.use_y, con.use_z = (v["all"] or v[k] for k in ("x", "y", "z"))
+def _skip_keys(ctype, v):
+    """The option window's Constraint axes as the channels the node leaves alone ("tx ry ...", scene axes)."""
+    if ctype == 'CHILD_OF':
+        pairs = [("t", a, v["all_t"] or v["t" + a]) for a in "xyz"] + [("r", a, v["all_r"] or v["r" + a])
+                                                                       for a in "xyz"]
+    else:
+        letter = {'COPY_LOCATION': "t", 'COPY_ROTATION': "r", 'COPY_SCALE': "s"}[ctype]
+        pairs = [(letter, a, v["all"] or v[a]) for a in "xyz"]
+    return " ".join(c + a for c, a, on in pairs if not on)
 
 
 def _constraint(ctype):
     def run(context, v):
         from . import constrain_multi
         res = bpy.ops.allset.constrain('EXEC_DEFAULT', type=ctype, weight=v["weight"],
-                                       maintain_offset='ON' if v["maintain_offset"] else 'OFF')
+                                       maintain_offset='ON' if v["maintain_offset"] else 'OFF',
+                                       skip=_skip_keys(ctype, v))
         con = _last_constraint(context)
         if res != {'FINISHED'} or con is None:
             return res
-        mb = constrain_multi.member(con)
-        if mb is not None:
-            # a multi-target node: Maintain offset and Weight were applied when it was built (weights = W0, W1 ...)
-            _group_axes(constrain_multi.members(mb.owner, mb.group), ctype, v)
+        if constrain_multi.member(con) is not None or isinstance(constrain_multi.owner_of(con), bpy.types.Object):
+            # a node made by constraint_nodes.create: Maintain offset, axes and Weight were applied when it was made
             return res
         constrain_multi.set_weight(con, v["weight"])     # Maya: any weight above 0 = fully on the target
         if ctype == 'CHILD_OF':

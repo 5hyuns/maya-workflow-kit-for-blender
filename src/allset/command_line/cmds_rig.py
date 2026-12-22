@@ -5,14 +5,14 @@ Numbers follow the rest of the look-alike (cmds_shim.py): lengths in Maya units,
 
 - makeIdentity = Modify > Freeze / Reset Transformations (``operators/freeze.py``: channels 0 / 0 / 1, the pivot kept
   in ``delta_location``, children frozen too).
-- Constraints = Blender constraints like Constrain > ... (``ui/channel_box`` shows them as INPUTS nodes): one Maya
-  node = one Blender constraint per target (influence w_i / (w_1 + ... + w_i), so the stack gives Maya's weighted
-  blend). Maya's node name ``<constrained>_<type>N`` is fixed at creation (a rename doesn't follow), so it
-  is kept in the object's ID property ``NODES`` with the targets' weight / alias index. Without Maintain Offset:
-  point = Copy Location, orient = Copy Rotation, scale = Copy Scale, parent = Child Of with the inverse matrix that
-  puts the object on the target; with it a Child Of on the node's channels whose inverse is the target's current
-  matrix (Maya's offset is composed as a matrix: orient mo). aim = Track To (aim / up vectors along
-  axes) evaluated in a hidden helper's space whose Z is Maya's world up vector — Blender's Track To ups to world Z.
+- Constraints = the nodes Constrain > ... makes (``operators/constraint_nodes.py``, which the Channel Box shows as
+  INPUTS nodes): several targets = one multi-target node (weighted average, weights ``<target>W<i>``), one target =
+  one Blender constraint; Maya's node name ``<constrained>_<type>N`` is fixed at creation (a rename doesn't follow).
+  One target without Maintain Offset: point = Copy Location, orient = Copy Rotation, scale = Copy Scale, parent =
+  Child Of with the inverse matrix that puts the object on the target; with it a Child Of on the node's channels
+  whose inverse is the target's current matrix (Maya's offset is composed as a matrix: orient mo). aim = Track To
+  (aim / up vectors along axes) evaluated in a hidden helper's space whose Z is Maya's world up vector — Blender's
+  Track To ups to world Z.
 - joint = a joint of a kit skeleton (``operators/joints.py``): a bone, ``jointN`` named scene-wide; the
   selected joint is the parent, a selected transform parents a new skeleton keeping the joint's world position.
 - connectAttr / disconnectAttr = the Connection Editor's connections (``ui/connection_editor.py``: drivers
@@ -21,7 +21,7 @@ Numbers follow the rest of the look-alike (cmds_shim.py): lengths in Maya units,
 Constraint nodes and joints are not Blender objects, so the DAG commands of cmds_shim / cmds_dag (getAttr, setAttr,
 xform, listRelatives, ls, select, delete, objExists) reach them through ``intercept``.
 
-Code: cmds_rig_common (ID properties, constraint node registry, channel values, joint lookup), cmds_constraints
+Code: cmds_rig_common (ID properties, channel values, joint lookup), cmds_constraints
 (the five constraint commands), cmds_joints (joint), cmds_connections (connectAttr ... connectionInfo); this module
 keeps makeIdentity and the DAG commands' view of joints and constraint nodes (``intercept``, ``PASS``,
 ``node_type``) and re-exports the other modules' names.
@@ -31,14 +31,12 @@ import bpy
 
 from .cmds_shim import (_Flags, _flatten, _object, _objects, _selection, _view_layer, _to_bu, _from_bu, _from_rad,
                         linear_factor)
-from .cmds_rig_common import (NODES, JOINT_RADIUS, JOINT_ORIENT, UP_PREFIX, CHANNELS, CONSTRAINT_TYPES, MAIN_KEYS,
-                              _LONG, _KEY, _cb, _registry, _store, _owners, nodes_of, find_node, _node_of_type,
-                              _cons, _target, _aliases, _taken_names, _new_node_name, _keys_of, _foreign_keys,
+from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, CHANNELS, CONSTRAINT_TYPES, MAIN_KEYS,
+                              _LONG, _KEY, _cb, _target, _taken_names, _keys_of, _foreign_keys,
                               _raw_frame, _own_world, _no_scale, evaluated_local, maya_euler, _channel_values,
                               constrained_values, _skeletons, joint_names, find_joint, joint_world,
                               _joint_parent_world, joint_local)  # noqa: F401
-from .cmds_constraints import (_requested_keys, _axes, _bake, _up_helper, _axis, _add_blender, _reweigh,
-                               _remove_node, delete_node, _resolve, _con_of_target, _vec, _constrain,
+from .cmds_constraints import (_requested_keys, _axes, _up_helper, _axis, delete_node, _resolve, _vec, _constrain,
                                parentConstraint, pointConstraint, orientConstraint, scaleConstraint,
                                aimConstraint)  # noqa: F401
 from .cmds_joints import (_joint_attr, _joint_name, _selected_joint, _object_mode, joint, _select_joints,
@@ -85,8 +83,13 @@ def node_type(name):
     """Maya node type of a joint / kit constraint node ('joint', 'pointConstraint' ...), else None (nodeType)."""
     if find_joint(name) is not None and bpy.data.objects.get(str(name).rsplit("|", 1)[-1]) is None:
         return "joint"
-    hit = find_node(name)
-    return hit[2]["type"] if hit is not None else None
+    node = _cn().find(name)
+    return node.type if node is not None else None
+
+
+def _cn():
+    from ..operators import constraint_nodes
+    return constraint_nodes
 
 
 def _is_joint(name):
@@ -106,16 +109,15 @@ def _get_attr(fn, args, kwargs):
     if "." not in attr:
         return PASS
     node, name = attr.split(".", 1)
-    hit = find_node(node)
+    cn = _cn()
+    hit = cn.find(node)
     if hit is not None:
-        owner, n, entry = hit
-        aliases = _aliases(owner, entry)
+        aliases = cn.aliases(hit)
         if name in aliases:
-            info = list(entry["targets"].values())[aliases.index(name)]
-            return float(info["w"])
-        if name in ("offset", "o") and "offset" in entry:
-            return [tuple(_from_rad(float(x)) for x in entry["offset"])]
-        raise ValueError(f"No attribute '{name}' on {n}")
+            return float(cn.weights(hit)[aliases.index(name)])
+        if name in ("offset", "o") and hit.type == "orientConstraint":
+            return [tuple(_from_rad(float(x)) for x in cn.offset(hit))]
+        raise ValueError(f"No attribute '{name}' on {hit.name}")
     if _is_joint(node):
         arm, bone = find_joint(node)
         return _joint_attr(arm, bone, name)
@@ -145,17 +147,13 @@ def _set_attr(fn, args, kwargs):
         return PASS
     node, name = attr.split(".", 1)
     values = list(_flatten(args[1:]))
-    hit = find_node(node)
+    cn = _cn()
+    hit = cn.find(node)
     if hit is not None:
-        owner, n, entry = hit
-        aliases = _aliases(owner, entry)
+        aliases = cn.aliases(hit)
         if name not in aliases or not values:
-            raise RuntimeError(f"setAttr: '{n}.{name}' can't be set in Maya Workflow Kit")
-        reg = _registry(owner)
-        cname = list(entry["targets"])[aliases.index(name)]
-        reg[n]["targets"][cname]["w"] = float(values[0])
-        _reweigh(owner, reg[n])
-        _store(owner, reg)
+            raise RuntimeError(f"setAttr: '{hit.name}.{name}' can't be set in Maya Workflow Kit")
+        cn.set_weight(hit, aliases.index(name), values[0])
         _view_layer()
         return None
     if _is_joint(node):
@@ -258,11 +256,11 @@ def _list_relatives(fn, args, kwargs):
         except (ValueError, RuntimeError):
             obs = []
         for ob in obs:
-            for node, entry in nodes_of(ob):
-                if types_ and not any(t in ("constraint", entry["type"]) for t in types_):
+            for n in _cn().nodes(ob):
+                if types_ and not any(t in ("constraint", n.type) for t in types_):
                     continue
-                if node not in out:
-                    out.append(node)
+                if n.name not in out:
+                    out.append(n.name)
     return out or None
 
 
@@ -276,12 +274,9 @@ def _ls(fn, args, kwargs):
         out = []
         if "joint" in special:
             out += sorted(joint_names())
-        for ob in bpy.context.scene.objects:
-            if ob is None:
-                continue
-            for node, entry in nodes_of(ob):
-                if "constraint" in special or entry["type"] in special:
-                    out.append(node)
+        for n in _cn().all_nodes():
+            if "constraint" in special or n.type in special:
+                out.append(n.name)
         if names:
             out = [n for n in out if n in names]
         if sl:
@@ -304,8 +299,8 @@ def _ls(fn, args, kwargs):
             else:
                 out.append(n)
         return out
-    if names and any(_is_joint(n) or find_node(n) for n in names):
-        return [n for n in names if _is_joint(n) or find_node(n) or bpy.data.objects.get(n)]
+    if names and any(_is_joint(n) or _cn().find(n) for n in names):
+        return [n for n in names if _is_joint(n) or _cn().find(n) or bpy.data.objects.get(n)]
     return PASS
 
 
@@ -327,7 +322,7 @@ def _select(fn, args, kwargs):
 def _delete(fn, args, kwargs):
     names = [n for n in _flatten(args)]
     strs = [str(n) for n in names if isinstance(n, str)]
-    nodes = [n for n in strs if find_node(n) is not None]
+    nodes = [n for n in strs if _cn().find(n) is not None]
     jnts = [n for n in strs if _is_joint(n)]
     if not names:
         return _delete_picked_joints(fn, kwargs)
@@ -364,9 +359,9 @@ def _delete_picked_joints(fn, kwargs):
 def _obj_exists(fn, args, kwargs):
     name = str(args[0]) if args else ""
     node = name.split(".", 1)[0]
-    hit = find_node(node)
+    hit = _cn().find(node)
     if hit is not None:
-        return "." not in name or name.split(".", 1)[1] in _aliases(hit[0], hit[2])
+        return "." not in name or name.split(".", 1)[1] in _cn().aliases(hit)
     if _is_joint(node):
         return True
     return PASS

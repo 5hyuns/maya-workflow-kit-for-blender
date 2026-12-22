@@ -118,14 +118,29 @@ def remove_targets(context, owner, targets, types=REMOVE_TYPES):
     a Maya type whose last target goes. Returns [(maya type, target name)] removed, or None when ``owner`` is not
     constrained at all."""
     removed = []
-    cons = list(getattr(owner, "constraints", ()))
+    # parent / point / orient / scale / aim nodes: the node owner (operators/constraint_nodes.py), so a
+    # multi-target node loses only those targets and keeps its name and the other weights
+    from . import constraint_nodes
+    handled, any_node = set(), False
+    tkeys = {(o.name, b or "") for o, b in targets}
+    for node in constraint_nodes.nodes(owner):
+        any_node = True
+        handled |= {c.name for c in node.cons}
+        short = node.type[:-len("Constraint")]
+        if short not in types:
+            continue
+        gone = [(t, s) for t, s in constraint_nodes.targets(node) if t is not None and (t.name, s or "") in tkeys]
+        if gone:
+            constraint_nodes.remove_targets(context, node, gone)
+            removed += [(short, t.name + ("." + s if s else "")) for t, s in gone]
+    cons = [c for c in getattr(owner, "constraints", ()) if c.name not in handled]
     poles = []
     if "pole_vector" in types and isinstance(owner, bpy.types.Object):
         from . import skin
         poles = [(arm, pb, con) for arm, pb, con in skin.ik_constraints_on(owner) if con.pole_target is not None]
     typed = [(c, maya_type(c)) for c in cons]
     typed = [(c, t) for c, t in typed if t is not None]
-    if not typed and not poles:
+    if not typed and not poles and not any_node:
         return None
     tset = {(o.name, b) for o, b in targets}
     doomed = []

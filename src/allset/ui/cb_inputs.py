@@ -261,6 +261,11 @@ def maya_constraint_type(con, default=None):
     grouped = constrain_multi.group_type(con)
     if grouped is not None:
         return grouped
+    if con.type == 'CHILD_OF':
+        from ..operators import constraint_nodes
+        kind = constraint_nodes.stored_type(con)     # a point / orient / scale node with Maintain Offset
+        if kind is not None:
+            return kind
     if con.type == 'COPY_TRANSFORMS':
         from ..operators import pins_205
         kind = pins_205.pin_type(con)
@@ -285,9 +290,12 @@ def constraint_node_name(node, con):
     pin = pins_205.node_name(con)          # a pin node keeps its own name (uvPin1)
     if pin is not None:
         return pin
-    from ..operators import constrain_multi
+    from ..operators import constrain_multi, constraint_nodes
     # a multi-target group is one Maya node: count group heads, name every member like its head
     head = constrain_multi.head_of(con, node)
+    stored = constraint_nodes.stored_name(node, head)     # the name given when the node was made
+    if stored is not None:
+        return stored
     same = [c for c in constraints(node) if constrain_multi.is_head(c, node) and maya_constraint_type(c) == mtype]
     return f"{node.name}_{mtype}{same.index(head) + 1}"
 

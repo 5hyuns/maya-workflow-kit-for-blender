@@ -4145,6 +4145,7 @@ STRINGS = {
     'The name of the node the Attribute Editor shows: Enter renames it': '屬性編輯器顯示的節點的名稱：按 Enter 重新命名',
     'Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)': '設定旋轉順序：旋轉值保持不變（四元數 / 軸角節點保持姿態轉為歐拉）',
     'Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)': '選擇所選物件及其下方的所有物件，並保留目前選擇 (Maya 選擇 > 階層)',
+    'Skip': '略過',
     'A set a joint is a member of.': '關節所屬的集合。',
     'Set expanded in the Maya Outliner (Show Set Members)': '在 Maya 大綱視圖中展開的集 (顯示集成員)',
     'Set for All Dynamic': '為所有動力學對象設置',

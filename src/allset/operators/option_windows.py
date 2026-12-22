@@ -30,7 +30,7 @@ from .option_windows_basic import (_CON_AXES, _FREEZE_RESET, _run_bake, _run_bev
                                    _run_extrude, _run_group, _run_new_scene, _run_save, _run_set_key,
                                    _run_smart_bevel, _run_smooth, _run_uv_auto, _run_uv_planar)
 from .option_windows_spec import (AXIS, UVS, F, Window, _AXES, _NODE_FIELDS, _components,  # noqa: F401
-                                  _constraint, _group_axes, _k, _last_constraint, _op, _primitive,
+                                  _constraint, _k, _last_constraint, _op, _primitive,
                                   _with_hierarchy)
 
 # --- new scene (first_start reads these here) -------------------------------------------------------

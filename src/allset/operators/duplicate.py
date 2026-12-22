@@ -123,6 +123,9 @@ def copy_subtree(root, instance=False, inputs=PLAIN):
             _own_inputs(copies)
         elif inputs == PLAIN:
             _plain(bpy.context, copies)
+    from . import constraint_nodes
+    for new in new_of.values():
+        constraint_nodes.renew_copy(new)       # a copy's constraint nodes get names of their own, like Maya
     return new_of[root]
 
 

@@ -209,14 +209,23 @@ def test_constraint_windows():
     drv = bpy.data.objects.new("locator2", None)
     for o in (tgt, drv):
         bpy.context.scene.collection.objects.link(o)
+    tgt.location = (2.0, 3.0, 4.0)
+    drv.location = (1.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
     _select(tgt, drv)
     _run("point_constraint", all=False, x=True, weight=0.5, maintain_offset=True)
     con = drv.constraints[-1]
-    assert con.type == 'COPY_LOCATION' and con.use_x and not con.use_y and not con.use_z
+    # Maintain offset: a translate-only Child Of, X only (Maya keeps the object where it is)
+    assert con.type == 'CHILD_OF' and con.use_location_x and not con.use_location_y and not con.use_location_z
+    assert not (con.use_rotation_x or con.use_rotation_y or con.use_rotation_z or con.use_scale_x)
     bpy.context.view_layer.update()
+    assert (drv.matrix_world.translation - Vector((1.0, 0.0, 0.0))).length < 1e-6
     # Weight 0.5 with one target: the constraint's own weight; any weight above 0 = fully on the target (Maya)
     prop = multi.single_weight(con)
-    assert prop is not None and abs(drv[prop] - 0.5) < 1e-6 and abs(con.influence - 1.0) < 1e-6 and con.use_offset
+    assert prop is not None and abs(drv[prop] - 0.5) < 1e-6 and abs(con.influence - 1.0) < 1e-6
+    tgt.location.x += 1.0
+    bpy.context.view_layer.update()
+    assert (drv.matrix_world.translation - Vector((2.0, 0.0, 0.0))).length < 1e-6
     _select(tgt, drv)
     _run("orient_constraint", all=False, y=True)
     con = drv.constraints[-1]

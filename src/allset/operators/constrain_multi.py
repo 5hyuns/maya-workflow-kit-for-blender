@@ -336,9 +336,11 @@ def needs_joint_axes(owner, target, sub, ctype):
             and not (sub and target.type == 'ARMATURE'))
 
 
-def build(context, owner, targets, ctype, maintain_offset=None, weight=1.0):
+def build(context, owner, targets, ctype, maintain_offset=None, weight=1.0, skip=None):
     """Maya multi-target constraint on ``owner`` (Object / PoseBone) from ``targets`` [(object, subtarget)] in Maya
-    target order. Returns the group's first constraint."""
+    target order; ``skip`` = {"t" / "r" / "s": axes the node leaves alone}. Returns the group's first constraint.
+    Made through operators/constraint_nodes.create (the node name)."""
+    skip = skip or {}
     if ctype not in MAYA_TYPE:
         raise ValueError(ctype)
     if maintain_offset is None:
@@ -378,6 +380,9 @@ def build(context, owner, targets, ctype, maintain_offset=None, weight=1.0):
                 c.subtarget = src_sub
             if src is not t:
                 src[H_CON] = base if H_CON not in src.keys() else src[H_CON]
+            letter = {'COPY_LOCATION': "t", 'COPY_ROTATION': "r", 'COPY_SCALE': "s"}[btype]
+            for a in skip.get(letter, ()):
+                setattr(c, "use_" + a, False)
             if btype == 'COPY_SCALE':
                 c.use_offset = i > 0              # the first replaces, the others multiply
                 c.use_add = False
@@ -395,6 +400,10 @@ def build(context, owner, targets, ctype, maintain_offset=None, weight=1.0):
         # rotation whatever the type (Maya: fewer than 2 targets blend as Average = that target)
         from . import constrain_interp
         constrain_interp.set_mode(context, owner, group, constrain_interp.AVERAGE)
+        blend = constrain_interp.blend_constraint(owner, group)
+        if blend is not None and hasattr(blend, "use_x"):
+            for a in skip.get("r", ()):
+                setattr(blend, "use_" + a, False)
     owner.id_data.update_tag()
     context.view_layer.update()
     if len(names) > 1 and not maintain_offset:
