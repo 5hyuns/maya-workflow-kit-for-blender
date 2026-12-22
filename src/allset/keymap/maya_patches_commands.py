@@ -28,9 +28,12 @@ def patch_group(kd):
     # A picked joint (pose mode, or skeleton edit mode with the Move tool): its skeleton goes under the group.
     for km in ("Pose", "Armature"):
         _add(kd, km, "allset.group", make_event("G", ctrl=True), shadows=("Screen",))
+    # Component mode: Ctrl+G runs Edit > Group there (the menu item's component-mode rule)
+    _add(kd, "Mesh", "allset.component_command", make_event("G", ctrl=True), {"item": "Edit/Group"},
+         shadows=("Screen",))
     # Maya's Ctrl+G works wherever the mouse is (a view's menu bar or tool bar, the Channel Box, the Shelf): the same
     # item in Screen, run where no editor binds Ctrl+G itself (#681)
-    _add(kd, "Screen", "allset.group", make_event("G", ctrl=True), shadows=GLOBAL_GROUP_SHADOWS)
+    _add(kd, "Screen", "allset.group", make_event("G", ctrl=True), shadows=GLOBAL_GROUP_SHADOWS + ("Mesh",))
 
 
 # --- 8. Arrow-key pick-walk (object mode) -----------------------------------
@@ -116,6 +119,11 @@ def patch_concepts(kd):
     # IC mesh.duplicate_move copied the faces inside the mesh.
     kd.remove("Mesh", "mesh.duplicate_move", type="D", ctrl=True)
     _add(kd, "Mesh", "allset.component_command", make_event("D", ctrl=True), {"item": "Edit/Duplicate"})
+    # Shift+D / Ctrl+Shift+D in component mode run the same Edit menu items (IC binds neither key in Mesh)
+    _add(kd, "Mesh", "allset.component_command", make_event("D", shift=True),
+         {"item": "Edit/Duplicate with Transform"})
+    _add(kd, "Mesh", "allset.component_command", make_event("D", shift=True, ctrl=True),
+         {"item": "Edit/Duplicate Special"})
     _add(kd, "Object Mode", "allset.duplicate_with_transform", make_event("D", shift=True))
     _add(kd, "Object Mode", "allset.duplicate_special", make_event("D", shift=True, ctrl=True))
     # picked joints too: Duplicate with Transform repeats the change between the last copy and its joint, Duplicate

@@ -634,6 +634,44 @@ def test_scene_and_mode_rows():
     run_rows(_rows_scene())
 
 
+# --- component-mode Edit keys, UV rotate, the Cut brush, deformer node lists ---------------------------------------
+
+def _component_command(path):
+    """A component-mode Edit item that may refuse (Maya warns): run, the result not checked."""
+    def run(_state):
+        bpy.ops.allset.menu_item(item=path)
+    return run
+
+
+def _component_key(key, **mods):
+    def run(_state):
+        k = _kmi("Mesh", key, **mods)
+        _op(k.idname, 'EXEC_DEFAULT', **_props(k))
+    return run
+
+
+def _rows_components_uv_deformers():
+    return [
+        ("Duplicate with Transform (component mode)", "ui.menu_item_ops._run_on_owners", _faces_picked, {
+            "Edit > Duplicate with Transform": _menu("Edit/Duplicate with Transform"),
+            "Shift+D": _component_key('D', shift=True),
+        }),
+        ("Duplicate Special (component mode)", "ui.menu_item_ops.ALLSET_OT_component_command.execute",
+         _faces_picked, {
+             "Edit > Duplicate Special": _component_command("Edit/Duplicate Special"),
+             "Ctrl+Shift+D": _component_key('D', shift=True, ctrl=True),
+         }),
+        ("Group (component mode)", "operators.create.create", _faces_picked, {
+            "Edit > Group": _menu("Edit/Group"),
+            "Ctrl+G": _component_key('G', ctrl=True),
+        }),
+    ]
+
+
+def test_component_uv_and_deformer_rows():
+    run_rows(_rows_components_uv_deformers())
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
