@@ -108,18 +108,15 @@ def select_members(context, coll, joints):
     Outliner keeps them (``outliner_tree_select._keep_hidden``). Member joints alone: Pose Mode on their skeletons, the last
     member the lead; with objects the skeletons are selected in Object Mode with the member joints picked on them."""
     from ..operators import joint_selection
-    from . import outliner_tree
     from .channel_box import set_bone_selected
     if joints or context.mode != 'OBJECT':
         joint_selection.leave(context, clear_selection=True)
+    from . import outliner_tree_select
     view_layer = context.view_layer
     objects = [ob for ob in view_layer.objects if ob.name in coll.objects]
-    locked = [ob for ob in objects if outliner_tree.unselectable(ob)]
-    for ob in view_layer.objects:
-        if ob.select_get():
-            ob.select_set(False)
-    last = None
-    for ob in (*(o for o in objects if o not in locked), *joints):
+    picked = outliner_tree_select.pick(context, objects)       # the one Maya select of members (sets too)
+    last = next((ob for ob in reversed(objects) if ob in picked and ob.select_get()), None)
+    for ob in joints:
         try:
             ob.select_set(True)
             last = ob
@@ -129,8 +126,8 @@ def select_members(context, coll, joints):
         for pb in arm.pose.bones:
             set_bone_selected(pb, pb.name in names)
         arm.data.bones.active = arm.data.bones.get(names[-1])
-    view_layer.objects.active = last if last is not None else (locked[-1] if locked else None)
-    outliner_tree._keep_hidden(context, locked, replace=True)
+    if last is not None:
+        view_layer.objects.active = last
     if not objects and last is not None and last.type == 'ARMATURE':
         try:
             bpy.ops.object.mode_set(mode='POSE')    # every selected skeleton (several: multi-object Pose Mode)

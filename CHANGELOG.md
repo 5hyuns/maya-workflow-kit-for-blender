@@ -6,6 +6,20 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Marking menus, the hotbox, the shelf and the menu bar run a Maya menu command the same way**: the same name in Undo
+  History and the Script Editor, the same object / component mode rules and warnings, and the same saved option values.
+- **Ctrl+Alt+H shows every hidden component**, like Show > Show All Components.
+- **Help > Search opens the search of tools and commands**, the same as Ctrl+F.
+- **Asking for an open editor brings its window to the front** instead of opening a second one, like Maya: the Graph
+  Editor, Dope Sheet, Render Settings, UV Editor, a floating Outliner and the other editor windows; the Script Editor keeps
+  its one window.
+- **The Tool Settings button and Windows > Tool Settings are not confused by other kit windows** (Hotkey Editor,
+  Preferences, Hypershade, Reference Editor).
+- **Selecting a set picks every member**, hidden and unselectable ones too, like the Display Layer Editor's Select Objects.
+- **The Attribute Editor's Weight of a one-target constraint is the Channel Box's**: any weight above 0 follows the target
+  fully, like Maya.
+- **An object's own Template and its display layer's Template are separate**, like Maya: Untemplate leaves a Template
+  layer's member unselectable, and a layer set back to Normal gives back the object's own Template.
 - **Every option box opens in the option window that stays open**, like Maya, also for the commands with options of their
   own: Soften/Harden Edges, Duplicate, Mirror, Orient Joint, Mirror Joints, Connect Joint, Prune Small Weights, Transfer
   Attributes, Playblast, Create Set, Create Pose Interpolator and the blend shape target options. With nothing to work on,

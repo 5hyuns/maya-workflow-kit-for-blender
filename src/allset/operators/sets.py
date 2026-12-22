@@ -307,9 +307,11 @@ def select_members(context, coll, mode='REPLACE', only=None):
         return obs + [ob for ob, _comp in parts]
     if context.mode != 'OBJECT' and context.active_object is not None:
         bpy.ops.object.mode_set(mode='OBJECT')
-    if mode == 'REPLACE':
-        for ob in context.selected_objects:
-            ob.select_set(False)
+    if mode in {'REPLACE', 'ADD'}:
+        # Maya picks every member, hidden and Template ones too (kept like the Outliner keeps them): the one owner
+        from ..ui import outliner_tree_select
+        outliner_tree_select.pick(context, obs, replace=(mode == 'REPLACE'))
+        return obs
     for ob in obs:
         ob.select_set(not ob.select_get() if mode == 'TOGGLE' else True)
     picked = [ob for ob in obs if ob.select_get()]

@@ -425,6 +425,35 @@ def constraint_props(con):
             if p.identifier not in _CON_SKIP and not p.is_readonly and p.type != 'COLLECTION']
 
 
+_weights_due = set()
+
+
+def _own_weight_later(con):
+    """Give one-target constraint ``con`` its own weight on the next tick (a draw can't write): the AE then shows and
+    writes the same weight as the Channel Box (``constrain_multi.ensure_single_weight``, the one owner)."""
+    try:
+        key = (con.id_data.name, con.path_from_id())
+    except (ReferenceError, ValueError):
+        return
+    if key in _weights_due:
+        return
+    _weights_due.add(key)
+
+    def tick():
+        _weights_due.discard(key)
+        ob = bpy.data.objects.get(key[0])
+        try:
+            found = ob.path_resolve(key[1]) if ob is not None else None
+        except ValueError:
+            found = None
+        if found is not None:
+            from ..operators import constrain_multi
+            constrain_multi.ensure_single_weight(found)
+        return None
+
+    bpy.app.timers.register(tick, first_interval=0.0)
+
+
 def draw_constraint(layout, context, node, con):
     """A Maya constraint node tab: target weight (= influence), then the constraint's settings."""
     body = section(layout, f"allset_ae_constraint_{con.type}",
@@ -439,6 +468,8 @@ def draw_constraint(layout, context, node, con):
         if prop is not None:        # a one-target constraint's own weight (the influence follows it)
             col.prop(owner, f'["{bpy.utils.escape_identifier(prop)}"]', text=channel_box.weight_name(con))
         else:
+            if constrain_multi.single_applies(con, owner):
+                _own_weight_later(con)      # the Channel Box's weight (Maya's one-target rule), made once
             col.prop(con, "influence", text=channel_box.weight_name(con))
         for ident in constraint_props(con):
             col.prop(con, ident, text=attr_label(context, con.bl_rna.properties[ident].name, ident))
