@@ -91,32 +91,43 @@ def timeline_curves(context, node):
 
 # --- Cut / Copy / Paste Selected -----------------------------------------------------------------------------
 
-_CLIP = {"channels": []}      # [(channel key, [key records])], in the order the channels were selected
+# One animation clipboard (``key_scope._CLIPBOARD``, like Maya): Copy / Cut Selected fill it, Paste Selected reads
+# it, and the Key menu, the Time Slider, the key editors and the script command cutKey use the same one.
 
-
-def _record(kp):
-    return (kp.co.x, kp.co.y, tuple(kp.handle_left), tuple(kp.handle_right), kp.interpolation,
-            kp.handle_left_type, kp.handle_right_type, kp.type, kp.easing)
+def _channel_curves(context):
+    """[(node, [F-curves of its selected channels])] of every node the Channel Box shows (one curve once)."""
+    cb = _cb()
+    sel = cb.selected_channels(context)
+    out = []
+    for ob in cb.targets(context) if cb.lead(context) is not None else ():
+        curves, seen = [], set()
+        for key in sel:
+            if not cb.has_channel(ob, key):
+                continue
+            for fc in cb.channel_fcurves(ob, key):
+                if fc.as_pointer() not in seen and len(fc.keyframe_points):
+                    seen.add(fc.as_pointer())
+                    curves.append(fc)
+        if curves:
+            out.append((ob, curves))
+    return out
 
 
 def copy_selected(context):
-    """The lead's selected channels' whole curves onto the channel clipboard. Count of channels."""
-    cb = _cb()
-    ob = cb.lead(context)
-    out = []
-    for key in cb.selected_channels(context) if ob is not None else ():
-        if not cb.has_channel(ob, key):
-            continue
-        fc = cb.fcurve(ob, key)
-        if fc is not None and len(fc.keyframe_points):
-            out.append((key, [_record(kp) for kp in fc.keyframe_points]))
-    if out:
-        _CLIP["channels"] = out
-    return len(out)
+    """The selected channels' whole curves onto the animation clipboard (Maya copyKey on them). Count of curves."""
+    from ..operators import key_scope
+    per_node = _channel_curves(context)
+    picked = [(fc, list(fc.keyframe_points)) for _ob, curves in per_node for fc in curves]
+    if picked:
+        key_scope.copy_picked(context, picked, on=[ob for ob, _c in per_node])
+    return len(picked)
 
 
-def clipboard():
-    return list(_CLIP["channels"])
+def cut_selected(context, clipboard=True):
+    """Cut Selected (``clipboard``) / Delete Selected: the selected channels' keys go with the cutKey owner
+    (``key_scope.cut_channels``: a locked channel keeps its keys). Count of curves cut."""
+    from ..operators import key_scope
+    return len(key_scope.cut_channels(context, _channel_curves(context), clipboard=clipboard))
 
 
 def _ensure_curve(ob, key, frame):
@@ -131,7 +142,8 @@ def _ensure_curve(ob, key, frame):
 
 
 def paste_onto(fc, records, frame, made):
-    """Maya pasteKey -connect true -option insert at ``frame`` (see module doc). Returns the pasted count."""
+    """Maya pasteKey -connect true -option insert at ``frame`` (see module doc); ``records`` = the animation
+    clipboard's keys of one curve. Returns the pasted count."""
     if not records:
         return 0
     x0, y0 = records[0][0], records[0][1]
@@ -147,34 +159,50 @@ def paste_onto(fc, records, frame, made):
             kp.handle_left.x += span
             kp.handle_right.x += span
     dx = frame - x0
-    for x, y, hl, hr, interp, hlt, hrt, ktype, easing in records:
-        kp = fc.keyframe_points.insert(x + dx, y + dy, options={'FAST'})
-        kp.interpolation, kp.type, kp.easing = interp, ktype, easing
+    for t, y, ktype, interp, hlt, hrt, dl, dr in records:
+        x, y = t + dx, y + dy
+        kp = fc.keyframe_points.insert(x, y, options={'FAST'})
+        kp.interpolation, kp.type = interp, ktype
         kp.handle_left_type, kp.handle_right_type = hlt, hrt
-        kp.handle_left = (hl[0] + dx, hl[1] + dy)
-        kp.handle_right = (hr[0] + dx, hr[1] + dy)
+        kp.handle_left = (x + dl[0], y + dl[1])
+        kp.handle_right = (x + dr[0], y + dr[1])
     fc.update()
     return len(records)
 
 
 def paste_selected(context, frame=None):
-    """Paste the channel clipboard at the current time onto the selected channels of every selected node: one
-    copied channel goes onto every selected channel, as many as selected go in order, else by the same name."""
+    """Paste the animation clipboard at the current time onto the selected channels: one copied node goes onto
+    every selected node, several in order; within a node one copied curve goes onto every selected channel, as many
+    as selected go in order, else each onto its own channel."""
+    from ..operators import key_nodes, key_scope
     cb = _cb()
-    clip = clipboard()
-    if not clip:
+    copied = key_scope.clipboard_nodes()
+    if not copied:
         return 0
     frame = context.scene.frame_current if frame is None else frame
     sel = cb.selected_channels(context)
     n = 0
-    for ob in cb.targets(context):
+    for i, ob in enumerate(cb.targets(context)):
+        curves = copied[0] if len(copied) == 1 else (copied[i] if i < len(copied) else None)
+        if curves is None:
+            break
+        clip = list(curves.items())
         keys = [k for k in sel if cb.has_channel(ob, k)]
         if len(clip) == 1 and keys:
             pairs = [(k, clip[0][1]) for k in keys]
         elif keys and len(keys) == len(clip):
             pairs = [(k, rec) for k, (_c, rec) in zip(keys, clip)]
         else:
-            pairs = [(c, rec) for c, rec in clip if cb.has_channel(ob, c)]
+            held = key_nodes.channel_box_locked(ob)
+            for (part, rel, index), records in clip:     # each onto its own channel
+                fc = key_scope._target_curve(ob, part, rel, index, frame)
+                if fc is None:
+                    continue
+                if not key_nodes.may_edit(fc, 'CHANNEL', held):
+                    key_scope.drop_empty(fc)            # made just now
+                    continue
+                n += paste_onto(fc, records, frame, not len(fc.keyframe_points))
+            continue
         for key, records in pairs:
             if not cb.is_keyable(ob, key):
                 continue
@@ -273,22 +301,16 @@ class ALLSET_OT_cb_clipboard(bpy.types.Operator):
                 "PASTE": "Paste the copied curves onto the selected channels at the current time"}[props.action]
 
     def execute(self, context):
-        cb = _cb()
         if self.action == "PASTE":
             n = paste_selected(context)
             if not n:
                 self.report({'WARNING'}, "Nothing to paste: copy the channels of a keyed object first")
                 return {'CANCELLED'}
         else:
-            n = copy_selected(context)
+            n = cut_selected(context) if self.action == "CUT" else copy_selected(context)
             if not n:
                 self.report({'WARNING'}, "No animated channel selected")
                 return {'CANCELLED'}
-            if self.action == "CUT":
-                for ob in cb.targets(context):
-                    for key in cb.selected_channels(context):
-                        if cb.has_channel(ob, key):
-                            cb.remove_channel_curves(ob, key)
         for area in context.screen.areas if context.screen else ():
             area.tag_redraw()
         return {'FINISHED'}
@@ -354,4 +376,3 @@ def unregister():
         notices.PANEL_NOTICES.pop(k, None)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
-    _CLIP["channels"] = []

@@ -221,23 +221,10 @@ def setKeyframe(*args, **kwargs):
     return count
 
 
-def _remove_points(ob, key, a, b):
-    """Remove the channel's keys in [a, b] (every curve behind it: a quaternion rotation's four) with the Delete
-    entries' owner (``key_scope.remove_keys``). Number removed."""
-    cb = _cb()
-    from ..operators import key_nodes, key_scope
-    held = key_nodes.channel_box_locked(ob)
-    n = 0
-    for fc in cb.channel_fcurves(ob, key):
-        if not key_nodes.may_edit(fc, 'CHANNEL', held):
-            continue                     # a locked channel keeps its keys, like Maya (no warning)
-        n += key_scope.remove_keys(fc, [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS])
-    return n
-
-
 def cutKey(*args, **kwargs):
-    """Remove keys (all, or in -time); returns the number of curves cut, 0 with -clear. The keys are
-    not put on the animation clipboard (the kit's clipboard holds Channel Box / Graph Editor copies)."""
+    """Remove keys (all, or in -time); returns the number of curves cut, 0 with -clear. Without -clear the removed
+    keys go onto the animation clipboard (like Maya; pasteKey and every Paste Keys entry read it). A channel locked
+    in the Channel Box keeps its keys (``key_scope.cut_channels``, the Channel Box Delete / Cut Selected owner too)."""
     f = _Flags("cutKey", kwargs)
     at = f.get("attribute", "at")
     t = f.get("time", "t")
@@ -248,11 +235,15 @@ def cutKey(*args, **kwargs):
     f.get("shape", "s", True)
     f.done()
     a, b = _range(t)
-    curves = 0
-    for ob, keys in _targets(args, at, "animated"):
-        for key in keys:
-            if _remove_points(ob, key, a, b):
-                curves += 1
+    cb = _cb()
+    from ..operators import key_scope
+    channels = [(ob, key, cb.channel_fcurves(ob, key)) for ob, keys in _targets(args, at, "animated") for key in keys]
+    per_node = {}
+    for ob, _key, curves in channels:
+        per_node.setdefault(ob.as_pointer(), (ob, []))[1].extend(curves)
+    ptrs = [[fc.as_pointer() for fc in curves] for _ob, _key, curves in channels]     # read before the cut
+    cut = key_scope.cut_channels(bpy.context, list(per_node.values()), a, b, clipboard=not clear)
+    curves = sum(1 for p in ptrs if cut.intersection(p))
     # Maya: the attributes keep the values they had (a cut curve doesn't re-evaluate them)
     return 0 if clear else curves
 

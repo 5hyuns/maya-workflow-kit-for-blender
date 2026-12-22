@@ -217,6 +217,35 @@ def remove_keys(fc, pts):
     return len(idx)
 
 
+def cut_channels(context, per_node, a=-math.inf, b=math.inf, clipboard=False):
+    """Maya cutKey on channels: ``per_node`` = [(node, its channels' F-curves)], the keys in ``a``..``b`` go
+    (``remove_keys``); a channel locked in the Channel Box keeps its keys (``key_nodes.may_edit``). ``clipboard``
+    (cutKey without -clear, Channel Box Cut Selected): the removed keys go onto the animation clipboard first.
+    Entries: the script command cutKey, Channel Box Delete Selected / Cut Selected. Returns the pointers of the
+    curves that lost keys."""
+    picked, owners, seen = [], [], set()
+    for node, curves in per_node:
+        held = channel_box_locked(node)
+        for fc in curves:
+            if fc.as_pointer() in seen or not may_edit(fc, 'CHANNEL', held):
+                continue
+            seen.add(fc.as_pointer())       # a curve behind several channels (a quaternion) once
+            pts = [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]
+            if pts:
+                picked.append((fc, pts))
+                if node not in owners:
+                    owners.append(node)
+    if clipboard and picked:
+        copy_picked(context, picked, on=owners, start=None if math.isinf(a) else a,
+                    end=None if math.isinf(b) else b)
+    cut = set()
+    for fc, pts in picked:
+        ptr = fc.as_pointer()           # read first: a curve that loses its last key goes
+        if remove_keys(fc, pts):
+            cut.add(ptr)
+    return cut
+
+
 def after_move(fc):
     """After keys of ``fc`` moved in time (Nudge Keys, the script command keyframe -timeChange): the keys are sorted
     and take Maya's tangent shapes again; each key keeps its tangent type, like Maya."""
@@ -307,22 +336,35 @@ def _fill_clipboard(copied, span, origin):
     return n
 
 
-def copy_picked(context, picked):
-    """The keys ``picked`` = [(F-curve, keys)] copied in a key editor go onto the animation clipboard too, so a paste
-    outside the editor gives the last copy, like Maya's one clipboard. Count of keys."""
+def copy_picked(context, picked, on=None, start=None, end=None):
+    """The keys ``picked`` = [(F-curve, keys)] onto the animation clipboard, Maya's one clipboard: a copy in a key
+    editor, the Channel Box's Copy / Cut Selected and the script command cutKey all fill it, and every paste reads it.
+    ``on``: the nodes the curves belong to (default: the selected nodes, then every object). ``start`` / ``end``:
+    the time range copied (default: the first and last picked key). The curves keep the order of ``picked``. Count
+    of keys."""
+    _note_kit_copy()        # a key editor's copy marks itself afterwards
     want = {fc.as_pointer(): pts for fc, pts in picked}
     scope = KeyScope()
-    refs = [r for r in scope_curves(context, scope) if r.fc.as_pointer() in want]
+    refs = [r for r in scope_curves(context, scope, on) if r.fc.as_pointer() in want]
     have = {r.fc.as_pointer() for r in refs}
     if len(have) < len(want):           # curves of nodes that aren't selected (Only Show Selected off)
         refs += [r for r in scope_curves(context, scope, context.scene.objects)
                  if r.fc.as_pointer() in want and r.fc.as_pointer() not in have]
+    by_curve = {r.fc.as_pointer(): r for r in refs}
     frames = [kp.co.x for pts in want.values() for kp in pts]
     if not frames:
         return _fill_clipboard([], 0.0, 0.0)
-    origin = min(frames)
-    copied = [(r, [_key_record(kp, origin) for kp in want[r.fc.as_pointer()]]) for r in refs]
-    return _fill_clipboard(copied, max(frames) - origin, origin)
+    origin = min(frames) if start is None else min(start, min(frames))
+    copied = [(by_curve[fc.as_pointer()], [_key_record(kp, origin) for kp in pts])
+              for fc, pts in picked if fc.as_pointer() in by_curve]
+    last = max(frames) if end is None else max(end, max(frames))
+    return _fill_clipboard(copied, last - origin, origin)
+
+
+def clipboard_nodes():
+    """The animation clipboard every paste reads (Key menu, Time Slider, key editors, Channel Box Paste Selected):
+    one {(part, relative path, index): key records} per copied node."""
+    return _CLIPBOARD.get("nodes") or []
 
 
 def _target_curve(node, part, rel, index, t0):
@@ -369,7 +411,7 @@ def paste_scope(context, frame=None, time_range="Current", start=0.0, end=10.0, 
 
     One copied node goes onto every target node, several in order; ``edit`` = the locks that keep a curve out
     (``key_nodes.may_edit``). Returns the number of pasted keys."""
-    copied = _CLIPBOARD.get("nodes") or []
+    copied = clipboard_nodes()
     if not copied:
         return 0
     span = float(_CLIPBOARD.get("span", 0.0))

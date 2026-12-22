@@ -137,7 +137,8 @@ def test_cut_selected_removes_the_curves():
     cb.set_selected_channels(["tx"])
     assert bpy.ops.allset.cb_clipboard(action="CUT") == {'FINISHED'}
     assert _keys(ob, "location", 0) == [] and len(_keys(ob, "location", 1)) == 2
-    assert cbc.clipboard()[0][0] == "tx"
+    clip = import_module(kit.MODULE + ".operators.key_scope")._CLIPBOARD["nodes"]       # the one animation clipboard
+    assert [k for node in clip for k in node] == [("node", "location", 0)], clip
     cb.set_selected_channels([])
     assert bpy.ops.allset.cb_clipboard(action="COPY") == {'CANCELLED'}, "nothing selected: Maya warns"
 

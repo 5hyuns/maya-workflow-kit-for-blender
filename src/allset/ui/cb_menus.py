@@ -65,11 +65,14 @@ def _act_mute(self, context, ob, key):
 
 
 def _act_delete(self, context, ob, key):
-    return remove_channel_curves(ob, key)
+    """Delete Selected = Maya cutKey -clear on the channel (``key_scope.cut_channels``: a locked channel keeps its
+    keys, an emptied curve goes)."""
+    from ..operators import key_scope
+    return bool(key_scope.cut_channels(context, [(ob, channel_fcurves(ob, key))]))
 
 
 def _act_break(self, context, ob, key):
-    done = _act_delete(self, context, ob, key)
+    done = remove_channel_curves(ob, key)
     dr = driver(ob, key)
     if dr is not None:
         owner = curve_owner(ob, key) if is_blend_key(key) or is_input_key(key) else ob.id_data
