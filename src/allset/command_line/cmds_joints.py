@@ -187,19 +187,6 @@ def _select_joints(names, add=False):
 
 
 def _delete_joints(hits):
-    context = bpy.context
-    by_arm = {}
-    for arm, bone in hits:
-        by_arm.setdefault(arm, []).append(bone.name)
-    for arm, names in by_arm.items():
-        _object_mode(context)
-        context.view_layer.objects.active = arm
-        with context.temp_override(active_object=arm, object=arm):
-            bpy.ops.object.mode_set(mode='EDIT')
-            ebs = arm.data.edit_bones
-            for n in names:
-                eb = ebs.get(n)
-                if eb is not None:
-                    for b in [*eb.children_recursive, eb]:
-                        ebs.remove(b)
-            bpy.ops.object.mode_set(mode='OBJECT')
+    """The script command delete on joints: the same owner as Edit > Delete and the Delete key."""
+    from ..operators import dag
+    dag.delete_joints(bpy.context, [(arm, bone.name) for arm, bone in hits])

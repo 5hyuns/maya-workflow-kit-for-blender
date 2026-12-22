@@ -602,23 +602,8 @@ def delete_selected(context):
     below them. Returns what was deleted (count)."""
     ob = context.view_layer.objects.active
     if ob is not None and ob.type == 'ARMATURE' and ob.mode in ('POSE', 'EDIT'):
-        from ..operators import joints
-        names = [n for _o, n in selected_items(context)]
-        if not names:
-            return 0
-        with joints._InEditMode(ob) as ebs:
-            gone = joints.with_descendants(ebs, names)
-            for name in gone:
-                eb = ebs.get(name)
-                if eb is not None:
-                    ebs.remove(eb)
-        # Maya deletes what hangs below the joints too: objects parented to a deleted joint
-        below = [o for o in context.scene.objects if o.parent == ob and o.parent_type == 'BONE'
-                 and o.parent_bone in gone]
-        if below:
-            from ..operators import dag
-            dag.delete_hierarchy(context, below)
-        return len(gone)
+        from ..operators import dag, picked_nodes
+        return dag.delete_joints(context, picked_nodes.joints(context))     # every skeleton whose joints are picked
     extra = [o for o in tree.picked_unselectable(context) if o not in context.selected_objects]
     if not context.selected_objects and not extra:
         return 0
