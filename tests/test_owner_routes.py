@@ -29,9 +29,6 @@ modal = _mod("marking.modal")
 
 # (action, entry) -> reason. "KNOWN GAP: ..." = the entry decides the result itself today; route it, then drop the line.
 ALLOW = {
-    ("Set Key", "Key > Set Key on Animated"):
-        "KNOWN GAP: runs Blender's anim.keyframe_insert_by_name (Available), not cb_values.keyframe "
-        "(a locked channel gets a key; animation layers are not keyed the kit's way)",
     ("Delete keys", "Key > Delete Keys (plain click)"):
         "KNOWN GAP: runs Blender's anim.keyframe_clear_v3d, not key_scope's removal rule",
 }
@@ -194,6 +191,17 @@ def _marking(menu_name, where):
     return run
 
 
+def _shelf(label):
+    """A factory shelf button, clicked."""
+    def run(_state):
+        store = _mod("ui.shelf_store")
+        shelf, index = next((tab[0], i) for tab in _mod("ui.shelf_data").SHELVES
+                            for i, lab, _a, _icon in store.all_buttons(tab[0]) if lab == label)
+        res = bpy.ops.allset.shelf_button(shelf=shelf, index=index)
+        assert res == {'FINISHED'}, (label, res)
+    return run
+
+
 def _ok(res):
     assert res & {'FINISHED', 'RUNNING_MODAL'}, res
 
@@ -263,6 +271,8 @@ def _rows_keys():
             "Shift+W": _key("Screen", 'W', shift=True),
             "Key > Set Breakdown Key": _menu("Key/Set Breakdown Key"),
             "Key > Set Key on Animated": _menu("Key/Set Key on Animated", view3d=True),
+            "shelf Set Key on Animated": _shelf("Set Key on Animated"),
+            "script setKeyframe -animated": lambda _s: cmds.setKeyframe(animated=True),
             "Channel Box Key Selected": lambda _s: _ok(bpy.ops.allset.cb_key_selected()),
             "Channel Box Key All Keyable": lambda _s: _ok(bpy.ops.allset.cb_key_all()),
             "Channel Box Breakdown Selected": lambda _s: _ok(bpy.ops.allset.cb_breakdown_selected()),
@@ -276,6 +286,10 @@ def _rows_keys():
             "Key > Delete Keys (plain click)": _menu("Key/Delete Keys", view3d=True),
             "script cutKey": lambda _s: cmds.cutKey("pCube1", t=(10, 10), at="tx"),
             "Graph Editor Edit > Delete": graph_delete,
+        }),
+        ("Insert key", "operators.key_insert.insert_keys", _three_keys, {
+            "Key > Insert Key": _menu("Key/Insert Key"),
+            "Key > Hold Current Keys": _menu("Key/Hold Current Keys"),
         }),
     ]
     return rows

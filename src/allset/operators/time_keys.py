@@ -89,11 +89,44 @@ def keyable_channels(node):
 CHANNEL_SETS = {"TRANSLATE": ("tx", "ty", "tz"), "ROTATE": ("rx", "ry", "rz"), "SCALE": ("sx", "sy", "sz")}
 
 
-def set_key(context, breakdown=False, channels=""):
+def animated(node, key):
+    """The channel already has animation: a curve of its own or, in animation layers, a curve on one of its layers
+    (BaseAnimation included). A driven channel has none."""
+    cb = _cb()
+    state = cb.channel_state(node, key)
+    if state != 'LAYERED':
+        return state not in (None, 'DRIVEN')
+    path, idx, kind = cb.channel_path(key)
+    if path is None or key not in cb.MAIN_BY_KEY:
+        return True
+    if cb._non_euler_rot(node, kind):
+        from .. import rotation_display
+        path, idx = rotation_display.curve_path(node), -1
+    elif kind == "LOC" and cb.is_bone(node):
+        idx = -1                    # a joint's Translate X / Y / Z mixes the bone's location components
+    path = cb.full_path(node, path)
+    from .anim_layer_tracks import layer_curves, tracks
+    return any(fc.data_path == path and (idx < 0 or fc.array_index == idx)
+               for layer in tracks(node.id_data) for fc in layer_curves(node.id_data, layer))
+
+
+def set_key(context, breakdown=False, channels="", animated_only=False):
     """S: key every keyable channel of every node (or the active keying set); ``channels`` = one of CHANNEL_SETS
-    (Shift+W / E / R) keys only those. Count of channels keyed."""
+    (Shift+W / E / R) keys only those. ``animated_only`` (Key > Set Key on Animated): only the selected nodes'
+    channels that already have animation, with the same rules (a locked channel is not keyed). Count of channels
+    keyed."""
     scene = context.scene
     keytype = 'BREAKDOWN' if breakdown else 'KEYFRAME'
+    if animated_only:
+        cb = _cb()
+        count = 0
+        for node in nodes(context):
+            opened = [k for k in cb.shown_weight_keys(context) + cb.shown_deformer_keys(context)
+                      if cb.has_channel(node, k) and not cb.is_hidden(node, k)]
+            for key in keyable_channels(node) + opened:
+                if cb.is_keyable(node, key) and animated(node, key):
+                    count += bool(cb.keyframe(node, key, keytype))
+        return count
     if not channels and not breakdown and scene.keying_sets.active is not None:
         # Maya: with a current character set, S keys that character's attributes (and its subcharacters'),
         # whatever is selected (rule 3)
@@ -249,6 +282,8 @@ class ALLSET_OT_set_key(bpy.types.Operator):
                              description="Run from a global hotkey: only in object / pose mode (S also in component "
                                          "mode)",
                              options={'HIDDEN', 'SKIP_SAVE'})
+    # Key > Set Key on Animated: only the channels that already have animation
+    animated_only: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     use_saved: saved_options.flag()
 
     @classmethod
@@ -264,7 +299,9 @@ class ALLSET_OT_set_key(bpy.types.Operator):
         res = saved_options.execute(self, context, "Key/Set Key")
         if res is not None:
             return res
-        n = set_key(context, self.breakdown, "" if self.channels == 'ALL' else self.channels)
+        n = set_key(context, self.breakdown, "" if self.channels == 'ALL' else self.channels, self.animated_only)
+        if n == 0 and self.animated_only:
+            return {'CANCELLED'}        # Maya: nothing animated keys nothing and prints nothing
         if n == 0:
             from . import point_keys
             if not (self.channels != 'ALL' and point_keys.applies(context)):     # Maya: silent on points

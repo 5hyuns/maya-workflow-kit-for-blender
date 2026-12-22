@@ -510,7 +510,8 @@ MAP = {
     # S = every keyable channel
     "Key/Set Key": "allset.set_key",
     "Key/Set Blend Shape Target Weight Keys": "allset.key_blend_shape_weights",
-    "Key/Set Key on Animated": ("anim.keyframe_insert_by_name", {"type": "Available"}),
+    # the Set Key rules on the channels that already have animation
+    "Key/Set Key on Animated": ("allset.set_key", {"animated_only": True}),
     "Key/Set Breakdown Key": ("allset.set_key", {"breakdown": True}),
     # Blender's pose in-between tools (no Maya item; their Blender keys are Maya keys here): EXTRA below Set Breakdown Key
     "Key/Pose Breakdowner": ("v3d", "pose.breakdown", {}),
@@ -524,7 +525,8 @@ MAP = {
     "Key/Copy Keys": ("allset.time_keys", {"action": "COPY", "time_range": 'ALL'}),
     "Key/Paste Keys": ("allset.time_keys", {"action": "PASTE"}),
     "Key/Snap Keys": ("allset.time_keys", {"action": "SNAP", "time_range": 'ALL'}),
-    "Key/Hold Current Keys": ("anim.keyframe_insert_by_name", {"type": "Available"}),
+    # an inserted key (curve shape kept) on every animated channel of the selection
+    "Key/Hold Current Keys": ("allset.insert_key", {"hold": True}),
     "Key/Set Key on Translate": ("allset.set_key", {"channels": "TRANSLATE"}),   # default tangents
     "Key/Set Key on Rotate": ("allset.set_key", {"channels": "ROTATE"}),   # default tangents
     "Key/Set Key on Scale": ("allset.set_key", {"channels": "SCALE"}),   # default tangents

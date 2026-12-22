@@ -193,6 +193,7 @@ def setKeyframe(*args, **kwargs):
     t = f.get("time", "t")
     v = f.get("value", "v")
     bd = f.get("breakdown", "bd", False)
+    animated = f.get("animated", "an", False)       # only channels that already have animation (Set Key on Animated)
     f.get("inTangentType", "itt")
     f.get("outTangentType", "ott")
     f.get("shape", "s", True)
@@ -202,11 +203,14 @@ def setKeyframe(*args, **kwargs):
     scene = bpy.context.scene
     times = _times(t) or [scene.frame_current + scene.frame_subframe]
     cb = _cb()
+    from ..operators import time_keys
     count, touched = 0, []
     for ob, keys in _targets(args, at, "keyable"):
         for key in keys:
             if cb.is_locked(ob, key):
                 continue                 # Maya skips locked attributes
+            if animated and not time_keys.animated(ob, key):
+                continue
             for frame in times:
                 count += bool(insert_key(ob, key, frame, None if v is None else float(v), bd))
             # Maya leaves the attribute alone when a key at another time goes onto an existing curve (until the time

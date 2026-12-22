@@ -13,7 +13,7 @@ on either side get Fixed tangents (aligned handles), so a later edit of other ke
 """
 
 import bpy
-from bpy.props import EnumProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty
 
 from .. import results
 from .. import undo_steps
@@ -157,9 +157,18 @@ def insert_curves(context, channels):
     return node_curves(context)
 
 
-def insert_keys(context, channels='ALL'):
+def insert_keys(context, channels='ALL', hold=False):
+    """Insert a key on ``channels``' curves at the current time, keeping their shape. ``hold`` (Key > Hold Current
+    Keys, like Maya): every animated channel of the selected nodes, wherever the command is run from, and a channel
+    locked in the Channel Box is not keyed (the Set Key rule)."""
     frame = context.scene.frame_current
-    curves = insert_curves(context, channels)
+    if hold:
+        held = set()
+        for node in time_keys.nodes(context):
+            held |= key_nodes.channel_box_locked(node)
+        curves = [fc for fc in node_curves(context) if fc.as_pointer() not in held]
+    else:
+        curves = insert_curves(context, channels)
     added = 0
     for fc in curves:
         if key_nodes.may_edit(fc, 'KEYS') and insert_keep_shape(fc, frame):
@@ -332,6 +341,8 @@ class ALLSET_OT_insert_key(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     channels: EnumProperty(items=INSERT_ITEMS, name="Channels", options={'SKIP_SAVE'})
+    # Key > Hold Current Keys: every animated channel of the selection (a Channel Box lock keeps its channel out)
+    hold: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     @i18n.translated
@@ -339,7 +350,9 @@ class ALLSET_OT_insert_key(bpy.types.Operator):
         return next(d for k, _l, d in INSERT_ITEMS if k == props.channels)
 
     def execute(self, context):
-        curves, added = insert_keys(context, self.channels)
+        curves, added = insert_keys(context, self.channels, self.hold)
+        if not curves and self.hold:
+            return {'CANCELLED'}        # Maya: nothing animated keys nothing and prints nothing
         if not curves:
             self.report({'WARNING'}, "No animation curves to insert a key on")
             return {'CANCELLED'}

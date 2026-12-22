@@ -17,11 +17,11 @@ from .menu_map import MAP as _MENU_MAP, _con, _create, _dock
 
 
 def _key(kind):
-    # Translate / Rotate / Scale keys go through the kit's Set Key (the default tangents apply, like Maya)
-    channels = {"Location": "TRANSLATE", "Rotation": "ROTATE", "Scaling": "SCALE"}.get(kind)
-    if channels:
-        return ("allset.set_key", {"channels": channels})
-    return ("anim.keyframe_insert_by_name", {"type": kind})
+    # every key button goes through the kit's Set Key (the default tangents and the lock rule apply, like Maya);
+    # Available = Set Key on Animated
+    if kind == "Available":
+        return ("allset.set_key", {"animated_only": True})
+    return ("allset.set_key", {"channels": {"Location": "TRANSLATE", "Rotation": "ROTATE", "Scaling": "SCALE"}[kind]})
 
 
 _CONSTRAINTS = {
