@@ -169,7 +169,8 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             return bpy.ops.allset.menu_option_box('INVOKE_DEFAULT', True, item=self.item)    # a click on ❒
         if context.mode == 'EDIT_MESH' and self.item in menu_map.EDIT_MODE:     # component mode
             try:
-                return bpy.ops.allset.component_command('EXEC_DEFAULT', True, item=self.item)
+                return undo_steps.command(       # one undo step named after the item, like every entry
+                    _step_name(self.item), lambda: bpy.ops.allset.component_command('EXEC_DEFAULT', item=self.item))
             except RuntimeError as ex:      # Blender's own refusal (Select > Similar with nothing selected ...)
                 from ..operators import maya_errors
                 maya_errors.report_nested(self, ex)
@@ -179,7 +180,8 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             self.report({'WARNING'}, rule)
             return {'CANCELLED'}
         if rule:
-            return bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', True, item=self.item)
+            return undo_steps.command(
+                _step_name(self.item), lambda: bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', item=self.item))
         s = menu_map.spec(self.item)
         if s[0] == "op" and not op_polls(s[1]):
             self.report({'WARNING'}, maya_warning(self.item, s[1]))
@@ -192,6 +194,12 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             maya_errors.report_nested(self, ex)       # a Maya Error stays an Error (#152)
             return {'CANCELLED'}
         return {'FINISHED'}
+
+
+def _step_name(path):
+    """The undo step's name of menu item ``path``: the item's name (as ``marking.modal.run_action`` names it)."""
+    from ..marking.modal import _label
+    return _label(("item", path), path)
 
 
 def _no_equivalent(path):
