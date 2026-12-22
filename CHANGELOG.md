@@ -15,6 +15,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Add / Remove Inbetween, Break Connections, Blend Shape, Copy Skin Weights and addAttr behave like Maya from every
+  entry**: Inbetween moves the key on the current frame too, from the Time Slider and the key editors alike, and keys
+  may stack; Break Connections skips a locked channel with a warning (disconnectAttr and the Connection Editor stop
+  with an error); Check topology compares the point count, a target added in the Shape Editor is named after its
+  shape, and the script command blendShape is added; Copy Skin Weights onto a mesh with no skin stops with an error
+  and makes nothing, and the script command copySkinWeights is added; addAttr ignores a default outside the limits
+  with a warning, and the Add Attribute window clamps it with a warning.
 - **One animation clipboard**, like Maya: Copy / Cut from the Channel Box, the Key menu, the Time Slider, the Graph
   Editor, the Dope Sheet and the script command cutKey fill it, and every Paste reads it. Channel Box Delete / Cut
   Selected keep the keys of a locked channel; Dope Sheet Insert Keys keeps the curve shape like Key > Insert Key; the
