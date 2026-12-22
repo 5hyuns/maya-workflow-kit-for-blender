@@ -917,6 +917,7 @@ def _rows_key_rig_uv():
     import test_break_connections_one_rule as bc
     import test_blend_shape_one_rule as bs
     import test_unfold_along_one_rule as ua
+    import test_copy_skin_weights_one_rule as cs
     ce = _mod("ui.connection_editor")
 
     def keyed():
@@ -992,6 +993,12 @@ def _rows_key_rig_uv():
             "UV marking menu Unfold Along U": lambda _s: _ok(modal.run_action(
                 bpy.context, menus._UNFOLD.radial["NW"][1])),
             "hotkey UVToolkitUnfoldAlongV": lambda _s: _ok(ua._hotkey("UVToolkitUnfoldAlongV")()),
+        }),
+        ("Copy Skin Weights", "operators.skin_copy_mirror.copy_weights", cs._scene, {
+            "Skin > Copy Skin Weights": lambda _s: cs._error(
+                lambda: bpy.ops.allset.menu_item(item="Skin/Copy Skin Weights")),
+            "Copy Skin Weights Options Copy": lambda _s: cs._error(cs._options_copy),
+            "script copySkinWeights": lambda _s: cs._error(lambda: cmds.copySkinWeights(noMirror=True)),
         }),
     ]
 

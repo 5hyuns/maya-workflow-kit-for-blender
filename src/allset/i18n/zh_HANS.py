@@ -5823,7 +5823,7 @@ STRINGS = {
     'Maya Combine: the selected meshes become one new mesh (pivot at its centre)': 'Maya 结合：选定网格合成一个新网格 (枢轴位于其中心)',
     'Maya Connect Joint: select a root joint, then the joint to connect it to': 'Maya 连接关节：先选择一个根关节，再选择要连接到的关节',
     'Maya Constrain: select the target(s), then the object or joint to constrain last': 'Maya 约束：先选择目标，最后选择要约束的对象或关节',
-    'Maya Copy Skin Weights: select the source mesh, then the destination': 'Maya 复制蒙皮权重：先选择源网格，再选择目标网格',
+    'Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination': 'Maya 复制蒙皮权重：先选择已蒙皮的源网格，再选择已蒙皮的目标网格',
     "Maya Copy Vertex Weights while painting: remember the active (else first selected) vertex's weights": '绘制时的 Maya 复制顶点权重：记住当前顶点 (否则为第一个选定顶点) 的权重',
     "Maya Copy Vertex Weights: remember the active vertex's joint weights": 'Maya 复制顶点权重：记住当前顶点的关节权重',
     'Maya Create Polygon: click to place points, Enter to make the polygon (a new polySurface object).\nBackspace removes the last point, middle-drag moves it, Esc cancels': 'Maya 创建多边形：单击放置点，Enter 生成多边形 (新的 polySurface 对象)。\nBackspace 移除最后一个点，中键拖动移动它，Esc 取消',
@@ -8329,6 +8329,7 @@ STRINGS = {
     'Soften/Harden Edges Options': '软化/硬化边选项',
     'Transfer Attributes Options': '传递属性选项',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "跳过 '{plug}'。无法断开与锁定属性的连接。",
+    'No skins selected to copy.': '未选择要复制的蒙皮。',
     'No deformable objects selected.': '未选择可变形对象。',
     'Target {target} does not match with base {base}.': '目标 {target} 与基础 {base} 不匹配。',
 }

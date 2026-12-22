@@ -9,8 +9,8 @@ numbers are Blender's axes as they are (the Channel Box's convention); Maya's Y-
 
 Supported: ls, select, move, rotate, scale, setAttr, getAttr, addAttr, xform, polyCube, polySphere, polyCylinder,
 polyPlane, delete, rename, objExists, listRelatives, parent, group, duplicate, spaceLocator (``cmds_dag.py``),
-currentTime, setKeyframe, cutKey, keyframe, playbackOptions (``cmds_anim.py``), file (``cmds_file.py``), blendShape
-(``cmds_deform.py``), and the rest listed in ``__all__``.
+currentTime, setKeyframe, cutKey, keyframe, playbackOptions (``cmds_anim.py``), file (``cmds_file.py``), blendShape,
+copySkinWeights (``cmds_deform.py``), and the rest listed in ``__all__``.
 Anything else raises AttributeError.
 """
 
@@ -35,7 +35,7 @@ __all__ = ["ls", "select", "move", "rotate", "scale", "setAttr", "getAttr", "add
            "connectionInfo", "nodeType", "objectType", "attributeQuery", "currentUnit", "sets", "shadingNode",
            "polyExtrudeFacet", "polyEvaluate", "exactWorldBoundingBox", "listHistory", "camera",
            # cmds_deform.py
-           "blendShape"]
+           "blendShape", "copySkinWeights"]
 
 
 def __getattr__(name):
@@ -896,7 +896,7 @@ from .cmds_rig import (makeIdentity, parentConstraint, pointConstraint, orientCo
                        listConnections, connectionInfo)
 from .cmds_misc import (nodeType, objectType, attributeQuery, currentUnit, sets, shadingNode,  # noqa: E402
                         polyExtrudeFacet, polyEvaluate, exactWorldBoundingBox, listHistory, camera)
-from .cmds_deform import blendShape  # noqa: E402
+from .cmds_deform import blendShape, copySkinWeights  # noqa: E402
 
 
 def _guarded(fn):

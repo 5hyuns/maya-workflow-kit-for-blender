@@ -196,6 +196,14 @@ def test_copy_skin_weights_to_another_mesh():
     other = _cylinder(x=0.0)
     for ob in bpy.context.selected_objects:
         ob.select_set(False)
+    # Maya copies onto a skinned destination only: bind it first, its own weights cleared
+    arm.select_set(True)
+    other.select_set(True)
+    bpy.context.view_layer.objects.active = other
+    assert bpy.ops.allset.bind_skin() == {'FINISHED'}
+    for vg in other.vertex_groups:
+        vg.remove([v.index for v in other.data.vertices])
+    arm.select_set(False)
     cyl.select_set(True)
     other.select_set(True)
     bpy.context.view_layer.objects.active = other          # Maya: source, then destination

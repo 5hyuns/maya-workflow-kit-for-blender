@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""maya.cmds look-alike: blendShape, through the owner the menus use (``operators/blend_targets.py``).
+"""maya.cmds look-alike: blendShape and copySkinWeights, through the owners the menus use
+(``operators/blend_targets.py``, ``operators/skin_copy_mirror.copy_weights``).
 
 - ``blendShape [targets...] base`` (or the selection, base last): a blendShape node on the base with the targets
   (named after their transforms); the base alone gets an empty node. ``-tc`` Check topology (on: a target with
   another point count is refused and no node is made), ``-n`` the node name, ``-o local|world``.
   ``-e -t (base, index, target, weight)`` adds a target to the base's node.
+- ``copySkinWeights -noMirror``: from the first selected skinned mesh (or ``-ss <skinCluster>``) onto the other
+  selected meshes (or ``-ds <skinCluster>``); a destination without a skin is an error and nothing is made.
 """
 
 import bpy
@@ -62,3 +65,67 @@ def blendShape(*args, **kwargs):
     for t in targets:
         blend_targets.add_target(base, t, t.name, topology=False, world=origin == "world")
     return [key.name]
+
+
+# --- copySkinWeights --------------------------------------------------------------------------------------------
+
+_SURFACE = {"closestPoint": "CLOSEST_POINT", "rayCast": "RAY_CAST", "closestComponent": "CLOSEST_COMPONENT"}
+_INFLUENCE = {"closestJoint": "CLOSEST_JOINT", "closestBone": "CLOSEST_BONE", "oneToOne": "ONE_TO_ONE",
+              "name": "NAME", "label": "NAME"}
+
+
+def _skin_mesh(skin):
+    """The mesh whose skin (Armature modifier) is called ``skin``, else None."""
+    from ..operators.skin_cluster import armature_modifiers
+    return next((ob for ob in bpy.data.objects if ob.type == 'MESH'
+                 and any(m.name == skin for m in armature_modifiers(ob))), None)
+
+
+def copySkinWeights(*args, **kwargs):
+    """``copySkinWeights -noMirror [-ss skinCluster1 -ds skinCluster2] [-sa closestPoint] [-ia closestJoint]``."""
+    from ..operators import skin_copy_mirror
+    from ..operators.skin_cluster import armature_modifier
+    f = _Flags("copySkinWeights", kwargs)
+    no_mirror = f.get("noMirror", "nm", False)
+    src_skin = f.get("sourceSkin", "ss")
+    dst_skin = f.get("destinationSkin", "ds")
+    surface = f.get("surfaceAssociation", "sa", "closestPoint")
+    influence = f.get("influenceAssociation", "ia", "closestJoint")
+    normalize = f.get("normalize", "nr", False)
+    f.done()
+    if not no_mirror:
+        raise RuntimeError("copySkinWeights: only -noMirror is supported (Skin > Mirror Skin Weights mirrors)")
+    if surface not in _SURFACE:
+        raise RuntimeError(f"copySkinWeights: Invalid surfaceAssociation '{surface}'")
+    modes = [influence] if isinstance(influence, str) else list(influence)
+    if any(m not in _INFLUENCE for m in modes):
+        raise RuntimeError(f"copySkinWeights: Invalid influenceAssociation '{influence}'")
+    modes = [_INFLUENCE[m] for m in modes]
+    picked = [_object(n) for n in _flatten(args)] or _selection()
+    if src_skin is not None:
+        src = _skin_mesh(str(src_skin))
+        if src is None:
+            raise RuntimeError("No matches to source skin value.")
+        rest = [o for o in picked if o is not src]
+    else:
+        skinned = [o for o in picked if o.type == 'MESH' and armature_modifier(o) is not None]
+        if not skinned:
+            raise RuntimeError("No skins selected to copy.")
+        src = skinned[0]
+        rest = [o for o in picked if o is not src]
+    if dst_skin is not None:
+        dst = _skin_mesh(str(dst_skin)) if dst_skin else None
+        if dst is None:
+            if dst_skin and bpy.data.objects.get(str(dst_skin).rsplit("|", 1)[-1]) is not None:
+                raise RuntimeError("A skinCluster node should be specified with the -destinationSkin/-ds flag.")
+            raise RuntimeError("No matches to destination skin value.")
+        rest = [dst]
+    dsts = [o for o in rest if o.type == 'MESH']
+    if not dsts:
+        raise RuntimeError("No destination selected to copy to.")
+    for dst in dsts:
+        try:
+            skin_copy_mirror.copy_weights(bpy.context, src, dst, _SURFACE[surface], modes, bool(normalize))
+        except skin_copy_mirror.NotSkinned as ex:
+            raise RuntimeError(str(ex)) from None
+    return None

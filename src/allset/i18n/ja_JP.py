@@ -5823,7 +5823,7 @@ STRINGS = {
     'Maya Combine: the selected meshes become one new mesh (pivot at its centre)': 'Maya 結合: 選択メッシュが 1 つの新しいメッシュになります (ピボットはその中心)',
     'Maya Connect Joint: select a root joint, then the joint to connect it to': 'Maya ジョイントの接続: ルートジョイントを選択し、次に接続先のジョイントを選択',
     'Maya Constrain: select the target(s), then the object or joint to constrain last': 'Maya コンストレイン: ターゲットを選択し、最後にコンストレインするオブジェクトまたはジョイントを選択',
-    'Maya Copy Skin Weights: select the source mesh, then the destination': 'Maya スキンウェイトのコピー: ソースメッシュを選択し、次にコピー先を選択',
+    'Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination': 'Maya スキンウェイトのコピー: スキン済みのソースメッシュを選択し、次にスキン済みのコピー先を選択',
     "Maya Copy Vertex Weights while painting: remember the active (else first selected) vertex's weights": 'ペイント中の Maya 頂点ウェイトのコピー: アクティブな (なければ最初に選択した) 頂点のウェイトを記憶',
     "Maya Copy Vertex Weights: remember the active vertex's joint weights": 'Maya 頂点ウェイトのコピー: アクティブな頂点のジョイントウェイトを記憶',
     'Maya Create Polygon: click to place points, Enter to make the polygon (a new polySurface object).\nBackspace removes the last point, middle-drag moves it, Esc cancels': 'Maya ポリゴンの作成: クリックで点を配置、Enter でポリゴンを作成 (新しい polySurface オブジェクト)。\nBackspace で最後の点を削除、中ボタンドラッグで移動、Esc でキャンセル',
@@ -8328,6 +8328,7 @@ STRINGS = {
     'Soften/Harden Edges Options': 'エッジをソフト/ハードにオプション',
     'Transfer Attributes Options': 'アトリビュートを転送オプション',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "'{plug}' をスキップします。ロックされたアトリビュートへの接続は解除できません。",
+    'No skins selected to copy.': 'コピーするスキンが選択されていません。',
     'No deformable objects selected.': '変形可能なオブジェクトが選択されていません。',
     'Target {target} does not match with base {base}.': 'ターゲット {target} はベース {base} と一致しません。',
 }

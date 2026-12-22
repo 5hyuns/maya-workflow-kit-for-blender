@@ -367,6 +367,8 @@ def test_unbind_keep_and_delete_history():
 def test_copy_skin_weights_with_options():
     arm, cyl = _bound()
     other = _cylinder()
+    _select(arm, other)
+    _run("bind_skin_maya")          # Maya copies onto a skinned destination only
     _select(cyl, other)
     _run("copy_skin_weights", surface="Closest component", normalize=True)
     assert skin.armature_modifier(other).object == arm

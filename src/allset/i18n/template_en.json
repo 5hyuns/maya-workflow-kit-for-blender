@@ -8037,6 +8037,7 @@
    "Influence Association 3": "Influence Association 3",
    "Mirror Across": "Mirror Across",
    "Mirror Skin Weights": "Mirror Skin Weights",
+   "No skins selected to copy.": "No skins selected to copy.",
    "Normalize": "Normalize",
    "Paste Vertex Weights": "Paste Vertex Weights",
    "Surface Association": "Surface Association"
@@ -13846,7 +13847,7 @@
    "No: leave the mesh with its one skin": "No: leave the mesh with its one skin"
   },
   "Tooltips/operators/skin_copy_mirror": {
-   "Maya Copy Skin Weights: select the source mesh, then the destination": "Maya Copy Skin Weights: select the source mesh, then the destination",
+   "Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination": "Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination",
    "Maya Copy Vertex Weights: remember the active vertex's joint weights": "Maya Copy Vertex Weights: remember the active vertex's joint weights",
    "Maya Mirror Skin Weights: copy one side's weights onto the other, joints paired by position": "Maya Mirror Skin Weights: copy one side's weights onto the other, joints paired by position",
    "Maya Paste Vertex Weights: give the selected vertices the copied joint weights": "Maya Paste Vertex Weights: give the selected vertices the copied joint weights"
