@@ -893,10 +893,6 @@ def _rows_components_uv_deformers():
     ]
 
 
-ALLOW[("Deformer node list", "script listHistory")] = (
-    "KNOWN GAP: listHistory returns the shape and the creation / extrusion nodes only, no deformer node")
-
-
 def test_component_uv_and_deformer_rows():
     run_rows(_rows_components_uv_deformers())
 
@@ -1010,6 +1006,48 @@ def _rows_key_rig_uv():
 
 def test_key_rig_uv_rows():
     run_rows(_rows_key_rig_uv())
+
+
+# --- deformer node attributes (Channel Box INPUTS / Attribute Editor) and a lattice's node list --------------------
+
+def test_deformer_attribute_and_lattice_rows():
+    import types
+    ae_nodes = _mod("ui.ae_nodes")
+    ae_rows = _mod("ui.ae_rows")
+    cb_inputs = _mod("ui.cb_inputs")
+
+    def cube_ffd():
+        ob = _lattice_cube()
+        md = ob.modifiers["ffd1"]
+        _pick(ob)
+        wm = bpy.context.window_manager
+        wm.allset_ae_tab, wm.allset_ae_kind = f"M:{md.name}", "M"
+        return ob, md
+
+    def lattice():
+        ob = _lattice_cube()
+        return bpy.data.objects["ffd1Lattice"]
+
+    def cb_row(s):
+        ob, md = s
+        row = types.SimpleNamespace(kind="INPUT", name="maya:envelope", mod_type=md.type, nth=0)
+        assert cb.apply_row_entry(row, "0.5") == 1
+
+    def ae_field(s):
+        ob, _md = s
+        setattr(ob, ae_rows.INPUT_TEXT.format(0), "0.5")
+
+    run_rows([
+        ("Deformer node attribute", "ui.cb_inputs._row_write", cube_ffd, {
+            "Channel Box INPUTS row": cb_row,
+            "Attribute Editor field": ae_field,
+        }),
+        ("Deformer node list (lattice)", "ui.cb_inputs.shown_inputs", lattice, {
+            "Channel Box INPUTS": lambda ob: cb_inputs.wanted_rows(ob),
+            "Attribute Editor tabs": lambda ob: ae_nodes.tabs(ob),
+            "script listHistory": lambda ob: cmds.listHistory(ob.name),
+        }),
+    ])
 
 
 def _then_timer(entry, timer):

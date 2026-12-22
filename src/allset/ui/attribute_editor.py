@@ -177,7 +177,7 @@ def draw(layout, context, ob):
     elif kind == "CH":
         from . import creation_inputs
         creation_inputs.draw_ae(layout, context, ob)
-    elif kind == "M":
+    elif kind in ("M", "D"):
         draw_history(layout, context, ob, target)
     elif kind == "BS":
         draw_blend_shape(layout, context, target)
@@ -215,7 +215,7 @@ def draw_head(layout, context, ob, key, target, entry):
     top = layout.row(align=True)
     head = top.row(align=True)
     head.label(text=f"{entry[2]}:")
-    if kind in ("SG", "H", "CH", "BS"):
+    if kind in ("SG", "H", "CH", "BS", "D"):
         head.label(text=entry[1])
     elif (kind == "M" and entry[1] != target.name) or (kind == "S" and target is ob):
         # (an image plane with no image yet: the shape's name, not the transform's field)
@@ -224,7 +224,7 @@ def draw_head(layout, context, ob, key, target, entry):
         head.prop(context.scene.allset_cb, "ae_name", text="")     # Maya's rename rule (channel_box.rename_lead)
     else:
         head.prop(target, "name", text="")
-    if kind in ("M", "H", "CH", "BS"):
+    if kind in ("M", "D", "H", "CH", "BS"):
         sub = head.row(align=True)
         sub.operator("allset.ae_step", text="", icon='TRIA_LEFT').forward = False
         sub.operator("allset.ae_step", text="", icon='TRIA_RIGHT').forward = True
@@ -416,6 +416,7 @@ def register():
         description="Smooth mesh preview division level (Page Up / Page Down)")
     from . import ae_rows, notices
     ae_rows.register_node_fields()
+    ae_rows.register_input_fields()
     notices.PANEL_NOTICES.update(AE_NOTICES)
     for cls in classes:
         bpy.utils.register_class(cls)
@@ -431,6 +432,7 @@ def unregister():
     del bpy.types.TextCurve.allset_extrude_distance
     del bpy.types.Object.allset_smooth_level
     from . import ae_rows
+    ae_rows.unregister_input_fields()
     ae_rows.unregister_node_fields()
     del bpy.types.Scene.allset_ae_notes
     wm = bpy.types.WindowManager

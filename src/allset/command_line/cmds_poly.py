@@ -206,9 +206,14 @@ def _shells(me):
 
 
 def listHistory(*args, **kwargs):
-    """``listHistory`` = the shape, then its history newest first: the extrusions the kit made, then the creation
-    node (Maya: -pdo polyExtrudeFace3 2 1 polyCube1). ``-pdo`` leaves the DAG nodes out."""
-    from ..operators import prim_history
+    """``listHistory`` = the shape, then its history newest first: the deformer / history nodes of the Channel Box
+    INPUTS (cb_inputs.shown_inputs: ffd1, cluster1, blendShape1), the extrusions the kit made, the creation node, then
+    the shapes of the deformers' lattices / handles (Maya: pCubeShape1 ffd1 polyCube1 ffd1LatticeShape; -pdo ffd1
+    polyCube1). ``-pdo`` leaves the DAG nodes out. A lattice's own history is its shape only: the ffd1 it drives is
+    not its history."""
+    from ..operators import deformers, prim_history
+    from ..ui.ae_nodes import modifier_node
+    from ..ui.cb_inputs import blend_shape_key, shown_inputs
     f = _Flags("listHistory", kwargs)
     pdo = f.get("pruneDagObjects", "pdo", False)
     f.get("future", "f", False)
@@ -219,9 +224,20 @@ def listHistory(*args, **kwargs):
         shape = _shim.shape_of(ob)
         if shape and not pdo:
             out.append(shape)
+        mods = [md for md in shown_inputs(ob) if md.id_data == ob]
+        out += [modifier_node(ob, md)[0] for md in mods]
+        bs = blend_shape_key(ob)
+        if bs is not None:
+            out.append(bs.name)
         if ob.type == 'MESH':
             out += [n for n, _t, _v in reversed(_extrusion_nodes(ob))]
         node = prim_history.node_dict(prim_history.owner_of(ob))
         if node is not None and node.get("name"):
             out.append(node["name"])
+        if not pdo:
+            for md in mods:
+                handle = deformers.handle_of(md) if deformers.base_of(md) else None
+                handle_shape = _shim.shape_of(handle) if handle is not None else None
+                if handle_shape and handle_shape not in out:
+                    out.append(handle_shape)
     return out or None

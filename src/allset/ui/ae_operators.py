@@ -65,7 +65,7 @@ class ALLSET_OT_ae_step(bpy.types.Operator):
         ob = ae_node(context)
         if ob is None:
             return {'CANCELLED'}
-        keys = [t[0] for t in tabs(ob) if _kind(t[0]) in ("H", "M", "BS", "CH")]
+        keys = [t[0] for t in tabs(ob) if _kind(t[0]) in ("H", "M", "D", "BS", "CH")]
         cur = current_tab(context, ob)
         if cur not in keys:
             return {'CANCELLED'}
@@ -95,7 +95,12 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
             return {'CANCELLED'}
         md = ob.modifiers.get(self.modifier)
         if md is None:
-            return {'CANCELLED'}
+            # a deformer node the AE node drives (an ffd1 tab of ffd1Lattice): the node on the object it deforms
+            from .ae_nodes import driven_modifier
+            md = driven_modifier(ob, self.modifier)
+            if md is None:
+                return {'CANCELLED'}
+            ob = md.id_data
         from ..operators import history, mesh_maya
         inputs = mesh_maya.bool_inputs(ob) if md.type == 'BOOLEAN' else []
         inputs = [o for o in inputs if o is md.object]
@@ -368,7 +373,7 @@ class ALLSET_OT_ae_show_node(bpy.types.Operator):
 
 
 # AE tab kind -> Properties tab of the Copy Tab window and the ID it pins
-COPY_TABS = {"T": 'OBJECT', "S": 'DATA', "M": 'MODIFIER', "H": 'DATA', "CH": 'DATA', "C": 'CONSTRAINT', "MAT": 'MATERIAL',
+COPY_TABS = {"T": 'OBJECT', "S": 'DATA', "M": 'MODIFIER', "D": 'MODIFIER', "H": 'DATA', "CH": 'DATA', "C": 'CONSTRAINT', "MAT": 'MATERIAL',
              "SG": 'MATERIAL', "J": 'BONE'}
 
 
@@ -382,6 +387,9 @@ def copy_tab_target(ob, key):
         return tab, ob.data
     if kind in ("MAT", "SG"):
         return tab, ob       # the material tab of a pinned object shows its slots
+    if kind == "D":
+        md = tab_target(ob, key)
+        return tab, md.id_data if md is not None else ob     # the deformer's own stack, on the object it deforms
     return tab, ob
 
 

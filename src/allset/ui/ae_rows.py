@@ -442,25 +442,122 @@ def modifier_props(md):
     return out
 
 
+# --- a kit deformer's Maya attributes: the Channel Box INPUTS rows of the node ------------------------------------
+
+INPUT_SLOTS = 8                       # more than any kit deformer has (operators/deformers.ATTRS)
+INPUT_TEXT = "allset_ae_input{}_text"  # the n-th Maya attribute of the deformer tab the AE shows for this object
+INPUT_ON = "allset_ae_input{}_on"      # the same attribute as a check box (a BOOL attribute)
+
+
+def tab_inputs(ob):
+    """[(Channel Box INPUTS channel key, deformers.Attr)] of the kit deformer the AE's current tab of ``ob`` shows
+    (its own node, or one it drives as a lattice / handle): the attributes the Channel Box INPUTS shows for it, with
+    the channel keys the Channel Box writes them by. Empty for other tabs and nodes."""
+    from ..operators import deformers
+    from .ae_nodes import current_tab, tab_target
+    from .cb_inputs import _inputs, _nth_of_type
+    from .cb_keys import input_key
+    if not isinstance(ob, bpy.types.Object):
+        return []
+    md = tab_target(ob, current_tab(bpy.context, ob))
+    if not isinstance(md, bpy.types.Modifier) or md not in _inputs(ob):
+        return []
+    nth = _nth_of_type(ob, md)
+    return [(input_key(md.type, nth, deformers.PREFIX + a.key), a) for a in deformers.attrs(md) or ()]
+
+
+def _input_slot(ob, i):
+    got = tab_inputs(ob)
+    return got[i][0] if i < len(got) else None
+
+
+def _input_text_get(i):
+    def get(ob):
+        key = _input_slot(ob, i)
+        if key is None or not channel_box.has_channel(ob, key):
+            return ""
+        return cb_entry.format_value(channel_box.get_value(ob, key), channel_box.entry_kind(ob, key),
+                                     bpy.context.scene)
+    return get
+
+
+def _input_text_set(i):
+    def set_(ob, text):
+        key = _input_slot(ob, i)
+        if key is not None:
+            channel_box.apply_entry(key, text, nodes=[ob])     # the Channel Box's writer, on this node only
+    return set_
+
+
+def _input_on_get(i):
+    def get(ob):
+        key = _input_slot(ob, i)
+        return bool(key is not None and channel_box.has_channel(ob, key) and channel_box.get_value(ob, key))
+    return get
+
+
+def _input_on_set(i):
+    def set_(ob, value):
+        key = _input_slot(ob, i)
+        if key is not None:
+            channel_box.apply_entry(key, "on" if value else "off", nodes=[ob])
+    return set_
+
+
+def register_input_fields():
+    for i in range(INPUT_SLOTS):
+        setattr(bpy.types.Object, INPUT_TEXT.format(i), bpy.props.StringProperty(
+            name="Channel Value", get=_input_text_get(i), set=_input_text_set(i), options={'SKIP_SAVE'}))
+        setattr(bpy.types.Object, INPUT_ON.format(i), bpy.props.BoolProperty(
+            name="Channel Value", get=_input_on_get(i), set=_input_on_set(i), options={'SKIP_SAVE'}))
+
+
+def unregister_input_fields():
+    for i in range(INPUT_SLOTS):
+        delattr(bpy.types.Object, INPUT_TEXT.format(i))
+        delattr(bpy.types.Object, INPUT_ON.format(i))
+
+
+def draw_inputs(layout, ob):
+    """The kit deformer's Maya attributes (the Channel Box INPUTS rows: same names, values and writer). False when
+    the tab is not such a node."""
+    rows = tab_inputs(ob)
+    if not rows or len(rows) > INPUT_SLOTS:
+        return False
+    for i, (_key, a) in enumerate(rows):
+        if a.kind == "BOOL":
+            layout.prop(ob, INPUT_ON.format(i), text=a.label)
+        else:
+            split = layout.split(factor=0.4, align=True)
+            split.label(text=a.label)
+            split.prop(ob, INPUT_TEXT.format(i), text="")
+    return True
+
+
 def draw_history(layout, context, ob, md):
-    body = section(layout, f"allset_ae_history_{md.type}", f"{nice_type(modifier_node(ob, md)[1])} History")
+    """A history / deformer node tab: ``ob`` = the node the AE shows, ``md`` = its modifier (on ``ob``, or on the
+    object a lattice / handle ``ob`` deforms)."""
+    owner = md.id_data
+    body = section(layout, f"allset_ae_history_{md.type}", f"{nice_type(modifier_node(owner, md)[1])} History")
     if body is not None:
         col = section_body(body)
         col.prop(md, "show_viewport", text="Enabled (Node State)")
         from ..operators import bend_deformer, deformers_205a, deformers_205b, nonlinear_nodes, sweep_mesh
         # Tension / Solidify / Sculpt, Morph / Jiggle, a mesh's nonlinears and sweepMeshCreator draw their Maya
-        # attributes
+        # attributes; the other kit deformers the Channel Box INPUTS rows
         drawn = (deformers_205a.draw_ae(col, md) or deformers_205b.draw_ae(col, md) or bend_deformer.draw_ae(col, md)
-                 or nonlinear_nodes.draw_ae(col, md) or sweep_mesh.draw_ae(col, md))
-        if md.type == 'ARMATURE' and hasattr(ob, "allset_skinning_method"):
-            col.prop(ob, "allset_skinning_method")       # Maya skinCluster Skinning Method
+                 or nonlinear_nodes.draw_ae(col, md) or sweep_mesh.draw_ae(col, md) or draw_inputs(col, ob))
+        if md.type == 'ARMATURE' and hasattr(owner, "allset_skinning_method"):
+            col.prop(owner, "allset_skinning_method")       # Maya skinCluster Skinning Method
         for ident in ([] if drawn else modifier_props(md)):
             col.prop(md, ident, text=attr_label(context, md.bl_rna.properties[ident].name, ident))
+    from .ae_nodes import modifier_tab_key
+    name = md.name if owner == ob else modifier_tab_key(ob, md)
     row = layout.row(align=True)
     op = row.operator("allset.ae_modifier", text="Delete History")
-    op.modifier, op.action = md.name, 'APPLY'
+    op.modifier, op.action = name, 'APPLY'
     op = row.operator("allset.ae_modifier", text="Delete", icon='X')
-    op.modifier, op.action = md.name, 'REMOVE'
+    op.modifier, op.action = name, 'REMOVE'
 
 
 # Constraint properties that are not the Maya constraint node's own attributes.

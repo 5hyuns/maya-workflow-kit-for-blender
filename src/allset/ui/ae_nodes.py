@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Attribute Editor nodes: which node tabs an object or joint shows and in what order (transform, shape, history,
 materials, constraints), their Maya node names and types, and what each tab points at.
-Main entry points: ``tabs``, ``current_tab``, ``tab_target``, ``sections_for``, ``ae_node``, ``modifier_node``.
+Main entry points: ``tabs``, ``current_tab``, ``tab_target``, ``sections_for``, ``ae_node``, ``modifier_node``,
+``modifier_tab_key``.
 Related: ``attribute_editor`` (the panel), ``ae_rows`` (a tab's body), ``ae_layout`` (section tables)."""
 
+import json
 import re
 
 import bpy
@@ -134,11 +136,10 @@ def tabs(ob):
     from .cb_inputs import shown_inputs
     # the object's own history nodes, newest first: the Channel Box INPUTS list (a lattice's ffd1Base, the skin's
     # helpers, a shape display attribute are parts of another node, not nodes of their own)
+    # + the deformer nodes a lattice / handle drives (Maya: ffd1Lattice shows an ffd1 tab after its shape)
     for md in shown_inputs(ob):
-        if md.id_data != ob:
-            continue
-        name, mtype = modifier_node(ob, md)
-        out.append((f"M:{md.name}", name, mtype))
+        name, mtype = modifier_node(md.id_data, md)
+        out.append((modifier_tab_key(ob, md), name, mtype))
     from .cb_inputs import blend_shape_key
     bs = blend_shape_key(ob)
     if bs is not None:               # shape keys = the blendShape node, under the modifiers (like INPUTS)
@@ -157,6 +158,24 @@ def tabs(ob):
     out += _constraint_tabs(ob)
     hide = hidden_types()             # AE Hide button: nodes of these types get no tab (the node itself stays)
     return [t for t in out if t[0] in ("T", "S") or t[2] not in hide]
+
+
+def modifier_tab_key(ob, md):
+    """AE tab key of modifier ``md`` shown on node ``ob``: ``M:<name>`` for ``ob``'s own, ``D:["<object>", "<name>"]``
+    for a deformer on another object that ``ob`` drives (a lattice, a handle)."""
+    if md.id_data == ob:
+        return f"M:{md.name}"
+    return "D:" + json.dumps([md.id_data.name, md.name])
+
+
+def driven_modifier(ob, key):
+    """The modifier behind a ``D:`` tab key of ``ob`` (one that ``ob`` still drives), or None."""
+    try:
+        owner_name, name = json.loads(key[2:])
+    except (ValueError, TypeError):
+        return None
+    from .cb_inputs import driven_modifiers
+    return next((md for md in driven_modifiers(ob) if md.id_data.name == owner_name and md.name == name), None)
 
 
 def _kind(key):
@@ -191,6 +210,8 @@ def tab_target(ob, key):
         return ob.data
     if kind == "M":
         return ob.modifiers.get(key[2:])
+    if kind == "D":
+        return driven_modifier(ob, key)
     if kind in ("MAT", "SG"):
         i = int(key.split(":", 1)[1])
         return ob.material_slots[i].material if i < len(ob.material_slots) else None
