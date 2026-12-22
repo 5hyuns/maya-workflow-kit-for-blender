@@ -140,12 +140,17 @@ def create(context, name="", start=None, end=None, colour=None):
     return marker
 
 
+def _set_playback(scene, start, end):
+    from ..ui import range_bar
+    range_bar.set_playback(scene, start, end, one_frame=True)
+
+
 def frame(scene, marker):
     """Playback range = the bookmark's range (Maya FrameTimeSliderBookmark); a current time outside it moves to its
     start."""
     start, end = bookmark_range(scene, marker)
-    scene.use_preview_range = True
-    scene.frame_preview_start, scene.frame_preview_end = start, end
+    _set_playback(scene, start, end)
+    start, end = scene.frame_preview_start, scene.frame_preview_end
     if not start <= scene.frame_current <= end:
         scene.frame_current = start
     return start, end
@@ -159,8 +164,7 @@ def frame_all(scene):
     start, end = min(r[0] for r in ranges), max(r[1] for r in ranges)
     if end <= start:
         return False
-    scene.use_preview_range = True
-    scene.frame_preview_start, scene.frame_preview_end = start, end
+    _set_playback(scene, start, end)
     return True
 
 

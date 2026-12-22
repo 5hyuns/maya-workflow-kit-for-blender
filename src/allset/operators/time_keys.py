@@ -21,11 +21,11 @@ from .. import results
 from .. import undo_steps
 from .. import i18n
 from . import saved_options
-from .key_nodes import (_cb, editable, _in, keys_in, _move, node_fcurves, nodes, prefix, slider_fcurves,  # noqa: F401
+from .key_nodes import (_cb, editable, _in, keys_in, may_edit, _move, node_fcurves, nodes, prefix, slider_fcurves,  # noqa: F401
                         time_range, without_deformer_curves)
 from .key_scope import (_CLIPBOARD, copy_scope, CurveRef, delete_scope, drop_empty, EPS, KeyScope,  # noqa: F401
                         _offset_value, PASTE_METHODS, paste_scope, scale_scope, scope_curves, scope_nodes, scope_range,
-                        _snap, snap_scope, value_unit)
+                        _snap, snap_points, snap_scope, value_unit)
 
 # Maya tangent -> (interpolation, handle type or None); FLAT also levels the handles.
 # (reused by the Graph Editor tangent buttons)
@@ -189,26 +189,27 @@ def _find_curve(node, path, index):
 
 
 def snap_keys(context, a, b):
+    """Time Slider Snap: the selection's keys in the range to whole frames (``key_scope.snap_points``)."""
+    return sum(snap_points(fc, pts) for node in nodes(context) for fc, pts in keys_in(node, a, b, 'CHANNEL'))
+
+
+def convert_keys(pairs, ktype):
+    """Maya Convert to Key / Convert to Breakdown on [(fcurve, [keyframe points])]: ``ktype`` 'KEYFRAME' /
+    'BREAKDOWN'; a curve a lock keeps from key-type edits (``key_nodes.may_edit`` 'TANGENT') is left as it is. Every
+    entry (Time Slider, Graph Editor / Dope Sheet Keys menu, Shift+S marking menu) runs this. Count converted."""
     n = 0
-    for node in nodes(context):
-        for fc, pts in keys_in(node, a, b, 'CHANNEL'):
-            for kp in pts:
-                dx = round(kp.co.x) - kp.co.x
-                if dx:
-                    _move(kp, dx)
-                    n += 1
-            fc.update()
+    for fc, pts in pairs:
+        if not may_edit(fc, 'TANGENT'):
+            continue
+        for kp in pts:
+            kp.type = ktype
+            n += 1
     return n
 
 
 def set_key_type(context, a, b, ktype):
-    n = 0
-    for node in nodes(context):
-        for _fc, pts in keys_in(node, a, b, 'TANGENT'):
-            for kp in pts:
-                kp.type = ktype
-                n += 1
-    return n
+    """Time Slider Convert to Key / Breakdown: the selection's keys in the range (``convert_keys``)."""
+    return convert_keys([p for node in nodes(context) for p in keys_in(node, a, b)], ktype)
 
 
 def inbetween(context, frame, delta):
@@ -423,12 +424,8 @@ class ALLSET_OT_time_set_range(bpy.types.Operator):
                 self.report({'WARNING'}, "No range selected. Use Shift-LMB to select a range.")
                 return {'CANCELLED'}
             a, b = time_range(context)
-        scene.use_preview_range = True
-        a, b = int(a), int(max(a, b))
-        if a > scene.frame_preview_end:   # the setters keep start <= end: move the far side first
-            scene.frame_preview_end, scene.frame_preview_start = b, a
-        else:
-            scene.frame_preview_start, scene.frame_preview_end = a, b
+        from ..ui import range_bar
+        range_bar.set_playback(scene, int(a), int(max(a, b)), one_frame=True)
         return {'FINISHED'}
 
 

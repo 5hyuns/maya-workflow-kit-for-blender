@@ -688,8 +688,8 @@ class ALLSET_OT_trax_tracks(bpy.types.Operator):
             if r is None:
                 self.report({'WARNING'}, "No enabled clips")
                 return {'CANCELLED'}
-            scene.use_preview_range = True
-            scene.frame_preview_start, scene.frame_preview_end = int(math.floor(r[0])), int(math.ceil(r[1]))
+            from ..ui import range_bar
+            range_bar.set_playback(scene, int(math.floor(r[0])), int(math.ceil(r[1])))
             results.result(self, f"{scene.frame_preview_start} {scene.frame_preview_end}")
         else:
             n = sum(remove_empty_tracks(ob) for ob in scene.objects)

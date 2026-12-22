@@ -249,41 +249,13 @@ def scale_selected(context, method="Scale/Pivot", time_scale=1.0, time_pivot=0.0
     else:
         def tmap(x):
             return time_pivot + (x - time_pivot) * time_scale
-    n = 0
-    for fc, pts in sel:
-        vp = value_pivot * time_keys.value_unit(fc)
-        vs = value_scale if method != "Start/End" else 1.0
-        for kp in pts:
-            x, y = kp.co.x, kp.co.y
-            nx, ny = tmap(x), vp + (y - vp) * vs
-            ks = tmap(x + 1.0) - nx
-            for h in (kp.handle_left, kp.handle_right):
-                h.x, h.y = nx + (h.x - x) * ks, ny + (h.y - y) * vs
-            kp.co.x, kp.co.y = nx, ny
-            n += 1
-        fc.update()
-    return n
+    vs = value_scale if method != "Start/End" else 1.0
+    return sum(key_scope.scale_points(fc, pts, tmap, value_pivot, vs) for fc, pts in sel)
 
 
 def snap_selected(context, snap="Times", time_multiple=1.0, value_multiple=1.0):
-    n = 0
-    for fc, pts in edit_keys(context):
-        u = time_keys.value_unit(fc)
-        for kp in pts:
-            hit = False
-            if snap in ("Times", "Both"):
-                dx = time_keys._snap(kp.co.x, time_multiple) - kp.co.x
-                if abs(dx) > 1e-9:
-                    time_keys._move(kp, dx)
-                    hit = True
-            if snap in ("Values", "Both"):
-                dv = time_keys._snap(kp.co.y / u, value_multiple) * u - kp.co.y
-                if abs(dv) > 1e-12:
-                    time_keys._offset_value(kp, dv)
-                    hit = True
-            n += hit
-        fc.update()
-    return n
+    """Snap Keys from a key editor: the selected keys (``key_scope.snap_points``)."""
+    return sum(key_scope.snap_points(fc, pts, snap, time_multiple, value_multiple) for fc, pts in edit_keys(context))
 
 
 # --- Add / Remove Inbetween ---------------------------------------------------------------------------------
