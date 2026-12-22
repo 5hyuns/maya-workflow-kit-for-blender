@@ -1,6 +1,7 @@
 """A playback start or end set outside the animation range widens the animation range to it, like Maya, whichever
-entry sets it: the Range Slider's playback fields, the script command playbackOptions -min / -max, Set Range to >
-Min/Max and framing a Time Slider bookmark. playbackOptions -ast / -aet set the animation range as given."""
+entry sets it: the Range Slider's playback fields, Set Range to >
+Min/Max and framing a Time Slider bookmark. The script command playbackOptions -min / -max leaves the animation
+range as it is, and -ast / -aet set it as given."""
 
 from importlib import import_module
 
@@ -63,7 +64,6 @@ def _bookmark(start, end):
 def test_end_past_the_animation_end_widens_it():
     got = _compare({
         "Range Slider playback end field": ((), lambda sc: setattr(sc, "allset_playback_end", 150)),
-        "script playbackOptions -max": ((), lambda _sc: cmds.playbackOptions(max=150)),
         "Playback > Set Range to > Min/Max": ((20, 150), lambda _sc: bpy.ops.allset.menu_item(
             item="Playback/Set Range to/Min/Max")),
         "Time Slider bookmark framed": ((), _bookmark(20, 150)),
@@ -74,9 +74,17 @@ def test_end_past_the_animation_end_widens_it():
 def test_start_before_the_animation_start_widens_it():
     got = _compare({
         "Range Slider playback start field": ((), lambda sc: setattr(sc, "allset_playback_start", 3)),
-        "script playbackOptions -min": ((), lambda _sc: cmds.playbackOptions(min=3)),
     })
     assert got == ((3, 100), (3, 60), True), got
+
+
+def test_script_playback_options_keeps_the_animation_range():
+    sc = _scene()
+    cmds.playbackOptions(max=150)
+    assert _ranges(sc)[0] == (10, 100), _ranges(sc)
+    sc = _scene()
+    cmds.playbackOptions(min=90)
+    assert _ranges(sc)[0] == (10, 100) and _ranges(sc)[1] == (90, 91), _ranges(sc)
 
 
 def test_inside_the_animation_range_keeps_it():
