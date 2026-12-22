@@ -6104,6 +6104,7 @@
   },
   "Labels/operators/dag": {
    "Delete": "Delete",
+   "Hierarchy": "Hierarchy",
    "Isolate Select": "Isolate Select"
   },
   "Labels/operators/deform_edit": {
@@ -13138,7 +13139,8 @@
   "Tooltips/operators/dag": {
    "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)": "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)",
    "Delete the selected objects and everything below them (Maya Edit > Delete)": "Delete the selected objects and everything below them (Maya Edit > Delete)",
-   "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back": "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back"
+   "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back": "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back",
+   "Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)": "Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)"
   },
   "Tooltips/operators/deform_edit": {
    "A dropoff locator at the selected point of a wire curve: Percent scales the dropoff distance there\n(Maya Deform > Wire > Wire Dropoff Locator)": "A dropoff locator at the selected point of a wire curve: Percent scales the dropoff distance there\n(Maya Deform > Wire > Wire Dropoff Locator)",

@@ -89,7 +89,8 @@ class ALLSET_OT_mm_select_hierarchy(bpy.types.Operator):
             return {'CANCELLED'}
         if context.mode != 'OBJECT':      # from component mode: back to objects first
             bpy.ops.object.mode_set(mode='OBJECT')
-        _select_only(context, [ob, *ob.children_recursive], ob)
+        from ..operators import dag
+        dag.select_hierarchy(context, [ob], add=False)        # select -hierarchy <object>: the selection
         return {'FINISHED'}
 
 

@@ -4145,6 +4145,7 @@ STRINGS = {
     'Attribute Editor Button': 'アトリビュートエディタのボタン',
     'The name of the node the Attribute Editor shows: Enter renames it': 'アトリビュートエディタに表示中のノードの名前: Enter で名前を変更',
     'Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)': '回転順序を設定: 回転値はそのまま (クォータニオン / 軸角度のノードは姿勢を保ってオイラーになる)',
+    'Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)': '選択中のオブジェクトとその下のすべてを、選択を保ったまま選択 (Maya 選択 > 階層)',
     'A set a joint is a member of.': 'ジョイントがメンバーになっているセット。',
     'Set expanded in the Maya Outliner (Show Set Members)': 'Maya アウトライナで展開されたセット (セットメンバーを表示)',
     'Set for All Dynamic': 'すべてのダイナミクスに設定',

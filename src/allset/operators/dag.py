@@ -433,6 +433,51 @@ def set_picked(context, objects):
     rows._keep_hidden(context, hidden, True)
 
 
+# --- Select Hierarchy ------------------------------------------------------------------------------------------
+
+def select_hierarchy(context, objects, add=True):
+    """Maya select -hierarchy: ``objects`` and everything below them, hidden ones too. ``add`` (Select > Hierarchy)
+    keeps the other picks; without it (select -hi, the marking menu) they become the selection."""
+    below = hierarchy(objects)
+    keep = [o for o in picked(context) if o not in below] if add else []
+    set_picked(context, keep + below)
+    return below
+
+
+def select_joint_hierarchy(context):
+    """Select > Hierarchy on joints: the picked joints and every joint below them; the other picks stay."""
+    from . import joint_selection, joints
+    out = 0
+    for ob in list(context.objects_in_mode or [context.object]):
+        if ob is None or ob.type != 'ARMATURE':
+            continue
+        have = joints.selected_joint_names(ob)
+        below = [c.name for n in have for c in ob.pose.bones[n].children_recursive]
+        below = [n for n in dict.fromkeys(below) if n not in have]
+        if below:
+            joint_selection.select_many(context, ob, below, shift=True, ctrl=True)     # added, like a Shift+Ctrl pick
+            out += len(below)
+    return out
+
+
+class ALLSET_OT_select_hierarchy(bpy.types.Operator):
+    """Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)"""
+    bl_idname = "allset.select_hierarchy"
+    bl_label = "Hierarchy"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.view_layer is not None and context.mode in ('OBJECT', 'POSE')
+
+    def execute(self, context):
+        if context.mode == 'POSE':
+            select_joint_hierarchy(context)
+        else:
+            select_hierarchy(context, picked(context))
+        return {'FINISHED'}
+
+
 # --- Delete / Export Selection / Isolate with the hierarchy -----------------------------------------------------
 
 def delete_objects(op, context, objects):
@@ -645,7 +690,7 @@ class ALLSET_OT_outliner_delete(bpy.types.Operator):
         return {'FINISHED'} if picked else {'CANCELLED'}
 
 
-classes = (ALLSET_OT_delete, ALLSET_OT_delete_joints, ALLSET_OT_outliner_delete, ALLSET_OT_isolate)
+classes = (ALLSET_OT_select_hierarchy, ALLSET_OT_delete, ALLSET_OT_delete_joints, ALLSET_OT_outliner_delete, ALLSET_OT_isolate)
 
 
 def _handlers():

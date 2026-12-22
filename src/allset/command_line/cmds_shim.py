@@ -310,11 +310,14 @@ def select(*args, **kwargs):
     add = f.get("add", None, False) or f.get("addFirst", "af", False)
     deselect = f.get("deselect", "d", False)
     toggle = f.get("toggle", "tgl", False)
+    hi = f.get("hierarchy", "hi", False)
     f.get("replace", "r", False)
     f.done()
     _view_layer()
     from ..operators import dag
     obs = list(dict.fromkeys(o for n in _flatten(args) for _k, o in _match(n)))
+    if hi and obs:
+        obs = dag.hierarchy(obs)         # dag.select_hierarchy's nodes: everything below, hidden ones too
     if clear or not obs:  # select with nothing given clears the selection
         dag.set_picked(bpy.context, [])
         return None

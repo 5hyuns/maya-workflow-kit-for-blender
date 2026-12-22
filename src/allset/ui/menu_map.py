@@ -246,7 +246,7 @@ MAP = {
     "Select/All by Type/Cameras": ("object.select_by_type", {"type": 'CAMERA'}),
     "Select/All by Type/Lights": ("object.select_by_type", {"type": 'LIGHT'}),
     "Select/Deselect All": "allset.select_none",
-    "Select/Hierarchy": ("object.select_grouped", {"type": 'CHILDREN_RECURSIVE', "extend": True}),
+    "Select/Hierarchy": "allset.select_hierarchy",          # dag.select_hierarchy: adds, hidden nodes too
     "Select/Inverse": ("allset.select_all", {"action": 'INVERT'}),
     "Select/Similar": ("object.select_grouped", {"type": 'TYPE'}),
     "Select/Grow": "allset.grow_selection",        # Maya: edges grow by vertex, faces / vertices by face
