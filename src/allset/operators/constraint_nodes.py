@@ -342,11 +342,11 @@ def _no_scale(m):
     return Matrix.LocRotScale(t, q, None)
 
 
-def _single(owner, target, mtype, mo, skip):
-    """The Blender constraint of a one-target node on object ``owner`` (``skip`` = {"t" / "r" / "s": axes left
-    alone})."""
+def _single(owner, target, sub, mtype, mo, skip):
+    """The Blender constraint of a one-target node on object ``owner`` following ``target`` (bone ``sub`` of an
+    armature, or the object; ``skip`` = {"t" / "r" / "s": axes left alone})."""
     cons = owner.constraints
-    tw = target.matrix_world.copy()
+    tw = multi._target_world(target, sub)
     if not mo and mtype == "pointConstraint":
         con = cons.new('COPY_LOCATION')
     elif not mo and mtype == "orientConstraint":
@@ -356,6 +356,8 @@ def _single(owner, target, mtype, mo, skip):
     else:
         con = cons.new('CHILD_OF')
     con.target = target
+    if sub and target.type == 'ARMATURE':
+        con.subtarget = sub
     if con.type in ('COPY_LOCATION', 'COPY_ROTATION', 'COPY_SCALE'):
         for a in "xyz":
             setattr(con, "use_" + a, a not in skip.get(CHANNELS[mtype], ()))
@@ -392,7 +394,7 @@ def create(context, owner, target_list, mtype, maintain_offset=None, weight=1.0,
         _remember(owner, head, node_name)
     else:
         mo = multi.DEFAULT_OFFSET.get(ctype, False) if maintain_offset is None else bool(maintain_offset)
-        head = _single(owner, t0, mtype, mo, skip)
+        head = _single(owner, t0, sub0, mtype, mo, skip)
         head.name = node_name
         _remember(owner, head, node_name)
         if head.type == 'CHILD_OF' and mtype != "parentConstraint":

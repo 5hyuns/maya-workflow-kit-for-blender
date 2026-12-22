@@ -263,3 +263,31 @@ def test_older_script_node_list_becomes_one_node():
     assert cmds.pointConstraint("pCube1_pointConstraint1", q=True, weight=True) == [0.25, 1.0]
     _close(_m(cube.matrix_world.translation), (0.8, 0, 3.2), "weights 0.2 / 0.8")
 
+
+def test_menu_one_target_like_the_command():
+    """Constrain > Parent with one target: the offset kept, scale left alone (Maya's parentConstraint drives
+    translate and rotate only); Point Options with Maintain offset keeps the object where it is."""
+    a, b, cube = _scene()
+    b.select_set(False)
+    a.scale = (2.0, 2.0, 2.0)
+    bpy.context.view_layer.update()
+    assert bpy.ops.allset.constrain('EXEC_DEFAULT', type='CHILD_OF') == {'FINISHED'}
+    bpy.context.view_layer.update()
+    assert [n.name for n in cn.nodes(cube)] == ["pCube1_parentConstraint1"]
+    _close(_m(cube.matrix_world.translation), (1, 2, 3), "Parent keeps the offset")
+    _close(cube.matrix_world.to_scale(), (1, 1, 1), "Parent leaves scale alone")
+    a.location += _b((1, 0, 0))
+    bpy.context.view_layer.update()
+    _close(_m(cube.matrix_world.translation), (2, 2, 3), "follows A's move (A's scale 2 doesn't stretch it)")
+    # Point with Maintain offset (the option window's values): stays at 1 2 3, then follows A
+    a, b, cube = _scene()
+    b.select_set(False)
+    assert bpy.ops.allset.constrain('EXEC_DEFAULT', type='COPY_LOCATION', maintain_offset='ON',
+                                    skip="ty") == {'FINISHED'}
+    bpy.context.view_layer.update()
+    _close(_m(cube.matrix_world.translation), (1, 2, 3), "Point with offset stays")
+    a.location += _b((1, 0, 0))
+    bpy.context.view_layer.update()
+    _close(_m(cube.matrix_world.translation), (2, 2, 3), "Point with offset follows")
+    assert cmds.nodeType("pCube1_pointConstraint1") == "pointConstraint"
+
