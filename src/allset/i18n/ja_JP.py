@@ -4141,6 +4141,7 @@ STRINGS = {
     'Set Vertex Normal': '頂点法線を設定',
     'Set a breakdown key (Maya Set Breakdown Key)': 'ブレイクダウンキーを設定 (Maya ブレイクダウン キーの設定)',
     'Set as Combination Target': '組み合わせターゲットに設定',
+    'A set a joint is a member of.': 'ジョイントがメンバーになっているセット。',
     'Set expanded in the Maya Outliner (Show Set Members)': 'Maya アウトライナで展開されたセット (セットメンバーを表示)',
     'Set for All Dynamic': 'すべてのダイナミクスに設定',
     'Set for Selected': '選択項目に設定',

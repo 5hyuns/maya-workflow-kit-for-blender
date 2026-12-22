@@ -11,6 +11,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   not "Maya Command in Component Mode".
 - **A user shelf button for a Maya menu item follows the item's own rules**: a Surfaces item is no longer taken for a mesh
   command.
+- **An edge picked before face mode is dropped, like Maya**: after F11 it is neither drawn nor used by Edit Mesh >
+  Wedge, which warns "No edges selected to wedge about" when only faces are selected. Pick the faces and the edge
+  together (Multi-Component mode, or an edge clicked on a picked face) to wedge.
 - **Hotbox zone items follow Maya's undo and repeat**: a layout, panel type or UI element change makes no undo step
   (Ctrl+Z undoes the last scene change), and G does not repeat a selection mask.
 - **A double-click on a user shelf command button gives one result**: the first click's run is taken back when the

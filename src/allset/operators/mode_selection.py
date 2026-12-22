@@ -333,10 +333,7 @@ def switch(context, kind, convert=False):
         redraw(context)
         return True
     if before not in ("UV", "SHELL"):
-        if kind == "FACE" and ts.mesh_select_mode[1] and not ts.mesh_select_mode[2]:
-            # Maya keeps picked edges while faces are picked next (Wedge's hinge); Blender drops them
-            wedge_hinge.remember(context)
-        elif kind == "EDGE" and ts.mesh_select_mode[2]:
+        if kind == "EDGE" and ts.mesh_select_mode[2]:
             # faces picked as faces stay told apart from faces made by picked edges (the hinge Wedge would use)
             wedge_hinge.remember_faces(context)
     was = _before_uv.pop(key, before) if before in ("UV", "SHELL") else before

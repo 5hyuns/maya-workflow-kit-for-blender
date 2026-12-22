@@ -2,7 +2,7 @@
 
 Maya layout, a cube. F10, a top edge clicked, F11: face mode shows its own picks and no edge mark. The same with the
 top face picked in face mode first (F11 brings it back beside the picked edge), and with the smooth preview (3) on.
-The edge picked in edge mode still gives Edit Mesh > Wedge its hinge when a face beside it is picked after F11.
+Like Maya, the edge picked in edge mode gives Edit Mesh > Wedge no hinge when a face beside it is picked after F11.
 Shots: ALLSET_GUI_SHOTS."""
 
 import os
@@ -210,7 +210,7 @@ face_case("face_edge_f11_smooth", [key('F11'), pick_face(), key('F10'), pick_edg
 step(key('ONE'))
 wait()
 
-# 4. Wedge's steps still find the hinge: an edge, F11, then a face beside it Shift+clicked
+# 4. an edge, F11, then a face beside it Shift+clicked: the edge was dropped, so Wedge has no hinge (Maya)
 
 
 reset()
@@ -223,13 +223,13 @@ for _fn in (key('F10'), pick_edge(3), key('F11'), pick_face(shift=True)):
 def s_wedge_hinge():
     bm = bmesh.from_edit_mesh(ob().data)
     faces = [f for f in bm.faces if f.select]
-    e = mod(".operators.wedge_hinge").hinge_edge(ob(), bm, faces, fallback=False)
+    e = mod(".operators.wedge_hinge").hinge_edge(ob(), bm, faces)
     mids, _c = top_points()
     path = shot("gui_issue880_wedge")
     x, y = screen(mids[3])
     st = state()
-    check(f"edge, F11, face Shift+clicked: Wedge's hinge is the picked edge ({e}, {whites(path, x, y)} white px, "
-          f"{st})", e is not None and len(faces) == 1)
+    check(f"edge, F11, face Shift+clicked: no hinge from the edge picked before ({e}, {whites(path, x, y)} white px, "
+          f"{st})", e is None and len(faces) == 1)
 
 
 run()

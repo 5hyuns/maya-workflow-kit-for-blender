@@ -196,8 +196,8 @@ def wedge(bm, faces, edge, angle, divisions):
 
 
 def wedge_edge(bm, faces, ob=None):
-    """The edge a Wedge turns about: the active edge, else an edge picked before the faces (kept across the switch
-    to face mode, wedge_hinge), else a selected edge on the border of the selected faces."""
+    """The edge a Wedge turns about: the active edge, else an edge picked with the faces (Multi-Component mode),
+    else None (wedge_hinge.hinge_edge)."""
     from . import wedge_hinge
     return wedge_hinge.hinge_edge(ob, bm, faces)
 
@@ -219,8 +219,12 @@ class ALLSET_OT_wedge(bpy.types.Operator):
         ob, bm = _edit_bm(context)
         faces = [f for f in bm.faces if f.select]
         edge = wedge_edge(bm, faces, ob) if faces else None
-        if not faces or edge is None:
+        if not faces:
             self.report({'WARNING'}, "No faces selected to wedge. Select faces and one or more edges from the "
+                                     "selected faces to wedge about.")   # Maya's warning
+            return {'CANCELLED'}
+        if edge is None:
+            self.report({'WARNING'}, "No edges selected to wedge about. Select faces and one or more edges from the "
                                      "selected faces to wedge about.")   # Maya's warning
             return {'CANCELLED'}
         from . import poly_nodes, wedge_hinge

@@ -1,6 +1,6 @@
-"""#781: the Wedge hinge mark (a thick line in the active colour) kept from an edge pick goes away once the face
-selection beside it is replaced; it no longer jumps to an edge next to each new face pick, or comes back when the
-object is picked again. Shift adding faces keeps it (Wedge's edge first, then the faces)."""
+"""#781: no Wedge hinge mark (a thick line in the active colour) is left from an edge pick in face mode: like Maya, an
+edge picked in edge mode is dropped when face mode comes on, so neither a new face pick, Shift adding faces nor a
+deselect and new pick shows one."""
 
 import bmesh
 import bpy
@@ -35,9 +35,7 @@ def _draw(ob):
     h = _hinge()
     mode = tuple(bpy.context.tool_settings.mesh_select_mode)
     bm = bmesh.from_edit_mesh(ob.data)
-    h.follow_active(ob, bm, mode)
     h.follow_faces(ob, bm, mode)
-    h.follow_kept(ob, bm, mode)
     e = h.shown_hinge(ob, bm, mode)
     return None if e is None else tuple(sorted(v.index for v in e.verts))
 
@@ -60,7 +58,7 @@ def _select_faces(ob, faces, add=False):
 
 
 def _edge_pick_then_face_mode(ob):
-    """An edge picked on its own in edge mode, F11, and a face beside it added: the hinge shows."""
+    """An edge picked on its own in edge mode, F11 (kit face mode), and a face beside it added: no hinge shows."""
     bm = bmesh.from_edit_mesh(ob.data)
     face = _faces_at(bm, [0.5], [0.5])[0]
     edge = next(e for e in face.edges if abs(e.calc_length() - 1) < 1e-4 and abs(e.verts[0].co.x - e.verts[1].co.x) < 1e-6
@@ -69,38 +67,35 @@ def _edge_pick_then_face_mode(ob):
     bm.select_history.add(edge)
     bmesh.update_edit_mesh(ob.data)
     _draw(ob)
-    _hinge().remember(bpy.context)
-    bpy.context.tool_settings.mesh_select_mode = FACE
+    assert bpy.ops.allset.component_mode(type='FACE') == {'FINISHED'}
     _select_faces(ob, [face], add=True)
-    got = _draw(ob)
-    assert got is not None, "the picked edge shows as the hinge beside the face"
-    return got
+    assert _draw(ob) is None, "the edge picked before face mode shows no hinge beside the face"
 
 
-def test_new_face_pick_drops_the_kept_edge():
+def test_new_face_pick_shows_no_hinge():
     ob = _grid()
     _edge_pick_then_face_mode(ob)
     bm = bmesh.from_edit_mesh(ob.data)
-    _select_faces(ob, _faces_at(bm, [-0.5], [0.5, -0.5]))         # a new pick that borders the kept edge
-    assert _draw(ob) is None, "a new face pick shows no hinge from the old edge pick"
+    _select_faces(ob, _faces_at(bm, [-0.5], [0.5, -0.5]))
+    assert _draw(ob) is None
     bm = bmesh.from_edit_mesh(ob.data)
     _select_faces(ob, _faces_at(bm, [-0.5, 0.5], [0.5]))
-    assert _draw(ob) is None, "nor after the next one"
+    assert _draw(ob) is None
 
 
-def test_shift_adding_faces_keeps_the_hinge():
+def test_shift_adding_faces_shows_no_hinge():
     ob = _grid()
-    first = _edge_pick_then_face_mode(ob)
+    _edge_pick_then_face_mode(ob)
     bm = bmesh.from_edit_mesh(ob.data)
     _select_faces(ob, _faces_at(bm, [1.5], [0.5]), add=True)
-    assert _draw(ob) == first, "adding faces keeps the hinge"
+    assert _draw(ob) is None
 
 
-def test_deselect_drops_the_kept_edge():
+def test_deselect_and_new_pick_shows_no_hinge():
     ob = _grid()
     _edge_pick_then_face_mode(ob)
     _select_faces(ob, [])
     _draw(ob)
     bm = bmesh.from_edit_mesh(ob.data)
     _select_faces(ob, _faces_at(bm, [0.5], [0.5]))
-    assert _draw(ob) is None, "after a deselect the old edge pick shows no hinge"
+    assert _draw(ob) is None

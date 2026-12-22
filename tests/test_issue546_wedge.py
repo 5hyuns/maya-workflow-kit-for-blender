@@ -189,21 +189,17 @@ def _edge_first(edge_y=None, edge_x=None):
     return ob
 
 
-def test_an_edge_picked_before_the_face_is_the_hinge():
-    """Maya keeps the edge picked in edge mode when faces are picked next: each edge gives its own wedge."""
+def test_an_edge_picked_before_face_mode_is_dropped():
+    """Like Maya: an edge picked in edge mode is dropped when face mode comes on (F11); with the face added after it
+    nothing is drawn and Wedge warns that no edge is selected, leaving the mesh as it was."""
     hinge_mod = __import__(kit.MODULE + ".operators.wedge_hinge", fromlist=["x"])
-    for kw, hinge, far in (
-            ({"edge_y": -1.0}, [(-1, -1, 1), (1, -1, 1)], [(-1, 1, 1), (1, 1, 1)]),
-            ({"edge_x": 1.0}, [(1, -1, 1), (1, 1, 1)], [(-1, -1, 1), (-1, 1, 1)])):
-        ob = _edge_first(**kw)
-        bm = bmesh.from_edit_mesh(ob.data)
-        shown = hinge_mod.shown_hinge(ob, bm)                # drawn as the picked hinge in face mode
-        assert shown is not None and sorted(tuple(round(c, 4) for c in v.co) for v in shown.verts) == \
-            sorted(tuple(float(c) for c in p) for p in hinge), shown
-        assert bpy.ops.allset.wedge() == {'FINISHED'}
-        _check(ob, hinge, far)
-        bm = bmesh.from_edit_mesh(ob.data)
-        assert hinge_mod.shown_hinge(ob, bm) is None         # used up by the Wedge
+    ob = _edge_first(edge_y=-1.0)
+    bm = bmesh.from_edit_mesh(ob.data)
+    assert hinge_mod.shown_hinge(ob, bm) is None
+    counts = (len(bm.verts), len(bm.edges), len(bm.faces))
+    assert bpy.ops.allset.wedge() == {'CANCELLED'}
+    bm = bmesh.from_edit_mesh(ob.data)
+    assert (len(bm.verts), len(bm.edges), len(bm.faces)) == counts
 
 
 def test_the_active_edge_on_a_selected_face_is_drawn():

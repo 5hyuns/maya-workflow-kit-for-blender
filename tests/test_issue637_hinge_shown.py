@@ -56,7 +56,6 @@ def _draw(ob):
     h = _hinge()
     mode = tuple(bpy.context.tool_settings.mesh_select_mode)
     bm = bmesh.from_edit_mesh(ob.data)
-    h.follow_active(ob, bm, mode)
     h.follow_faces(ob, bm, mode)
     e = h.shown_hinge(ob, bm, mode)
     return None if e is None else _key(e)

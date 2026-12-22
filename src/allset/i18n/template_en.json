@@ -13793,6 +13793,7 @@
    "Select the components shaped like the selected ones (Maya Select Similar)": "Select the components shaped like the selected ones (Maya Select Similar)"
   },
   "Tooltips/operators/sets": {
+   "A set a joint is a member of.": "A set a joint is a member of.",
    "Edit a set: add / remove the selected objects, rename, delete, show its members": "Edit a set: add / remove the selected objects, rename, delete, show its members",
    "New set holding the selected objects": "New set holding the selected objects",
    "New set of the selected objects, also listed under Edit > Quick Select Sets": "New set of the selected objects, also listed under Edit > Quick Select Sets",

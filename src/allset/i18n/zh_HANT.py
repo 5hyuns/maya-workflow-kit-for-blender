@@ -4141,6 +4141,7 @@ STRINGS = {
     'Set Vertex Normal': '設置頂點法線',
     'Set a breakdown key (Maya Set Breakdown Key)': '設置分解關鍵格 (Maya 設置分解關鍵格)',
     'Set as Combination Target': '設為組合目標',
+    'A set a joint is a member of.': '關節所屬的集合。',
     'Set expanded in the Maya Outliner (Show Set Members)': '在 Maya 大綱視圖中展開的集 (顯示集成員)',
     'Set for All Dynamic': '為所有動力學對象設置',
     'Set for Selected': '為選定項設置',
