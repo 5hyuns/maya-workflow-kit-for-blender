@@ -40,7 +40,7 @@ class Params:
     icon_pad = 5.0
     list_icon_pad = 4.0
     icon_gap = 5.0
-    show_delay = 0.15      # s before the menu is drawn: faster strokes are "marks"
+    show_delay = 0.25      # s of holding near the press point before the menu is drawn: an earlier drag is a stroke
     click_time = 0.25      # s: a shorter press-release in the dead zone = click mode
     # A quick release is a mark, like Maya: the radial item of its direction, never a list row it ends on (a mark that
     # ends on a radial submenu item runs nothing; one that goes on past it picks in that submenu, by the direction
@@ -52,8 +52,15 @@ class Params:
     # A radial item's submenu opens when the pointer rests on it (its box, or beyond the box seen from the centre)
     # while the menu is drawn, like Maya: a stroke that keeps moving goes over it, so the list under the ring and the
     # other side of the ring stay reachable. The kit's rest: ``open_dwell`` s, moving less than ``rest_slop`` px.
-    open_dwell = 0.1
+    open_dwell = 0.1   # kit default was 0.1; faster so a drag-through opens submenus in one motion
     rest_slop = 2.0
+    # A radial submenu opened by a rest is centred ``sub_dist`` px from the menu centre in the item's sector
+    # direction (like Maya), not where the pointer stopped: a fast drag always lands the submenu in the same place.
+    sub_dist = 170.0
+    # A pointer faster than ``fast_draw`` px/s: the menus are not drawn (Blender's redraw can't keep up with a
+    # fast stroke, so it would flash half-open menus); the stroke keeps hit-testing and the release runs the item
+    # it ends on. Slow down or stop for ``draw.py`` to show the menu again. 0 = always draw (px/s, unscaled).
+    fast_draw = 2200.0
     # Options (add-on preferences, both off by default; marking/modal.py copies them in):
     # quick_gestures (mm_quick_gestures): the menu stays hidden while the pointer keeps moving and shows after a
     # pause of ``show_delay`` (then stays); a radial submenu entered by a hidden mark stays hidden too; a hidden mark
@@ -64,11 +71,11 @@ class Params:
     # resting within ``anchor_r`` of it for ``return_dwell`` s goes back to that menu (``Session._dwell_back``); the
     # line from the centre to the pointer shows only near a centre.
     submenu_guides = False
-    anchor_r = 33.0
+    anchor_r = 24.0        # the link node's trigger: the drawn ring is ``dead * 1.25`` (15 px), this a few px over it
     return_dwell = 0.7
 
     SIZES = ("radius", "dead", "pick_dead", "item_h", "pad", "opt_w", "list_gap", "ring_h", "ring_pad", "ring_opt",
-             "ring_list_gap", "anchor_r", "rest_slop", "icon", "icon_pad", "list_icon_pad", "icon_gap")
+             "ring_list_gap", "anchor_r", "rest_slop", "sub_dist", "icon", "icon_pad", "list_icon_pad", "icon_gap")
     FLAGS = ("show_delay", "click_time", "mark_time", "quick_none_time", "return_dwell", "quick_gestures",
              "submenu_guides", "open_dwell")
 
