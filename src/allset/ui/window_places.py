@@ -506,6 +506,22 @@ def track(window, kind):
         bpy.app.timers.register(_tick, first_interval=TICK, persistent=True)
 
 
+def kind_of(window):
+    """The name ``window`` is tracked under, else None."""
+    return _tracked.get(window.as_pointer()) if window is not None else None
+
+
+def find(kind):
+    """The open kit window named ``kind`` (the last one opened), else None: the one place that answers "is this
+    editor's window open" for the openers, like Maya keeps one window per editor."""
+    for ptr in reversed(list(_tracked)):
+        if _tracked[ptr] == kind:
+            w = live_refs.window(ptr)
+            if w is not None:
+                return w
+    return None
+
+
 def handed_on(old, new):
     """Window ``new`` replaces the kit window ``old`` (the same panel reopened): it is tracked under ``old``'s name."""
     kind = _tracked.get(old.as_pointer())

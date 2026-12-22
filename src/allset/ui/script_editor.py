@@ -61,8 +61,13 @@ def areas(window):
 
 
 def open_window(context):
-    """A new window: Info (history) over a Text Editor (input) on the Python tab."""
+    """A new window: Info (history) over a Text Editor (input) on the Python tab; the open one when there is one
+    (Maya keeps one Script Editor window: Blender can't raise a window of two editors, so it stays where it is)."""
     from ..operators import menu_extras
+    from . import window_places
+    open_now = window_places.find("script_editor")
+    if open_now is not None:
+        return open_now
     area = max(context.window.screen.areas, key=lambda a: a.width * a.height, default=None)
     if area is None:
         return None

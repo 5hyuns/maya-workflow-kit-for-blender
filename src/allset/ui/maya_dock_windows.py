@@ -130,6 +130,16 @@ def floating_window(kind, wm=None):
     return None
 
 
+def show_open(context, kind):
+    """Like Maya asking for an editor whose window is open: that window (named ``kind``, ``window_places``) comes to
+    the front instead of a second one opening. The window, or None when none is open."""
+    from . import window_places
+    window = window_places.find(kind)
+    if window is None:
+        return None
+    return to_front(context, window, any_editor=True)
+
+
 def to_front(context, window, any_editor=False):
     """Bring the floating panel ``window`` to the front, like Maya raises a floating panel that is asked for.
 

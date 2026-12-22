@@ -386,7 +386,9 @@ class ALLSET_OT_render_settings(bpy.types.Operator):
 
     def execute(self, context):
         from ..operators import menu_extras
-        from . import window_places
+        from . import maya_dock_windows, window_places
+        if maya_dock_windows.show_open(context, "render_settings") is not None:   # Maya: one window, to the front
+            return {'FINISHED'}
         window = context.window
         area = max(window.screen.areas, key=lambda a: a.width * a.height, default=None) if window else None
         if area is not None:
