@@ -212,21 +212,11 @@ def set_key_type(context, a, b, ktype):
 
 
 def inbetween(context, frame, delta):
-    """Add (+1) / Remove (-1) an inbetween at ``frame``: the keys after it move by ``delta``
-    (Remove only where the next key is more than one frame away, so keys never collide)."""
-    n = 0
-    for node in nodes(context):
-        for fc in editable(slider_fcurves(node), 'CHANNEL', node):
-            later = [kp for kp in fc.keyframe_points if kp.co.x > frame + 0.5]
-            if not later:
-                continue
-            if delta < 0 and min(kp.co.x for kp in later) < frame + 1.5:
-                continue
-            for kp in later:
-                _move(kp, delta)
-                n += 1
-            fc.update()
-    return n
+    """Add (+1) / Remove (-1) Inbetween from the Time Slider on the selected nodes' curves
+    (``graph_key_edits.inbetween_curves``)."""
+    from . import graph_key_edits
+    curves = [fc for node in nodes(context) for fc in editable(slider_fcurves(node), 'CHANNEL', node)]
+    return graph_key_edits.inbetween_curves(curves, frame, delta)
 
 
 def set_tangent(context, a, b, kind):

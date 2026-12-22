@@ -10,7 +10,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty
 from mathutils import Vector
 
-from .. import results
+from .. import i18n, results
 from .skin_cluster import armature_modifier, influences, skinned_mesh
 
 
@@ -132,8 +132,45 @@ def remap_influences(mesh, src_arm, dst_arm, names, modes):
             vg.add([i], w, 'ADD')
 
 
+class NotSkinned(ValueError):
+    """Copy Skin Weights onto a mesh with no skin: nothing is copied or made. ``shape`` = the mesh's shape name; the
+    text is the script command's error."""
+
+    def __init__(self, shape):
+        super().__init__(f"Skipping '{shape}' since it is not a skinned object.")
+        self.shape = shape
+
+
+NO_SKINS = i18n.mark("No skins selected to copy.")
+
+
+def copy_weights(context, src, dst, surface="CLOSEST_POINT", modes=("CLOSEST_JOINT",), normalize=False):
+    """Maya Copy Skin Weights from the skinned mesh ``src`` onto the skinned mesh ``dst`` (weights at the
+    associated surface points, each source joint onto its associated destination joint). A destination without a
+    skin raises ``NotSkinned`` and nothing changes, like Maya (no skin is made). The one rule of Skin > Copy Skin
+    Weights, its option window and the script command copySkinWeights."""
+    if armature_modifier(dst) is None:
+        from .deformer_weights import maya_shape_name
+        raise NotSkinned(maya_shape_name(dst))
+    src_arm = armature_modifier(src).object
+    dst_arm = armature_modifier(dst).object
+    src_names = [vg.name for vg in influences(src)]
+    with context.temp_override(active_object=dst, object=dst, selected_objects=[src, dst],
+                               selected_editable_objects=[src, dst]):
+        bpy.ops.object.data_transfer(use_reverse_transfer=True, data_type='VGROUP_WEIGHTS', use_create=True,
+                                     vert_mapping=VERT_MAPPING[surface],
+                                     # reverse transfer swaps the two layer enums
+                                     layers_select_src='NAME', layers_select_dst='ALL')
+    if dst_arm != src_arm:
+        # the transfer wrote the weights under the source joints' names: move them to the associated joints
+        remap_influences(dst, src_arm, dst_arm, src_names, [m for m in modes if m != "NONE"])
+    if normalize:
+        from .rig_maya import normalize as normalize_weights
+        normalize_weights(dst)
+
+
 class ALLSET_OT_copy_skin_weights(bpy.types.Operator):
-    """Maya Copy Skin Weights: select the source mesh, then the destination"""
+    """Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination"""
     bl_idname = "allset.copy_skin_weights"
     bl_label = "Copy Skin Weights"
     bl_options = {'REGISTER', 'UNDO'}
@@ -154,23 +191,12 @@ class ALLSET_OT_copy_skin_weights(bpy.types.Operator):
         if dst is None or dst.type != 'MESH' or not srcs:
             self.report({'WARNING'}, "Select the skinned source mesh, then the destination mesh")
             return {'CANCELLED'}
-        src_arm = armature_modifier(srcs[0]).object
-        if armature_modifier(dst) is None:
-            mod = dst.modifiers.new("Armature", 'ARMATURE')
-            mod.object = src_arm
-        dst_arm = armature_modifier(dst).object
-        src_names = [vg.name for vg in influences(srcs[0])]
-        bpy.ops.object.data_transfer(use_reverse_transfer=True, data_type='VGROUP_WEIGHTS', use_create=True,
-                                     vert_mapping=VERT_MAPPING[self.surface],
-                                     # reverse transfer swaps the two layer enums
-                                     layers_select_src='NAME', layers_select_dst='ALL')
-        if dst_arm != src_arm:
-            modes = [m for m in (self.influence1, self.influence2, self.influence3) if m != "NONE"]
-            # the transfer wrote the weights under the source joints' names: move them to the associated joints
-            remap_influences(dst, src_arm, dst_arm, src_names, modes)
-        if self.normalize:
-            from .rig_maya import normalize
-            normalize(dst)
+        try:
+            copy_weights(context, srcs[0], dst, self.surface, (self.influence1, self.influence2, self.influence3),
+                         self.normalize)
+        except NotSkinned:
+            self.report({'ERROR'}, i18n.tip(NO_SKINS))
+            return {'CANCELLED'}
         results.result(self, f"Copied skin weights to {dst.name}")
         return {'FINISHED'}
 

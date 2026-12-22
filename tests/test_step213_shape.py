@@ -178,8 +178,8 @@ def test_add_selection_as_target():
     _select(t, base)
     _ok(bpy.ops.allset.shape_add_selection())
     key = base.data.shape_keys
-    assert _targets(base) == ["pCube2"], _targets(base)
-    kb = key.key_blocks["pCube2"]
+    assert _targets(base) == ["pCubeShape2"], _targets(base)     # Maya: named after the target's shape
+    kb = key.key_blocks["pCubeShape2"]
     assert kb.value == 0.0, "doBlendShapeAddSelectionAsTarget ... 0 1: reset weight, no Edit"
     assert abs(kb.data[0].co.y - 0.5) < 1e-6
     assert not shape_editor.editing(key)

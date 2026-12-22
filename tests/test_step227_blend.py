@@ -74,7 +74,8 @@ def _face(*targets):
         bpy.context.view_layer.objects.active = face
         assert bpy.ops.allset.shape_add_selection() == {'FINISHED'}
         bpy.data.objects.remove(src)
-        kb = key.key_blocks[name]
+        kb = key.key_blocks[-1]
+        kb.name = name                  # Add Selection names it after the shape (smileShape): renamed like a user would
         kb.slider_min, kb.slider_max = -2.0, 2.0          # Maya weights are unclamped; the test drives -0.4 ... 1.4
     _select(face)
     return face, key

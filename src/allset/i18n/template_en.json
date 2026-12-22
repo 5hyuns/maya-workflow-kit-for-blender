@@ -5790,6 +5790,10 @@
    "Target weight at which the in-between shape is reached (the target is at 1)": "Target weight at which the in-between shape is reached (the target is at 1)",
    "Use the selected meshes as in-between shapes": "Use the selected meshes as in-between shapes"
   },
+  "Labels/operators/blend_targets": {
+   "No deformable objects selected.": "No deformable objects selected.",
+   "Target {target} does not match with base {base}.": "Target {target} does not match with base {base}."
+  },
   "Labels/operators/bookmarks": {
    "Act at the given frame instead of the current time": "Act at the given frame instead of the current time",
    "All": "All",
@@ -7887,6 +7891,8 @@
    "Data Type": "Data Type",
    "Default": "Default",
    "Default (0 / 1)": "Default (0 / 1)",
+   "Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value": "Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value",
+   "Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value": "Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value",
    "Delete Attribute": "Delete Attribute",
    "Delete targets": "Delete targets",
    "Edit Attribute": "Edit Attribute",
@@ -8033,6 +8039,7 @@
    "Influence Association 3": "Influence Association 3",
    "Mirror Across": "Mirror Across",
    "Mirror Skin Weights": "Mirror Skin Weights",
+   "No skins selected to copy.": "No skins selected to copy.",
    "Normalize": "Normalize",
    "Paste Vertex Weights": "Paste Vertex Weights",
    "Surface Association": "Surface Association"
@@ -9456,6 +9463,7 @@
    "Show All": "Show All",
    "Show All Channels": "Show All Channels",
    "Show Namespace": "Show Namespace",
+   "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "Skipping '{plug}'. Connections to a locked attribute cannot be broken.",
    "Sync Selection in Graph Editor": "Sync Selection in Graph Editor",
    "Sync Timeline Display": "Sync Timeline Display",
    "Unlock Selected": "Unlock Selected",
@@ -10627,6 +10635,7 @@
    "Add Selection as Target": "Add Selection as Target",
    "Add Target": "Add Target",
    "Add this target to the picked targets (Ctrl / Shift+click)": "Add this target to the picked targets (Ctrl / Shift+click)",
+   "Check topology": "Check topology",
    "Create Blend Shape": "Create Blend Shape",
    "Direction": "Direction",
    "Duplicate Target": "Duplicate Target",
@@ -13783,7 +13792,7 @@
   },
   "Tooltips/operators/rig_tools": {
    "Maya Add Attribute: a new keyable attribute on the selected objects / joints (a Channel Box channel)": "Maya Add Attribute: a new keyable attribute on the selected objects / joints (a Channel Box channel)",
-   "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)": "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)",
+   "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone\ngets an empty blendShape node": "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone\ngets an empty blendShape node",
    "Maya Constrain: select the target(s), then the object or joint to constrain last": "Maya Constrain: select the target(s), then the object or joint to constrain last",
    "Maya Delete Attribute: delete the attributes selected in the Channel Box (with their keys and drivers)": "Maya Delete Attribute: delete the attributes selected in the Channel Box (with their keys and drivers)",
    "Maya Edit Attribute: rename the attribute selected in the Channel Box and change its limits": "Maya Edit Attribute: rename the attribute selected in the Channel Box and change its limits",
@@ -13840,7 +13849,7 @@
    "No: leave the mesh with its one skin": "No: leave the mesh with its one skin"
   },
   "Tooltips/operators/skin_copy_mirror": {
-   "Maya Copy Skin Weights: select the source mesh, then the destination": "Maya Copy Skin Weights: select the source mesh, then the destination",
+   "Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination": "Maya Copy Skin Weights: select the skinned source mesh, then the skinned destination",
    "Maya Copy Vertex Weights: remember the active vertex's joint weights": "Maya Copy Vertex Weights: remember the active vertex's joint weights",
    "Maya Mirror Skin Weights: copy one side's weights onto the other, joints paired by position": "Maya Mirror Skin Weights: copy one side's weights onto the other, joints paired by position",
    "Maya Paste Vertex Weights: give the selected vertices the copied joint weights": "Maya Paste Vertex Weights: give the selected vertices the copied joint weights"
@@ -14618,7 +14627,7 @@
   },
   "Tooltips/ui/shape_editor": {
    "Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)": "Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)",
-   "Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)": "Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)",
+   "Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add\nSelection as Target)": "Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add\nSelection as Target)",
    "Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)": "Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)",
    "Duplicate the selected target: a copy named <target>_Copy (Maya Shapes > Duplicate Target)": "Duplicate the selected target: a copy named <target>_Copy (Maya Shapes > Duplicate Target)",
    "Edit this target: moving the base's vertices in Edit Mode writes into it (Maya Edit / sculptTarget)": "Edit this target: moving the base's vertices in Edit Mode writes into it (Maya Edit / sculptTarget)",

@@ -116,7 +116,10 @@ def disconnectAttr(*args, **kwargs):
         raise RuntimeError(f"disconnectAttr: There is no connection from '{_plug_text(src, s_attr)}' to "
                            f"'{_plug_text(dst, d_attr)}' to disconnect.")
     _view_layer()
-    ce.disconnect(dst, d_attr)
+    try:
+        ce.disconnect(dst, d_attr)
+    except ValueError as ex:            # a locked attribute keeps its connection
+        raise RuntimeError(str(ex)) from None
     _view_layer()
     return f"Disconnect {_plug_text(src, s_attr)} from {_plug_text(dst, d_attr)}."
 

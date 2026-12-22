@@ -568,15 +568,36 @@ def remove_channel_curves(ob, key):
     return bool(curves)
 
 
+class LockedChannel(ValueError):
+    """Break Connections on a locked channel: nothing is removed. ``plug`` = "node.longName"; the text is the script
+    command's error."""
+
+    def __init__(self, plug):
+        super().__init__(f"The attribute '{plug}' is locked and cannot be disconnected.")
+        self.plug = plug
+
+
+def plug_text(ob, key):
+    """"node.longName" of a channel (translateX, visibility, a custom attribute's name)."""
+    from .connection_editor import CHANNEL_KEYS
+    long = next((m for m, k in CHANNEL_KEYS.items() if k == key), None)
+    if long is None:
+        long = key[len(CUSTOM_PREFIX):] if key.startswith(CUSTOM_PREFIX) else key
+    return f"{ob.name}.{long}"
+
+
 def break_connection(ob, key):
     """Maya Break Connections on one channel (= disconnectAttr on its plug): whatever feeds the channel goes (its
     animation curves and its driver: a connection, a set driven key), the channel keeps the value it shows now.
-    The one rule the Channel Box's Break Connections, the Connection Editor's Break and the script command
-    disconnectAttr share. True if something was removed."""
+    A locked channel keeps everything: raises ``LockedChannel`` (the Channel Box skips it with a warning, the
+    script command disconnectAttr fails). The one rule the Channel Box's Break Connections, the Connection
+    Editor's Break and the script command disconnectAttr share. True if something was removed."""
     dr = driver(ob, key)
     curves = channel_fcurves(ob, key)
     if dr is None and not curves:
         return False
+    if is_locked(ob, key):
+        raise LockedChannel(plug_text(ob, key))
     try:
         keep = get_value(ob, key)
     except (AttributeError, KeyError, IndexError, TypeError):

@@ -901,6 +901,117 @@ def test_component_uv_and_deformer_rows():
     run_rows(_rows_components_uv_deformers())
 
 
+# --- Inbetween, locked Break Connections, Blend Shape, Unfold Along, Copy Skin Weights, addAttr defaults ----------
+
+def _refused(run):
+    """An entry that fails on a locked channel (the script command's error): the failure is its result."""
+    try:
+        run()
+    except (RuntimeError, ValueError):
+        pass
+
+
+def _rows_key_rig_uv():
+    import test_inbetween_one_rule as ib
+    import test_break_locked_one_rule as bl
+    import test_break_connections_one_rule as bc
+    import test_blend_shape_one_rule as bs
+    import test_unfold_along_one_rule as ua
+    import test_copy_skin_weights_one_rule as cs
+    import test_add_attribute_default_one_rule as aad
+    ce = _mod("ui.connection_editor")
+
+    def keyed():
+        return ib._scene()
+
+    def locked():
+        b = bc._connected()
+        bl._lock(b)
+        return b
+
+    def base_alone():
+        cube, _plane = bs._scene()
+        bs._pick(cube)
+        return cube
+
+    def target_and_base():
+        cube, plane = bs._scene()
+        bs._pick(plane, cube)
+        return cube, plane
+
+    def add_selection(s):
+        cube, plane = s
+        bs._pick(cube)
+        _ok(bpy.ops.allset.shape_create())
+        bpy.context.window_manager.allset_se_current = cube.data.shape_keys.name
+        bs._pick(plane, cube)
+        _ok(bpy.ops.allset.shape_add_selection())
+
+    def script_edit(s):
+        cmds.blendShape("pCube1")
+        cmds.blendShape(s[0].data.shape_keys.name, e=True, t=("pCube1", 0, "pPlane1", 1.0))
+
+    marking_add = menus.KEY_TANGENT.radial["W"][1].radial["SE"][1]
+    return [
+        ("Add / Remove Inbetween", "operators.graph_key_edits.inbetween_curves", keyed, {
+            "Time Slider Keys > Add Inbetween": lambda _s: _ok(bpy.ops.allset.time_keys(action='ADD_INBETWEEN')),
+            "Time Slider Keys > Remove Inbetween":
+                lambda _s: _ok(bpy.ops.allset.time_keys(action='REMOVE_INBETWEEN')),
+            "Key marking menu Add Inbetween": lambda _s: _ok(modal.run_action(bpy.context, marking_add)),
+            "Graph Editor Keys > Add Inbetween":
+                lambda _s: ib._in('FCURVES', lambda: _ok(bpy.ops.allset.graph_inbetween(delta="ADD")))(),
+            "Dope Sheet Keys > Remove Inbetween":
+                lambda _s: ib._in('DOPESHEET', lambda: _ok(bpy.ops.allset.graph_inbetween(delta="REMOVE")))(),
+            "Graph Editor marking menu Add Inbetween":
+                lambda _s: ib._in('FCURVES', lambda: _ok(modal.run_action(bpy.context, marking_add)))(),
+        }),
+        ("Break Connections (locked channel)", "ui.cb_values.break_connection", locked, {
+            "Channel Box Channels > Break Connections": lambda _b: _ok(bpy.ops.allset.cb_break_connections()),
+            "Channel Box right-click Break Connections": bc._rmb_break,
+            "Connection Editor Break": lambda b: _refused(lambda: ce.disconnect(b, "translateX")),
+            "script disconnectAttr": lambda _b: _refused(
+                lambda: cmds.disconnectAttr("A.translateX", "B.translateX")),
+        }),
+        ("Blend Shape node", "operators.blend_targets.node", base_alone, {
+            "Deform > Blend Shape": _menu("Deform/Blend Shape"),
+            "Shape Editor Create Blend Shape": lambda _s: _ok(bpy.ops.allset.shape_create()),
+            "script blendShape": lambda _s: cmds.blendShape("pCube1"),
+        }),
+        ("Blend Shape check topology", "operators.blend_targets.check", target_and_base, {
+            "Deform > Blend Shape": _menu("Deform/Blend Shape"),
+            "Shape Editor Add Selection as Target": add_selection,
+            "script blendShape": lambda _s: cmds.blendShape("pPlane1", "pCube1"),
+            "script blendShape -e -t": script_edit,
+        }),
+        ("Blend Shape add target", "operators.blend_targets.add_target", target_and_base, {
+            "Deform > Blend Shape": _menu("Deform/Blend Shape"),
+            "Shape Editor Add Selection as Target": add_selection,
+            "script blendShape": lambda _s: cmds.blendShape("pPlane1", "pCube1"),
+            "script blendShape -e -t": script_edit,
+        }),
+        ("Unfold Along U / V", "operators.uv_toolkit_ops.unfold_along", lambda: ua._plane(), {
+            "UV Toolkit Unfold Along": lambda _s: _ok(bpy.ops.allset.uv_unfold_along(axis='U')),
+            "UV marking menu Unfold Along U": lambda _s: _ok(modal.run_action(
+                bpy.context, menus._UNFOLD.radial["NW"][1])),
+            "hotkey UVToolkitUnfoldAlongV": lambda _s: _ok(ua._hotkey("UVToolkitUnfoldAlongV")()),
+        }),
+        ("Copy Skin Weights", "operators.skin_copy_mirror.copy_weights", cs._scene, {
+            "Skin > Copy Skin Weights": lambda _s: cs._error(
+                lambda: bpy.ops.allset.menu_item(item="Skin/Copy Skin Weights")),
+            "Copy Skin Weights Options Copy": lambda _s: cs._error(cs._options_copy),
+            "script copySkinWeights": lambda _s: cs._error(lambda: cmds.copySkinWeights(noMirror=True)),
+        }),
+        ("Add Attribute default", "operators.rig_tools.attribute_default", aad._cube, {
+            "Modify > Add Attribute": lambda _s: _ok(bpy.ops.allset.add_attribute(long_name="foo")),
+            "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", min=0, max=10, dv=20),
+        }),
+    ]
+
+
+def test_key_rig_uv_rows():
+    run_rows(_rows_key_rig_uv())
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

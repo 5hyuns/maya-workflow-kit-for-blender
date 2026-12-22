@@ -9,7 +9,8 @@ numbers are Blender's axes as they are (the Channel Box's convention); Maya's Y-
 
 Supported: ls, select, move, rotate, scale, setAttr, getAttr, addAttr, xform, polyCube, polySphere, polyCylinder,
 polyPlane, delete, rename, objExists, listRelatives, parent, group, duplicate, spaceLocator (``cmds_dag.py``),
-currentTime, setKeyframe, cutKey, keyframe, playbackOptions (``cmds_anim.py``), file (``cmds_file.py``).
+currentTime, setKeyframe, cutKey, keyframe, playbackOptions (``cmds_anim.py``), file (``cmds_file.py``), blendShape,
+copySkinWeights (``cmds_deform.py``), and the rest listed in ``__all__``.
 Anything else raises AttributeError.
 """
 
@@ -32,7 +33,9 @@ __all__ = ["ls", "select", "move", "rotate", "scale", "setAttr", "getAttr", "add
            "makeIdentity", "parentConstraint", "pointConstraint", "orientConstraint", "scaleConstraint",
            "aimConstraint", "joint", "connectAttr", "disconnectAttr", "isConnected", "listConnections",
            "connectionInfo", "nodeType", "objectType", "attributeQuery", "currentUnit", "sets", "shadingNode",
-           "polyExtrudeFacet", "polyEvaluate", "exactWorldBoundingBox", "listHistory", "camera"]
+           "polyExtrudeFacet", "polyEvaluate", "exactWorldBoundingBox", "listHistory", "camera",
+           # cmds_deform.py
+           "blendShape", "copySkinWeights"]
 
 
 def __getattr__(name):
@@ -814,8 +817,12 @@ def addAttr(*args, **kwargs):
         if kind is None:
             raise RuntimeError(f"addAttr: attribute type '{at}' is not supported (double, long, bool)")
         cast = bool if kind == 'BOOL' else int if kind == 'INT' else float
-        rig_tools.add_attribute(ob, long, kind, lo is not None, lo or 0, hi is not None, hi or 0,
-                                cast(dv if dv is not None else 0), keyable=bool(keyable))
+        warn = rig_tools.add_attribute(ob, long, kind, lo is not None, lo or 0, hi is not None, hi or 0,
+                                       None if dv is None else cast(dv), keyable=bool(keyable),
+                                       out_of_range='IGNORE')
+        if warn:
+            from .runner import message
+            message("WARNING", warn)
     return None
 
 
@@ -893,6 +900,7 @@ from .cmds_rig import (makeIdentity, parentConstraint, pointConstraint, orientCo
                        listConnections, connectionInfo)
 from .cmds_misc import (nodeType, objectType, attributeQuery, currentUnit, sets, shadingNode,  # noqa: E402
                         polyExtrudeFacet, polyEvaluate, exactWorldBoundingBox, listHistory, camera)
+from .cmds_deform import blendShape, copySkinWeights  # noqa: E402
 
 
 def _guarded(fn):

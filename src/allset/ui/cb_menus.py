@@ -12,8 +12,8 @@ from . import chrome
 
 from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set_bone_selected, set_rotate_order, targets
 from .cb_keys import HIDDEN_PROP, _flag_list, is_keyable, is_locked, set_channel_flags
-from .cb_values import (break_connection, channel_fcurves, get_value, has_channel, keyframe, remove_channel_curves,
-                        set_value)
+from .cb_values import (LockedChannel, break_connection, channel_fcurves, get_value, has_channel, keyframe,
+                        remove_channel_curves, set_value)
 from .cb_selection import _visible_channels, selected_channels
 
 
@@ -71,7 +71,12 @@ def _act_delete(self, context, ob, key):
 
 
 def _act_break(self, context, ob, key):
-    return break_connection(ob, key)
+    try:
+        return break_connection(ob, key)
+    except LockedChannel as ex:
+        self.report({'WARNING'}, i18n.compose(
+            "Skipping '{plug}'. Connections to a locked attribute cannot be broken.", plug=ex.plug))
+        return False
 
 
 # Lock / Hide / Keyable write the channel flags like Maya (cb_keys.set_channel_flags, the same writer as setAttr

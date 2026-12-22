@@ -367,6 +367,8 @@ def test_unbind_keep_and_delete_history():
 def test_copy_skin_weights_with_options():
     arm, cyl = _bound()
     other = _cylinder()
+    _select(arm, other)
+    _run("bind_skin_maya")          # Maya copies onto a skinned destination only
     _select(cyl, other)
     _run("copy_skin_weights", surface="Closest component", normalize=True)
     assert skin.armature_modifier(other).object == arm
@@ -417,7 +419,7 @@ def test_blend_shape_options():
     co = key.key_blocks["target"].data[0].co
     assert key.name == "faceShapes" and abs(co.x - (5 - 0.5)) < 1e-6 and abs(co.z - 1.0) < 1e-6, tuple(co)
     assert "target" not in bpy.data.objects
-    # Check topology: same vertex count, other faces -> refused; off -> taken
+    # Check topology compares the point count only: same count, other faces -> taken with it on and off
     _clear()
     target = _mesh("target")
     import bmesh
@@ -429,7 +431,10 @@ def test_blend_shape_options():
     base = _mesh("base")
     _select(target, base)
     res = ow.run(_w("blend_shape"), bpy.context, {})
-    assert base.data.shape_keys is None, res
+    assert base.data.shape_keys is not None and len(base.data.shape_keys.key_blocks) == 2, res
+    _clear()
+    target, base = _mesh("target"), _mesh("base")
+    _select(target, base)
     _run("blend_shape", check_topology=False)
     assert base.data.shape_keys is not None
 
