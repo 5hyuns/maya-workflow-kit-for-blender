@@ -1,6 +1,7 @@
-"""Key > Set Blend Shape Target Weight Keys keys a blendShape target weight the way the Channel Box's Key Selected
-does on that weight's row: with the default tangents, and on the selected animation layer (solved so the weight
-shows the same value) when the blendShape node is in animation layers, its BaseAnimation keys left alone."""
+"""Key > Set Blend Shape Target Weight Keys sets no key, like Maya 2026, whatever is selected (with no shape selected
+it reports "No shape was selected."). The Channel Box's Key Selected on a weight row keys that weight: with the
+default tangents, and on the selected animation layer (solved so the weight shows the same value) when the
+blendShape node is in animation layers, its BaseAnimation keys left alone."""
 
 from importlib import import_module
 
@@ -79,25 +80,52 @@ def _cb_key_selected(_ob):
     assert bpy.ops.allset.cb_key_selected() == {'FINISHED'}
 
 
-def _compare(layered):
-    got = {}
-    for name, run in (("Key > Set Blend Shape Target Weight Keys", _menu),
-                      ("Channel Box Key Selected (weight row)", _cb_key_selected)):
-        sc, ob, key = _scene(layered)
-        run(ob)
-        got[name] = _result(sc, key)
-    first = next(iter(got.values()))
-    assert all(v == first for v in got.values()), got
-    return first
+def _key_menu():
+    """The Key menu item, the operator itself and a weight row picked in the Channel Box first: no key from any."""
+    def picked_row(ob):
+        cb.set_selected_channels(["bw:smile"])
+        _menu(ob)
+    return {"Key > Set Blend Shape Target Weight Keys": _menu,
+            "operator allset.key_blend_shape_weights": lambda _ob: bpy.ops.allset.key_blend_shape_weights(),
+            "Key menu with the weight row picked": picked_row}
 
 
-def test_weight_key_same_from_menu_and_channel_box():
-    base, layer, value = _compare(False)
+def test_menu_sets_no_key():
+    for layered in (False, True):
+        for name, run in _key_menu().items():
+            sc, ob, key = _scene(layered)
+            before = _result(sc, key)[:2]
+            sc, ob, key = _scene(layered)
+            run(ob)
+            after = _result(sc, key)[:2]
+            assert after == before, (name, layered, before, after)
+            assert [k[:2] for k in after[0]] == [(1.0, 0.2), (10.0, 0.4)], (name, after)
+
+
+def test_menu_with_no_shape_selected_reports_it():
+    sc, ob, key = _scene(False)
+    for o in sc.objects:
+        o.select_set(False)
+    try:
+        bpy.ops.allset.menu_item(item="Key/Set Blend Shape Target Weight Keys")
+    except RuntimeError as ex:
+        assert "No shape was selected." in str(ex), ex
+    else:
+        raise AssertionError("no message with nothing selected")
+    assert [k[:2] for k in _result(sc, key)[0]] == [(1.0, 0.2), (10.0, 0.4)]
+
+
+def test_channel_box_keys_the_weight():
+    sc, ob, key = _scene(False)
+    _cb_key_selected(ob)
+    base, layer, value = _result(sc, key)
     assert [k[:2] for k in base] == [(1.0, 0.2), (10.0, 0.9)] and layer is None and value == 0.9, (base, value)
 
 
-def test_weight_key_in_animation_layers_same_from_menu_and_channel_box():
-    base, layer, value = _compare(True)
+def test_channel_box_keys_the_weight_on_the_selected_layer():
+    sc, ob, key = _scene(True)
+    _cb_key_selected(ob)
+    base, layer, value = _result(sc, key)
     assert [k[:2] for k in base] == [(1.0, 0.2), (10.0, 0.4)], ("BaseAnimation keeps its keys", base)
     assert layer == [(10.0, 0.5)], layer                       # 0.9 shown = base 0.4 + layer 0.5
     assert value == 0.9, value

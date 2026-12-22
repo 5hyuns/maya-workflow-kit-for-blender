@@ -101,10 +101,7 @@ def test_blend_shape_weight_keys():
     bpy.context.scene.frame_set(7)
     assert bpy.ops.allset.key_blend_shape_weights('EXEC_DEFAULT') == {'FINISHED'}
     key = ob.data.shape_keys
-    paths = sorted(fc.data_path for fc in kit.fcurves(key))
-    assert paths == ['key_blocks["frown"].value', 'key_blocks["smile"].value'], paths
-    for fc in kit.fcurves(key):
-        assert [tuple(p.co) for p in fc.keyframe_points][0][0] == 7.0
+    assert not kit.fcurves(key), "Maya 2026's menu item sets no key"
     for o in bpy.context.selected_objects:
         o.select_set(False)
     try:

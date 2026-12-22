@@ -1537,7 +1537,8 @@ def test_connect_face_block_rows():
 
 
 def test_blend_weight_keys_rows():
-    """Set Blend Shape Target Weight Keys: the Key menu and Channel Box Key Selected on a weight row."""
+    """Set Blend Shape Target Weight Keys (the Key menu sets no key, like Maya 2026) and Channel Box Key Selected on
+    a weight row (keys the weight)."""
     def blend_cube():
         ob = _picked_cube()
         ob.shape_key_add(name="Basis")
@@ -1545,8 +1546,12 @@ def test_blend_weight_keys_rows():
         cb.set_selected_channels(["bw:smile"])
         return ob
     run_rows([
-        ("Set Blend Shape Target Weight Keys", "ui.cb_values.key_blend_weight", blend_cube, {
+        ("Set Blend Shape Target Weight Keys (sets no key)", "operators.deformer_order.set_target_weight_keys",
+         blend_cube, {
             "Key > Set Blend Shape Target Weight Keys": _menu("Key/Set Blend Shape Target Weight Keys"),
+            "operator allset.key_blend_shape_weights": lambda _s: _ok(bpy.ops.allset.key_blend_shape_weights()),
+        }),
+        ("Key a blend shape target weight", "ui.cb_values.key_blend_weight", blend_cube, {
             "Channel Box Key Selected (weight row)": lambda _s: _ok(bpy.ops.allset.cb_key_selected()),
         }),
     ])

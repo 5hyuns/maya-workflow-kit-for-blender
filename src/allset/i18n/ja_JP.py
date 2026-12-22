@@ -6202,7 +6202,7 @@ STRINGS = {
     'Set a key on every keyable channel of the selection (Maya S); the active keying set if there is one': '選択のキー設定可能なすべてのチャンネルにキーを設定 (Maya S)。アクティブなキーイングセットがあればそれを使用',
     "Set a key on the selected targets' weights at the current time (Maya Shapes > Key)": '選択ターゲットのウェイトに現在時刻でキーを設定 (Maya シェイプ > キー)',
     "Set an identity key on the selected layer's attributes at the current time (Maya Zero Key Layer)": '選択レイヤのアトリビュートに現在時刻で恒等キーを設定 (Maya レイヤのキーをゼロに)',
-    'Set keys on the blend shape target weights of the selected objects (Maya Key > Set Blend Shape Target Weight\nKeys; Blender: the shape key Values)': '選択オブジェクトのブレンドシェイプターゲットウェイトにキーを設定 (Maya キー > ブレンド シェイプ ターゲット ウェイト\nキーの設定。Blender: シェイプキーの値)',
+    'Sets no key, like Maya (to key a blend shape weight, use Key Selected on its Channel Box row)': 'Maya と同じくキーを設定しません (ブレンドシェイプのウェイトにキーを打つには、チャンネルボックスのその行で「選択項目のキー設定」を使います)',
     'Set keys on the colours of the selected vertices / faces (or meshes) in the current colour set (Maya Mesh\nDisplay > Set Keyframe for Vertex Color)': '現在のカラーセットで選択頂点 / フェース (またはメッシュ) のカラーにキーを設定 (Maya メッシュ\n表示 > 頂点カラーにキーフレームを設定)',
     "Set the Move tool's Transform Constraint (Off / Edge Slide / Surface Slide / Along Normals)": '移動ツールのトランスフォームコンストレインを設定 (オフ / エッジスライド / サーフェススライド / 法線に沿って)',
     "Set the cloth's rest shape (Maya nCloth > Rest Shape: Blender's cloth Shape > Rest Shape Key; no key = the\ninput mesh)": 'クロスのレストシェイプを設定 (Maya nCloth > レストシェイプ: Blender のクロス シェイプ > レストシェイプキー。キーなし = \n入力メッシュ)',
