@@ -6,6 +6,24 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Snap Keys, Scale Keys and Convert to Key / Breakdown give one result from every menu and editor**: halves snap away
+  from zero, keys that would land on one frame stay where they are with a warning, and Scale Keys Start/End scales
+  times only (#929, #930).
+- **The playback range is set by one rule** from the fields, the Range Slider, Set Range To, bookmarks and
+  `playbackOptions`; a one-frame range becomes two frames, like Maya (#929, #930).
+- **Graph Editor Mute Channel mutes the curves of the picked keys**, or the highlighted channels when no key is picked.
+- **Status Line snap buttons snap the Move tool only**; Rotate and Scale drags keep their own step snap (#930).
+- **Edit > Group with nothing selected makes an empty null1**; `group()` with nothing refuses (#930).
+- **Clicking a set in the Outliner picks the set**; Delete then removes only the set (#930).
+- **The Attribute Editor shows a deformer's Channel Box attributes**, `listHistory` lists deformer nodes, and a lattice
+  shows the ffd tab it drives (#929).
+- **The Channel Box INPUTS of a skinCluster show Envelope, Skinning Method, Use Components, Normalize Weights and
+  Deform User Normals** (#930).
+- **Connecting onto a connected or keyed attribute replaces its input**; `connectAttr` without `-f` refuses (#930).
+- **Bounding Box, set Add / Remove / Rename, Empty Group, Group Options, Freeze and Delete History on instances, and
+  Cylindrical / Spherical mapping give one result from every entry** (#929).
+- **Add / Delete Attributes act on the selected node**; Ctrl+Page Up / Down walk in / out like Maya.
+- **Mesh Tools > Connect on two picked faces draws one line across them.**
 - **Each Python shelf button and marking menu Python item is one undo step** named after it.
 - **A menu item run in component mode, or on the whole mesh from Object Mode, is named after the item** in Undo History,
   not "Maya Command in Component Mode".
