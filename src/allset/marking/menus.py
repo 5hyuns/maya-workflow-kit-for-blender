@@ -249,7 +249,7 @@ RMB_MESH = MarkingMenu(
                                 "S": ("UV Shell", ("allset.uv_component", {"mode": 'SHELL'}))})),
         "SW": ("Vertex Face", None),
         "SE": ("Multi", _comp('MULTI')),
-        "NE": ("Object Mode", ("object.mode_set", {"mode": 'OBJECT'})),
+        "NE": ("Object Mode", _comp('OBJECT')),
     },
     items=_object_items(),
     options=("Select Similar",))
@@ -263,7 +263,7 @@ RMB_CURVE = MarkingMenu(
         "W": ("Control Vertex", _comp('CV')),
         "S": ("Edit Point", None),
         "E": ("Hull", None),
-        "NE": ("Object Mode", ("object.mode_set", {"mode": 'OBJECT'})),
+        "NE": ("Object Mode", _comp('OBJECT')),
     },
     items=_object_items(mesh=False),
     options=("Select Similar",))
@@ -275,7 +275,7 @@ RMB_LATTICE = MarkingMenu(
     "RMB_LATTICE", "Lattice", "maya",
     radial={
         "N": ("Lattice Point", _comp('LATTICE')),
-        "NE": ("Object Mode", ("object.mode_set", {"mode": 'OBJECT'})),
+        "NE": ("Object Mode", _comp('OBJECT')),
     },
     items=_object_items(mesh=False),
     options=("Select Similar",))
@@ -1153,7 +1153,7 @@ SELECT_COMPONENT = MarkingMenu(
         })),
     },
     items=[("All Components on", _mask("ALL")), ("All Components off", None), DIVIDER,
-           ("Save to shelf", None), DIVIDER, ("Select Objects", ("object.mode_set", {"mode": 'OBJECT'}))])
+           ("Save to shelf", None), DIVIDER, ("Select Objects", _comp('OBJECT'))])
 
 
 def _component(kind):

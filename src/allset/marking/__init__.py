@@ -494,7 +494,8 @@ class ALLSET_OT_marking_menu(bpy.types.Operator):
 COMPONENTS = (("VERT", "Vertex", ""), ("EDGE", "Edge", ""), ("FACE", "Face", ""),
               ("MULTI", "Multi", ""), ("CV", "Control Vertex", "Curve edit mode"),
               ("LATTICE", "Lattice Point", "Lattice edit mode"),
-              ("NONE", "Select", "Only select the object"))
+              ("NONE", "Select", "Only select the object"),
+              ("OBJECT", "Object Mode", ""))
 
 
 class ALLSET_OT_mm_component(bpy.types.Operator):
@@ -511,6 +512,11 @@ class ALLSET_OT_mm_component(bpy.types.Operator):
         return bool(getattr(wm, "allset_mm_target", "")) or context.active_object is not None
 
     def execute(self, context):
+        if self.type == "OBJECT":
+            # F8's way out of the components (mode_selection.leave_components): every object showing components
+            # goes back, and the component type and picks are kept for F8
+            from ..operators import mode_selection
+            return {'FINISHED'} if mode_selection.leave_components(context) else {'CANCELLED'}
         target = bpy.data.objects.get(context.window_manager.allset_mm_target)
         if target is not None and context.mode == 'OBJECT':
             vl = context.view_layer

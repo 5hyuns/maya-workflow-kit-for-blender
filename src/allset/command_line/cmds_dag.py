@@ -51,9 +51,18 @@ def delete(*args, **kwargs):
         history.delete_history(context, obs, share=True)      # an instance's shared mesh, for all of them
         return None
     from ..operators import dag
-    dag.delete_hierarchy(context, obs)
+    dag.delete_objects(_Errors(), context, obs)     # the Delete command's owner: a startup camera stays, like Maya
     _view_layer()
     return None
+
+
+class _Errors:
+    """``op.report`` for a kit owner run by a script command: Maya prints a refused node as an error line and goes on
+    with the rest."""
+
+    def report(self, _kind, text):
+        from .runner import message
+        message("ERROR", text)
 
 
 def rename(*args, **kwargs):
