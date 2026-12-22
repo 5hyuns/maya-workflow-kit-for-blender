@@ -218,23 +218,17 @@ def setKeyframe(*args, **kwargs):
 
 
 def _remove_points(ob, key, a, b):
-    """Remove the channel's keys in [a, b]; the curve goes when it has none left. Number removed."""
+    """Remove the channel's keys in [a, b] (every curve behind it: a quaternion rotation's four) with the Delete
+    entries' owner (``key_scope.remove_keys``). Number removed."""
     cb = _cb()
-    fc = cb.fcurve(ob, key)
-    if fc is None:
-        return 0
     from ..operators import key_nodes, key_scope
-    if not key_nodes.may_edit(fc, 'CHANNEL', key_nodes.channel_box_locked(ob)):
-        return 0                         # a locked channel keeps its keys, like Maya (no warning)
-    pts = sorted((kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS), key=lambda p: -p.co.x)
-    for kp in pts:
-        fc.keyframe_points.remove(kp, fast=True)
-    if pts:
-        if len(fc.keyframe_points) == 0:
-            cb.remove_channel_curves(ob, key)
-        else:
-            key_scope.after_removal(fc)  # the Delete entries' rule: the keys left take Maya's tangents again
-    return len(pts)
+    held = key_nodes.channel_box_locked(ob)
+    n = 0
+    for fc in cb.channel_fcurves(ob, key):
+        if not key_nodes.may_edit(fc, 'CHANNEL', held):
+            continue                     # a locked channel keeps its keys, like Maya (no warning)
+        n += key_scope.remove_keys(fc, [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS])
+    return n
 
 
 def cutKey(*args, **kwargs):

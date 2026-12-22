@@ -202,6 +202,21 @@ def after_removal(fc):
     maya_tangents.apply(fc)
 
 
+def remove_keys(fc, pts):
+    """Delete the keyframe points ``pts`` of ``fc`` the way every Delete entry does (Time Slider, Key > Delete, the
+    Graph Editor and Dope Sheet Delete key and Edit > Delete, the script command cutKey): the keys go, then
+    ``after_removal`` (the curve goes when empty, else the keys next to the removed ones take Maya's tangents again
+    right away). Returns how many keys went."""
+    ids = {kp.as_pointer() for kp in pts}
+    # by index, last first: removing a key moves the ones after it
+    idx = [i for i, kp in enumerate(fc.keyframe_points) if kp.as_pointer() in ids]
+    for i in reversed(idx):
+        fc.keyframe_points.remove(fc.keyframe_points[i], fast=True)
+    if idx:
+        after_removal(fc)
+    return len(idx)
+
+
 def after_move(fc):
     """After keys of ``fc`` moved in time (Nudge Keys, the script command keyframe -timeChange): the keys are sorted
     and take Maya's tangent shapes again; each key keeps its tangent type, like Maya."""
@@ -419,9 +434,7 @@ def delete_scope(context, scope, method="Keys", adjustment="None", connect=False
     for ref in _edit_curves(context, scope):
         fc = ref.fc
         if rng is None:
-            n += len(fc.keyframe_points)
-            _remove_points(fc, list(fc.keyframe_points))
-            _drop_empty(ref)
+            n += remove_keys(fc, list(fc.keyframe_points))
             continue
         a, b = rng
         if not _points(ref, rng):
@@ -446,14 +459,16 @@ def delete_scope(context, scope, method="Keys", adjustment="None", connect=False
                 for kp in fc.keyframe_points:
                     if kp.co.x >= b - EPS and kp.co.x > a + EPS:
                         _move(kp, a - b)
+        elif adjustment != "Collapse":
+            n += remove_keys(fc, _points(ref, rng))
+            continue
         else:
             pts = _points(ref, rng)
             n += len(pts)
             _remove_points(fc, pts)
-            if adjustment == "Collapse":
-                for kp in fc.keyframe_points:
-                    if kp.co.x > b + EPS:
-                        _move(kp, a - b)
+            for kp in fc.keyframe_points:
+                if kp.co.x > b + EPS:
+                    _move(kp, a - b)
         _drop_empty(ref)
     return n
 
