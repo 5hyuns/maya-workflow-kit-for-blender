@@ -126,7 +126,9 @@ def file(*args, **kwargs):  # noqa: A001 - Maya's command name
     if save:
         target = _state["name"] or bpy.data.filepath
         if not target:
-            raise RuntimeError("The scene has no name: use cmds.file(rename=path) first")
+            # Maya: an error, nothing written; File > Save Scene asks for a name instead (``project``)
+            raise RuntimeError("A file must be given a name before saving. Use file -rename first, then try saving "
+                               "again.")
         os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=target)
         _state["name"] = ""
