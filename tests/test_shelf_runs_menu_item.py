@@ -11,6 +11,8 @@ import kit
 shelf_data = import_module(kit.MODULE + ".ui.shelf_data")
 repeat_maya = import_module(kit.MODULE + ".operators.repeat_maya")
 modal = import_module(kit.MODULE + ".marking.modal")
+shelf_run = import_module(kit.MODULE + ".ui.shelf_run")
+shelf_store = import_module(kit.MODULE + ".ui.shelf_store")
 
 
 def _index(shelf, label):
@@ -98,3 +100,49 @@ def test_python_buttons_and_items_are_one_undo_step_each():
         data["shelves"].pop()
     assert [bpy.context.scene.get(k) for k in ("u1", "u2", "u3")] == [1, 2, 3]
     assert pushed == ["Py", "PyAction", "Marking Menu"], pushed     # a failed script makes no step
+
+
+def test_component_and_whole_mesh_runs_are_named_after_the_item():
+    """A menu item run in component mode, or on the whole mesh from object mode, is one undo step named after it."""
+    undo_steps = import_module(kit.MODULE + ".undo_steps")
+    menu_map = import_module(kit.MODULE + ".ui.menu_map")
+    pushed = []
+    saved = undo_steps.push
+    undo_steps.push = lambda label: pushed.append(label)
+    try:
+        path = next(p for p, r in menu_map.EDIT_MODE.items() if r[0] == "run" and p.startswith("Select/"))
+        _fresh_cube()
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.allset.menu_item(item=path)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        whole = next(p for p, r in menu_map.OBJECT_MODE.items() if r and not isinstance(r, str)
+                     and p == "Mesh Tools/Circularize") if "Mesh Tools/Circularize" in menu_map.OBJECT_MODE else None
+        if whole is not None:
+            _fresh_cube()
+            bpy.ops.allset.menu_item(item=whole)
+    finally:
+        undo_steps.push = saved
+    want = [path.rsplit("/", 1)[-1]] + ([whole.rsplit("/", 1)[-1]] if whole else [])
+    assert pushed == want, (pushed, want)
+
+
+def test_double_click_on_a_user_command_button_gives_one_result():
+    """A double-click on a user shelf button = its option box; where that runs the command again with its settings,
+    the first click's run is taken back first (one result, like Maya and the factory buttons)."""
+    shelf = import_module(kit.MODULE + ".ui.shelf")
+    taken = []
+    saved = shelf_run.take_back_run
+    shelf_run.take_back_run = lambda path: taken.append(path)
+    data = shelf.user_data()
+    data["shelves"].append({"name": "U2", "buttons": [
+        {"label": "Cube", "type": "action", "action": {"type": "operator", "id": "mesh.primitive_cube_add",
+                                                       "properties": {}}}]})
+    try:
+        for ob in list(bpy.data.objects):
+            bpy.data.objects.remove(ob)
+        idx = shelf_store.button_index("USER:U2", "Cube")
+        bpy.ops.allset.shelf_button(shelf="USER:U2", index=idx, option=True, double=True)
+    finally:
+        shelf_run.take_back_run = saved
+        data["shelves"].pop()
+    assert taken == [None], taken

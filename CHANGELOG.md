@@ -7,6 +7,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ### Changed
 - **Each Python shelf button and marking menu Python item is one undo step** named after it.
+- **A menu item run in component mode, or on the whole mesh from Object Mode, is named after the item** in Undo History,
+  not "Maya Command in Component Mode".
+- **A double-click on a user shelf command button gives one result**: the first click's run is taken back when the
+  option box runs the command again with its settings, like the factory buttons.
 - **Marking menus, the hotbox, the shelf and the menu bar run a Maya menu command the same way**: the same name in Undo
   History and the Script Editor, the same object / component mode rules and warnings, and the same saved option values.
 - **Ctrl+Alt+H shows every hidden component**, like Show > Show All Components.

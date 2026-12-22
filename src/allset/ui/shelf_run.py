@@ -429,6 +429,8 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
             if kind == "operator":
                 if "." not in target:
                     raise RuntimeError(f"Invalid Operator ID: {target}")
+                if self.double and _option_reruns(target, action.get("properties", {})):
+                    take_back_run(None)      # the option box runs it again with its settings: one result, like Maya
                 return _run_in_editor_space(
                     context,
                     editor_space,
@@ -537,6 +539,20 @@ def menu_path_of(shelf, label, action):
         return path
     from ..marking.modal import menu_item_of
     return menu_item_of(action)
+
+
+def _option_reruns(target, properties):
+    """True when the option box of operator ``target`` runs it again (run + Adjust Last Operation), not a window or
+    dialog of its own (``marking.modal.run_action``'s option box)."""
+    from ..operators import op_option_windows, option_windows
+    if option_windows.find((target, properties or {})) is not None or op_option_windows.window_for(target) is not None:
+        return False
+    try:
+        mod, name = target.split(".")
+        rna = getattr(getattr(bpy.ops, mod), name).get_rna_type()
+    except (AttributeError, KeyError, ValueError):
+        return False
+    return "option_box" not in rna.properties
 
 
 def take_back_run(path):
