@@ -439,8 +439,13 @@ def _drop_up_helper(name):
 def _remove(context, node, bake=True):
     owner = node.owner
     if bake:
+        # the channels keep their last value, except those another constraint still drives (it acts on them)
+        import types
         from .constrain_modify import bake as bake_channels
-        letters = CHANNELS[node.type]
+        mine = {c.name for c in node.cons}
+        others = [c for c in owner.constraints if c.name not in mine]
+        driven = _cb().constrained_keys(types.SimpleNamespace(constraints=others))
+        letters = "".join(k for k in CHANNELS[node.type] if not any(k + a in driven for a in "xyz"))
         bake_channels(context, owner, letters)
     key = _key(owner, node.head)
     if node.group is not None:

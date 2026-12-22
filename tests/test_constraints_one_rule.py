@@ -291,3 +291,24 @@ def test_menu_one_target_like_the_command():
     _close(_m(cube.matrix_world.translation), (2, 2, 3), "Point with offset follows")
     assert cmds.nodeType("pCube1_pointConstraint1") == "pointConstraint"
 
+
+def test_remove_target_and_delete_by_type():
+    """Constrain > Remove Target on a menu-made two-target node keeps the node and the other weight;
+    Edit > Delete by Type > Constraints leaves the object at its last constrained values."""
+    cube = _make("menu", "pointConstraint")
+    node = "pCube1_pointConstraint1"
+    for o in bpy.context.scene.objects:
+        o.select_set(o.name in ("B", "pCube1"))
+    bpy.context.view_layer.objects.active = cube
+    assert bpy.ops.allset.remove_constraint_target() == {'FINISHED'}
+    bpy.context.view_layer.update()
+    assert [n.name for n in cn.nodes(cube)] == [node]
+    assert cmds.pointConstraint(node, q=True, tl=True) == ["A"]
+    assert cmds.pointConstraint(node, q=True, wal=True) == ["AW0"]
+    _close(_m(cube.matrix_world.translation), (4, 0, 0), "A alone")
+    for o in bpy.context.scene.objects:
+        o.select_set(o == cube)
+    assert bpy.ops.allset.delete_by_type(type='CONSTRAINTS') == {'FINISHED'}
+    bpy.context.view_layer.update()
+    assert not cube.constraints and not cn.nodes(cube)
+    _close(_m(cube.matrix_world.translation), (4, 0, 0), "kept after Delete by Type")

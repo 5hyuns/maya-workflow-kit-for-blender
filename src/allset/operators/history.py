@@ -523,9 +523,14 @@ def delete_by_type(context, kind, objects):
     elif kind == 'STATIC_CHANNELS':
         n = sum(delete_static_channels(ob) for ob in objects)
     elif kind == 'CONSTRAINTS':
-        from . import constrain_199
+        from . import constrain_199, constraint_nodes
         helpers = []
         for ob in objects:
+            # a parent / point / orient / scale / aim node goes through its owner: like Maya, the channels it drove
+            # keep their last value
+            for node in constraint_nodes.nodes(ob):
+                constraint_nodes.delete(context, node)
+                n += 1
             # a kit Normal / Tangent constraint's hidden helper empty is part of the constraint node (#109)
             helpers += [h for h in (constrain_199.helper_of(c) for c in ob.constraints) if h is not None]
             n += len(ob.constraints)
