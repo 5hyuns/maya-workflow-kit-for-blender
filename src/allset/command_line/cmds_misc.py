@@ -125,6 +125,22 @@ def _material_types():
     return set(material.SURFACE_TYPES) | _OLD_TYPES | {"material"}
 
 
+_SET_SELECT_FLAGS = {"replace", "r", "add", "af", "addFirst", "toggle", "tgl", "deselect", "d"}
+
+
+def _select_sets(colls, kwargs):
+    """``select <set> ...`` with only sets named: Create > Sets' Select Set Members rule (``sets.select_members``):
+    the members, hidden and Template ones too, components in Edit Mode, joints as joints."""
+    from ..operators import sets as kit_sets
+    on = {k for k, v in kwargs.items() if v}
+    mode = 'TOGGLE' if on & {"toggle", "tgl"} else 'DESELECT' if on & {"deselect", "d"} else \
+        'ADD' if on & {"add", "af", "addFirst"} else 'REPLACE'
+    for i, coll in enumerate(colls):
+        kit_sets.select_members(bpy.context, coll, 'ADD' if mode == 'REPLACE' and i else mode)
+    _EXTRA["items"], _EXTRA["sig"] = [], None
+    return None
+
+
 def _extend_shim():
     """Teach the shim's ls / select / getAttr / setAttr / objExists the non-DAG nodes above (they stay the shim's
     for DAG objects)."""
@@ -161,6 +177,10 @@ def _extend_shim():
 
     def select(*args, **kwargs):
         names = list(_flatten(args))
+        found_sets = [_node(n) for n in names if not any(c in str(n) for c in "*?") and _dag(n) is None]
+        if names and len(found_sets) == len(names) and all(f is not None and f.kind == 'SET' for f in found_sets) \
+                and set(kwargs) <= _SET_SELECT_FLAGS:
+            return _select_sets([f.data for f in found_sets], kwargs)
         dag, nodes = [], []
         for n in names:
             found = None if (any(c in str(n) for c in "*?") or _dag(n) is not None) else _node(n)

@@ -41,7 +41,8 @@ from .. import update_summary
 from . import skin
 from .skin_cluster import off_the_cage, show_pose_in_components
 from .skin_weight_access import _skin_armature, influence_names, NO_SKIN, skinned_meshes, _Weights  # noqa: F401
-from .skin_normalize_weights import (ALLSET_OT_skin_normalize_mode, _build_sum_group, ensure_sum_modifier, is_part,
+from .skin_normalize_weights import (ALLSET_OT_skin_normalize_mode, ALLSET_OT_skin_normalize_weights,
+                                     _build_sum_group, ensure_sum_modifier, is_part,
                                      _link, MAYA_VALUE, NORMALIZE_LABELS, normalize_state, remove_sum_modifier,
                                      set_normalize_mode, SUM_SUFFIX, _sum_signature, sum_modifier,
                                      SUM_TAG)  # noqa: F401
@@ -178,8 +179,8 @@ def _sync_sum_modifiers(scene, depsgraph):
             ensure_sum_modifier(ob)
 
 
-classes = (ALLSET_OT_move_skin_weights, ALLSET_OT_skin_normalize_mode, ALLSET_OT_export_weight_maps,
-           ALLSET_OT_import_weight_maps, ALLSET_OT_substitute_geometry, ALLSET_OT_bake_deformation)
+classes = (ALLSET_OT_move_skin_weights, ALLSET_OT_skin_normalize_mode, ALLSET_OT_skin_normalize_weights,
+           ALLSET_OT_export_weight_maps, ALLSET_OT_import_weight_maps, ALLSET_OT_substitute_geometry, ALLSET_OT_bake_deformation)
 
 
 def register_handlers():

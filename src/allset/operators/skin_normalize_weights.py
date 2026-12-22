@@ -174,3 +174,31 @@ class ALLSET_OT_skin_normalize_mode(bpy.types.Operator):
         names = [m.name for m in meshes]
         results.result(self, f"setAttr {', '.join(names)} normalizeWeights {MAYA_VALUE[self.mode]}")
         return {'FINISHED'}
+
+
+class ALLSET_OT_skin_normalize_weights(bpy.types.Operator):
+    """Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1"""
+    bl_idname = "allset.skin_normalize_weights"
+    bl_label = "Normalize Weights"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        from . import skin_influences
+        meshes = skinned_meshes(context)
+        if not meshes:
+            self.report({'ERROR'}, "Select a skinned object or its components")     # Maya's error text
+            return {'CANCELLED'}
+        edit = context.mode == 'EDIT_MESH'
+        editing = {ob for ob in meshes if ob.mode == 'EDIT'}
+        if edit:
+            bpy.ops.object.mode_set(mode='OBJECT')
+        try:
+            for mesh in meshes:
+                verts = {v.index for v in mesh.data.vertices if v.select} if mesh in editing else None
+                skin_influences.normalize(mesh, verts=verts)
+                mesh.data.update()
+        finally:
+            if edit:
+                bpy.ops.object.mode_set(mode='EDIT')
+        results.result(self, f"skinPercent -normalize true {', '.join(m.name for m in meshes)}")
+        return {'FINISHED'}

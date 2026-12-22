@@ -799,7 +799,12 @@ def addAttr(*args, **kwargs):
     if not long:
         raise RuntimeError("addAttr: a long name (ln) is needed")
     from ..operators import rig_tools
-    for ob in _objects(args):
+    names = list(_flatten(args))
+    _view_layer()
+    nodes = rig_tools.custom_nodes(bpy.context, names)       # Add Attribute's nodes: a joint is the joint
+    if not nodes:
+        raise RuntimeError("Nothing selected")
+    for ob in nodes:
         if long in ob.keys():
             raise RuntimeError(f"Found a duplicate attribute name '{long}' on {ob.name}")
         if dt in ("string",):
@@ -809,9 +814,8 @@ def addAttr(*args, **kwargs):
         if kind is None:
             raise RuntimeError(f"addAttr: attribute type '{at}' is not supported (double, long, bool)")
         cast = bool if kind == 'BOOL' else int if kind == 'INT' else float
-        ob[long] = cast(dv if dv is not None else 0)
-        rig_tools.set_limits(ob, long, kind, lo is not None, lo or 0, hi is not None, hi or 0, cast(dv or 0))
-        _set_channel_state(ob, _cb().CUSTOM_PREFIX + long, bool(keyable))
+        rig_tools.add_attribute(ob, long, kind, lo is not None, lo or 0, hi is not None, hi or 0,
+                                cast(dv if dv is not None else 0), keyable=bool(keyable))
     return None
 
 

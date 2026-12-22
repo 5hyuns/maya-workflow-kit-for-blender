@@ -193,7 +193,7 @@ class ALLSET_OT_nonlinear(bpy.types.Operator):
 
 # --- Display > Object Display -----------------------------------------------------------------
 
-TEMPLATE_PROP = "allset_template"
+TEMPLATE_PROP = "allset_template"     # = ui/display_layers.TEMPLATE_PROP (its owner)
 DISPLAY = (('TEMPLATE', "Template", "Grey wireframe that can't be selected in the view"),
            ('UNTEMPLATE', "Untemplate", "Undo Template (on the selection, else on every templated object)"),
            ('BBOX', "Bounding Box", "Draw as a bounding box"),
@@ -220,15 +220,8 @@ class ALLSET_OT_object_display(bpy.types.Operator):
         from ..ui import display_layers
         for ob in obs:
             # the object's own Template (a Template layer is separate, like Maya): ui/display_layers owns it
-            if self.kind == 'TEMPLATE':
-                if TEMPLATE_PROP not in ob:
-                    ob[TEMPLATE_PROP] = display_layers.own_display(ob, "display_type")
-                ob.select_set(False)
-                display_layers.set_own_display(ob, display_type='WIRE', hide_select=True)
-            elif self.kind == 'UNTEMPLATE':
-                display_layers.set_own_display(ob, hide_select=False,
-                                               display_type=ob.get(TEMPLATE_PROP) or 'TEXTURED')
-                del ob[TEMPLATE_PROP]
+            if self.kind in ('TEMPLATE', 'UNTEMPLATE'):
+                display_layers.set_template(ob, self.kind == 'TEMPLATE')
             elif self.kind == 'BBOX':
                 if ob.display_type != 'BOUNDS':
                     ob[BBOX_OWN] = ob.display_type

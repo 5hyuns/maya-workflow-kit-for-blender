@@ -29,11 +29,11 @@ def _joint_attr(arm, bone, attr, time=None):
     if attr in ("radius", "rad"):
         return float(bone.get(JOINT_RADIUS, 1.0))
     if attr in ("jointOrient", "jo"):
-        jo = bone.get(JOINT_ORIENT, (0.0, 0.0, 0.0))
-        return [tuple(_from_rad(float(x)) for x in jo)]
+        from ..operators import joint_frames         # the Attribute Editor's reading (one owner)
+        return [tuple(_from_rad(float(x)) for x in joint_frames.joint_orient(arm, bone))]
     if attr in ("jointOrientX", "jox", "jointOrientY", "joy", "jointOrientZ", "joz"):
-        jo = bone.get(JOINT_ORIENT, (0.0, 0.0, 0.0))
-        return _from_rad(float(jo["XYZ".index(attr[-1].upper())]))
+        from ..operators import joint_frames
+        return _from_rad(float(joint_frames.joint_orient(arm, bone)["XYZ".index(attr[-1].upper())]))
     if attr in ("visibility", "v"):
         return not compat.bone_hidden(arm.pose.bones[bone.name])
     raise ValueError(f"No attribute '{attr}' on {bone.name}")
@@ -47,7 +47,7 @@ def _joint_name(name):
             return str(name)
         base = naming.base_name(str(name))
         return f"{base}{naming.next_number(base, taken)}"
-    return joints.next_joint_name(extra=taken)
+    return joints.next_joint_name()
 
 
 def _selected_joint(context):

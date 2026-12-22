@@ -68,7 +68,7 @@ TRANSFORM = [
       ("prop", "ob", "allset_display_handle", "Display Handle"),
       ("prop", "ob", "show_axis", "Display Local Axis"),
       ("prop", "ob", "allset_select_handle", "Selection Handle"),
-      ("prop", "ob", "hide_select", "Template (unselectable)"),
+      ("prop", "ob", "allset_templated", "Template"),
       ("prop", "ob", "show_in_front", "Always Draw On Top"),
       ("prop", "ob", "show_name", "Display Name"),
       subs=[

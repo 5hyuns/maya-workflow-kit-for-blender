@@ -29,10 +29,14 @@ def _influence_groups(mesh):
     return [g for g in mesh.vertex_groups if g.name in bones]
 
 
-def normalize(mesh, groups=None):
-    """Weights of each vertex over the influence groups sum to 1 (Maya normalizeWeights Interactive)."""
+def normalize(mesh, groups=None, verts=None):
+    """Weights of each vertex over the influence groups sum to 1 (Maya normalizeWeights Interactive); other vertex
+    groups (not joints of the skin) are left out of the sum and keep their weights. ``verts``: only these vertex
+    indices. The one rule Skin > Normalize Weights and every kit step that normalizes a skin share."""
     idx = {g.index for g in (groups if groups is not None else _influence_groups(mesh))}
     for v in mesh.data.vertices:
+        if verts is not None and v.index not in verts:
+            continue
         ws = [g for g in v.groups if g.group in idx]
         total = sum(g.weight for g in ws)
         if total > 1e-12:

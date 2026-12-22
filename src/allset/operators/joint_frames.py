@@ -117,6 +117,15 @@ def armature_world(ob):
     return ob.matrix_world.to_3x3().normalized().inverted() @ MAYA_WORLD
 
 
+def joint_orient(ob, bone):
+    """Maya jointOrient (radians, xyz) of ``bone`` (Bone or EditBone) of armature object ``ob``: its Maya frame in its
+    parent joint's (a top joint: in Maya's world axes). The one reading the Attribute Editor and the script command
+    getAttr ``.jointOrient`` share; float noise under 1e-6 reads 0."""
+    frame = maya_bone_frame(bone)
+    parent = maya_bone_frame(bone.parent) if bone.parent is not None else armature_world(ob)
+    return tuple(0.0 if abs(v) < 1e-6 else v for v in (parent.transposed() @ frame).to_euler('XYZ'))
+
+
 def _first_child(eb):
     kids = list(eb.children)
     return kids[0] if kids else None

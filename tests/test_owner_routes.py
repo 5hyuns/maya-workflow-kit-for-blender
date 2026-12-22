@@ -711,6 +711,84 @@ def _rows_scene():
 def test_scene_and_mode_rows():
     run_rows(_rows_scene())
 
+# --- joints, skin, attributes, connections, template, sets, smooth level ----------------------------------------------
+
+def _rows_rig_display():
+    import test_joint_names_one_rule as jn
+    import test_joint_orient_one_rule as jo
+    import test_skin_normalize_one_rule as sn
+    import test_break_connections_one_rule as bc
+    import test_add_attribute_one_rule as aa
+    import test_set_members_one_rule as sm
+    ae_rows = _mod("ui.ae_rows")
+    ce = _mod("ui.connection_editor")
+
+    def picked_cubes():
+        obs = sm._cubes()
+        dag.set_picked(bpy.context, obs[:3])
+        return obs
+
+    def set_scene():
+        return sm._set_scene()
+
+    def smooth_cube():
+        ob = _picked_cube()
+        _ok(bpy.ops.allset.smooth_preview(level=3))
+        return ob
+
+    def tool_chain():
+        return jo._tool_chain().pose.bones["joint2"]
+
+    return [
+        ("Create Joints: names", "operators.joint_common.next_joint_name", jn._scene, {
+            "Skeleton > Create Joints (Joint Tool)": lambda _s: jn._joint_tool(),
+            "script joint": lambda _s: jn._script(),
+        }),
+        ("jointOrient (read)", "operators.joint_frames.joint_orient", tool_chain, {
+            "Attribute Editor Joint Orient": lambda pb: ae_rows.joint_orient(pb),
+            "script getAttr .jointOrient": lambda pb: cmds.getAttr(pb.name + ".jointOrient"),
+            "script getAttr .jointOrientX": lambda pb: cmds.getAttr(pb.name + ".jointOrientX"),
+        }),
+        ("Normalize Weights", "operators.skin_influences.normalize", sn._skinned, {
+            "Skin > Normalize Weights > Normalize Weights": _menu("Skin/Normalize Weights/Normalize Weights"),
+        }),
+        ("Break Connections", "ui.cb_values.break_connection", bc._connected, {
+            "Channel Box Channels > Break Connections": lambda _b: _ok(bpy.ops.allset.cb_break_connections()),
+            "Channel Box right-click Break Connections": bc._rmb_break,
+            "Connection Editor Break": lambda b: ce.disconnect(b, "translateX"),
+            "script disconnectAttr": lambda _b: cmds.disconnectAttr("A.translateX", "B.translateX"),
+        }),
+        ("Add Attribute", "operators.rig_tools.add_attribute", aa._picked_joint, {
+            "Modify > Add Attribute": lambda _s: _ok(bpy.ops.allset.add_attribute(long_name="foo")),
+            "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", k=True),
+            "script addAttr <joint>": lambda _s: cmds.addAttr("joint2", ln="foo", at="double", k=True),
+        }),
+        ("Template", "ui.display_layers.set_template", _picked_cube, {
+            "Display > Object Display > Template": _menu("Display/Object Display/Template"),
+            "Attribute Editor Template": lambda ob: setattr(ob, "allset_templated", True),
+        }),
+        ("Create Set", "operators.sets.gather", picked_cubes, {
+            "Create > Sets > Set": _menu("Create/Sets/Set"),
+            "script sets": lambda _s: cmds.sets(),
+        }),
+        ("Select set members", "operators.sets.select_members", set_scene, {
+            "Outliner / Quick Select Sets Select Set Members":
+                lambda c: _ok(bpy.ops.allset.select_set_members(name=c.name)),
+            "script select <set>": lambda c: cmds.select(c.name),
+            "script select <set> -toggle": lambda c: cmds.select(c.name, tgl=True),
+        }),
+        ("Smooth preview level", "operators.display.set_smoothing_level", smooth_cube, {
+            "Page Up": _key("Object Mode", 'PAGE_UP'),
+            "Page Down": _key("Object Mode", 'PAGE_DOWN'),
+            "Attribute Editor Division Levels": lambda ob: setattr(ob, "allset_smooth_level", 2),
+        }),
+    ]
+
+
+def test_rig_and_display_rows():
+    run_rows(_rows_rig_display())
+
+
 
 # --- component-mode Edit keys, UV rotate, the Cut brush, deformer node lists ---------------------------------------
 
@@ -864,3 +942,4 @@ def _rows_more():
 
 def test_group_component_and_new_scene_rows():
     run_rows(_rows_more())
+

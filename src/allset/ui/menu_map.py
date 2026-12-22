@@ -494,7 +494,7 @@ MAP = {
     "Skin/Edit Influences/Set Max Influences...": "allset.set_max_influences",   # #164
     "Skin/Smooth Skin Weights": "allset.smooth_skin_weights",
     "Skin/Prune Small Weights": "allset.prune_small_weights",         # 0.01, all joints, renormalised
-    "Skin/Normalize Weights/Normalize Weights": "object.vertex_group_normalize_all",
+    "Skin/Normalize Weights/Normalize Weights": "allset.skin_normalize_weights",
     # --- Constrain (Rigging, Animation): Maya selects targets first, the
     # constrained object last = Blender's active object.
     "Constrain/Parent": _con('CHILD_OF'),

@@ -9298,6 +9298,7 @@
    "Attribute Names": "Attribute Names",
    "Auto Load Selected Attributes": "Auto Load Selected Attributes",
    "Blender Modifiers...": "Blender Modifiers...",
+   "Division Levels": "Division Levels",
    "Dock": "Dock",
    "Envelope": "Envelope",
    "Extrude Distance": "Extrude Distance",
@@ -9305,6 +9306,7 @@
    "Notes of the node shown (Maya's notes attribute; kept in the file)": "Notes of the node shown (Maya's notes attribute; kept in the file)",
    "Pin Tab": "Pin Tab",
    "Show Notes": "Show Notes",
+   "Smooth mesh preview division level (Page Up / Page Down)": "Smooth mesh preview division level (Page Up / Page Down)",
    "The Attribute Editor follows the selection (off: it keeps showing its node)": "The Attribute Editor follows the selection (off: it keeps showing its node)",
    "The Attribute Editor keeps showing its node and tab (off: it follows the selection)": "The Attribute Editor keeps showing its node and tab (off: it follows the selection)",
    "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)": "Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)",
@@ -9585,7 +9587,9 @@
    "Playback": "Playback",
    "Show the layer's objects (Maya V)": "Show the layer's objects (Maya V)",
    "Show the layer's objects during playback (Maya P)": "Show the layer's objects during playback (Maya P)",
-   "Visible": "Visible"
+   "Template": "Template",
+   "Visible": "Visible",
+   "Wireframe and unselectable in the viewport (Maya's template attribute)": "Wireframe and unselectable in the viewport (Maya's template attribute)"
   },
   "Labels/ui/edge_display": {
    "Display Edges": "Display Edges",
@@ -13849,7 +13853,8 @@
    "Remove the selected joints from the selected skinned mesh; the weights are renormalised (Maya Skin > Edit\nInfluences > Remove Influence)": "Remove the selected joints from the selected skinned mesh; the weights are renormalised (Maya Skin > Edit\nInfluences > Remove Influence)"
   },
   "Tooltips/operators/skin_normalize_weights": {
-   "Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights": "Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights"
+   "Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights": "Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights",
+   "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1": "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1"
   },
   "Tooltips/operators/skin_substitute_geometry": {
    "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)": "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)"
