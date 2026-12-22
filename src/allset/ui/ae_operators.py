@@ -112,8 +112,7 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
 
 
 class ALLSET_OT_ae_on_node(bpy.types.Operator):
-    """Run an Attribute Editor button's command on the node the AE shows (Maya's AE buttons name that node), not on
-    the selection"""
+    """Run this button on the node the Attribute Editor shows, not on the selection (like Maya)"""
     bl_idname = "allset.ae_on_node"
     bl_label = "Attribute Editor Button"
     bl_options = {'INTERNAL'}

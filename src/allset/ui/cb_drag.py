@@ -12,7 +12,7 @@ from bpy.props import EnumProperty, StringProperty
 from ..operators import auto_key
 from . import cb_entry, cb_points
 
-from .cb_nodes import full_path, is_root_joint, lead, targets
+from .cb_nodes import full_path, is_bone, lead, targets
 from .cb_pane import (_filled, _hover, _is_cb_dock, _redraw, _unit, bar_drag, bar_press, cb_share, in_channel_part,
                       note_bar_hover, row_pitch)
 from .cb_keys import (HISTORY_PREFIX, MAIN_BY_KEY, is_hidden, is_history_key, is_input_key, is_locked, is_shape_key,
@@ -88,7 +88,7 @@ def _field_is_driven(ob, key):
         # A displayed Euler channel on a quaternion/axis-angle node writes the
         # entire four-component rotation; a root joint's armature-space translate
         # writes all three local components. Do not overwrite any driven component.
-        if _non_euler_rot(ob, kind) or (kind == "LOC" and is_root_joint(ob)):
+        if _non_euler_rot(ob, kind) or (kind == "LOC" and is_bone(ob)):
             ad = ob.id_data.animation_data
             if ad is None:
                 return False

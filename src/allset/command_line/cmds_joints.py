@@ -17,6 +17,9 @@ def _joint_attr(arm, bone, attr, time=None):
     """getAttr on a joint (translate / rotate / scale / radius / jointOrient / visibility)."""
     _view_layer()
     vals = _channel_values(arm, joint_local(arm, bone))
+    from ..ui import cb_nodes        # Translate: the Channel Box's reading (one owner, cb_nodes.joint_translate)
+    for a, v in zip("xyz", cb_nodes.joint_translate(arm.pose.bones[bone.name])):
+        vals["t" + a] = _from_bu(v)
     comp = {"translate": "t", "t": "t", "rotate": "r", "r": "r", "scale": "s", "s": "s"}
     if attr in comp:
         return [tuple(vals[comp[attr] + a] for a in "xyz")]

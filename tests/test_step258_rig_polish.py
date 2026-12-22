@@ -101,14 +101,14 @@ def test_root_joint_translate_keys_and_edit_mode_agree():
 
 
 def test_child_joint_translate_unchanged():
-    """Pose-mode child joints keep showing the pose offset — only the root changed."""
+    """A Pose-mode child joint shows its offset in its parent's frame (the parent's X points at it here)."""
     ob, k = _skeleton()
     cbm = joints._cb()
     for p in ob.pose.bones:
         cbm.set_bone_selected(p, p.name == "joint2")
     ob.data.bones.active = ob.data.bones["joint2"]
     assert cb.lead().name == "joint2"
-    assert _close(_numbers(bpy.context.scene), (0.0, 0.0, 0.0)), _numbers(bpy.context.scene)
+    assert _close(_numbers(bpy.context.scene), (4.0, 0.0, 0.0)), _numbers(bpy.context.scene)
 
 
 # --- 2. Outliner name -------------------------------------------------------------------------------------------------

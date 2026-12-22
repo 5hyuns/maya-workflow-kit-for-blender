@@ -11,6 +11,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   not "Maya Command in Component Mode".
 - **A user shelf button for a Maya menu item follows the item's own rules**: a Surfaces item is no longer taken for a mesh
   command.
+- **A child joint's Translate in Pose Mode is its offset from its parent**, like Maya (a Joint Tool chain reads 3 0 0,
+  not 0 0 0): the Channel Box, the Attribute Editor, Edit Mode and maya.cmds getAttr read the same numbers.
 - **The Attribute Editor follows Maya's history order and its own node**: a root joint's Translate shows its
   position (the Channel Box's numbers), deformer and history tabs and the Channel Box INPUTS list the newest node
   first (the right arrow goes to the output node), shape keys get a blendShape tab, and the AE's buttons (Delete

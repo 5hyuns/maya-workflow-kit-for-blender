@@ -11,7 +11,7 @@ import bpy
 from .. import compat
 from . import cb_entry
 
-from .cb_nodes import full_path, is_bone, is_root_joint, lead, root_translate, set_root_translate
+from .cb_nodes import full_path, is_bone, joint_translate, lead, set_joint_translate
 from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX,
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
@@ -269,8 +269,8 @@ def get_value(ob, key):
     if _non_euler_rot(ob, kind):
         from .. import rotation_display
         return rotation_display.shown_euler(ob)[idx]
-    if kind == "LOC" and is_root_joint(ob):
-        return root_translate(ob)[idx]
+    if kind == "LOC" and is_bone(ob):
+        return joint_translate(ob)[idx]
     return getattr(ob, path)[idx]
 
 
@@ -340,10 +340,10 @@ def set_value(ob, key, value):
     elif _non_euler_rot(ob, kind):
         from .. import rotation_display
         rotation_display.set_component(ob, idx, value)
-    elif kind == "LOC" and is_root_joint(ob):
-        t = root_translate(ob)
+    elif kind == "LOC" and is_bone(ob):
+        t = joint_translate(ob)
         t[idx] = value
-        set_root_translate(ob, t)
+        set_joint_translate(ob, t)
     else:
         getattr(ob, path)[idx] = value
 
@@ -426,8 +426,8 @@ def keyframe(ob, key, keytype='KEYFRAME'):
         # a quaternion is one rotation: Rotate X / Y / Z key all its components
         from .. import rotation_display
         path, idx = rotation_display.curve_path(ob), -1
-    elif kind == "LOC" and is_root_joint(ob):
-        # a root joint's Translate X / Y / Z mixes the bone's location components (rest axes): key all three
+    elif kind == "LOC" and is_bone(ob):
+        # a joint's Translate X / Y / Z mixes the bone's location components (rest axes): key all three
         idx = -1
     if kind in ("SHAPE", "INPUT"):
         owner = shape_owner(ob, key) if kind == "SHAPE" else input_owner(ob, key)

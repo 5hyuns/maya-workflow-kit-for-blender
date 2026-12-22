@@ -4141,6 +4141,8 @@ STRINGS = {
     'Set Vertex Normal': '设置顶点法线',
     'Set a breakdown key (Maya Set Breakdown Key)': '设置分解关键帧 (Maya 设置分解关键帧)',
     'Set as Combination Target': '设为组合目标',
+    'Run this button on the node the Attribute Editor shows, not on the selection (like Maya)': '对属性编辑器显示的节点而不是选择运行此按钮（与 Maya 相同）',
+    'Attribute Editor Button': '属性编辑器按钮',
     'A set a joint is a member of.': '关节所属的集合。',
     'Set expanded in the Maya Outliner (Show Set Members)': '在 Maya 大纲视图中展开的集 (显示集成员)',
     'Set for All Dynamic': '为所有动力学对象设置',

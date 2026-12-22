@@ -171,16 +171,16 @@ def draw_joint_stiffness(layout, context, pb):
 def draw_shading(layout, context, ob):
     from .ae_operators import node_button      # buttons act on the AE's node, like Maya
     row = layout.row(align=True)
-    node_button(row, "Soften (Smooth)", "object.shade_smooth")
-    node_button(row, "Harden (Flat)", "object.shade_flat")
-    node_button(layout, "Soften by Angle", "object.shade_auto_smooth")
+    node_button(row, op="object.shade_smooth", text="Soften (Smooth)")
+    node_button(row, op="object.shade_flat", text="Harden (Flat)")
+    node_button(layout, op="object.shade_auto_smooth", text="Soften by Angle")
 
 
 def draw_smooth_mesh(layout, context, ob):
     from .ae_operators import node_button
     row = layout.row(align=True)
     for level, label in ((1, "1 Off"), (2, "2 Cage"), (3, "3 Smooth")):
-        node_button(row, label, "allset.smooth_preview", level=level)
+        node_button(row, op="allset.smooth_preview", text=label, level=level)
     sub = display.preview_modifier(ob, create=False)
     if sub is not None:
         layout.prop(sub, "levels", text="Division Levels")
@@ -195,11 +195,11 @@ def draw_type_manipulator(layout, context, ob):
     on = type_manip.handle_of(ob) is not None
     row = layout.row(align=True)
     from .ae_operators import node_button
-    node_button(row, "Type Manipulator", "allset.type_manipulator", depress=on)
+    node_button(row, op="allset.type_manipulator", text="Type Manipulator", depress=on)
     sub = row.row(align=True)
     sub.enabled = type_manip.modifier(ob) is not None
-    node_button(sub, "Reset Character", "allset.type_reset", all=False)
-    node_button(sub, "Reset All", "allset.type_reset", all=True)
+    node_button(sub, op="allset.type_reset", text="Reset Character", all=False)
+    node_button(sub, op="allset.type_reset", text="Reset All", all=True)
 
 
 def draw_image_name(layout, context, ob):
