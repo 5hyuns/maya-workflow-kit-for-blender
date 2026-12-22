@@ -345,6 +345,17 @@ def image_aspect(context):
     return 1.0
 
 
+def rotate_selected(context, degrees):
+    """Maya's UV rotate, the one rule of every entry (Modify > Rotate and its option box, the Shift+RMB Rotate items,
+    the UV Toolkit's Rotate buttons): the selected UVs turn counterclockwise by ``degrees`` about the UV pivot, in
+    the shown image's pixels. False when no UV is selected."""
+    found = picked(context)
+    if not found:
+        return False
+    rotate(found, pivot(context, found), degrees, image_aspect(context))
+    return True
+
+
 def scale(found, about, su, sv):
     pu, pv = about
     _apply(found, lambda u, v: (pu + (u - pu) * su, pv + (v - pv) * sv))
@@ -364,12 +375,10 @@ class ALLSET_OT_uv_rotate_step(bpy.types.Operator):
     poll = classmethod(lambda cls, context: _poll(context))
 
     def execute(self, context):
-        found = picked(context)
-        if not found:
+        angle = self.angle or _settings(context).rotate_angle
+        if not rotate_selected(context, -angle if self.clockwise else angle):
             self.report({'WARNING'}, "Select UVs to rotate")
             return {'CANCELLED'}
-        angle = self.angle or _settings(context).rotate_angle
-        rotate(found, pivot(context, found), -angle if self.clockwise else angle, image_aspect(context))
         return {'FINISHED'}
 
 

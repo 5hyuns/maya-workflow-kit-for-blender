@@ -650,7 +650,33 @@ def _component_key(key, **mods):
     return run
 
 
+def _uv_scene():
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    _clean()
+    bpy.ops.mesh.primitive_plane_add(size=2)
+    ob = bpy.context.active_object
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.mesh.select_all(action='SELECT')
+    return ob
+
+
+def _in_uv_editor(fn):
+    def run(state):
+        win = bpy.context.window_manager.windows[0]
+        area = next(a for a in win.screen.areas if a.type in ('VIEW_3D', 'IMAGE_EDITOR'))
+        area.ui_type = 'UV'
+        region = next(r for r in area.regions if r.type == 'WINDOW')
+        with bpy.context.temp_override(window=win, area=area, region=region, space_data=area.spaces.active):
+            res = fn(state)
+        area.ui_type = 'VIEW_3D'
+        return res
+    return run
+
+
 def _rows_components_uv_deformers():
+    ow = _mod("operators.option_windows")
     return [
         ("Duplicate with Transform (component mode)", "ui.menu_item_ops._run_on_owners", _faces_picked, {
             "Edit > Duplicate with Transform": _menu("Edit/Duplicate with Transform"),
@@ -664,6 +690,14 @@ def _rows_components_uv_deformers():
         ("Group (component mode)", "operators.create.create", _faces_picked, {
             "Edit > Group": _menu("Edit/Group"),
             "Ctrl+G": _component_key('G', ctrl=True),
+        }),
+        ("UV Rotate", "operators.uv_transform.rotate_selected", _uv_scene, {
+            "UV Editor > Modify > Rotate": _in_uv_editor(lambda _s: _ok(bpy.ops.allset.uv_rotate())),
+            "Modify > Rotate option box": _in_uv_editor(
+                lambda _s: ow.run(ow.find_path("UV Editor/Modify/Rotate"), bpy.context, {"angle": 45.0})),
+            "Shift+RMB Rotate Clockwise": _in_uv_editor(
+                lambda _s: _ok(modal.run_action(bpy.context, menus.SHIFT_UV.radial["S"][1].radial["E"][1]))),
+            "UV Toolkit Rotate": _in_uv_editor(lambda _s: _ok(bpy.ops.allset.uv_rotate_step())),
         }),
     ]
 
