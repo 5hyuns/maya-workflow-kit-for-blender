@@ -15,6 +15,19 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **One animation clipboard**, like Maya: Copy / Cut from the Channel Box, the Key menu, the Time Slider, the Graph
+  Editor, the Dope Sheet and the script command cutKey fill it, and every Paste reads it. Channel Box Delete / Cut
+  Selected keep the keys of a locked channel; Dope Sheet Insert Keys keeps the curve shape like Key > Insert Key; the
+  key editors' tangent items skip locked channels like the Time Slider.
+- **Rigging and display commands follow one rule from every entry**, like Maya: new joints from the Joint Tool and the
+  script command joint skip every node name; the Attribute Editor and getAttr read the same Joint Orient; Normalize
+  Weights counts joint influences only; Break Connections does the same from the Channel Box, the Connection Editor
+  and disconnectAttr; addAttr puts the attribute on the named or picked joint; the Attribute Editor Template check is
+  Display > Template; the script command sets takes joints and hidden objects like Create > Sets; Select Set Members
+  takes hidden members in every mode; the Attribute Editor Division Levels stops where Page Up stops.
+- **Component-mode keys, UV Rotate and the Cut brush match their menu items**: Shift+D, Ctrl+Shift+D and Ctrl+G act on
+  components like the Edit menu; UV Rotate turns the same way from the menu, option box, marking menu and UV Toolkit;
+  the Cut brush cuts like Cut UVs; the Attribute Editor deformer tabs are the Channel Box INPUTS nodes.
 - **Key > Set Key on Animated, Hold Current Keys and Delete Keys follow the Set Key / Insert Key / Delete Keys rules**,
   like Maya: a channel locked in the Channel Box gets no key and keeps its keys, animation layers are keyed on the
   selected layer, and a plain click on Delete Keys uses the saved Delete Keys Options.
