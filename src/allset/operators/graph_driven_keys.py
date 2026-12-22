@@ -737,13 +737,8 @@ class ALLSET_OT_graph_driven_delete(bpy.types.Operator):
         from . import graph_key_edits
         if not _key_window(context):
             return {'PASS_THROUGH'}
-        if not graph_move._graph_window(context):
-            from . import key_nodes
-            if not key_nodes.layer_keys_picked():
-                return {'PASS_THROUGH'}
-            return graph_key_edits.delete_dope(context)
-        if not _gd().has_selection(context) and not graph_key_edits.held_keys(context):
-            return {'PASS_THROUGH'}             # Blender's own delete (it knows no animation layer locks)
+        if not _gd().has_selection(context) and not graph_key_edits.has_selected_keys(context):
+            return {'PASS_THROUGH'}             # no animation curve key picked (Grease Pencil frames): Blender's own
         return self.execute(context)
 
     def execute(self, context):

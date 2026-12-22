@@ -134,11 +134,8 @@ def delete_keys(context, a, b):
     n = 0
     for node in nodes(context):
         for fc, pts in keys_in(node, a, b, 'CHANNEL'):
-            for kp in sorted(pts, key=lambda p: -p.co.x):
-                fc.keyframe_points.remove(kp, fast=True)
-                n += 1
-            from .key_scope import after_removal
-            after_removal(fc)
+            from .key_scope import remove_keys
+            n += remove_keys(fc, pts)
     return n
 
 

@@ -26,7 +26,7 @@ from .. import update_summary
 from . import time_keys
 from .. import i18n
 from .graph_key_edits import (_clip, _curve_keys, _END_GAP, _ensure_key, _FAR, _key_at, _remove,  # noqa: F401
-                              _remove_at, _space, clamp_keys, copy_selected, cut_selected, delete_dope, delete_selected,
+                              _remove_at, _space, clamp_keys, copy_selected, cut_selected, delete_selected,
                               editor_clipboard, editor_curves, EPS, has_selected_keys, in_key_editor, inbetween,
                               mute_modifiers, MUTE_NAME, mute_selected, muted_times, note_kit_copy, offset_keys,
                               paste_editor, remove_keys, RIPPLE_GAP, scale_selected, selected_keys, selected_range,

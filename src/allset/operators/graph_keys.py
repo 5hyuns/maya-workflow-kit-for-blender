@@ -143,12 +143,12 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
     def execute(self, context):
         act = self.action
         if in_dope_sheet(context) and act in {"CUT", "COPY", "PASTE", "DELETE"}:
-            # the Dope Sheet's own clipboard ops (Maya Dope Sheet Edit menu)
+            # the Dope Sheet's own clipboard ops (Maya Dope Sheet Edit menu); Delete = the Graph Editor's owner
             copied = graph_key_menu.copy_selected(context) if act in {"CUT", "COPY"} else 0
             if act == "PASTE":
                 graph_key_menu.paste_editor(context)
             elif act == "DELETE" or (act == "CUT" and copied):
-                graph_key_menu.delete_dope(context)
+                graph_key_menu.delete_selected(context)
             _redraw(context)
             return {'FINISHED'}
         if act in {"ADD_INBETWEEN", "REMOVE_INBETWEEN"} and graph_key_menu.in_key_editor(context):

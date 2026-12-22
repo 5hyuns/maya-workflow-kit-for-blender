@@ -77,25 +77,15 @@ def _remove(fc, pts):
 
 
 def delete_selected(context):
-    """Delete Keys from a key editor: the selected keys, and a curve that lost its last key. Count removed."""
+    """Delete Keys in a Graph Editor or a Dope Sheet (the Delete key and Edit > Delete in both): the selected keys
+    (in a Dope Sheet those of folded rows too), with ``key_scope.remove_keys``: a curve that lost its last key goes,
+    the keys next to the removed ones take Maya's tangents again right away; a locked channel's or animation layer's
+    keys stay. Count removed."""
     from . import graph_driven_keys
     n = graph_driven_keys.delete_selected(context)     # driven-key curves first: a curve without keys goes
     for fc, pts in edit_keys(context):
-        n += len(pts)
-        _remove(fc, pts)
-        if not key_scope.drop_empty(fc):
-            time_keys._maya_auto(fc)
+        n += key_scope.remove_keys(fc, pts)
     return n
-
-
-def delete_dope(context):
-    """Delete Keys in a Dope Sheet: Blender's own delete, which takes the keys of folded rows too; a locked animation
-    layer's keys stay."""
-    with key_nodes.locks_held('KEYS', context):
-        try:
-            return bpy.ops.action.delete(confirm=False)
-        except RuntimeError:
-            return {'CANCELLED'}        # no key it may delete
 
 
 # Where the last copy was made: "editor" (a key editor: Blender's key buffer, and the kit's clipboard for a paste
