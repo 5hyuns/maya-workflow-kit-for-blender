@@ -6,6 +6,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **One skin weight rule for the Component Editor, Paint Skin Weights Flood and `skinPercent -tv`**: the rest goes to the
+  other influences by their weights, or by distance to their bones at bind time when they are all 0; Post and Hold work
+  like Maya (#931).
+- **Walk in / out on joints clears the selection**; held X / C / V leave the Rotate and Scale step snap alone and a held
+  J flips it; Edit Mesh > Connect on faces leaves nothing picked (#931).
 - **Snap Keys, Scale Keys and Convert to Key / Breakdown give one result from every menu and editor**: halves snap away
   from zero, keys that would land on one frame stay where they are with a warning, and Scale Keys Start/End scales
   times only (#929, #930).
