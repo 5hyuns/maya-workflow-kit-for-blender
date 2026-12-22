@@ -185,7 +185,7 @@ classes += deformer_order.classes
 from . import game_exporter, motion_trail, motion_trail_edit  # noqa: E402
 classes += game_exporter.classes
 classes += motion_trail.classes + motion_trail_edit.classes
-from . import constrain_multi, control_shapes, wire_color  # noqa: E402  #136
+from . import constrain_multi, constraint_nodes, control_shapes, wire_color  # noqa: E402  #136
 classes += control_shapes.classes + wire_color.classes + constrain_multi.classes
 from . import constrain_interp  # noqa: E402  #168: Maya interpType
 classes += constrain_interp.classes
@@ -309,6 +309,7 @@ def register():
     control_shapes.register_props()
     wire_color.register_props()
     constrain_multi.register_props()
+    constraint_nodes.register_props()
     constrain_interp.register_handlers()
     face_marquee.register_draw()
     camera_nav_undo.register()
@@ -450,6 +451,7 @@ def unregister():
     pose_space_227.unregister_props()
     blend_shapes_227.unregister_props()
     constrain_multi.unregister_props()
+    constraint_nodes.unregister_props()
     constrain_interp.unregister_handlers()
     wire_color.unregister_props()
     control_shapes.unregister_props()

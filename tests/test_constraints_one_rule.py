@@ -243,3 +243,23 @@ def test_copy_gets_its_own_node_name():
         assert sorted(cmds.ls(type="parentConstraint")) == ["pCube1_parentConstraint1", "pCube2_parentConstraint1"]
         assert cmds.parentConstraint("pCube2_parentConstraint1", q=True, wal=True) == ["AW0", "BW1"]
 
+
+def test_older_script_node_list_becomes_one_node():
+    """A scene saved with the older script-command node list (one Blender constraint per target) shows one node
+    with its old name once loaded."""
+    a, b, cube = _scene()
+    first = cube.constraints.new('COPY_LOCATION')
+    first.name, first.target = "pCube1_pointConstraint1", a
+    second = cube.constraints.new('COPY_LOCATION')
+    second.name, second.target, second.influence = "pCube1_pointConstraint1 1", b, 0.8
+    cube[cn.LEGACY] = {"pCube1_pointConstraint1": {
+        "type": "pointConstraint", "next": 2, "mo": False,
+        "targets": {"pCube1_pointConstraint1": {"i": 0, "w": 0.25}, "pCube1_pointConstraint1 1": {"i": 1, "w": 1.0}}}}
+    assert cn.convert_legacy() == 1
+    bpy.context.view_layer.update()
+    assert cn.LEGACY not in cube.keys()
+    assert [n.name for n in cn.nodes(cube)] == ["pCube1_pointConstraint1"]
+    assert cmds.pointConstraint("pCube1_pointConstraint1", q=True, tl=True) == ["A", "B"]
+    assert cmds.pointConstraint("pCube1_pointConstraint1", q=True, weight=True) == [0.25, 1.0]
+    _close(_m(cube.matrix_world.translation), (0.8, 0, 3.2), "weights 0.2 / 0.8")
+

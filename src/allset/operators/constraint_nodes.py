@@ -554,3 +554,105 @@ def renew_copy(ob):
             if NAMES in pb.keys():
                 renew_names(pb)
 
+
+# --- scenes saved with the older script-command node list --------------------------------------------------------
+
+LEGACY = "allset_cmds_nodes"          # object ID property of older versions: {node: {type, targets, ...}}
+
+
+def _convert_entry(context, ob, node_name, entry):
+    mtype = str(entry.get("type", ""))
+    infos = dict(entry.get("targets", {}))
+    cons = [(ob.constraints.get(c), info) for c, info in infos.items()]
+    cons = [(c, info) for c, info in cons if c is not None]
+    if not cons or mtype not in NODE_TYPES:
+        return
+    if len(cons) == 1 or mtype == "aimConstraint":
+        con, info = cons[0]
+        con.name = node_name
+        _remember(ob, con, node_name)
+        if con.type == 'CHILD_OF' and mtype != "parentConstraint":
+            d = dict(ob.get(KINDS) or {})
+            d[con.name] = mtype
+            ob[KINDS] = d
+        h = bpy.data.objects.get(UP_PREFIX + node_name)
+        if h is not None and entry.get("wut"):
+            h[WUT] = str(entry["wut"])
+        for c, _info in cons[1:]:                  # an aim's other targets: one node keeps the first
+            ob.constraints.remove(c)
+        w = float(info.get("w", 1.0))
+        if w != 1.0:
+            con.influence = 1.0
+            multi.set_weight(con, w, ob)
+        return
+    # several targets: one multi-target node now, made where the old constraints had the object
+    context.view_layer.update()
+    seen = ob.matrix_world.copy()
+    own = ob.matrix_basis.copy()
+    ordered = sorted(cons, key=lambda ci: int(ci[1].get("i", 0)))
+    targets_ = [(c.target, "") for c, _info in ordered if getattr(c, "target", None) is not None]
+    ws = [float(info.get("w", 1.0)) for c, info in ordered if getattr(c, "target", None) is not None]
+    for c, _info in cons:
+        ob.constraints.remove(c)
+    mo = bool(entry.get("mo", False))
+    if mo:
+        ob.matrix_world = seen                     # the offsets: where the node had the object
+        context.view_layer.update()
+    node = create(context, ob, targets_, mtype, mo, 1.0, name=None)
+    _rename(ob, node, node_name)
+    node = node_of_constraint(node.head, ob)
+    for i, w in enumerate(ws):
+        set_weight(node, i, w)
+    if mo:
+        ob.matrix_basis = own
+    context.view_layer.update()
+
+
+def convert_legacy(context=None):
+    """Turn the older script-command node lists into today's nodes (one node, its old name). Returns how many."""
+    context = context or bpy.context
+    objs = getattr(bpy.data, "objects", None)
+    if objs is None or getattr(context, "view_layer", None) is None:
+        return 0
+    n = 0
+    for ob in [o for o in objs if LEGACY in o.keys()]:
+        if getattr(ob, "library", None) is not None:
+            continue
+        reg = ob[LEGACY]
+        reg = reg.to_dict() if hasattr(reg, "to_dict") else dict(reg)
+        del ob[LEGACY]
+        for node_name, entry in reg.items():
+            try:
+                _convert_entry(context, ob, node_name, entry)
+                n += 1
+            except (RuntimeError, ReferenceError, TypeError, ValueError, KeyError):
+                pass
+    return n
+
+
+def _tick():
+    try:
+        convert_legacy()
+    except Exception:          # never break a timer
+        pass
+    return None
+
+
+@bpy.app.handlers.persistent
+def _on_load(*_args):
+    if not bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.register(_tick, first_interval=0.0)
+
+
+def register_props():
+    if _on_load not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_on_load)
+    if not bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.register(_tick, first_interval=0.1)       # the file already open
+
+
+def unregister_props():
+    if _on_load in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_on_load)
+    if bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)
