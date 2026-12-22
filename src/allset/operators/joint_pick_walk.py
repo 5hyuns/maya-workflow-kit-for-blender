@@ -212,7 +212,11 @@ def walk_bone(bone, direction, skip_hidden=False):
 
     Controller-tagged armature = the controller rule; else ``skip_hidden`` (the preference) walks a Rigify rig's
     controls by its ORG hierarchy and other armatures past bones hidden by their bone collections; else
-    the plain DAG (parent, first child by name, siblings by name)."""
+    the plain DAG (parent, first child by name, siblings by name). Walk in / out: None, the selection clears like on
+    objects (``pickwalk.walk``)."""
+    from .pickwalk import IN_OUT
+    if direction in IN_OUT:
+        return None
     if has_controllers(bone.id_data):
         return _controller_walk(bone, direction)
     if skip_hidden and is_rigify_rig(bone.id_data):
@@ -238,19 +242,27 @@ class ALLSET_OT_pick_walk_joint(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     direction: EnumProperty(items=(("UP", "Up", ""), ("DOWN", "Down", ""), ("LEFT", "Left", ""),
-                                   ("RIGHT", "Right", "")), name="Direction")
+                                   ("RIGHT", "Right", ""), ("IN", "In", ""), ("OUT", "Out", "")), name="Direction")
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'POSE' and _cb().lead(context) is not None
+        return context.mode == 'POSE'
 
     def execute(self, context):
+        from .pickwalk import IN_OUT
         cb = _cb()
         lead = cb.lead(context)
+        targets = cb.targets(context)
+        if not targets:
+            if self.direction not in IN_OUT:
+                return {'CANCELLED'}
+            return self._top_joint(context)
         skip = _skip_hidden_pref(context)
         picked = []
-        for pb in cb.targets(context):
+        for pb in targets:
             to = walk_bone(pb.bone, self.direction, skip)
+            if to is None:
+                continue
             key = (pb.id_data.name, to.name)
             if key not in picked:
                 picked.append(key)
@@ -259,6 +271,26 @@ class ALLSET_OT_pick_walk_joint(bpy.types.Operator):
                 cb.set_bone_selected(pb, False)
         for arm_name, bone_name in picked:
             cb.set_bone_selected(bpy.data.objects[arm_name].pose.bones[bone_name], True)
-        if lead is not None:
-            lead.id_data.data.bones.active = walk_bone(lead.bone, self.direction, skip)
+        to = walk_bone(lead.bone, self.direction, skip) if lead is not None else None
+        if to is not None:
+            lead.id_data.data.bones.active = to
+        return {'FINISHED'}
+
+    def _top_joint(self, context):
+        """Walk in / out with nothing selected: the root joint above the last active joint (else the first root),
+        like Maya."""
+        arms = _cb().pose_objects(context)
+        if not arms:
+            return {'CANCELLED'}
+        bones = arms[0].data.bones
+        top = bones.active
+        while top is not None and top.parent is not None:
+            top = top.parent
+        if top is None:
+            roots = _by_name(b for b in bones if b.parent is None)
+            top = roots[0] if roots else None
+        if top is None:
+            return {'CANCELLED'}
+        _cb().set_bone_selected(arms[0].pose.bones[top.name], True)
+        bones.active = top
         return {'FINISHED'}

@@ -1457,6 +1457,24 @@ def test_set_delete_rows():
     run_rows(rows)
 
 
+def test_joint_pick_walk_in_out_rows():
+    """Walk in / out on a joint (Pose Mode Ctrl+Page Up / Down) and the arrows: joint_pick_walk.walk_bone."""
+    import test_joint_pick_walk_one_rule as jw
+
+    def joint2_picked():
+        arm = jw._skeleton()
+        jw._pose_pick(arm, ["joint2"])
+        return arm
+    run_rows([
+        ("Pick walk on joints", "operators.joint_pick_walk.walk_bone", joint2_picked, {
+            "Ctrl+Page Up (walk in)": _key("Pose", 'PAGE_UP', ctrl=True),
+            "Ctrl+Page Down (walk out)": _key("Pose", 'PAGE_DOWN', ctrl=True),
+            "Up arrow": _key("Pose", 'UP_ARROW'),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
