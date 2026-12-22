@@ -72,8 +72,8 @@ def _channel_commands(ed, menu, graph):
     """Bake / Mute / Lock: the Graph Editor's Curves menu, the Dope Sheet's Channels menu (Maya 2026)."""
     return {
         f"{ed}/{menu}/Bake Channel": "graph.bake_keys" if graph else "action.bake_keys",
-        f"{ed}/{menu}/Mute Channel": ("anim.channels_setting_enable", {"type": 'MUTE'}),
-        f"{ed}/{menu}/Unmute Channel": ("anim.channels_setting_disable", {"type": 'MUTE'}),
+        f"{ed}/{menu}/Mute Channel": ("allset.mute_channel", {"mute": True}),
+        f"{ed}/{menu}/Unmute Channel": ("allset.mute_channel", {"mute": False}),
         f"{ed}/{menu}/Lock Channel": ("allset.lock_channel", {"lock": True}),
         f"{ed}/{menu}/Unlock Channel": ("allset.lock_channel", {"lock": False}),
     }

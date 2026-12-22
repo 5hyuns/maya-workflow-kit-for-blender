@@ -2576,6 +2576,7 @@ STRINGS = {
     'Lock': 'ロック',
     'Lock Camera': 'カメラをロック',
     'Lock or unlock the selected channels in the Graph Editor or the Dope Sheet, also in folded rows': 'グラフ エディターまたはドープシートで選択したチャンネルをロックまたはロック解除 (折りたたまれた行も含む)',
+    'Mute or unmute the channels of the selected keys, or else the selected channels': '選択したキーのチャンネル (キーを選択していなければ選択したチャンネル) をミュートまたはミュート解除',
     'Lock Channel': 'チャンネルをロック',
     'Lock Inverse Selection': '選択以外をロック',
     'Lock Length': '長さをロック',

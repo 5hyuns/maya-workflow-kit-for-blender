@@ -6612,6 +6612,7 @@
    "Linear": "Linear",
    "Lock Channel": "Lock Channel",
    "Mode": "Mode",
+   "Mute Channel": "Mute Channel",
    "Oscillate": "Oscillate",
    "Out Tangent": "Out Tangent",
    "Post Infinity": "Post Infinity",
@@ -13361,6 +13362,7 @@
    "Maya 2026 Dope Sheet keys: g frames the playback range, t centres the current time, h / j lock / unlock the\nselected channels (the same as the Graph Editor's keys in Maya 2026)": "Maya 2026 Dope Sheet keys: g frames the playback range, t centres the current time, h / j lock / unlock the\nselected channels (the same as the Graph Editor's keys in Maya 2026)",
    "Maya Curves > Pre / Post Infinity on the selected curves: Cycle / Cycle with Offset / Oscillate = a Cycles\nmodifier side, Linear / Constant = the curve's extrapolation (each side keeps its own)": "Maya Curves > Pre / Post Infinity on the selected curves: Cycle / Cycle with Offset / Oscillate = a Cycles\nmodifier side, Linear / Constant = the curve's extrapolation (each side keeps its own)",
    "Maya Edit > Change Curve Color (option box = the colour) / Remove Curve Color on the selected curves": "Maya Edit > Change Curve Color (option box = the colour) / Remove Curve Color on the selected curves",
+   "Mute or unmute the channels of the selected keys, or else the selected channels": "Mute or unmute the channels of the selected keys, or else the selected channels",
    "Set the in and out tangents: the selected keys in the Graph Editor, else the selection's keys at the\ncurrent time (Maya Graph Editor tangent buttons, Shift+S marking menu)": "Set the in and out tangents: the selected keys in the Graph Editor, else the selection's keys at the\ncurrent time (Maya Graph Editor tangent buttons, Shift+S marking menu)",
    "Turn Snap Time To Selection on or off: selecting keys moves the current time to them (Maya Alt+/)": "Turn Snap Time To Selection on or off: selecting keys moves the current time to them (Maya Alt+/)"
   },

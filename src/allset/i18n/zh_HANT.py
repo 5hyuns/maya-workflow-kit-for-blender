@@ -2576,6 +2576,7 @@ STRINGS = {
     'Lock': '鎖定',
     'Lock Camera': '鎖定攝影機',
     'Lock or unlock the selected channels in the Graph Editor or the Dope Sheet, also in folded rows': '在曲線編輯器或動畫攝影表中鎖定或解鎖選定的通道，包括摺疊的列',
+    'Mute or unmute the channels of the selected keys, or else the selected channels': '靜音或取消靜音選定關鍵影格的通道（未選定關鍵影格時為選定的通道）',
     'Lock Channel': '鎖定通道',
     'Lock Inverse Selection': '鎖定反選',
     'Lock Length': '鎖定長度',

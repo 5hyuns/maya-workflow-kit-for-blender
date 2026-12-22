@@ -249,12 +249,10 @@ def in_dope_sheet(context):
     return space is not None and space.type == 'DOPESHEET_EDITOR' and space.mode != 'TIMELINE'
 
 
-def _lock_targets(context):
-    """[(curve, picked by its group)] Lock / Unlock Channel acts on: the selected curves of the channels this editor
-    lists, also in folded rows (no Blender context list holds those); with no curve selected those of the selected
-    channel groups (not in the kit's Graph Editor, whose list has no groups)."""
+def _listed_curves(context):
+    """The curves of the channels this editor lists, also in folded rows (no Blender context list holds those)."""
     from .. import compat
-    from ..ui import graph_driven, graph_list
+    from ..ui import graph_list
     from ..ui.graph_channels import is_driver
     space = context.space_data
     curves = list(getattr(context, "visible_fcurves", None) or ())
@@ -263,7 +261,15 @@ def _lock_targets(context):
                    if not is_driver(fc)]
     elif getattr(space, "action", None) is not None:        # the Dope Sheet's Action Editor
         curves += compat.action_fcurves(space.action, getattr(space, "action_slot", None))
-    curves = list({fc.as_pointer(): fc for fc in curves}.values())
+    return list({fc.as_pointer(): fc for fc in curves}.values())
+
+
+def _lock_targets(context, curves=None):
+    """[(curve, picked by its group)] Lock / Unlock Channel acts on: the selected curves of the channels this editor
+    lists (``_listed_curves``); with no curve selected those of the selected channel groups (not in the kit's Graph
+    Editor, whose list has no groups)."""
+    from ..ui import graph_driven
+    curves = _listed_curves(context) if curves is None else curves
     picked = [(fc, False) for fc in curves if fc.select]
     if picked or graph_driven.editor_space(context) is not None:
         return picked
@@ -281,6 +287,45 @@ def lock_channels(context, lock):
         if group is not None:
             group.lock = lock
     return n
+
+
+def mute_targets(context):
+    """The curves Mute / Unmute Channel acts on (Maya): those with selected keys; with no key selected the
+    highlighted channels (``_lock_targets``)."""
+    curves = _listed_curves(context)
+    keyed = [fc for fc in curves if any(kp.select_control_point for kp in fc.keyframe_points)]
+    return keyed or [fc for fc, _g in _lock_targets(context, curves)]
+
+
+def mute_channels(context, mute):
+    """Maya Mute / Unmute Channel in the Graph Editor and the Dope Sheet (``mute_targets``). Returns the curves
+    acted on (none: nothing found)."""
+    curves = mute_targets(context)
+    for fc in curves:
+        fc.mute = mute
+    return curves
+
+
+class ALLSET_OT_mute_channel(bpy.types.Operator):
+    """Mute or unmute the channels of the selected keys, or else the selected channels"""
+    bl_idname = "allset.mute_channel"
+    bl_label = "Mute Channel"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    mute: BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'})
+
+    @classmethod
+    def poll(cls, context):
+        return in_graph_editor(context) or in_dope_sheet(context)
+
+    def execute(self, context):
+        if not mute_channels(context, self.mute):
+            self.report({'WARNING'}, "No channel has been found that can be muted." if self.mute
+                        else "No channel has been found that can be unmuted.")
+            return {'CANCELLED'}
+        for area in context.screen.areas if context.screen else ():
+            area.tag_redraw()
+        return {'FINISHED'}
 
 
 class ALLSET_OT_lock_channel(bpy.types.Operator):
@@ -645,7 +690,7 @@ class ALLSET_OT_curve_color(bpy.types.Operator):
 
 
 classes = (ALLSET_OT_set_tangent, ALLSET_OT_key_edit, ALLSET_OT_curve_infinity, ALLSET_OT_curve_color, ALLSET_OT_graph_view_mode, ALLSET_OT_graph_center_time,
-           ALLSET_OT_lock_channel, ALLSET_OT_dope_sheet_key, ALLSET_OT_snap_time_toggle, ALLSET_OT_insert_key_tool)
+           ALLSET_OT_mute_channel, ALLSET_OT_lock_channel, ALLSET_OT_dope_sheet_key, ALLSET_OT_snap_time_toggle, ALLSET_OT_insert_key_tool)
 
 
 def register_bindings():
