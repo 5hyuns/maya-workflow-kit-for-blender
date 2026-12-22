@@ -1264,6 +1264,22 @@ def test_connect_attr_rows():
     ])
 
 
+def test_connect_components_rows():
+    """Edit Mesh > Connect and Mesh Tools > Connect on picked faces: menu and Shift+right-click marking menu."""
+    import test_connect_components_one_rule as cc
+
+    def entry(run):
+        return lambda _ob: run()
+
+    edit, tool = cc._entries('FACE')
+    run_rows([
+        ("Edit Mesh > Connect (faces)", "operators.poly_connect.connect", lambda: cc._cube('FACE'),
+         {name: entry(run) for name, run in edit.items()}),
+        ("Mesh Tools > Connect (faces)", "operators.poly_connect.tool_face_edges", lambda: cc._cube('FACE'),
+         {name: entry(run) for name, run in tool.items()}),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
