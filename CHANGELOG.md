@@ -15,6 +15,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Key > Set Key on Animated, Hold Current Keys and Delete Keys follow the Set Key / Insert Key / Delete Keys rules**,
+  like Maya: a channel locked in the Channel Box gets no key and keeps its keys, animation layers are keyed on the
+  selected layer, and a plain click on Delete Keys uses the saved Delete Keys Options.
 - **Deleting keys follows one rule from every entry**, like Maya: the Time Slider, Key > Delete, the Graph Editor and
   Dope Sheet Delete keys and Edit > Delete / Cut, and the script command cutKey remove the same keys and give the
   neighbouring keys the same tangents right away; cutKey on a Quaternion rotation removes the key from all four curves.
