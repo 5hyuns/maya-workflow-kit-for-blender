@@ -15,6 +15,17 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Channel states follow one rule from the Channel Box and maya.cmds setAttr / getAttr**, like Maya: Hide Selected
+  makes the channel nonkeyable and hidden (S no longer keys it), Make Nonkeyable shows it grey, setAttr -channelBox 1
+  shows a keyable channel grey. Show All brings hidden channels back keyable with their lock kept (the kit has no
+  Channel Control window).
+- **Auto Key follows one rule from every entry**, like Maya: the Channel Box, its drag and slider, the Attribute
+  Editor, the viewport and script commands key the changed channels that already have keys, right away.
+- **Translate / Rotate / Scale values follow one rule from the Channel Box, the Attribute Editor and the script
+  commands move / rotate / scale / xform**, like Maya: a locked channel is skipped, a Quaternion node turns like in the
+  Channel Box, and the Attribute Editor changes only the node it shows.
+- **The script command file -open loads the scene like File > Open Scene**, with its window layout; deleting a joint
+  from any entry deletes the joints and objects below it, on every picked skeleton.
 - **Extrude on faces and edges gives the same node, mesh and numbering from every entry**: Shift+drag with the Move
   tool, Ctrl+E, the menu, the marking menu and the script command polyExtrudeFacet, like Maya.
 - **Moving keys in time follows one rule from Nudge Keys and the script command keyframe -tc**, like Maya: a key
