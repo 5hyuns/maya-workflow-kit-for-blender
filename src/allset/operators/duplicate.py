@@ -111,6 +111,11 @@ def copy_subtree(root, instance=False, inputs=PLAIN):
             new.parent = new_of[ob.parent]
             new.matrix_parent_inverse = inverse     # setting parent resets it: the child would move (#715)
         naming.apply_maya_name(new, naming.base_name(ob.name), rename_data=not instance)
+        if not instance and ob.data is not None and new.data is not None and new.data.users == 1:
+            # the rename rule's shape: box / boxMesh -> box1 / box1Mesh, pCube1 -> pCubeShape2 (apply_maya_name's)
+            shape = naming.follow_shape(ob.name, ob.data.name, new.name)
+            if shape != naming.numbered_shape(new.name):
+                new.data.name = shape
         new_of[ob] = new
     if not instance:
         copies = list(new_of.values())          # parents first

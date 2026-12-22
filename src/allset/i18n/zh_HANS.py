@@ -4143,6 +4143,7 @@ STRINGS = {
     'Set as Combination Target': '设为组合目标',
     'Run this button on the node the Attribute Editor shows, not on the selection (like Maya)': '对属性编辑器显示的节点而不是选择运行此按钮（与 Maya 相同）',
     'Attribute Editor Button': '属性编辑器按钮',
+    'The name of the node the Attribute Editor shows: Enter renames it': '属性编辑器显示的节点的名称：按 Enter 重命名',
     'A set a joint is a member of.': '关节所属的集合。',
     'Set expanded in the Maya Outliner (Show Set Members)': '在 Maya 大纲视图中展开的集 (显示集成员)',
     'Set for All Dynamic': '为所有动力学对象设置',

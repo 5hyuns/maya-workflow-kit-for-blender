@@ -4143,6 +4143,7 @@ STRINGS = {
     'Set as Combination Target': '組み合わせターゲットに設定',
     'Run this button on the node the Attribute Editor shows, not on the selection (like Maya)': 'このボタンを選択ではなくアトリビュートエディタに表示中のノードに実行します (Maya と同じ)',
     'Attribute Editor Button': 'アトリビュートエディタのボタン',
+    'The name of the node the Attribute Editor shows: Enter renames it': 'アトリビュートエディタに表示中のノードの名前: Enter で名前を変更',
     'A set a joint is a member of.': 'ジョイントがメンバーになっているセット。',
     'Set expanded in the Maya Outliner (Show Set Members)': 'Maya アウトライナで展開されたセット (セットメンバーを表示)',
     'Set for All Dynamic': 'すべてのダイナミクスに設定',

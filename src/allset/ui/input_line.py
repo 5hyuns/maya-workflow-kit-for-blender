@@ -95,8 +95,8 @@ def rename_plan(name, objects, taken):
 
 def shape_name(name):
     """Maya's shape name for a transform called ``name``: box -> boxShape, box1 -> boxShape1, box_01 -> box_Shape1."""
-    m = _TRAIL.match(name)
-    return f"{m.group(1)}Shape{int(m.group(2))}" if m and m.group(1) else f"{name}Shape"
+    from ..operators import naming
+    return naming.numbered_shape(name)
 
 
 def match_names(pattern, names):
@@ -254,20 +254,22 @@ def rename(context, text):
     if not obs:
         _say("Rename: nothing is selected.")
         return []
-    taken = {o.name for o in bpy.data.objects if o not in obs}
+    from ..operators import naming
+    taken = {o.name for o in bpy.data.objects if o not in obs} | set(naming.STARTUP_NAMES)
     if name.endswith("#"):
         new = []                        # box#: box1, box2, ... (each the next free number)
         for _ob in obs:
             new.append(number_hash(name, taken | set(new)))
     else:
         new = rename_plan(name, obs, taken)
+    old = [ob.name for ob in obs]
     for ob in obs:                      # free the old names first (two selected objects may swap)
         ob.name = f"__allset_tmp_{ob.as_pointer()}"
-    for ob, nm in zip(obs, new):
+    for ob, was, nm in zip(obs, old, new):
         ob.name = nm
         data = ob.data
         if data is not None and data.users == 1 and hasattr(data, "name"):
-            data.name = shape_name(nm)
+            data.name = naming.follow_shape(was, data.name, nm)      # the rename rule's shape (rename_object)
     return new
 
 

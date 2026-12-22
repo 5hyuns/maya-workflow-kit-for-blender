@@ -314,15 +314,7 @@ def duplicate(*args, **kwargs):
     obs = _objects(args)
     out, made = [], []
     for root in dup.selected_roots(obs):
-        sources = [root] + _preorder(root)
-        new = dup.copy_subtree(root, inputs=inputs)
-        copies = [new] + _preorder(new)
-        for src, cp in zip(sources, copies):
-            sh = shape_of(src)
-            base = re.sub(r"\d+$", "", src.name)
-            if cp.data is not None and sh is not None and not re.fullmatch(re.escape(base) + r"Shape\d+", sh) \
-                    and cp.data.users == 1:
-                cp.data.name = f"{cp.name}Shape"       # Maya: box -> box1 / box1Shape
+        new = dup.copy_subtree(root, inputs=inputs)     # names and shapes: the rename rule (naming.follow_shape)
         if name:
             set_name(new, name)
         made.append(new)

@@ -15,6 +15,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Every rename follows one rule, like Maya**: the Channel Box and Attribute Editor name fields, the Status Line
+  rename and maya.cmds rename give the same names. A taken name or a startup camera's name gets the next number;
+  the shape follows (box01: boxShape1; ctrl / ctrlMesh -> ctrl2Mesh); maya.cmds rename turns characters a name
+  cannot hold into "_". Duplicate names its shape the same way (box / boxMesh -> box1 / box1Mesh).
 - **Delete in an Outliner showing Blender's rows is the Delete command**: the startup cameras stay and the helpers a
   deleted object owns go with it, like Delete in the viewport.
 - **A child joint's Translate in Pose Mode is its offset from its parent**, like Maya (a Joint Tool chain reads 3 0 0,

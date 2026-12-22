@@ -345,12 +345,9 @@ def rename_lead(ob, text):
     if is_bone(ob):
         ob.name = naming.free_name(name, {b.name for b in ob.id_data.data.bones if b.name != ob.name})
         return ob.name
-    new = naming.free_name(name, {o.name for o in bpy.data.objects if o != ob})
-    ob.name = new
-    data = ob.data
-    if data is not None and data.users == 1 and hasattr(data, "name") and data.library is None:
-        data.name = input_line.shape_name(new)
-    return new
+    old = ob.name
+    new = naming.rename_object(ob, name)
+    return new if new != old else None
 
 
 def _lead_name_get(_self):
@@ -361,6 +358,19 @@ def _lead_name_get(_self):
 def _lead_name_set(_self, value):
     ob = lead()
     if ob is not None and rename_lead(ob, value) is not None:
+        _redraw_all()
+
+
+def _ae_name_get(_self):
+    from .ae_nodes import ae_node
+    ob = ae_node(bpy.context)
+    return ob.name if ob is not None else ""
+
+
+def _ae_name_set(_self, value):
+    from .ae_nodes import ae_node
+    ob = ae_node(bpy.context)
+    if ob is not None and rename_lead(ob, value) is not None:      # the Channel Box's rename rule
         _redraw_all()
 
 
@@ -410,6 +420,8 @@ def _make_proxy_annotations():
                                                          "drag over the rows")
     ann["lead_name"] = StringProperty(name="Name", get=_lead_name_get, set=_lead_name_set,
                                       description="The lead's name: Enter renames it")
+    ann["ae_name"] = StringProperty(name="Name", get=_ae_name_get, set=_ae_name_set,
+                                    description="The name of the node the Attribute Editor shows: Enter renames it")
     # the Attribute Editor's Visibility of a joint: the lead only (the channel's own field writes every picked node)
     ann["lead_visible"] = BoolProperty(name="Visibility", get=_lead_visible_get, set=_lead_visible_set)
     ann["entry_text"] = StringProperty(name="Value", get=_entry_text_get, set=_entry_text_set,

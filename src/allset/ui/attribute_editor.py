@@ -220,6 +220,8 @@ def draw_head(layout, context, ob, key, target, entry):
     elif (kind == "M" and entry[1] != target.name) or (kind == "S" and target is ob):
         # (an image plane with no image yet: the shape's name, not the transform's field)
         head.label(text=entry[1])           # the Maya node name (polyBevel31); renaming keeps Blender's name
+    elif target is not None and target == ae_node(context):
+        head.prop(context.scene.allset_cb, "ae_name", text="")     # Maya's rename rule (channel_box.rename_lead)
     else:
         head.prop(target, "name", text="")
     if kind in ("M", "H", "CH", "BS"):

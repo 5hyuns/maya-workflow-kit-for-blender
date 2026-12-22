@@ -126,7 +126,8 @@ def renamed_shape(old_name, old_shape, new_name):
     """Maya's shape name after renaming its transform ``old_name`` -> ``new_name`` (Maya's rule): a
     shape named like the old transform's ``<base>Shape<N>`` follows as ``shape_name_for(new)`` (pCube1 -> box10:
     boxShape10, -> hero: heroShape); any other shape becomes ``<new>Shape`` (ctrl / ctrlShape -> ctrl2: ctrl2Shape)."""
-    return shape_name_for(new_name) if old_shape == shape_name_for(old_name) and _TRAIL.match(old_name)         else f"{new_name}Shape"
+    from ..operators import naming
+    return naming.follow_shape(old_name, old_shape, new_name)
 
 
 _LIGHT_TYPES = {'POINT': "pointLight", 'SUN': "directionalLight", 'SPOT': "spotLight", 'AREA': "areaLight"}
@@ -233,13 +234,17 @@ def unique_name(name, exclude=None):
 
 def set_name(ob, name, shape=True):
     """Rename ``ob`` the Maya way: unique, and a single-user shape follows (``renamed_shape``)."""
+    from ..operators import naming
+    from ..ui import input_line
+    clean = input_line.clean_name(str(name))
+    if clean is None:
+        raise RuntimeError(f"New name has no legal characters: {name}")
+    clean = input_line.number_hash(clean, {o.name for o in bpy.data.objects if o != ob})     # box# -> box1
     old, old_shape = ob.name, shape_of(ob)
-    ob.name = unique_name(str(name), exclude=ob)
+    naming.rename_object(ob, clean, shape=shape)     # the rename rule of every entry
     if shape and old_shape is not None:
         new_shape = renamed_shape(old, old_shape, ob.name)
-        if ob.data is not None and ob.data.users == 1:
-            ob.data.name = new_shape
-        elif is_locator(ob):
+        if ob.data is None and is_locator(ob):
             from ..operators import create
             ob[create.LOCATOR_PROP] = PLAIN_SHAPE if new_shape == f"{ob.name}Shape" and                 new_shape != shape_name_for(ob.name) else True
     return ob.name
