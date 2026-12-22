@@ -419,7 +419,8 @@ def set_picked(context, objects):
     from ..ui import outliner_tree_select as rows
     view_layer = context.view_layer
     for ob in list(view_layer.objects.selected):     # also a group the Locators filter hides
-        ob.select_set(False)
+        if ob is not None:                           # None right after objects were removed
+            ob.select_set(False)
     hidden = []
     for ob in objects:
         try:
