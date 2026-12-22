@@ -1257,6 +1257,29 @@ def test_group_nothing_selected_rows():
     run_rows(rows)
 
 
+def test_attributes_menu_target_rows():
+    """Add / Delete Attributes: the selected node, not the node the Attribute Editor shows."""
+    def ae_on_another_node():
+        _clean()
+        cube = _cube("pCube1")
+        sphere = _cube("pSphere1", 3.0)
+        sphere["barB"] = 0.0
+        _pick(sphere)
+        cb.set_selected_channels([cb.CUSTOM_PREFIX + "barB"])
+        _ok(bpy.ops.allset.ae_show_node(name=cube.name))
+        return sphere
+    rows = [
+        ("Add / Delete Attributes target", "operators.rig_tools.selected_nodes", ae_on_another_node, {
+            "Attribute Editor Attributes > Add Attributes":
+                lambda _s: _ok(bpy.ops.allset.add_attribute(long_name="foo")),
+            "Attribute Editor Attributes > Delete Attributes":
+                lambda _s: _ok(bpy.ops.allset.delete_attribute()),
+            "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", k=True),
+        }),
+    ]
+    run_rows(rows)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

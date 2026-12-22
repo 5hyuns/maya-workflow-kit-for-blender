@@ -381,12 +381,26 @@ DATA_TYPES = (('FLOAT', "Float", "Maya double / float"), ('INT', "Integer", "May
               ('BOOL', "Boolean", "Maya bool"))
 
 
+def selected_nodes(context):
+    """The selected objects / joints, the lead first: the nodes Add / Delete Attributes act on (the Channel Box's and
+    the Attribute Editor's Attributes menu), like Maya, never a node the Attribute Editor shows without it being
+    selected. With nothing selected, the active one."""
+    nodes = cb.targets(context)
+    picked = [n for n in nodes if isinstance(n, bpy.types.PoseBone) or n.select_get(view_layer=context.view_layer)]
+    return picked or nodes
+
+
+def attribute_lead(context):
+    nodes = selected_nodes(context)
+    return nodes[0] if nodes else None
+
+
 def custom_nodes(context, names=()):
     """The nodes Add Attribute puts a new attribute on: the named nodes (a joint name = that joint, its pose bone),
-    else the selected objects / joints (the Channel Box's targets). The menu and the script command addAttr both
-    go through here."""
+    else the selected objects / joints (``selected_nodes``). The menu and the script command addAttr both go
+    through here."""
     if not names:
-        return cb.targets(context)
+        return selected_nodes(context)
     from ..command_line import cmds_rig_common, cmds_shim
     out = []
     for name in names:
@@ -502,7 +516,7 @@ class ALLSET_OT_add_attribute(_AttributeLimits, bpy.types.Operator):
         return cb.lead(context) is not None
 
     def invoke(self, context, event):
-        node = cb.lead(context)
+        node = attribute_lead(context)
         return context.window_manager.invoke_props_dialog(self, title=f"Add Attribute: {node.name}",
                                                           confirm_text="OK", width=320)
 
@@ -632,11 +646,11 @@ class ALLSET_OT_delete_attribute(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        node = cb.lead(context)
+        node = attribute_lead(context)
         return node is not None and bool(selected_custom(context, node))
 
     def execute(self, context):
-        names = selected_custom(context, cb.lead(context))
+        names = selected_custom(context, attribute_lead(context))
         count = 0
         for node in custom_nodes(context):
             for name in names:
