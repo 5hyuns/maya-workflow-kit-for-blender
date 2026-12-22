@@ -128,15 +128,22 @@ def hover_notice(session):
     return (key, f"{item.label}: {n[1]}  (Blender: {n[0]})") if n else None
 
 
-def run_action(context, action, option=False, path=None):
+def run_action(context, action, option=False, path=None, label=None):
     """Run a menu action like the Maya menu item (or its option box). An action with an option window
     (``operators/option_windows``) opens it as the option box, and a plain run uses its saved values (a Maya
     menu item runs with its option values); ``path`` = the Maya menu path, for windows tied to a path. A finished
-    command is one undo step named after the item (``undo_steps.command``)."""
+    command is one undo step named after the item (``undo_steps.command``); ``label`` = the item's name where there is
+    no menu path (a marking menu item)."""
     from .. import undo_steps
     action = for_this_blender(action)
+    if path is None and not _is_item(action):
+        # an entry with the action of a Maya menu item (a marking menu, hotbox or shelf entry) runs that item: its mode
+        # rules, Maya warning, saved option values and name are the menu's
+        path = menu_item_of(action, getattr(getattr(context, "area", None), "type", None))
+        if path is not None and not option:
+            action = ("item", path)
     outer = undo_steps.depth() == 0
-    label = _label(action, path)
+    label = label or _label(action, path)
     res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
     if outer and isinstance(res, set) and 'FINISHED' in res:
         from ..command_line import runner         # Script Editor History > Echo All Commands
@@ -145,6 +152,44 @@ def run_action(context, action, option=False, path=None):
         from ..operators import repeat_maya       # Maya G / Recent Commands
         repeat_maya.record(label, action, path, context)
     return res
+
+
+# the editor whose own menus an entry in it means (a UV Editor marking menu's "Rotate" = UV Editor > Modify > Rotate)
+EDITOR_MENUS = {'IMAGE_EDITOR': "UV Editor", 'GRAPH_EDITOR': "Graph Editor", 'DOPESHEET_EDITOR': "Dope Sheet",
+                'NODE_EDITOR': "Hypershade"}
+_ITEMS = {}
+
+
+def _action_key(action):
+    try:
+        kind, target, props = menu_map.normalize(action)
+    except (TypeError, ValueError, IndexError, KeyError, AttributeError):
+        return None
+    if kind not in ("op", "v3d", "tool") or target == "allset.menu_item":
+        return None
+    return kind, target, tuple(sorted((k, repr(v)) for k, v in props.items()))
+
+
+def menu_item_of(action, area_type=None):
+    """The Maya menu item path whose action is ``action`` (the one owner of "which menu item is this"): the editor's
+    own menu where ``area_type`` has one (``EDITOR_MENUS``), else the main menu bar's; None when no menu item runs it."""
+    if not _ITEMS:
+        from ..ui import menu_tree
+        main = {m[0] for m in menu_tree.MENUS.values()}
+        _ITEMS["main"] = main
+        for p, a in menu_map.MAP.items():
+            k = _action_key(a)
+            if k is not None:
+                _ITEMS.setdefault(k, []).append(p)
+    paths = _ITEMS.get(_action_key(action))
+    if not paths:
+        return None
+    want = EDITOR_MENUS.get(area_type)
+    for p in paths:
+        if want and p.startswith(want + "/"):
+            return p
+    # a main menu's name can hold a slash ("Fields/Solvers", "Lighting/Shading")
+    return next((p for p in paths if any(p.startswith(m + "/") for m in _ITEMS["main"])), None)
 
 
 def for_this_blender(action):
@@ -167,9 +212,14 @@ def _label(action, path):
     if _is_item(action):
         return action[1].rsplit("/", 1)[-1]
     try:
-        return menu_map.normalize(action)[1]
+        target = menu_map.normalize(action)[1]
     except (TypeError, ValueError, IndexError):
         return "Maya Command"
+    try:                                # the command's name, not its id ("Cube", not "allset.create")
+        mod, name = target.split(".")
+        return getattr(getattr(bpy.ops, mod), name).get_rna_type().name or target
+    except (AttributeError, KeyError, ValueError, TypeError):
+        return target
 
 
 def _run_action(context, action, option, path):
@@ -352,7 +402,7 @@ class ALLSET_OT_mm_engine(bpy.types.Operator):
                     return {'FINISHED'}
                 bpy.ops.object.mode_set(mode='EDIT')
                 bpy.ops.mesh.select_all(action='SELECT')
-            run_action(context, item.action, option)
+            run_action(context, item.action, option, label=item.label or None)
         except RuntimeError as ex:
             from ..operators import maya_errors
             maya_errors.report_nested(self, ex)       # a Maya Error stays an Error (#152)

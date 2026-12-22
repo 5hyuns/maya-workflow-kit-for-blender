@@ -216,8 +216,10 @@ def patch_undo_visibility(kd):
     kd.remove("Mesh", "mesh.hide", type="H", shift=True)
     kd.remove("Mesh", "mesh.reveal", type="H", alt=True)
     _add(kd, "Mesh", "mesh.hide", make_event("H", alt=True), {"unselected": True})
-    for mods in ({"shift": True}, {"ctrl": True, "shift": True}, {"ctrl": True, "alt": True}):
+    for mods in ({"shift": True}, {"ctrl": True, "shift": True}):
         _add(kd, "Mesh", "mesh.reveal", make_event("H", **mods))
+    # Ctrl+Alt+H = Display > Show > All Components: the menu item's command (every mesh, nothing selected)
+    _add(kd, "Mesh", "allset.show_all_components", make_event("H", ctrl=True, alt=True))
 
     # Ctrl+1 isolate select: local view without moving the camera; again = back.
     kd.remove("Mesh", "mesh.select_mode", type="ONE", ctrl=True)

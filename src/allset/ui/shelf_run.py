@@ -384,7 +384,14 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
                 try:
                     if self.option:
                         return option_box(context, self.shelf, label, action, self.double)
-                    run_action(context, action, False)
+                    # a button for a Maya menu item runs that item: its mode rules, Maya warning and name (undo,
+                    # Repeat Last, Recent Commands) are the menu's
+                    from . import menu_map
+                    path = shelf_map.menu_path(self.shelf, label)
+                    if path in menu_map.MAP:
+                        run_action(context, ("item", path))
+                    else:               # run_action finds the menu item with the same action (``menu_item_of``)
+                        run_action(context, action, False)
                 except RuntimeError as ex:
                     from ..operators import maya_errors
                     maya_errors.report_nested(self, ex)
@@ -512,8 +519,6 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
         return {'FINISHED'}
 
 
-_by_action = {}
-
 
 def menu_path_of(shelf, label, action):
     """The Maya main-menu item a factory button runs: ``shelf_map.MENU``, else the first main menu item mapped to the
@@ -521,13 +526,8 @@ def menu_path_of(shelf, label, action):
     path = shelf_map.menu_path(shelf, label)
     if path:
         return path
-    if not _by_action:
-        from . import menu_map, menu_tree
-        main = {m[0] for m in menu_tree.MENUS.values()}
-        for p, a in menu_map.MAP.items():
-            if p.split("/", 1)[0] in main:
-                _by_action.setdefault(repr(a), p)
-    return _by_action.get(repr(action))
+    from ..marking.modal import menu_item_of
+    return menu_item_of(action)
 
 
 def take_back_run(path):

@@ -239,7 +239,7 @@ def _depth2(ed):
 
 def _help_menu(ed, page):
     return {
-        f"{ed}/Help/Search": _url(_MANUAL),
+        f"{ed}/Help/Search": "wm.search_menu",       # Maya Search (Ctrl+F): tools and commands
         f"{ed}/Help/Find Menu": "wm.search_menu",
         f"{ed}/Help/Maya Help": _url(_MANUAL),
         f"{ed}/Help/What's New/List of What's New": _url(_NOTES),

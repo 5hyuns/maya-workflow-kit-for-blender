@@ -82,6 +82,7 @@ def _idle():
 @step
 def s_setup():
     setup()
+    __import__("sim").dialog_option_boxes()        # the option box as Blender's dialog: Return runs it
     bpy.ops.allset.make_maya(open_layout=False)
     load_maya_layout()
 

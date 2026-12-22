@@ -1051,7 +1051,7 @@ MAP.update({
     "Cache/GPU Cache/Export All...": ("wm.alembic_export", {"selected": False}),
     "Cache/GPU Cache/Export Selection...": ("allset.file_export_selection", {"export_type": 'ABC'}),
     # Help -> Blender's documentation and community
-    "Help/Search": _url(_MANUAL),
+    "Help/Search": "wm.search_menu",          # Maya Search (Ctrl+F): a search field for tools and commands
     "Help/Maya Help": _url(_MANUAL),
     "Help/Quick Tour": _url(_MANUAL + "getting_started/index.html"),
     "Help/Interactive Tutorials/Basic Skills": _url(_TUTORIALS),

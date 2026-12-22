@@ -46,8 +46,10 @@ def test_visibility_keys():
             assert [(k.idname, k.properties.action) for k in got] == [("allset.visibility", action)],                 (km, shift, ctrl, alt, [k.idname for k in got])
     alt_h = _kmis("Mesh", "H", alt=True)
     assert [k.idname for k in alt_h] == ["mesh.hide"] and alt_h[0].properties.unselected
-    for mods in ({"shift": True}, {"ctrl": True, "shift": True}, {"ctrl": True, "alt": True}):
+    for mods in ({"shift": True}, {"ctrl": True, "shift": True}):
         assert [k.idname for k in _kmis("Mesh", "H", **mods)] == ["mesh.reveal"], mods
+    # Ctrl+Alt+H = Display > Show > All Components, the menu item's command
+    assert [k.idname for k in _kmis("Mesh", "H", ctrl=True, alt=True)] == ["allset.show_all_components"]
 
 
 def test_isolate_and_invert_keys():

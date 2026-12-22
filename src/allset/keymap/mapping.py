@@ -216,7 +216,7 @@ ENTRIES = {
                               note="h 로 숨긴 선택 + 숨겨진 활성 객체; 컴포넌트: mesh.reveal"),
     "ShowLastHidden": _e("KIT", (OBJ, "allset.visibility", {"action": "SHOW_LAST"}),
                          note="킷 숨김 동작(h/Ctrl+H/Alt+H)의 마지막 대상; 컴포넌트: mesh.reveal"),
-    "ShowAllPolyComponents": _e("KIT", ("Mesh", "mesh.reveal", {})),
+    "ShowAllPolyComponents": _e("KIT", ("Mesh", "allset.show_all_components", {})),
     "ToggleIsolateSelect": _e("KIT", (V3D, "allset.isolate", {}),
                               note="로컬 뷰 (카메라 그대로, 선택의 자손 포함), 다시 누르면 해제"),
     "SelectIsolate": _e("IC", (V3D, "view3d.localview", {}), note="로컬 뷰 토글 (프레이밍 포함)"),

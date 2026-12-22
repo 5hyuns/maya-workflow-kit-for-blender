@@ -705,6 +705,7 @@ def unregister():
     menu_editor.unregister()
     _clear_user_menus()
     modal.unregister_clock()
+    modal._ITEMS.clear()          # menu item paths by action (rebuilt from the menus on the next run)
     icons.unregister()
     draw.unregister()
     for cls in (*TOOL_BINDINGS, *SELECT_BINDINGS):

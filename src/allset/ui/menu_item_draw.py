@@ -8,7 +8,7 @@ import json
 
 import bpy
 
-from . import draw_safe, menu_map, notices
+from . import draw_safe, menu_map
 from .menu_item_ops import (ALLSET_OT_menu_item, ALLSET_OT_menu_run, ALLSET_OT_menu_set_value, ALLSET_OT_menu_tool,
                             ALLSET_OT_menu_unavailable, op_polls, prop_owner)
 from .menu_option_box import ALLSET_MT_option_box
@@ -29,28 +29,14 @@ def draw_item(layout, path, label, icon_value=0, translate=True):
     if s is not None and s[0] == "op" and path in menu_map.GREY_ON_POLL and not op_polls(s[1]):
         draw_spec(layout, label, s, path, icon_value=icon_value, translate=translate)  # Maya greys it here
         return
-    if s is not None and (s[0] == "op" or s[0] in ("v3d", "tool") and (
-            notices.notice(path) or not runs_directly(path, s) or _has_saved_options(path))):
+    if s is not None and s[0] in ("op", "v3d", "tool"):
+        # every command and tool item runs through ``allset.menu_item`` -> ``marking.modal.run_action``, like the
+        # marking menus, hotbox and shelf: one undo step named after the item, Repeat Last, the Script Editor echo
         op = draw_safe.op(layout, ALLSET_OT_menu_item.bl_idname, text=label, icon_value=icon_value,
                           translate=translate)
         op.item, op.clicked = path, True
         return
     draw_spec(layout, label, s, path, icon_value=icon_value, translate=translate)
-
-
-def _has_saved_options(path):
-    from ..operators import option_windows
-    w = option_windows.find_path(path)
-    return w is not None and w.click_saved and option_windows.saved(w.key) is not None
-
-
-def runs_directly(path, s):
-    """False if the item must go through ``allset.menu_item`` to stay enabled the Maya way."""
-    if path in menu_map.OBJECT_MODE and bpy.context.mode == 'OBJECT':
-        return False
-    if path in menu_map.EDIT_MODE and bpy.context.mode == 'EDIT_MESH':
-        return False
-    return s[0] != "op" or op_polls(s[1])
 
 
 def draw_spec(layout, label, s, path, icon='NONE', icon_value=0, translate=True):
