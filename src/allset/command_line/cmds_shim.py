@@ -654,12 +654,14 @@ def _get_key(ob, key, time=None):
 
 
 def _set_key(ob, key, value):
+    """setAttr's value write: Maya units to Blender's, then the one channel writer every entry uses (setAttr has
+    raised on a locked channel before this, like Maya)."""
     kind = _cb().channel_path(key)[2]
     if kind == "LOC":
         value = _to_bu(value)
     elif kind == "ROT":
         value = _to_rad(value)
-    _cb().set_value(ob, key, value)
+    _cb().write_channel(ob, key, value)
 
 
 def _auto_key(nodes):

@@ -167,8 +167,9 @@ def apply_entry(key, text, context=None, nodes=None):
     history_fields = set()
     for k in (entry_keys(key, context) if nodes is None else [key]):
         for ob in (targets(context) if nodes is None else nodes):
-            if not has_channel(ob, k) or is_locked(ob, k):
-                continue
+            node_field = k.startswith(MODEL_PREFIX) or is_history_key(k)
+            if not has_channel(ob, k) or (node_field and is_locked(ob, k)):
+                continue                        # a locked channel value is left to write_channel
             kind = entry_kind(ob, k)
             if kind is None:
                 continue
@@ -203,13 +204,15 @@ def apply_entry(key, text, context=None, nodes=None):
             except (ValueError, TypeError, SyntaxError):
                 return 0
             entries.append((ob, k, value))
+    written = []
     for ob, k, value in entries:
         if k.startswith(MODEL_PREFIX) or is_history_key(k):
             for hook in WRITE_HOOKS:
                 hook(ob, k)
-        else:
-            set_value(ob, k, value)
-    for ob, k, _value in entries:
+        elif not write_channel(ob, k, value):   # a locked channel keeps its value, with no message
+            continue
+        written.append((ob, k))
+    for ob, k in written:
         auto_key.key_channels(ob, [k], scene)       # Maya Auto Key: the changed channels that have keys
     for node, params in (*models.values(), *histories.values()):
         try:
@@ -220,7 +223,7 @@ def apply_entry(key, text, context=None, nodes=None):
             return 0
         finally:
             node.finish()
-    return len(entries)
+    return len(written)
 
 
 def _text_get(key):

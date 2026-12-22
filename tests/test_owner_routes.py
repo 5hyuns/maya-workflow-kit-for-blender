@@ -38,12 +38,6 @@ ALLOW = {
         "KNOWN GAP: graph_key_edits.delete_selected uses drop_empty + time_keys._maya_auto, not after_removal",
     ("Rename", "Status Line rename"):
         "KNOWN GAP: input_line.rename names through rename_plan + naming.follow_shape, not naming.rename_object",
-    ("Translate / Rotate / Scale values", "Channel Box"):
-        "KNOWN GAP: channel_box.apply_entry checks has_channel / is_locked and calls set_value itself",
-    ("Translate / Rotate / Scale values", "Attribute Editor"):
-        "KNOWN GAP: the AE field goes through channel_box.apply_entry (its own lock check + set_value)",
-    ("Translate / Rotate / Scale values", "setAttr"):
-        "KNOWN GAP: cmds_shim.setAttr checks the lock (raising, like Maya) and writes with _set_key, not write_channel",
 }
 
 
