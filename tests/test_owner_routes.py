@@ -1300,6 +1300,32 @@ def test_pick_walk_rows():
     run_rows(rows)
 
 
+def test_set_delete_rows():
+    """Delete a set: the set's own Delete Set, Delete with its Outliner row picked, the script command delete."""
+    sets = _mod("operators.sets")
+    tree = _mod("ui.outliner_tree")
+    tree_edit = _mod("ui.outliner_tree_edit")
+
+    def set_row_picked():
+        _clean()
+        for c in [c for c in bpy.data.collections if sets.is_set(c)]:
+            bpy.data.collections.remove(c)
+        coll = sets.create("set1", [_cube("pCube1"), _cube("pCube2", 2.0)])
+        _pick()
+        rows = tree.tail_rows(bpy.context.scene, tree.default_options())
+        tree.select_row(bpy.context, rows, next(i for i, r in enumerate(rows) if r.kind == 'SET'), 'REPLACE')
+        return coll
+    rows = [
+        ("Delete a set", "operators.sets.delete", set_row_picked, {
+            "set right-click Delete Set": lambda c: _ok(bpy.ops.allset.set_edit(name=c.name, action='DELETE')),
+            "Outliner Delete key": lambda _c: tree_edit.delete_selected(bpy.context),
+            "Edit > Delete": _menu("Edit/Delete"),
+            "script delete set1": lambda c: cmds.delete(c.name),
+        }),
+    ]
+    run_rows(rows)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

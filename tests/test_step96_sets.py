@@ -151,7 +151,8 @@ def test_outliner_set_rows():
     assert all(k in ('CAMERA', 'OBJECT') for k, _n in kinds[:-3]), "sets after the DAG rows"
     _select([c])
     tree.select_row(bpy.context, rows, len(rows) - 1, 'REPLACE')
-    assert _selected() == {"pCube1", "pCube2"}
+    # like Maya, the set row picks the set node itself, not its members
+    assert _selected() == set() and sets.picked(bpy.context) == [coll]
     assert tree_edit.rename(('SET', "set1", ""), "renamed") == "renamed"
     assert sets.get("renamed") is coll
 

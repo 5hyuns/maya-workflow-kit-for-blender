@@ -45,6 +45,14 @@ def delete(*args, **kwargs):
         names = [n for n in names if n not in nodes]
         if not names:
             return None
+    from ..operators import sets
+    set_names = [n for n in names if isinstance(n, str) and bpy.data.objects.get(n) is None and sets.get(n)]
+    if set_names and not ch:
+        for n in set_names:
+            sets.delete(sets.get(n))            # like Maya, only the set goes; its members stay
+        names = [n for n in names if n not in set_names]
+        if not names:
+            return None
     obs = _objects(names)
     if ch:
         from ..operators import history

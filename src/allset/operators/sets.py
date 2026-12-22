@@ -502,8 +502,51 @@ def rename(coll, text):
     return coll.name
 
 
+# --- the set node itself picked (Maya: an Outliner click on a set row, select -ne) ---------------------------------
+# Blender can't select a collection: the picked sets are kept here with the object selection they were picked with;
+# once that selection changes (a viewport click, another Outliner row) they are no longer picked.
+_picked = {"names": [], "sig": None}
+
+
+def _signature(context):
+    return frozenset(o.name for o in context.selected_objects)
+
+
+def picked(context):
+    """The sets picked as nodes (not their members), in pick order."""
+    if not _picked["names"] or _picked["sig"] != _signature(context):
+        return []
+    return [c for c in (get(n) for n in _picked["names"]) if c is not None]
+
+
+def pick(context, coll, mode='REPLACE'):
+    """Pick set ``coll`` itself, like Maya's Outliner click on a set row: 'REPLACE' = the set alone (the object
+    selection clears), 'TOGGLE' / 'ADD' = with what is picked."""
+    names = [c.name for c in picked(context)]
+    if mode == 'REPLACE':
+        from . import dag
+        dag.set_picked(context, [])
+        context.view_layer.objects.active = None
+        names = [coll.name]
+    elif mode == 'TOGGLE' and coll.name in names:
+        names.remove(coll.name)
+    elif coll.name not in names:
+        names.append(coll.name)
+    _picked["names"], _picked["sig"] = names, _signature(context)
+
+
+def unpick():
+    _picked["names"], _picked["sig"] = [], None
+
+
+def has_members(coll, scene=None):
+    return bool(members(coll, scene) or part_objects(coll, scene) or joint_members(coll, scene))
+
+
 def delete(coll):
-    """Delete the set; its objects stay, the component attributes it put on their meshes go."""
+    """Delete the set (the one owner: the set's right-click Delete Set, Edit > Delete / the Delete key with the set
+    picked, the script command delete on a set's name); its objects stay, the component attributes it put on their
+    meshes go."""
     child = _parts(coll)
     if child is not None:
         for ob in list(child.objects):
