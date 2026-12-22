@@ -36,8 +36,6 @@ ALLOW = {
         "KNOWN GAP: runs Blender's anim.keyframe_clear_v3d, not key_scope's removal rule",
     ("Delete keys", "Graph Editor Edit > Delete"):
         "KNOWN GAP: graph_key_edits.delete_selected uses drop_empty + time_keys._maya_auto, not after_removal",
-    ("Rename", "Status Line rename"):
-        "KNOWN GAP: input_line.rename names through rename_plan + naming.follow_shape, not naming.rename_object",
 }
 
 

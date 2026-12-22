@@ -68,15 +68,16 @@ def follow_shape(old, old_shape, new):
     return f"{new}Shape"
 
 
-def rename_object(ob, name, shape=True):
+def rename_object(ob, name, shape=True, old=None):
     """Maya rename of a transform (one rule for every entry: Channel Box, Attribute Editor, Outliner, the Status
     Line input, maya.cmds rename): ``name`` is already a valid Maya name; one another node (or a startup camera) has
     gets its base's next number (pCube2 -> "pCube1" stays pCube2, "top" -> top1); a single-user shape follows
-    (``follow_shape``). Returns the new name."""
+    (``follow_shape``). ``old``: the transform's name before the rename when the caller has already set it aside
+    (several nodes renamed at once). Returns the new name."""
     taken = {o.name for o in bpy.data.objects if o != ob} | set(STARTUP_NAMES)
     if ob.name in STARTUP_NAMES:
         taken.discard(ob.name)
-    old = ob.name
+    old = ob.name if old is None else old
     ob.name = free_name(name, taken)
     data = ob.data
     if shape and data is not None and data.users == 1 and getattr(data, "library", None) is None \

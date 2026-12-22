@@ -265,12 +265,8 @@ def rename(context, text):
     old = [ob.name for ob in obs]
     for ob in obs:                      # free the old names first (two selected objects may swap)
         ob.name = f"__allset_tmp_{ob.as_pointer()}"
-    for ob, was, nm in zip(obs, old, new):
-        ob.name = nm
-        data = ob.data
-        if data is not None and data.users == 1 and hasattr(data, "name"):
-            data.name = naming.follow_shape(was, data.name, nm)      # the rename rule's shape (rename_object)
-    return new
+    # the rename rule of every entry (the shape follows)
+    return [naming.rename_object(ob, nm, old=was) for ob, was, nm in zip(obs, old, new)]
 
 
 def select_by_name(context, text):
