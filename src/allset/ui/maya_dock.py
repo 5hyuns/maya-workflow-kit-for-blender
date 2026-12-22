@@ -38,7 +38,7 @@ from .maya_dock_roles import (KINDS, LABELS, ROLE_FLAGS, WIDTH, _MARK_FLAGS, _fl
                               _pending, _torn_menus, area_role, current_tab, find_stack, floating_kinds,
                               is_floating, kind_visible, redraw, role, set_role, set_role_later, shown_kind,
                               stack_tabs, tab_kinds, visible_kinds)
-from .maya_dock_windows import (MIN_KEEP_PX, MIN_ROWS, PAD_ROWS, _main_view, close_area,  # noqa: F401
+from .maya_dock_windows import (left_floating, MIN_KEEP_PX, MIN_ROWS, PAD_ROWS, _main_view, close_area,  # noqa: F401
                                 close_floating, close_window_later, content_height, dock, dock_tool_settings,
                                 main_window,
                                 floating_window, open_floating, open_stack, show, sized_window, split_side,
@@ -97,6 +97,7 @@ def tear_off(context, area=None):
 
         def then(new):
             set_role_later(new.screen.areas[0], kind, new)
+            left_floating(kind, new)                # it opens floating at this window's place next time
             if rest:
                 bpy.context.window_manager.allset_dock = rest[0]
             else:                                   # an empty tab stack goes away, like Maya's
@@ -209,6 +210,7 @@ class ALLSET_OT_dock_tab(bpy.types.Operator):
 
     def execute(self, context):
         context.window_manager.allset_dock = self.kind
+        left_floating(self.kind, on=False)      # shown docked: it opens docked next time
         redraw()
         return {'FINISHED'}
 

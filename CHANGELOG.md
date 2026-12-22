@@ -16,6 +16,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   its one window.
 - **The Tool Settings button and Windows > Tool Settings are not confused by other kit windows** (Hotkey Editor,
   Preferences, Hypershade, Reference Editor).
+- **A set made from picked joints holds those joints**, like Maya: the Outliner lists them under the set, selecting the
+  set picks them, and Edit Set adds or removes picked joints.
+- **A Channel Box or Attribute Editor closed while floating opens floating again**, at its last place and size, like
+  Maya; one put back in the dock opens docked.
 - **Selecting a set picks every member**, hidden and unselectable ones too, like the Display Layer Editor's Select Objects.
 - **The Attribute Editor's Weight of a one-target constraint is the Channel Box's**: any weight above 0 follows the target
   fully, like Maya.

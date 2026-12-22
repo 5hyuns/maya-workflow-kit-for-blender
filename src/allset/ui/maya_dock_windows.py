@@ -194,10 +194,14 @@ def show(context, kind):
     """Maya Windows > ... : raise the panel (stack tab, or its floating window to the front), else open it floating
     when the layout has no stack."""
     wm = context.window_manager
-    wm.allset_dock = kind          # the stack's tab (also when the panel floats: it comes back there)
     if kind in floating_kinds(wm):
+        wm.allset_dock = kind      # the stack's tab (also when the panel floats: it comes back there)
         to_front(context, floating_window(kind, wm))
         return 'FLOATING'
+    if kind in _floats:            # closed while floating: Maya opens it floating again, where it was
+        if open_floating(context, kind, remember=True) is not None:
+            return 'FLOATING'
+    wm.allset_dock = kind
     window = main_window(wm)
     if window is not None and find_stack(window.screen) is not None:
         redraw()
@@ -239,22 +243,57 @@ def toggle(context, kind, show_only=False):
     return show(context, kind) is not None
 
 
-def open_floating(context, kind):
-    """A floating window with only ``kind`` (no stack to raise it in)."""
+_floats = set()      # panels last left floating: like Maya, they open floating again, at their last place
+
+
+def place_name(kind):
+    """The name a floating panel's window place is remembered under (``window_places``)."""
+    return f"panel:{kind}"
+
+
+def left_floating(kind, window=None, on=True):
+    """Remember that panel ``kind`` floats (in ``window``, whose place is kept) or was docked again (``on`` False):
+    the one owner of where a Channel Box / Attribute Editor / ... opens next."""
+    from . import window_places
+    if not on:
+        _floats.discard(kind)
+        return
+    _floats.add(kind)
+    if window is not None:
+        window_places.track(window, place_name(kind))
+
+
+def open_floating(context, kind, remember=False):
+    """A floating window with only ``kind`` (no stack to raise it in, or it was left floating, ``remember``: then at
+    its last place, like Maya). A window opened only because the layout has no stack doesn't count as left floating."""
+    from . import window_places
     from ..operators.menu_extras import open_window
-    window = context.window or main_window(context.window_manager)
+    window = main_window(context.window_manager) or context.window
     if window is None:
         return None
     area = max(window.screen.areas, key=lambda a: a.width * a.height, default=None)
     if area is None:
         return None
-    new = open_window(context, area)
-    if new is None:
-        return None
-    target = new.screen.areas[0]
-    target.ui_type = 'PROPERTIES'
-    set_role_later(target, kind, new)
-    return new
+
+    def opened(new):
+        if new is None:
+            return None
+        target = new.screen.areas[0]
+        target.ui_type = 'PROPERTIES'
+        set_role_later(target, kind, new)
+        if remember:
+            left_floating(kind, new)
+        return new
+
+    if remember and window_places.place(place_name(kind)) is not None and not bpy.app.background:
+        with context.temp_override(window=window, screen=window.screen, area=area):
+            new = window_places.open_at(bpy.context, area, place_name(kind), then=opened, piece_type='PROPERTIES')
+            if new is None:
+                return True if window_places.deferred() else None
+        return opened(new)
+    with context.temp_override(window=window):
+        new = open_window(bpy.context, area)
+    return opened(new)
 
 
 # --- tear off / dock -----------------------------------------------------------------------------------------------
@@ -339,6 +378,7 @@ def dock(context, window=None):
         _torn_menus.pop(window.as_pointer(), None)
     elif r in KINDS:
         close_window_later(window)
+        left_floating(r, on=False)                # docked: it opens docked next time
 
         def back():
             main = live_refs.window(main_ptr)
