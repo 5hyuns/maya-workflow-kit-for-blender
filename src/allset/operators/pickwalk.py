@@ -2,7 +2,8 @@
 """Maya arrow-key pick-walk (object mode).
 
 Maya arrow keys: Up = parent, Down = child,
-Left/Right = sibling (Maya-style hotkeys). Siblings are in Maya's
+Left/Right = sibling (Maya-style hotkeys); Ctrl+Page Up / Page Down = walk in / out, which on objects has nothing
+to walk to: the selection clears. Siblings are in Maya's
 creation order (a re-parented node last; the kit's ``outliner_order.ORDER`` numbers) and wrap around —
 locators made b, a, c walk b -> a -> c -> b, Down = the first made.
 Edit mode:
@@ -18,6 +19,8 @@ DIRECTIONS = (
     ("DOWN", "Down", "Select the first child"),
     ("LEFT", "Left", "Select the previous sibling"),
     ("RIGHT", "Right", "Select the next sibling"),
+    ("IN", "In", ""),
+    ("OUT", "Out", ""),
 )
 
 
@@ -36,7 +39,10 @@ def siblings(view_layer, ob):
 
 
 def walk(view_layer, ob, direction):
-    """Object reached from ``ob`` (``ob`` itself when there is nowhere to go)."""
+    """Object reached from ``ob`` (``ob`` itself when there is nowhere to go; None for walk in / out, which has no
+    target on an object, like Maya)."""
+    if direction in ("IN", "OUT"):
+        return None
     if direction == "UP":
         return ob.parent if ob.parent is not None and ob.parent.name in view_layer.objects else ob
     if direction == "DOWN":
@@ -68,7 +74,7 @@ class ALLSET_OT_pick_walk(bpy.types.Operator):
         targets = []
         for ob in context.selected_objects:
             t = walk(vl, ob, self.direction)
-            if t not in targets:
+            if t is not None and t not in targets:
                 targets.append(t)
         for ob in context.selected_objects:
             ob.select_set(False)

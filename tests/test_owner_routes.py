@@ -1280,6 +1280,26 @@ def test_attributes_menu_target_rows():
     run_rows(rows)
 
 
+def test_pick_walk_rows():
+    """Pick walk in Object Mode: arrows and Ctrl+Page Up / Down (walk in / out) through pickwalk.walk."""
+    def group_picked():
+        _clean()
+        grp = bpy.data.objects.new("group1", None)
+        bpy.context.scene.collection.objects.link(grp)
+        cube = _cube()
+        cube.parent = grp
+        _pick(grp)
+        return grp
+    rows = [
+        ("Pick walk", "operators.pickwalk.walk", group_picked, {
+            "Down arrow": _key("Object Mode", 'DOWN_ARROW'),
+            "Ctrl+Page Up (walk in)": _key("Object Mode", 'PAGE_UP', ctrl=True),
+            "Ctrl+Page Down (walk out)": _key("Object Mode", 'PAGE_DOWN', ctrl=True),
+        }),
+    ]
+    run_rows(rows)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

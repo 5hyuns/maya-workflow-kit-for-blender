@@ -245,12 +245,15 @@ def patch_key_batch_3(kd):
     for km in MODE_KEYMAPS:
         _remove_where(kd, km, lambda it: it[0] == "wm.tool_set_by_id"
                       and patch.props_dict(it[2]).get("name") == "builtin.measure", type="M")
-    # Ctrl+PgUp / PgDn: IC workspace cycle -> Maya pick-walk in / out (down / up the hierarchy)
+    # Ctrl+PgUp / PgDn: IC workspace cycle -> Maya pick-walk in / out (objects: operators/pickwalk.walk, the
+    # selection clears like Maya; joints: down / up the hierarchy)
     kd.remove("Screen", "screen.workspace_cycle", type="PAGE_UP", ctrl=True)
     kd.remove("Screen", "screen.workspace_cycle", type="PAGE_DOWN", ctrl=True)
-    for km, op in (("Object Mode", "object.select_hierarchy"), ("Pose", "pose.select_hierarchy")):
-        _add(kd, km, op, make_event("PAGE_UP", ctrl=True), {"direction": "CHILD", "extend": False})
-        _add(kd, km, op, make_event("PAGE_DOWN", ctrl=True), {"direction": "PARENT", "extend": False})
+    _add(kd, "Object Mode", "allset.pick_walk", make_event("PAGE_UP", ctrl=True), {"direction": "IN"})
+    _add(kd, "Object Mode", "allset.pick_walk", make_event("PAGE_DOWN", ctrl=True), {"direction": "OUT"})
+    _add(kd, "Pose", "pose.select_hierarchy", make_event("PAGE_UP", ctrl=True), {"direction": "CHILD", "extend": False})
+    _add(kd, "Pose", "pose.select_hierarchy", make_event("PAGE_DOWN", ctrl=True),
+         {"direction": "PARENT", "extend": False})
     # Ctrl+,: IC Preferences (Maya on Windows opens them from Windows > Settings/Preferences only)
     kd.remove("Screen", "screen.userpref_show", type="COMMA", ctrl=True)
 
