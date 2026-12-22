@@ -1679,6 +1679,43 @@ def test_layer_plug_edit_rows():
     _clean()
 
 
+def test_scale_tool_step_snap_start_rows():
+    """The Scale tool's Step Snap mode (Absolute until one is picked) and step value: every stepped scale reads them
+    from snap_align.step_kind and manip_scale.tool_step."""
+    hold = _mod("operators.hold")
+    snap_align = _mod("operators.snap_align")
+    manip_scale = _mod("operators.manip_scale")
+    component_scale = _mod("operators.component_scale")
+
+    def fresh():
+        ts = bpy.context.scene.tool_settings
+        hold.end_all(ts)
+        bpy.context.scene.pop(snap_align.STEP_PROP, None)
+        ts.use_snap = False
+        return ts
+
+    def j_held(ts):
+        hold.begin(ts, "step")
+        try:
+            return snap_align.step_snap_mode(ts, 'RESIZE')
+        finally:
+            hold.end(ts, "step")
+    try:
+        run_rows([
+            ("Scale tool Step Snap mode", "operators.snap_align.step_kind", fresh, {
+                "Scale options marking menu > Snap Scale": _marking("OPT_SCALE", "E"),
+                "J held (Scale manipulator drag)": j_held,
+                "component Scale drag (middle mouse)": Static(component_scale.ALLSET_OT_component_scale._update),
+            }),
+            ("Scale tool step value", "operators.manip_scale.tool_step", fresh, {
+                "Scale manipulator drag": Static(manip_scale.ALLSET_OT_manip_scale._invoke),
+                "component Scale drag (middle mouse)": Static(component_scale.ALLSET_OT_component_scale._update),
+            }),
+        ])
+    finally:
+        fresh()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

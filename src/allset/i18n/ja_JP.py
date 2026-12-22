@@ -4484,7 +4484,7 @@ STRINGS = {
     'Stencil': 'ステンシル',
     'Step': 'ステップ',
     'Step Snap': 'ステップスナップ',
-    'Step: 0.1': 'ステップ: 0.1',
+    "Step size of the Scale tool's Step Snap: a stepped drag changes the scale in steps of this size": 'スケールツールのステップスナップのステップサイズ: ステップ付きのドラッグはこのサイズ刻みでスケールを変えます',
     'Step: one grid unit': 'ステップ: グリッド 1 単位',
     'Stepped': 'ステップ',
     'Stepped Next': 'ステップ (次)',

@@ -68,10 +68,12 @@ def _cube(scale=(1.0, 1.0, 1.0)):
     return ob
 
 
-def _manip_op(mode, starts, length=100.0):
-    """A Scale manipulator X-handle drag of ``length`` px per unit of change."""
+def _manip_op(mode, starts, length=100.0, step=None):
+    """A Scale manipulator X-handle drag of ``length`` px per unit of change (``step``: the Scale tool's step value,
+    else the one it starts with)."""
     return SimpleNamespace(_press=(0.0, 0.0), _mode='AXIS', _dir=(1.0, 0.0), _len=length, _depth0=1.0,
-                           _depth_tip=1.0, _snap=mode, _starts=starts, _channels=(True, False, False), _clamp=False)
+                           _depth_tip=1.0, _snap=mode, _starts=starts, _channels=(True, False, False), _clamp=False,
+                           _step=ms.STEP if step is None else step)
 
 
 def test_manipulator_drag_on_an_object():
@@ -83,7 +85,7 @@ def test_manipulator_drag_on_an_object():
         ob = _cube((2.0, 1.0, 1.0))
         starts = ms.start_scales(bpy.context)
         assert starts == (2.0, 1.0, 1.0), starts
-        op = _manip_op(mode, starts)
+        op = _manip_op(mode, starts, step=0.1)
         fs = ms.drag_factors(op, 46.11, 0.0)
         ms.apply(bpy.context, fs[0], (True, False, False), 'GLOBAL', final=True, values=fs)
         if not close(ob.scale.x, value, 1e-4) or not close(ob.scale.y, 1.0):

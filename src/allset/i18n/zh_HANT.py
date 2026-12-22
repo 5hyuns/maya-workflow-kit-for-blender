@@ -4484,7 +4484,7 @@ STRINGS = {
     'Stencil': '遮罩',
     'Step': '步長',
     'Step Snap': '步長捕捉',
-    'Step: 0.1': '步長：0.1',
+    "Step size of the Scale tool's Step Snap: a stepped drag changes the scale in steps of this size": '縮放工具步長捕捉的步長：步進拖曳按此大小逐步改變縮放',
     'Step: one grid unit': '步長：一個柵格單位',
     'Stepped': '階躍',
     'Stepped Next': '階躍 (下一個)',

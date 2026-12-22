@@ -160,6 +160,12 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         description="Stop mesh component scaling at zero on every handle of the Maya Scale tool "
                     "(one axis, plane or centre); object scaling is not affected",
         default=True, update=_redraw_tools)
+    # Maya Scale tool step snap value (starts at 1)
+    scale_snap_step: bpy.props.FloatProperty(
+        name="Step",
+        description="Step size of the Scale tool's Step Snap: a stepped drag changes the scale in steps of this "
+                    "size",
+        default=1.0, min=0.001, soft_max=10.0, step=10, precision=3, update=_redraw_tools)
     # Maya Move tool Transform Constraint (default Off)
     transform_constraint: bpy.props.EnumProperty(
         name="Transform Constraint",

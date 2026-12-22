@@ -188,16 +188,17 @@ class ALLSET_OT_component_scale(bpy.types.Operator):
         from .snap_align import stepping, step_kind
         if stepping(self._baseline_step, self._step_held, event.ctrl) and self._moved:
             # J flips the Scale tool's Step Snap; the step rule is the Scale manipulator's (components start at 1)
-            from .manip_scale import step_factor
-            factor = max(0., step_factor(factor, step_kind(context.tool_settings, 'RESIZE')))
+            from .manip_scale import step_factor, tool_step
+            factor = max(0., step_factor(factor, step_kind(context.tool_settings, 'RESIZE'), 1.0, tool_step()))
         if self._text:
             try:
                 factor = float(self._text)
             except ValueError:
                 return
         self.apply(context, factor)
+        from .manip_scale import tool_step
         context.area.header_text_set(f"Scale {'XYZ'[self._axis]}: {self.value[self._axis]:.4f} · "
-                                     "Prevent Negative Scale · J: 0.1 steps · Type: Value · Esc: Cancel")
+                                     f"Prevent Negative Scale · J: {tool_step():g} steps · Type: Value · Esc: Cancel")
         context.area.tag_redraw()
 
     def _end(self, context, cancel=False):

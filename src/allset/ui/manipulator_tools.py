@@ -71,7 +71,8 @@ def draw_tool_settings(self, context):
     if kind == 'ROTATE':
         layout.prop(ts, "snap_angle_increment_3d", text="Step")
     elif kind == 'RESIZE':
-        layout.label(text="Step: 0.1")
+        from .. import preferences
+        layout.prop(preferences.get(context), "scale_snap_step", text="Step")
     else:
         # Blender's increment is the grid step: 1 Maya unit in the Maya Workflow Kit template.
         layout.label(text="Step: one grid unit", icon='SNAP_INCREMENT')

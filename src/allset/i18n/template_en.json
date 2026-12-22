@@ -9142,6 +9142,8 @@
    "Standard Manipulators": "Standard Manipulators",
    "Start in Maya Layout": "Start in Maya Layout",
    "Status Line": "Status Line",
+   "Step": "Step",
+   "Step size of the Scale tool's Step Snap: a stepped drag changes the scale in steps of this size": "Step size of the Scale tool's Step Snap: a stepped drag changes the scale in steps of this size",
    "Stepped": "Stepped",
    "Stop mesh component scaling at zero on every handle of the Maya Scale tool (one axis, plane or centre); object scaling is not affected": "Stop mesh component scaling at zero on every handle of the Maya Scale tool (one axis, plane or centre); object scaling is not affected",
    "Submenu Return Ring": "Submenu Return Ring",
@@ -10151,7 +10153,6 @@
    "Retain Component Spacing": "Retain Component Spacing",
    "Step": "Step",
    "Step Snap": "Step Snap",
-   "Step: 0.1": "Step: 0.1",
    "Step: one grid unit": "Step: one grid unit"
   },
   "Labels/ui/marked_window": {
@@ -11052,7 +11053,6 @@
    "Shift+Drag to Extrude Components": "Shift+Drag to Extrude Components",
    "Soft": "Soft",
    "Step": "Step",
-   "Step: 0.1": "Step: 0.1",
    "Step: one grid unit": "Step: one grid unit",
    "Stylus pressure": "Stylus pressure",
    "Toggle": "Toggle",

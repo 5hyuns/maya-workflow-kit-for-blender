@@ -96,7 +96,9 @@ def reset_maya_options(context, kind):
         ts.snap_angle_increment_3d = MAYA_ROTATE_STEP
     if kind == 'RESIZE':
         from .. import preferences
-        preferences.get(context).prevent_negative_scale = True
+        prefs = preferences.get(context)
+        prefs.prevent_negative_scale = True
+        prefs.scale_snap_step = prefs.bl_rna.properties["scale_snap_step"].default
     if kind == 'TRANSLATE':
         from .. import preferences
         prefs = preferences.get(context)
@@ -409,7 +411,8 @@ def draw_settings(layout, context, kind):
     if kind == 'ROTATE':
         _labelled(layout, "").prop(ts, "snap_angle_increment_3d", text="Step")
     elif kind == 'RESIZE':
-        _labelled(layout, "").label(text="Step: 0.1")
+        from .. import preferences
+        _labelled(layout, "").prop(preferences.get(context), "scale_snap_step", text="Step")
     else:
         # Blender's increment is the grid step: 1 Maya unit in the Maya Workflow Kit template.
         _labelled(layout, "").label(text="Step: one grid unit", icon='SNAP_INCREMENT')

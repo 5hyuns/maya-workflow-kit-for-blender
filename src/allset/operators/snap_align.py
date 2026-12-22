@@ -493,12 +493,19 @@ def step_snap_mode(ts, kind):
     return step_kind(ts, kind)
 
 
+# the Step Snap mode a tool starts with: like Maya, the Scale tool's snap relative is off (Absolute); Move and Rotate
+# follow Blender's Absolute Grid Snap flag
+START_MODE = {'RESIZE': 'ABSOLUTE'}
+
+
 def step_kind(ts, kind):
-    """'RELATIVE' / 'ABSOLUTE': how the tool ``kind`` steps when it steps (its Step Snap mode, else Blender's
-    Absolute Grid Snap flag)."""
+    """'RELATIVE' / 'ABSOLUTE': how the tool ``kind`` steps when it steps (its Step Snap mode, else the mode it starts
+    with: ``START_MODE``, or Blender's Absolute Grid Snap flag)."""
     own = _record(ts).get(kind)
     if own in ('RELATIVE', 'ABSOLUTE'):
         return own
+    if kind in START_MODE:
+        return START_MODE[kind]
     return 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'
 
 
@@ -546,8 +553,10 @@ def take_absolute(context):
     mode = 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'
     rec = _record(ts)
     kind = active_kind(context)
-    changed = [k for k in ((kind,) if kind else STEP_FLAGS) if rec.get(k) in ('RELATIVE', 'ABSOLUTE')
-               and rec[k] != mode]
+    # the active tool with its own start mode (Scale) and no mode picked yet follows the switch too
+    changed = [k for k in ((kind,) if kind else STEP_FLAGS)
+               if (rec.get(k) in ('RELATIVE', 'ABSOLUTE') or (k == kind and k in START_MODE and k not in rec))
+               and step_kind(ts, k) != mode]
     if not changed:
         return False
     _store(ts, {**rec, **dict.fromkeys(changed, mode)})
@@ -659,7 +668,8 @@ def settle_affect(ts):
 
 def set_step_snap(ts, kind, mode):
     if mode == 'TOGGLE':
-        mode = 'OFF' if step_snap_mode(ts, kind) != 'OFF' else 'RELATIVE'
+        mode = 'OFF' if step_snap_mode(ts, kind) != 'OFF' else (step_kind(ts, kind) if kind in START_MODE
+                                                                else 'RELATIVE')
     rec = _record(ts)
     rec[kind] = mode
     _store(ts, rec)
@@ -684,7 +694,7 @@ def set_step_snap(ts, kind, mode):
         if other == kind or rec.get(other) in ('RELATIVE', 'ABSOLUTE', 'OFF'):
             continue
         if was_snapping and getattr(ts, flag):
-            rec[other] = 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'   # what it showed: keep it
+            rec[other] = step_kind(ts, other)       # what it showed: keep it
             continue
         rec[other] = 'OFF'
         if not _affect_kept(ts, other):

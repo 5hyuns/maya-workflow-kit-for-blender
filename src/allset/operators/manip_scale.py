@@ -58,7 +58,7 @@ ZERO_BAND = 1e-5         # a factor this close to 0 is skipped
 ZERO_SCALE = 1e-12       # what a scale channel that was 0 becomes
 AXIS_PX = 90.0           # Maya's axis handle length per unit of scale change at UI scale 1, default size
 GIZMO_SIZE_DEFAULT = 75  # Blender's default gizmo size (the kit's equivalent of the default manipulator size in Maya)
-STEP = 0.1               # Blender's increment for scale snapping
+STEP = 1.0               # the step value the Scale tool starts with (the user's value: tool_step)
 FALLBACK_R_PX = 100.0    # a selection with no extent (one vertex): 100 px on screen per unit
 TINY = 1e-9
 LAST = {}                # the last drag: press point (region px), wpp, R, axis length, factor (read by tests)
@@ -124,6 +124,16 @@ def step_factor(f, mode, start=1.0, step=STEP):
     if abs(start) < TINY:
         return 1.0 if mode == 'ABSOLUTE' else step_scale(1.0, f, mode, step)
     return step_scale(start, f, mode, step) / start
+
+
+def tool_step(context=None):
+    """The Scale tool's step snap value (Tool Settings > Step Snap), read by every stepped scale drag."""
+    from .. import preferences
+    try:
+        value = preferences.get(context).scale_snap_step
+    except (AttributeError, KeyError, TypeError):
+        return STEP
+    return value if value > TINY else STEP
 
 
 def depth_axis_factor(d, length, depth0, depth_tip):
@@ -531,9 +541,10 @@ def drag_factors(op, mx, my):
         f = uniform_factor(dx, op._wpp, op._radius)
     mode = op._snap if op._snap in ('RELATIVE', 'ABSOLUTE') else 'OFF'
     starts = getattr(op, "_starts", (1.0, 1.0, 1.0))
+    step = getattr(op, "_step", STEP)
     out = []
     for start in starts:
-        g = step_factor(f, mode, start)
+        g = step_factor(f, mode, start, step)
         if getattr(op, "_clamp", False) and g < 0.0:
             g = 0.0                 # Prevent Negative Scale: a component scale stops flat at zero
         out.append(g)
@@ -646,6 +657,7 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
                 self._len *= MMB_SLOWER
         from . import snap_align
         self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE')
+        self._step = tool_step(context)
         self._starts = start_scales(context)
         from . import manip_move
         self._holds = manip_move.hold_items(context)     # J (or its Hotkey Editor key) steps the drag at any time
