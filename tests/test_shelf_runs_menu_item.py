@@ -146,3 +146,10 @@ def test_double_click_on_a_user_command_button_gives_one_result():
         shelf_run.take_back_run = saved
         data["shelves"].pop()
     assert taken == [None], taken
+
+
+def test_a_menu_button_leaves_mode_rules_to_its_menu_item():
+    """A user shelf button for a Maya menu item picks only the editor; the item's own mode / object rules decide (a
+    Surfaces item is not taken for a mesh command because "Surfaces" holds "face")."""
+    for path in ("Surfaces/Loft", "Edit Mesh/Bevel", "Mesh Tools/Insert Edge Loop", "Create/Polygon Primitives/Cube"):
+        assert shelf_run._infer_shelf_requirements("maya_menu", path, menu_path=path) == ("VIEW_3D", "ANY", "ANY"), path

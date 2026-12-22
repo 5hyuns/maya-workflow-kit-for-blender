@@ -83,11 +83,8 @@ def _infer_shelf_requirements(kind, target="", menu_path=""):
             return "NODE_EDITOR", "ANY", "ANY"
         if top in ("dope sheet", "timeline"):
             return "DOPESHEET_EDITOR", "ANY", "ANY"
-        if any(token in menu_path for token in ("edit mesh", "mesh tools", "vertex", "edge", "face")):
-            # any mode: the menu item enters component mode itself (Maya: Insert Edge Loop on a selected object)
-            return "VIEW_3D", "ANY", "MESH"
-        # Create menu items (primitives, lights, cameras, ...) run from any mode, like the main menu: in component
-        # mode they leave it for object mode and make the object (#583)
+        # a main-menu item: its own mode and object rules and warnings decide (``allset.menu_item``, the one owner),
+        # as from the menu; Create items run from any mode (#583), Insert Edge Loop enters component mode itself
         return "VIEW_3D", "ANY", "ANY"
 
     if kind in {"operator", "ui_operator"}:
