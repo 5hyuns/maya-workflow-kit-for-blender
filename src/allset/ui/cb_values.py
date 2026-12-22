@@ -568,6 +568,28 @@ def remove_channel_curves(ob, key):
     return bool(curves)
 
 
+def break_connection(ob, key):
+    """Maya Break Connections on one channel (= disconnectAttr on its plug): whatever feeds the channel goes (its
+    animation curves and its driver: a connection, a set driven key), the channel keeps the value it shows now.
+    The one rule the Channel Box's Break Connections, the Connection Editor's Break and the script command
+    disconnectAttr share. True if something was removed."""
+    dr = driver(ob, key)
+    curves = channel_fcurves(ob, key)
+    if dr is None and not curves:
+        return False
+    try:
+        keep = get_value(ob, key)
+    except (AttributeError, KeyError, IndexError, TypeError):
+        keep = None
+    remove_channel_curves(ob, key)
+    if dr is not None:
+        owner = curve_owner(ob, key) if is_blend_key(key) or is_input_key(key) else ob.id_data
+        owner.animation_data.drivers.remove(dr)
+    if keep is not None:
+        set_value(ob, key, keep)
+    return True
+
+
 def driver(ob, key):
     if is_shape_key(key) or is_history_key(key) or key.startswith(MODEL_PREFIX):
         return None

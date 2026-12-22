@@ -639,7 +639,9 @@ def _rows_rig_display():
     import test_joint_names_one_rule as jn
     import test_joint_orient_one_rule as jo
     import test_skin_normalize_one_rule as sn
+    import test_break_connections_one_rule as bc
     ae_rows = _mod("ui.ae_rows")
+    ce = _mod("ui.connection_editor")
 
     def tool_chain():
         return jo._tool_chain().pose.bones["joint2"]
@@ -656,6 +658,12 @@ def _rows_rig_display():
         }),
         ("Normalize Weights", "operators.skin_influences.normalize", sn._skinned, {
             "Skin > Normalize Weights > Normalize Weights": _menu("Skin/Normalize Weights/Normalize Weights"),
+        }),
+        ("Break Connections", "ui.cb_values.break_connection", bc._connected, {
+            "Channel Box Channels > Break Connections": lambda _b: _ok(bpy.ops.allset.cb_break_connections()),
+            "Channel Box right-click Break Connections": bc._rmb_break,
+            "Connection Editor Break": lambda b: ce.disconnect(b, "translateX"),
+            "script disconnectAttr": lambda _b: cmds.disconnectAttr("A.translateX", "B.translateX"),
         }),
     ]
 

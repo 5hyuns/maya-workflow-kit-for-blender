@@ -11,9 +11,8 @@ from .. import i18n, results
 from . import chrome
 
 from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set_bone_selected, set_rotate_order, targets
-from .cb_keys import (HIDDEN_PROP, _flag_list, is_blend_key, is_input_key, is_keyable, is_locked,
-                      set_channel_flags)
-from .cb_values import (channel_fcurves, curve_owner, driver, get_value, has_channel, keyframe, remove_channel_curves,
+from .cb_keys import HIDDEN_PROP, _flag_list, is_keyable, is_locked, set_channel_flags
+from .cb_values import (break_connection, channel_fcurves, get_value, has_channel, keyframe, remove_channel_curves,
                         set_value)
 from .cb_selection import _visible_channels, selected_channels
 
@@ -69,13 +68,7 @@ def _act_delete(self, context, ob, key):
 
 
 def _act_break(self, context, ob, key):
-    done = _act_delete(self, context, ob, key)
-    dr = driver(ob, key)
-    if dr is not None:
-        owner = curve_owner(ob, key) if is_blend_key(key) or is_input_key(key) else ob.id_data
-        owner.animation_data.drivers.remove(dr)
-        done = True
-    return done
+    return break_connection(ob, key)
 
 
 # Lock / Hide / Keyable write the channel flags like Maya (cb_keys.set_channel_flags, the same writer as setAttr

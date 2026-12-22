@@ -38,6 +38,10 @@ for _maya, _path, _kind in (("translate", "location", "LOC"), ("rotate", "rotati
     for _i, _axis in enumerate("XYZ"):
         SIMPLE[f"{_maya}{_axis}"] = (_path, _i, _kind)
 SIMPLE["visibility"] = ("hide_viewport", -1, "VIS")
+# Maya long name -> the Channel Box key of the same channel
+CHANNEL_KEYS = {f"{_maya}{_axis}": f"{_maya[0]}{_axis.lower()}" for _maya in ("translate", "rotate", "scale")
+                for _axis in "XYZ"}
+CHANNEL_KEYS["visibility"] = "v"
 ORDER = ("visibility", "translate", "rotate", "scale")
 
 
@@ -175,24 +179,15 @@ def connect(scene, src, src_attr, dst, dst_attr):
 
 def disconnect(dst, dst_attr):
     """Maya disconnectAttr: the driver goes, the attribute keeps its last value (CN3). Returns the leaf count."""
+    from .cb_keys import CUSTOM_PREFIX
+    from .cb_values import break_connection     # the Channel Box's Break Connections (one rule)
     n = 0
     for d in leaves(dst_attr):
         res = resolve(dst, d)
         if res is None or source_of(dst, d) is None:
             continue
-        path, index, _kind = res
-        value = getattr(dst, path) if not path.startswith("[") else dst[path[2:-2]]
-        keep = value[index] if index >= 0 else value
-        if index >= 0:
-            dst.driver_remove(path, index)
-            getattr(dst, path)[index] = keep
-        elif path.startswith("["):
-            dst.driver_remove(path)
-            dst[path[2:-2]] = keep
-        else:
-            dst.driver_remove(path)
-            setattr(dst, path, keep)
-        n += 1
+        key = CHANNEL_KEYS.get(d) or CUSTOM_PREFIX + d
+        n += bool(break_connection(dst, key))
     return n
 
 
