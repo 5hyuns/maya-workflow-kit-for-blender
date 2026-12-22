@@ -22,6 +22,7 @@ import math
 import bpy
 
 from .. import live_refs
+from .graph_move import drag_cancelled
 from .. import i18n
 
 MODES = (
@@ -320,7 +321,7 @@ class ALLSET_OT_graph_sculpt(bpy.types.Operator):
 
     def _modal_stroke(self, context, event, win, area, region, x, y):
         st = self._stroke
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if drag_cancelled(event):
             _restore(st["snap"])
             self._stroke = None
             _DRAW["active"] = False

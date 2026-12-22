@@ -408,7 +408,11 @@ def _make(window):
                     pass
         from .. import preferences
         if preferences.get(context).option_boxes_floating:
-            return bpy.ops.allset.option_editor_open(key=window.key, values=json.dumps(values_of(window, self)))
+            # Maya's option window: it stays open until Close or its command button (ui/option_editor.py); the
+            # dialog only where no window can open
+            res = bpy.ops.allset.option_editor_open(key=window.key, values=json.dumps(values_of(window, self)))
+            if 'CANCELLED' not in res:
+                return res
         return context.window_manager.invoke_props_dialog(self, width=window.width, title=window.title,
                                                           confirm_text=window.action)
 

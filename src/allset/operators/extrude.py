@@ -37,7 +37,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty
 
 from .. import undo_steps
-from . import point_data, units
+from . import point_data, saved_options, units
 # the split-out parts, also read through this module by other operators and the tests (import order = SPECS order)
 from .extrude_spec import (COUNTER, DEFAULTS, DIRECTION, FACE, FIELDS, LABELS,  # noqa: F401
                            MANIP_DEFAULTS, MANIP_FIELDS, MANIP_LABELS, MAYA_Z, MORE_DEFAULTS, MORE_LABELS, NODE, NOTICE,
@@ -100,6 +100,29 @@ def _props():
     }
 
 
+def whole_objects(context, run):
+    """Extrude with objects selected, like Maya: ``run`` works on every face of the selected meshes. One mesh stays in
+    face mode with the extruded faces picked and the manipulator shown; several go back to Object Mode."""
+    from . import mode_selection
+    meshes = [ob for ob in context.selected_objects if ob.type == 'MESH']
+    if not meshes:
+        return {'CANCELLED'}
+    view_layer = context.view_layer
+    if view_layer.objects.active not in meshes:
+        view_layer.objects.active = meshes[0]
+    if not mode_selection.switch(context, 'FACE'):
+        return {'CANCELLED'}
+    stay = False
+    try:
+        bpy.ops.mesh.select_all(action='SELECT')
+        res = run()
+        stay = len(meshes) == 1 and 'FINISHED' in res
+    finally:
+        if not stay:
+            mode_selection.leave_components(context)
+    return res
+
+
 def _params(op, spec=None):
     return {k: getattr(op, k) for k in (spec or FACE).all_fields}
 
@@ -128,16 +151,23 @@ class ALLSET_OT_extrude(_ExtrudeProps, bpy.types.Operator):
     twist: FloatProperty(name="Twist", default=0.0, soft_min=-180.0, soft_max=180.0, options={'SKIP_SAVE'},
                          description="Turn of the last step along the curve, in degrees (the steps between turn "
                                      "evenly)")
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'EDIT_MESH'
+        return context.mode == 'EDIT_MESH' or (context.mode == 'OBJECT'
+                                               and any(ob.type == 'MESH' for ob in context.selected_objects))
 
     def invoke(self, context, event):
         # Maya extrudes edges / vertices at once too (no drag: #70)
-        return self.execute(context)
+        return saved_options.invoke(self, context, "Edit Mesh/Extrude")
 
     def execute(self, context):
+        if context.mode == 'OBJECT':
+            return whole_objects(context, lambda: self.execute(context))
+        res = saved_options.execute(self, context, "Edit Mesh/Extrude")
+        if res is not None:
+            return res
         unit = units.maya_unit(context.scene)
         mode = tuple(context.scene.tool_settings.mesh_select_mode)
         done = 0
@@ -176,40 +206,66 @@ class ALLSET_OT_extrude(_ExtrudeProps, bpy.types.Operator):
                 continue
             params = _params(self)
             # like Maya's Extrude menu item, a new node's Pivot is the centre of the picked faces
-            given = all(self.properties.is_property_set(f) for f in PIVOT)
-            if not given:
+            if not all(self.properties.is_property_set(f) for f in PIVOT):
                 for f in PIVOT:
                     params.pop(f, None)
-            old = RECORDS.get(ob.name)
-            name = None
-            if (old is not None and old.spec is FACE and old.pre is not None and old.mesh_uid == ob.data.session_uid
-                    and _pre_signature(old.pre) == _pre_signature(bm)):
-                name = old.name          # Adjust Last Operation re-runs the same extrusion
-            from . import model_history, prim_history
-            recorded = prim_history.history_on(context) and model_history.enabled()
-            node_id = (old.history_id if name and old.history_id else uuid4().hex) if recorded else None
-            snapshot, input_hash = model_history.prepare_input(ob, bm) if recorded else (None, None)
-            if old is not None:
-                old.free()
-            rec = Record(name or next_name(context.scene), bm.copy(), params)
-            rec.history_id, rec.input_snapshot, rec.input_hash = node_id, snapshot, input_hash
-            rec.mesh_uid = ob.data.session_uid
-            try:
-                faces = [f for f in bm.faces if f.select]
-                caps, moved, rec.shape, seen = extrude_world(bm, faces, ob.matrix_world, unit=unit,
-                                                             history_id=node_id, **params)
-                if not given:
-                    params.update(pivot_params(moved, seen, unit))
-                rec.start_values = {f: params[f] for f in PIVOT}
-                point_data.settle_shapes(bm, point_data.shown_key(ob))
-                _store(rec, bm, caps, moved, params)
-                keep(context, ob, rec)
-            except Exception:
-                rec.free()
-                raise
+            extrude_faces(context, ob, bm, [f for f in bm.faces if f.select], params)
             bmesh.update_edit_mesh(ob.data)
             done += 1
         return {'FINISHED'} if done else {'CANCELLED'}
+
+
+def extrude_faces(context, ob, bm, faces, params, name=None, history=True):
+    """Maya polyExtrudeFace on ``faces`` of ``ob`` (``bm`` = its edit mesh or a mesh copy), the one place every
+    entry extrudes faces through (Edit Mesh > Extrude, Ctrl+E, the marking menu, the shelf, Shift+drag with the
+    Move manipulator, the script command polyExtrudeFacet): the same mesh, the same component numbering and a
+    polyExtrudeFaceN node for the In-View Editor / Channel Box INPUTS. ``params`` = polyExtrudeFace values
+    (missing ones take the node's start values; without Pivot it starts at the centre of the faces, like Maya);
+    ``name`` = the node's name; ``history`` False = no node (the command's Construction History off). The extruded
+    faces end up selected. Returns the record (None without a node) and the caps."""
+    unit = units.maya_unit(context.scene)
+    given = all(f in params for f in PIVOT)
+    params = dict({k: DEFAULTS[k] for k in FACE.all_fields}, **params)
+    if not given:
+        for f in PIVOT:
+            params.pop(f, None)
+    faces = [f for f in faces if f.is_valid]
+    if not faces:
+        return None, []
+    deselect_all(bm)
+    for f in faces:
+        f.select_set(True)
+    if not history:
+        caps, _moved, _shape, _seen = extrude_world(bm, faces, ob.matrix_world, unit=unit, **params)
+        point_data.settle_shapes(bm, point_data.shown_key(ob))
+        return None, caps
+    old = RECORDS.get(ob.name)
+    reuse = None
+    if (name is None and old is not None and old.spec is FACE and old.pre is not None
+            and old.mesh_uid == ob.data.session_uid and _pre_signature(old.pre) == _pre_signature(bm)):
+        reuse = old.name          # Adjust Last Operation re-runs the same extrusion
+    from . import model_history, prim_history
+    recorded = prim_history.history_on(context) and model_history.enabled()
+    node_id = (old.history_id if reuse and old.history_id else uuid4().hex) if recorded else None
+    snapshot, input_hash = model_history.prepare_input(ob, bm) if recorded else (None, None)
+    if old is not None:
+        old.free()
+    rec = Record(name or reuse or next_name(context.scene), bm.copy(), params)
+    rec.history_id, rec.input_snapshot, rec.input_hash = node_id, snapshot, input_hash
+    rec.mesh_uid = ob.data.session_uid
+    try:
+        caps, moved, rec.shape, seen = extrude_world(bm, faces, ob.matrix_world, unit=unit, history_id=node_id,
+                                                     **params)
+        if not given:
+            params.update(pivot_params(moved, seen, unit))
+        rec.start_values = {f: params[f] for f in PIVOT}
+        point_data.settle_shapes(bm, point_data.shown_key(ob))
+        _store(rec, bm, caps, moved, params)
+        keep(context, ob, rec)
+    except Exception:
+        rec.free()
+        raise
+    return (rec if RECORDS.get(ob.name) is rec else None), caps
 
 
 class _ExtrudeEdit(_ExtrudeProps):

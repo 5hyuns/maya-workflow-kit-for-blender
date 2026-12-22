@@ -7,6 +7,8 @@ hotkeys); shell borders (Texture Borders) show thick. The cut / sew themselves a
 ``sew``; the edge under the mouse is the pre-selection pick, so the red highlight is the edge a press takes.
 """
 
+from contextlib import nullcontext
+
 import bmesh
 import bpy
 import gpu
@@ -179,7 +181,8 @@ class ALLSET_OT_cut_sew_stroke(bpy.types.Operator):
             return {'PASS_THROUGH'}
         mode = tuple(context.scene.tool_settings.mesh_select_mode)
         if not mode[1]:        # Maya's tool works on edges: the pick follows the select mode
-            context.scene.tool_settings.mesh_select_mode = (False, True, False)
+            from . import mode_selection
+            mode_selection.switch(context, 'EDGE')
         _stroke["edges"] = {}
         self._mouse = (event.mouse_region_x, event.mouse_region_y)
         self._collect(context, [self._mouse], first=True)
@@ -291,10 +294,11 @@ class ALLSET_OT_uv_unfold_layout(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
-        # both with their saved option values (the Unfold / Layout option windows)
+        # both with their saved option values (the Unfold / Layout option windows), on the 3D View selection like the
+        # tool's x and s (the picked UVs in the UV component mode)
         v = uv_tools.option_values("uv_unfold")
-        n = sum(uv_tools.unfold_with(context, ob, True, v) for ob in uv_tools._edit_meshes(context))
-        uv_tools.layout(context)
+        with nullcontext() if uv_tools.in_uv_mode(context.scene) else uv_tools.mesh_selection():
+            n = uv_tools.unfold_selected(context, v, then_layout=True)
         return {'FINISHED'} if n else {'CANCELLED'}
 
 
@@ -327,9 +331,8 @@ class ALLSET_OT_cut_sew_tool_set(bpy.types.Operator):
             return {'CANCELLED'}
         region = next(r for r in area.regions if r.type == 'WINDOW')
         with context.temp_override(window=window, area=area, region=region):
-            if context.mode != 'EDIT_MESH':
-                bpy.ops.object.mode_set(mode='EDIT')
-            context.scene.tool_settings.mesh_select_mode = (False, True, False)   # Maya 3D Cut and Sew tool: edges
+            from . import mode_selection
+            mode_selection.switch(context, 'EDGE')      # Maya 3D Cut and Sew tool: edges
             bpy.ops.wm.tool_set_by_id(name=TOOL)
         self.report({'INFO'}, "3D Cut and Sew UV Tool: drag = cut, Ctrl+drag = sew, x / s / d = Cut / Sew / Unfold")
         return {'FINISHED'}

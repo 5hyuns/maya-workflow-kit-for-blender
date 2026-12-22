@@ -1,7 +1,7 @@
 """Component pivot edits are undo steps, like Maya's: in mesh component mode a drag of the pivot handles (D held) and
 a pivot pick on a vertex each go back with Ctrl+Z and forward again with Shift+Z; the components stay. A pivot drag
-with snapping on (Blender's translate moves the pivot) is one undo step too, in component and in object mode: one
-Ctrl+Z takes the pivot back and the change before it stays."""
+with point snapping on (the kit's drag, snapping like a Move drag) is one undo step too, in component and in object
+mode: one Ctrl+Z takes the pivot back and the change before it stays."""
 
 import os
 import sys
@@ -240,7 +240,7 @@ def s_redone2():
           and not mod("operators.hold").turned(cursor().matrix.to_3x3(), C["p2"].to_3x3()))
 
 
-# --- a snapped pivot drag (snapping on: Blender's translate) is one undo step ---------------------------------------
+# --- a snapped pivot drag (point snapping on) is one undo step ------------------------------------------------------
 
 def marker_vertex():
     for v in ob().data.vertices:
@@ -260,6 +260,9 @@ def s_snap_setup():
     ts.snap_elements = {'VERTEX'}
     ts.use_snap_translate = True
     C["sp0"] = cursor().location.copy()
+    ax = cursor().matrix.to_3x3().col[0].normalized()        # the pivot's X axis (turned by the vertex pick)
+    v = ob().matrix_world @ Vector((-1, 1, 1))
+    C["sp_want"] = C["sp0"] + ax * ax.dot(v - C["sp0"])
     ev('D', 'PRESS')
 
 
@@ -273,16 +276,16 @@ def s_wait2_snapx():
     pass
 
 
-drag("snapx", x_arrow, lambda p: p + Vector((70, 0)))
+drag("snapx", x_arrow, lambda p: screen(ob().matrix_world @ Vector((-1, 1, 1))))
 
 
 @step
 def s_snapped():
     ev('D', 'RELEASE')
     C["sp1"] = cursor().location.copy()
-    check(f"a snapped pivot drag runs Blender's translate ({C['snapx_ops']})", "TRANSFORM_OT_translate" in C["snapx_ops"])
-    check(f"a snapped pivot drag moves the pivot ({r3(C['sp0'])} -> {r3(C['sp1'])})",
-          (C["sp1"] - C["sp0"]).length > 0.05)
+    check(f"a snapped pivot drag is the kit's own ({C['snapx_ops']})", "TRANSFORM_OT_translate" not in C["snapx_ops"])
+    check(f"a snapped pivot drag puts the pivot where its X axis meets the vertex ({r3(C['sp0'])} -> "
+          f"{r3(C['sp1'])}, want {r3(C['sp_want'])})", (C["sp1"] - C["sp_want"]).length < 1e-4)
     check("... the components stay (snapped drag)", same(verts(), C["marker"]))
 
 
@@ -312,6 +315,7 @@ def s_object_mode():
     in_3d(lambda: bpy.ops.ed.undo_push(message="object marker"))
     C["loc"] = ob().location.copy()
     C["origin0"] = ob().matrix_world.translation.copy()
+    C["owant"] = (ob().matrix_world @ Vector((1, 1, 1))).x
 
 
 @step
@@ -328,16 +332,16 @@ def s_wait2_osnapx():
     pass
 
 
-drag("osnapx", x_arrow, lambda p: p + Vector((70, 0)))
+drag("osnapx", x_arrow, lambda p: screen(ob().matrix_world @ Vector((1, 1, 1))))
 
 
 @step
 def s_object_snapped():
     ev('D', 'RELEASE')
     C["origin1"] = ob().matrix_world.translation.copy()
-    check(f"object mode: Blender's translate runs ({C['osnapx_ops']})", "TRANSFORM_OT_translate" in C["osnapx_ops"])
-    check(f"object mode: a snapped pivot drag moves the pivot ({r3(C['origin0'])} -> {r3(C['origin1'])})",
-          (C["origin1"] - C["origin0"]).length > 0.05)
+    check(f"object mode: the kit's drag runs ({C['osnapx_ops']})", "TRANSFORM_OT_translate" not in C["osnapx_ops"])
+    check(f"object mode: a snapped pivot drag puts the pivot on the vertex's X ({r3(C['origin0'])} -> "
+          f"{r3(C['origin1'])})", abs(C["origin1"].x - C["owant"]) < 1e-4 and abs(C["origin1"].y - C["origin0"].y) < 1e-4)
 
 
 @step

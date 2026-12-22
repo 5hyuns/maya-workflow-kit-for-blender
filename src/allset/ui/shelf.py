@@ -50,7 +50,7 @@ from .shelf_store import (USER_PREFIX, DEFAULT_USER, _user, _package, store_path
                           add_menu_item, shelves, all_buttons, button_labels, button_index, factory_buttons, current,
                           set_current)  # noqa: F401
 from .shelf_run import (ShelfContextError, _run_in_editor_space, OPTIONS_TIP, record_tooltip, button_notice,
-                        button_tooltip, run_script, DOUBLE_CLICK_S, _last_click, ALLSET_OT_shelf_button, _by_action,
+                        button_tooltip, run_script, DOUBLE_CLICK_S, _last_click, ALLSET_OT_shelf_button,
                         menu_path_of, take_back_run, option_box)  # noqa: F401
 from .shelf_edit_ops import (ALLSET_OT_shelf_select, ALLSET_OT_shelf_step, ALLSET_OT_shelf_new, ALLSET_OT_shelf_delete,
                              ALLSET_OT_shelf_load, ALLSET_OT_shelf_save_all,
@@ -739,7 +739,6 @@ def unregister():
     _tab_rects.clear()
     _gear_tex.clear()
     _last_click.clear()
-    _by_action.clear()
     _row.clear()
     unpatch_image_headers()
     for cls in reversed(classes):

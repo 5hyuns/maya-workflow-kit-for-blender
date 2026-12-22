@@ -117,13 +117,23 @@ class ALLSET_OT_mesh_clipboard(bpy.types.Operator):
 
 CHANNELS = ("location", "scale", "rotation_mode", "rotation_euler", "rotation_quaternion", "rotation_axis_angle",
             "hide_viewport")
+LOCKABLE = {"location": ("tx", "ty", "tz"), "rotation_euler": ("rx", "ry", "rz"), "scale": ("sx", "sy", "sz")}
 
 
 def transfer_values(src, dst):
     """Maya Transfer Attribute Values: transform channels, visibility, rotate order and the custom attributes ``dst``
-    has."""
+    has. A locked channel of ``dst`` keeps its value, like a typed value in the Channel Box."""
+    from ..ui import channel_box as cb
+    locked = {attr: [cb.is_locked(dst, key) for key in keys] for attr, keys in LOCKABLE.items()}
+    own = {attr: tuple(getattr(dst, attr)) for attr in LOCKABLE}       # before a new rotate order converts them
+    turn_locked = any(locked["rotation_euler"])
     for attr in CHANNELS:
-        setattr(dst, attr, getattr(src, attr))
+        if attr in {"rotation_quaternion", "rotation_axis_angle"} and turn_locked:
+            continue                        # one rotation: X / Y / Z can't be written apart
+        value = getattr(src, attr)
+        if attr in LOCKABLE:
+            value = [mine if lock else new for mine, new, lock in zip(own[attr], value, locked[attr])]
+        setattr(dst, attr, value)
     for key in src.keys():
         if key in dst.keys() and not key.startswith(("_", "allset")):
             dst[key] = src[key]

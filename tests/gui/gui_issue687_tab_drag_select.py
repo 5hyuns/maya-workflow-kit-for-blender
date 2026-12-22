@@ -1,7 +1,7 @@
 """#687, #797 in the Maya Workflow Kit layout: in Edit Mode, Tab held + LMB drag picks the components the cursor
 passes over, only the visible ones (Maya's drag selection), and goes on from the selection there is: a second drag,
-also with Tab pressed again, adds; a component selected before the stroke is taken out; Shift does the same, Ctrl only
-removes, Ctrl+Shift only adds; a click over nothing clears. Alt + LMB while Tab is held turns the camera and keeps the
+also with Tab pressed again, adds; a component selected before the stroke is taken out; Shift does the same, Ctrl and
+Ctrl+Shift only add; a click over nothing clears. Alt + LMB while Tab is held turns the camera and keeps the
 selection. Vertices too; one undo step takes a drag back. A Tab tap without a click keeps the Tab key's own action
 (the operator search; the mode stays)."""
 
@@ -215,16 +215,15 @@ def s_cleared():
     front, back, _n = faces()
     check(f"#797: a Tab click over nothing clears the selection ({front}, {back})", not front and not back)
     with v3d():
-        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.select_all(action='DESELECT')
     drag(ctrl=True)
 
 
 @step
 def s_ctrl():
-    front, back, n_front = faces()
-    check(f"#687: Ctrl + Tab drag removes the stroke's faces ({len(front)} of {n_front} front left)",
-          not set(C["plain"]) & set(front) and len(front) == n_front - len(C["plain"]))
-    check(f"#687: Ctrl + Tab drag leaves the far side selected ({len(back)})", len(back) == n_front)
+    front, back, _n = faces()
+    check(f"Ctrl + Tab drag adds the stroke's faces ({len(front)})", sorted(front) == sorted(C["plain"]))
+    check(f"#687: Ctrl + Tab drag leaves the far side alone ({len(back)})", not back)
     bpy.context.tool_settings.mesh_select_mode = (True, False, False)
     with v3d():
         bpy.ops.mesh.select_all(action='DESELECT')

@@ -51,9 +51,18 @@ def delete(*args, **kwargs):
         history.delete_history(context, obs, share=True)      # an instance's shared mesh, for all of them
         return None
     from ..operators import dag
-    dag.delete_hierarchy(context, obs)
+    dag.delete_objects(_Errors(), context, obs)     # the Delete command's owner: a startup camera stays, like Maya
     _view_layer()
     return None
+
+
+class _Errors:
+    """``op.report`` for a kit owner run by a script command: Maya prints a refused node as an error line and goes on
+    with the rest."""
+
+    def report(self, _kind, text):
+        from .runner import message
+        message("ERROR", text)
 
 
 def rename(*args, **kwargs):
@@ -176,6 +185,15 @@ def parent(*args, **kwargs):
     names = list(_flatten(args))
     if shape:
         return _parent_shape(names, relative)
+    from . import cmds_rig_common
+    hit = cmds_rig_common.find_joint(names[-1]) if len(names) > 1 and not world else None
+    if hit is not None and bpy.data.objects.get(str(names[-1])) is None:
+        # under a joint: the Parent command's owner (parenting.parent_under_joint), like P with the joint last
+        arm, bone = hit
+        _view_layer()
+        done = parenting.parent_under_joint(bpy.context, [_object(n) for n in names[:-1]], arm, bone.name,
+                                            preserve=not relative)
+        return [o.name for o in done]
     obs = [_object(n) for n in names] if names else _selection()
     if world:
         if not obs:
@@ -193,7 +211,7 @@ def parent(*args, **kwargs):
                                f"above '{target.name}'.")
         children = done
     _view_layer()
-    _select_only(children)
+    parenting.select_children(bpy.context, children)     # the Parent command's rule: the children are the selection
     return [o.name for o in children]
 
 
@@ -249,7 +267,6 @@ def group(*args, **kwargs):
     """``group`` = Ctrl+G: a new transform at the origin of the common parent (``-w`` world, ``-p`` under a given
     node), the objects under it keeping their world positions; ``-em`` = an empty group ``nullN``. The group is
     selected; returns its name."""
-    from ..operators import parenting
     from ..operators.group import common_parent
     f = _Flags("group", kwargs)
     empty = f.get("empty", "em", False)
@@ -262,24 +279,13 @@ def group(*args, **kwargs):
     context = bpy.context
     obs = [] if empty else ([_object(n) for n in _flatten(args)] or _selection())
     target = _object(under) if under else None if world else (common_parent(obs) if obs else None)
-    grp = _empty(context, 'EMPTY_GROUP', None)
-    from ..operators import naming
+    from ..operators import group as group_ops, naming
+    # Edit > Group's rule (group.make_group); the command centres the pivot on the group's bounding box, like Maya
+    grp = group_ops.make_group(context, obs, under=target, center=True)
     if name:
         set_name(grp, name, shape=False)
-    elif not empty:
-        grp.name = f"group{naming.next_number('group', {o.name for o in bpy.data.objects if o is not grp})}"
-    if obs and obs[0].users_collection and grp.users_collection != obs[0].users_collection:
-        for c in list(grp.users_collection):
-            c.objects.unlink(grp)
-        obs[0].users_collection[0].objects.link(grp)
-    if target is not None:
-        from ..operators.freeze import frame_inverse
-        grp.parent = target
-        grp.matrix_parent_inverse = frame_inverse(target)     # in a frozen parent's frame, like Edit > Group
-    grp.matrix_basis = Matrix.Identity(4)
-    _view_layer()
-    for ob in obs:
-        parenting.set_parent_maya(ob, grp)
+    elif empty:
+        grp.name = f"null{naming.next_number('null', {o.name for o in bpy.data.objects if o is not grp})}"
     _view_layer()
     _select_only([grp])
     return grp.name
@@ -314,15 +320,7 @@ def duplicate(*args, **kwargs):
     obs = _objects(args)
     out, made = [], []
     for root in dup.selected_roots(obs):
-        sources = [root] + _preorder(root)
-        new = dup.copy_subtree(root, inputs=inputs)
-        copies = [new] + _preorder(new)
-        for src, cp in zip(sources, copies):
-            sh = shape_of(src)
-            base = re.sub(r"\d+$", "", src.name)
-            if cp.data is not None and sh is not None and not re.fullmatch(re.escape(base) + r"Shape\d+", sh) \
-                    and cp.data.users == 1:
-                cp.data.name = f"{cp.name}Shape"       # Maya: box -> box1 / box1Shape
+        new = dup.copy_subtree(root, inputs=inputs)     # names and shapes: the rename rule (naming.follow_shape)
         if name:
             set_name(new, name)
         made.append(new)

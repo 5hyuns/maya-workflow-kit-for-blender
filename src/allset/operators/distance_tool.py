@@ -162,7 +162,7 @@ def click_point(context, region, rv3d, mouse, ctrl=False):
             return Vector(p)
     p = curve_draw.plane_point(region, rv3d, mouse)
     if curve_snap.GRID in modes:
-        p = curve_draw.snap_grid(p, curve_draw.grid_step(context.scene))
+        p = curve_draw.snap_grid(p, curve_draw.view_step(context, context.area, region))
     return p
 
 

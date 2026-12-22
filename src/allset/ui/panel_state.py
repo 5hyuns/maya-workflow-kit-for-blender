@@ -502,10 +502,9 @@ def apply(context, key):
         area = context.area
         if area is None or area.type != 'VIEW_3D':
             return False
-        if space.local_view is None and not any(ob.select_get() for ob in context.view_layer.objects if ob):
-            return False
         with context.temp_override(area=area, region=main_region(area)):
-            bpy.ops.allset.isolate()        # isolating a group shows its children
+            # Ctrl+1's operator: a group shows its children, nothing selected = an empty view (like Maya)
+            bpy.ops.allset.isolate()
     elif key in ("EXPOSURE", "GAMMA", "CM_ENABLE"):
         _toggle_colour(context.scene, key)
     elif key == "BOOKMARK":

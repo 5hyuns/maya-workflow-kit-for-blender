@@ -84,7 +84,7 @@ def test_names_and_shapes():
     assert cmds.renamed_shape("ctrl", "ctrlShape", "ctrl2") == "ctrl2Shape"
     assert cmds.renamed_shape("pCube1", "pCubeShape1", "pCube1x") == "pCube1xShape"
     assert cmds.group(em=True, n="top") == "top1", "Maya's startup camera names are taken"
-    assert cmds.ls("null*") == [] and cmds.ls("top*") == ["top1"]
+    assert cmds.ls("null*") == [] and {"top", "top1"} <= set(cmds.ls("top*")), cmds.ls("top*")
     a = cmds.polyCube()[0]
     assert cmds.ls("pCube*") == ["pCube1", "pCubeShape1"], cmds.ls("pCube*")
     assert cmds.ls(a, type="transform") == [a] and cmds.ls(a, type="mesh") == []

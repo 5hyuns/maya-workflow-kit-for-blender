@@ -12,7 +12,6 @@ from mathutils import Vector
 
 from .. import results
 from . import click_tool, naming, units
-from .skin_cluster import _cb
 
 
 PICK_RADIUS = 25          # px at UI scale 1.0
@@ -126,19 +125,18 @@ def create_ik(context, arm, start, end, solver="RP", solver_enable=True, weight=
     return handle
 
 
-def selected_pair(context):
-    """(start, end) joints from two selected pose bones (the ancestor starts, the active ends), or None."""
-    cb = _cb()
-    arm = cb.pose_armature(context)
-    if arm is None:
+def selected_pair(context, edit=False):
+    """(skeleton, start, end) joints from the two picked joints of a skeleton (the one picked last ends), or None.
+    ``edit``: also those picked in Edit Mode with the Move tool (the caller leaves it before it adds the IK)."""
+    from . import picked_nodes
+    arm = picked_nodes.skeleton(context)
+    if arm is None or (arm.mode == 'EDIT' and not edit):
         return None
-    sel = [pb for pb in arm.pose.bones if cb.bone_selected(pb)]
-    act = arm.data.bones.active
-    if len(sel) != 2 or act is None:
+    names = picked_nodes.joint_names(arm)
+    lead = picked_nodes.lead(context)
+    if len(names) != 2 or lead != (arm, names[-1]):
         return None
-    end = arm.pose.bones[act.name]
-    start = sel[0] if sel[1] == end else sel[1]
-    return arm, (start.name, 'HEAD'), (end.name, 'HEAD')
+    return arm, (names[0], 'HEAD'), (names[1], 'HEAD')
 
 
 class ALLSET_OT_ik_handle(bpy.types.Operator):
@@ -153,14 +151,14 @@ class ALLSET_OT_ik_handle(bpy.types.Operator):
 
     def execute(self, context):
         """Without clicks: the two selected joints (scripts, and invoke when two are selected)."""
-        pair = selected_pair(context)
+        pair = selected_pair(context, edit=True)
         if pair is None:
             self.report({'WARNING'}, "Select the start joint, then the end joint (pose mode)")
             return {'CANCELLED'}
         return self._make(context, *pair)
 
     def invoke(self, context, event):
-        if selected_pair(context) is not None or context.window is None:
+        if selected_pair(context, edit=True) is not None or context.window is None:
             return self.execute(context)
         self._start = None
         self._swallow = False
@@ -169,6 +167,8 @@ class ALLSET_OT_ik_handle(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def _make(self, context, arm, start, end):
+        from . import picked_nodes
+        picked_nodes.to_pose(context, stay=False)        # (the new handle gets the selection)
         handle = create_ik(context, arm, start, end, self.solver, self.solver_enable, self.weight)
         if handle is None:
             self.report({'WARNING'}, "The end joint must be below the start joint in the same skeleton")
@@ -296,7 +296,9 @@ class ALLSET_OT_pole_vector(bpy.types.Operator):
 
     def execute(self, context):
         handle = context.active_object
-        poles = [o for o in context.selected_objects if o is not handle]
+        from . import picked_nodes
+        # a picked joint can't be the pole, and its skeleton is not what was picked
+        poles = [o for o, joint in picked_nodes.lead_and_others(context)[1] if not joint]
         found = ik_constraints_on(handle)
         if not poles or not found:
             self.report({'WARNING'}, "Select the pole object, then the IK handle")

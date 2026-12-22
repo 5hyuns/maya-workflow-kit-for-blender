@@ -213,9 +213,10 @@ def test_bindings_and_menus():
     ce = [k.idname for k in km.keymap_items if k.type == 'E' and k.ctrl and not k.shift and not k.alt and k.active]
     assert ce == ["allset.extrude"], ce
     assert menu_map.MAP["Edit Mesh/Extrude"] == action
-    assert shelf_map.BY_COMMAND["PolyExtrude"][0] == action
+    item = ("item", "Edit Mesh/Extrude")          # the shelf and the marking menu run the menu item
+    assert shelf_map.BY_COMMAND["PolyExtrude"][0] == item
     radial = mm.SHIFT_FACE.radial["S"]
-    assert radial == ("Extrude Face", action), radial
+    assert radial == ("Extrude Face", item), radial
     assert mapping.ENTRIES["PolyExtrude"]["check"][1] == "allset.extrude"
 
 

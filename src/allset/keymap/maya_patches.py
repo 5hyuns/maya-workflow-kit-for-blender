@@ -12,7 +12,7 @@ from .patch import KeyconfigData, make_event
 from .maya_patches_base import ADDED, PICK_WALK_KEYS, SLIDER_TOOL_KEYMAPS, UV_KM, _add  # noqa: F401
 from .maya_patches_select import (  # noqa: F401
     SELECT_2D_KEYMAPS, SELECT_CTRL_SHIFT_REMOVED, SELECT_DRAG_KEYMAPS, SELECT_PRIORITY_ITEMS, UV_SHELL_DRAG_KEYMAPS,
-    patch_drag_select, patch_select_priority, patch_select_through, patch_selection, patch_toolbox_guard, patch_tweak_fallback,
+    patch_circle_stroke, patch_drag_select, patch_select_priority, patch_select_through, patch_selection, patch_toolbox_guard, patch_tweak_fallback,
     patch_type_char_pick, patch_uv_shell_hover, patch_uv_shell_select)
 from .maya_patches_view import (  # noqa: F401
     DISPLAY_KEYS, EMULATED_TUMBLE_KEYMAPS, HOTBOX_KEYMAPS, PIXEL_MOVE_KEYS, SMOOTH_KEYS, patch_camera, patch_display,
@@ -31,7 +31,7 @@ from .maya_patches_mesh import (  # noqa: F401
     patch_component_pick_walk, patch_key_batch_3, patch_mesh_components, patch_uv, patch_weight_paint_exit)
 from .maya_patches_anim import (
     patch_global_set_key, patch_graph_driven_keys, patch_graph_handles, patch_graph_key_tool_everywhere,
-    patch_graph_keys,
+    patch_graph_keys, patch_locked_key_drag, patch_key_editor_menu,
     patch_graph_prefer_click, patch_graph_tools,
     patch_graph_keys_2, patch_graph_outliner, patch_key_insert, patch_key_stepping, patch_motion_trail_keys,
     patch_motion_trail_mmb, patch_time_range, patch_time_slider)
@@ -57,13 +57,14 @@ PASS_THROUGH_FIRST = ("allset.pivot_pick", "allset.camera_wheel_note", "allset.t
                       "allset.hg_frame", "allset.marking_menu", "allset.uv_component", "allset.toggle_sel_mode",
                       "allset.graph_handle_drag", "allset.graph_handle_box", "allset.motion_trail_key",
                       "allset.graph_driven_click", "allset.graph_driven_box", "allset.graph_driven_delete",
-                      "allset.graph_driven_copy", "allset.graph_driven_paste",
+                      "allset.graph_driven_copy", "allset.graph_driven_paste", "allset.locked_key_drag", "allset.key_editor_menu",
                       "allset.nav_2d", "allset.graph_hover", "allset.graph_marquee_watch",
                       "allset.graph_prefer_click", "allset.time_slider_bookmark_click",
                       "allset.time_slider_bookmark_hover", "allset.time_slider_bookmark_drag",
                       "allset.graph_hover_drop")
 PASS_THROUGH_FIRST += ('allset.attribute_field_hover', 'allset.option_editor_key')
 PASS_THROUGH_FIRST += OUTLINER_TREE_ITEMS
+PASS_THROUGH_FIRST += ('allset.circle_stroke',)
 
 
 # --- Numpad digits = the top row (#283) -----------------------------------------------------------------------
@@ -109,12 +110,14 @@ PATCHES += (patch_weight_paint_exit, patch_global_set_key, patch_graph_key_tool_
 PATCHES += (patch_component_slide, patch_tool_nav)
 PATCHES += (patch_uv_shell_hover,)
 PATCHES += (patch_graph_driven_keys,)
+PATCHES += (patch_locked_key_drag,)
+PATCHES += (patch_key_editor_menu,)
 PATCHES += (patch_graph_handles,)
 PATCHES += (patch_graph_tools,)
 PATCHES += (patch_hypershade_graph,)
 PATCHES += (patch_numpad_digits,)
 PATCHES += (patch_attribute_edit,)
-PATCHES += (patch_drag_select,)
+PATCHES += (patch_drag_select, patch_circle_stroke)
 
 
 def apply(data, blender_keys=()):

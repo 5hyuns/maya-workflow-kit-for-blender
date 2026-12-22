@@ -36,9 +36,9 @@ import bpy
 from bpy.props import EnumProperty
 
 from . import uv_tools
-from .component import _MODES, select_only
+from .component import select_only
 from .. import compat
-from .. import i18n
+from .. import i18n, undo_steps
 
 KINDS = (
     ('GROW_LOOP', "Grow Along Loop", "Grow the selected region along its loops (Maya Select > Grow Along Loop)"),
@@ -48,6 +48,7 @@ KINDS = (
     ('EDGE_PERIMETER', "To Edge Perimeter", "The edges on the perimeter of the selection"),
     ('FACE_PERIMETER', "To Face Perimeter", "The faces on the perimeter of the selection"),
     ('FACE_PATH', "To Face Path", "The faces along the edge rings of the selected edges"),
+    ('SHELL', "To Shell", "Grow the selection to the whole mesh shells it touches, over UV borders and seams"),
     ('SHELL_BORDER', "To Shell Border", "The border components of the shells whose border is selected"),
     ('UV_SHELL_BORDER', "To UV Shell Border", "The border components of the UV shells of the selection"),
     ('UV_SHELL', "To UV Shell", "Grow the selection to the whole UV shells it touches"),
@@ -280,6 +281,25 @@ def shell_faces(seed_faces):
     return seen
 
 
+def shell(kind, elems):
+    """To Shell: the same kind, every shown one of the mesh shells the selection touches (UV borders don't stop it)."""
+    if kind == 'FACE':
+        return shell_faces(elems)
+    seen = verts_of(kind, elems)
+    stack = list(seen)
+    edges = set()
+    while stack:
+        for e in stack.pop().link_edges:
+            if e.hide:
+                continue
+            edges.add(e)
+            for v in e.verts:
+                if v not in seen:
+                    seen.add(v)
+                    stack.append(v)
+    return seen if kind == 'VERT' else edges
+
+
 def faces_touching(kind, elems):
     if kind == 'FACE':
         return set(elems)
@@ -321,8 +341,11 @@ def uv_shell_faces_in(bm, uv, faces):
 
 
 def uv_shell(kind, elems, uv, bm):
-    """To UV Shell on vertices / edges / faces: the same kind, every one of the UV shells the selection touches."""
-    faces = uv_shell_faces_in(bm, uv, faces_touching(kind, elems))
+    """To UV Shell on vertices / edges / faces: the same kind, every one of the UV shells the selection touches (like
+    Maya: a vertex's shells are those of the faces round it, an edge's those of the faces it borders)."""
+    seeds = ({f for e in elems for f in e.link_faces if not f.hide} if kind == 'EDGE'
+             else faces_touching(kind, elems))
+    faces = uv_shell_faces_in(bm, uv, seeds)
     if kind == 'FACE':
         return faces
     if kind == 'EDGE':
@@ -409,6 +432,8 @@ def convert(bm, kind_in, elems, what, uv=None):
         return ('FACE', perimeter_faces(faces)) if faces else None
     if what == 'FACE_PATH':
         return 'FACE', face_path(kind_in, elems)
+    if what == 'SHELL':
+        return kind_in, shell(kind_in, elems)
     if what == 'SHELL_BORDER':
         return kind_in, shell_border(kind_in, elems)
     if what == 'UV_SHELL_BORDER':
@@ -476,6 +501,7 @@ def select_loops(bm, uv, loops):
             compat.set_uv_edge_selected(lp, uv, lp in loops and lp.link_loop_next in loops)
 
 
+@undo_steps.no_redo_panel
 class ALLSET_OT_select_convert(bpy.types.Operator):
     """Maya Select menu conversion (Grow / Shrink Along Loop, perimeters, face path, shell borders, UVs)"""
     bl_idname = "allset.select_convert"
@@ -520,7 +546,7 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
                 results.append((ob, bm, uv, ('LOOP', {lp for f in shells for lp in f.loops})))
                 continue
             res = convert(bm, kind_in, elems, self.kind, uv)
-            if res is not None and uv_mode and self.kind in ('GROW_LOOP', 'SHRINK_LOOP'):
+            if res is not None and uv_mode and self.kind in ('GROW_LOOP', 'SHRINK_LOOP', 'SHELL'):
                 res = ('LOOP', uv_loops('VERT', res[1], uv))      # UVs grow / shrink with their vertices
             results.append((ob, bm, uv, res))
         if self.kind in CONTAINED and not any(r[3] and r[3][1] for r in results):
@@ -531,8 +557,7 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
         if any(r[3] is not None and r[3][0] == 'LOOP' for r in results):
             # a UV selection: Maya's UV component = sync off, every face shown (uv_components.set_component)
             if not (from_uvs and uv_tools.in_uv_mode(context.scene)):
-                uv_tools.forget_mesh_selection()      # a conversion: no F12 selection to bring back (#80)
-                uv_tools.set_component(context, 'UV')
+                uv_tools.set_component(context, 'UV', convert=True)
                 ts.uv_select_mode = 'VERTEX'
             for ob, bm, uv, res in results:
                 if res is not None:
@@ -542,13 +567,11 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
                 bpy.ops.allset.open_editor(ui_type='UV')
             return {'FINISHED'}
         targets = {r[3][0] for r in results if r[3] is not None}
+        if len(targets) == 1:
+            from . import mode_selection       # the type converted from keeps its selection, like Maya (#750)
+            mode_selection.switch(context, targets.pop(), convert=True)
         if from_uvs and targets:
             uv_tools.sync_on(ts)
-        if len(targets) == 1:
-            if not from_uvs:
-                from . import mode_selection
-                mode_selection.remember(context, mode)  # #750: the mode converted from keeps its selection, like Maya
-            ts.mesh_select_mode = _MODES[targets.pop()]
         uv_tools.match_sticky(ts)
         for ob, bm, _uv, res in results:
             if res is not None:
@@ -603,7 +626,13 @@ class ALLSET_OT_uv_convert(bpy.types.Operator):
 
     def execute(self, context):
         if context.mode != 'EDIT_MESH':
-            # object mode: nothing to convert yet, the object goes into that component type (allset.uv_component)
+            # object mode: nothing to convert yet, the object goes into that component type (allset.uv_component);
+            # a hidden object (Blender can't edit it) stays as it is and only the type changes, without a message
+            from . import maya_errors, mode_selection
+            kind = {'VERTEX': 'VERT'}.get(self.to, self.to)
+            if kind in mode_selection.MASKS and maya_errors.is_hidden(context.view_layer.objects.active):
+                context.scene.tool_settings.mesh_select_mode = mode_selection.MASKS[kind]
+                return {'FINISHED'}
             return bpy.ops.allset.uv_component('EXEC_DEFAULT', mode=self.to)
         ts = context.scene.tool_settings
         mode = tuple(ts.mesh_select_mode)
@@ -624,10 +653,11 @@ class ALLSET_OT_uv_convert(bpy.types.Operator):
         if not found:
             self.report({'WARNING'}, "Select a mesh")
             return {'CANCELLED'}
-        uv_tools.forget_mesh_selection()      # a conversion: no F12 selection to bring back
-        uv_tools.set_component(context, self.to)
+        uv_tools.set_component(context, self.to, convert=True)      # the type converted from keeps its selection
         if self.to == 'UV':
             ts.uv_select_mode = 'VERTEX'
+        else:
+            uv_tools.sync_on(ts)
         for ob, bm, uv, elems in found:
             if self.to == 'UV':
                 if uv is not None:

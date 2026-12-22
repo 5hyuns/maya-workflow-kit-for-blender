@@ -16,7 +16,13 @@ first-place operator per variant snapshots the selection, lets Blender's own sel
 with Blender's toggle; boxes: the keymap's own item runs after this one passes through, as mode SET) and then writes
 the Maya result from the before / after states. The rules are pure set functions (``RULES``) so tests check them
 without a mouse.
+
+A marquee's kit rules (keys, tangent ends, driven keys, Prefer Selected Curves / Region Keys) all go through
+``watch_marquee``: one timer waits for Blender's box to end, ``finish_marquee`` writes every rule's result in order and
+makes them one undo step with Blender's box (``keep_in_undo``).
 """
+
+from functools import partial
 
 import bpy
 from bpy.props import EnumProperty
@@ -374,32 +380,94 @@ def _modal_running(wm, idname):
     return any(op.bl_idname == idname for win in wm.windows for op in live_refs.running_modals(win))
 
 
+# The kit rules one marquee can have, in the order their results are written: the keys (Shift toggle; it clears the
+# tangents of keys it deselects), the tangent ends inside, the driven keys inside, Prefer Selected Curves / Region Keys.
+MARQUEE_PARTS = ('KEYS', 'TANGENTS', 'DRIVEN', 'CURVES')
+POLL = 0.02
+START_TICKS = 40          # a drag that started no box by then was no marquee
+
+
+def watch_marquee(context, event, idname, part, finish, ticks=START_TICKS, stale=None):
+    """Run ``finish(context, props)`` (returns how much it changed) once Blender's box ``idname`` this drag starts has
+    ended; ``props`` = the box operator's properties. The watchers of one drag share one entry, ``part`` (of
+    ``MARQUEE_PARTS``) is this one's place. Without a box it is dropped after ``ticks`` or when ``stale()``."""
+    wm = context.window_manager
+    drag = (idname, context.area.as_pointer(), _last_pointer(wm), event.mouse_x, event.mouse_y,
+            getattr(event, "mouse_prev_press_x", 0), getattr(event, "mouse_prev_press_y", 0))
+    p = _PENDING.get("box")
+    if p is None or p["drag"] != drag or p["started"]:
+        p = _PENDING["box"] = {"drag": drag, "idname": idname, "last": _last_pointer(wm), "started": False, "ticks": 0,
+                               "window": context.window.as_pointer(), "area": context.area.as_pointer(), "parts": {}}
+    p["parts"][part] = {"finish": finish, "ticks": ticks, "stale": stale}
+    if not bpy.app.timers.is_registered(_finish_box):
+        bpy.app.timers.register(_finish_box, first_interval=POLL)
+
+
+def _waits(part, ticks):
+    return ticks < part["ticks"] and not (part["stale"] is not None and part["stale"]())
+
+
 def _finish_box():
     p = _PENDING.get("box")
     if p is None:
         return None
     wm = bpy.context.window_manager
-    if p["started"] is False:
-        last = wm.operators[-1].as_pointer() if len(wm.operators) else 0
-        p["started"] = _modal_running(wm, p["idname"]) or last != p["last"]
+    running = _modal_running(wm, p["idname"])
+    if not p["started"]:
+        p["started"] = running or _last_pointer(wm) != p["last"]
         p["ticks"] += 1
-        if not p["started"] and p["ticks"] < 40:
-            return 0.02
-    if _modal_running(wm, p["idname"]):
-        return 0.02
+        if not p["started"]:
+            p["parts"] = {name: part for name, part in p["parts"].items() if _waits(part, p["ticks"])}
+            if p["parts"]:
+                return POLL
+    if running:
+        return POLL
     _PENDING.pop("box", None)
     last = wm.operators[-1] if len(wm.operators) else None
     if last is None or last.as_pointer() == p["last"] or last.bl_idname != p["idname"]:
         return None                                     # cancelled / a tweak moved keys instead: leave it
-    after = state(p["editor"])
-    final = rule_xor(p["before"], after)
-    if final != after:
-        set_state(p["editor"], final)
-        try:
-            _redraw(bpy.context)
-        except AttributeError:
-            pass
+    win, area = live_refs.find_area(p["area"], p["window"])
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area is not None else None
+    if region is None:
+        return None
+    with bpy.context.temp_override(window=win, area=area, region=region, space_data=area.spaces.active):
+        finish_marquee(bpy.context, p["parts"], last.properties)
     return None
+
+
+def finish_marquee(context, parts, props):
+    """Write the kit rules' results after Blender's box and keep them in its undo step. Returns how much changed."""
+    changed = 0
+    for name in MARQUEE_PARTS:
+        if name not in parts:
+            continue
+        try:
+            changed += int(parts[name]["finish"](context, props) or 0)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, IndexError):
+            continue
+    if changed:
+        _redraw(context)
+        keep_in_undo(context)
+    return changed
+
+
+def keep_in_undo(context):
+    """The selection the kit wrote after Blender's box, as one undo step with the box: Undo after a later command
+    returns to it, one more Undo to the selection before the marquee. Edit-mode undo steps hold no keys: none there."""
+    if context.mode.startswith('EDIT') or context.mode == 'PARTICLE':
+        return
+    from . import undo_pairs
+    undo_pairs.push(context.scene, "Box Select")
+
+
+def toggle_box(editor, before, context, props):
+    """Shift+marquee: what Blender's box (mode Set) left selected toggles against ``before``."""
+    after = state(editor)
+    final = rule_xor(before, after)
+    if final == after:
+        return 0
+    set_state(editor, final)
+    return 1
 
 
 class ALLSET_OT_select_2d_box(bpy.types.Operator):
@@ -417,10 +485,7 @@ class ALLSET_OT_select_2d_box(bpy.types.Operator):
             return {'PASS_THROUGH'}
         if self.editor == 'UV' and getattr(context.space_data, "mode", 'UV') != 'UV':
             return {'PASS_THROUGH'}
-        _PENDING["box"] = {"editor": self.editor, "before": state(self.editor), "idname": box,
-                           "last": _last_pointer(context.window_manager), "started": False, "ticks": 0}
-        if not bpy.app.timers.is_registered(_finish_box):
-            bpy.app.timers.register(_finish_box, first_interval=0.02)
+        watch_marquee(context, event, box, 'KEYS', partial(toggle_box, self.editor, state(self.editor)))
         return {'PASS_THROUGH'}
 
 

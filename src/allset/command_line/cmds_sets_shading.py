@@ -18,7 +18,8 @@ def _set_members(found):
         from ..operators import sets
         scene = bpy.context.scene
         return [o.name for o in sets.members(found.data, scene)] + [
-            n for o in sets.part_objects(found.data, scene) for n in sets.component_names(found.data, o)]
+            n for o in sets.part_objects(found.data, scene) for n in sets.component_names(found.data, o)] + [
+            n for names in sets.joint_members(found.data, scene).values() for n in names]
     if found.kind == 'SG':
         mat = found.data
         return [_shim.shape_of(o) or o.name for o in bpy.context.scene.objects

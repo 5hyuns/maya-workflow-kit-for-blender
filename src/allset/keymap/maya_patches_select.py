@@ -249,3 +249,16 @@ def patch_uv_shell_hover(kd):
 def patch_drag_select(kd):
     _add(kd, "Mesh", "allset.tap_hold", make_event("TAB"), {"binding": "drag_select"},
          shadows=("Mesh", "3D View", "Object Non-modal"))   # the tap runs their Tab action
+
+
+CIRCLE_KEYMAP = "3D View Tool: Select Circle"
+
+
+def patch_circle_stroke(kd):
+    """The Drag style and the Paint Selection Tool: Shift and Ctrl do what they do in Maya."""
+    if CIRCLE_KEYMAP not in set(kd.keymap_names()):
+        return
+    for shift in (False, True):
+        for ctrl in (False, True):
+            _add(kd, CIRCLE_KEYMAP, "allset.circle_stroke", make_event("LEFTMOUSE", shift=shift, ctrl=ctrl), first=True,
+                 shadows=(CIRCLE_KEYMAP,))

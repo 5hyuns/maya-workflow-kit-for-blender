@@ -169,6 +169,7 @@ def pick(context, ob, mouse, radius):
 
 MOVE_SKINNED = "allset_move_skinned"
 AUTO_EDIT = "allset_joint_move_edit"      # Edit mode entered because of the Move tool (sync_tool_mode leaves it)
+EDIT_PICKS = "allset_joint_edit_picks"     # the joints picked in Edit mode, the lead last (edit_picks)
 POSE_PIN = "allset_joint_pose_pin"        # F8 chose Pose while the Move tool is on
 
 
@@ -270,18 +271,12 @@ def sync_tool_mode(context):
             for b in _subtree(ebs[name]):
                 _set_edit(b, True)
         ebs.active = ebs.get(active) if active in picked else ebs[picked[-1]]
+        _remember_picks(ob, picked, ebs.active.name)
         sync_joint_pivot(context)
         return 'EDIT'
     if ob.mode == 'EDIT' and ob.get(AUTO_EDIT) and not moving:
-        picked = [eb.name for eb in _edit_picked(ob)]
-        active = ob.data.edit_bones.active.name if ob.data.edit_bones.active else None
         ob.pop(AUTO_EDIT, None)
-        bpy.ops.object.mode_set(mode='POSE')
-        from ..ui.channel_box import set_bone_selected
-        for pb in ob.pose.bones:
-            set_bone_selected(pb, pb.name in picked)
-        if picked:
-            ob.data.bones.active = ob.data.bones[active if active in picked else picked[-1]]
+        leave_edit(context, 'POSE')
         return 'POSE'
     return None
 
@@ -370,6 +365,45 @@ def _edit_picked(ob):
             and not (eb.parent is not None and _edit_selected(eb.parent))]
 
 
+def _remember_picks(ob, names, lead=None):
+    """Note the joints picked in Edit mode (``lead`` last, default the last name): the selected subtrees don't tell a
+    picked joint from one that a picked joint above it carries."""
+    lead = lead or (names[-1] if names else None)
+    ob[EDIT_PICKS] = "\n".join([n for n in names if n != lead] + ([lead] if lead else []))
+
+
+def edit_picks(ob):
+    """Names of the joints picked on skeleton ``ob`` in Edit mode, the lead last. The noted ones while they fit the
+    selection; else the tops of the selected subtrees, and the lead also when another picked joint carries it."""
+    ebs = ob.data.edit_bones
+    lead = ebs.active
+    tops = [eb.name for eb in _edit_picked(ob)]
+    noted = [n for n in str(ob.get(EDIT_PICKS, "")).split("\n") if n]
+    if (noted and set(tops) <= set(noted) and (lead is None or lead.name == noted[-1])
+            and all(n in ebs and ebs[n].select_head for n in noted)):
+        return noted
+    names = tops or [eb.name for eb in ebs if eb.select]
+    if lead is not None and (lead.name in names or _edit_selected(lead)):
+        names = [n for n in names if n != lead.name] + [lead.name]
+    return names
+
+
+def leave_edit(context, mode):
+    """Switch the skeletons in Edit mode to ``mode`` with the same joints picked: Blender alone would pick every bone
+    of their subtrees."""
+    active = context.view_layer.objects.active
+    obs = [o for o in getattr(context, "objects_in_mode", None) or () if o.type == 'ARMATURE' and o.mode == 'EDIT']
+    if active not in obs:
+        obs.append(active)
+    picks = [(ob, edit_picks(ob)) for ob in obs]
+    bpy.ops.object.mode_set(mode=mode)
+    for ob, names in picks:
+        ob.pop(EDIT_PICKS, None)
+        _write_joints(ob, np.array([pb.name in names for pb in ob.pose.bones], bool))
+        if names:
+            ob.data.bones.active = ob.data.bones[names[-1]]
+
+
 def _pick_shape(eb, state, preserve):
     """Select joint ``eb`` for W: its bone and subtree, or (Maya Preserve Children) only its head, so the
     children stay — a connected head is the parent's tail point."""
@@ -401,8 +435,10 @@ def reshape(context, ob, preserve):
 def select_edit(context, ob, name, shift=False, ctrl=False):
     """Maya replace / toggle / subtract / add on joints of a skeleton in Edit mode: a picked joint selects its bone
     and the subtree below it (W moves them together, like Maya's children following their parent)."""
+    from .joint_edit import preserve_children
+    preserve = preserve_children(context)
     if context.mode != 'OBJECT' and (context.active_object != ob or ob.mode != 'EDIT'):
-        bpy.ops.object.mode_set(mode='OBJECT')
+        leave(context)
     if not shift and not ctrl:
         clear(context)
         for other in context.selected_objects:
@@ -411,31 +447,43 @@ def select_edit(context, ob, name, shift=False, ctrl=False):
     ob.select_set(True)
     context.view_layer.objects.active = ob
     if ob.mode != 'EDIT':
+        from .picked_nodes import joint_names
+        before = {o: joint_names(o) for o in context.selected_objects if o.type == 'ARMATURE'}
         bpy.ops.object.mode_set(mode='EDIT')
         if not shift and not ctrl:
             for eb in ob.data.edit_bones:
                 _set_edit(eb, False)
+        else:           # the joints picked before (on every skeleton that entered) carry their subtrees again
+            for other, names in before.items():
+                if reshape(context, other, preserve):
+                    _remember_picks(other, names)
     ebs = ob.data.edit_bones
     eb = ebs[name]
-    from .joint_edit import preserve_children
-    preserve = preserve_children(context)
-    selected = eb.select_head and (_edit_selected(eb) or preserve)
+    picks = edit_picks(ob)
+    # a joint another picked joint's subtree carries is not picked itself: Shift adds it
+    selected = eb.select_head and (preserve or name in picks)
     remove = (ctrl and not shift) or (shift and not ctrl and selected)
     if not shift and not ctrl:
         for other in ebs:
             _set_edit(other, False)
+        ob.pop(EDIT_PICKS, None)
     _pick_shape(eb, not remove, preserve)
     if remove:
+        rest = [n for n in picks if n != name]
+        if not preserve:
+            for n in rest:                  # the other picked joints keep their subtrees
+                _pick_shape(ebs[n], True, preserve)
         if ebs.active == eb:
-            picked = _edit_picked(ob)
-            ebs.active = picked[-1] if picked else None
-        if not _edit_picked(ob):
+            ebs.active = ebs[rest[-1]] if rest else None
+        _remember_picks(ob, rest)
+        if not rest:
             bpy.ops.object.mode_set(mode='OBJECT')
             ob.select_set(False)
             if context.view_layer.objects.active == ob:
                 context.view_layer.objects.active = next(iter(context.selected_objects), None)
         return False
     ebs.active = eb
+    _remember_picks(ob, [name] if not shift and not ctrl else picks, name)
     sync_joint_pivot(context)
     return True
 
@@ -831,7 +879,9 @@ def leave(context, clear_selection=False):
     if clear_selection:
         clear(context)
     # Move Skinned Joints stays on, like Maya's tool after a click elsewhere: the next joint pick edits joints again.
-    if context.mode != 'OBJECT' and context.active_object is not None:
+    if context.mode == 'EDIT_ARMATURE' and not clear_selection:
+        leave_edit(context, 'OBJECT')       # the picked joints stay picked, without the joints they carried
+    elif context.mode != 'OBJECT' and context.active_object is not None:
         bpy.ops.object.mode_set(mode='OBJECT')
 
 

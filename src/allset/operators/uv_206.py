@@ -16,6 +16,8 @@ Cut / Create UV Shell).
   test mesh.
 - Split: selection -> edges (UVs / vertices: every edge of their faces at that vertex;
   faces: their edges), then polyMapCut on them: at each end vertex the UV splits into the fans the cut edges separate.
+  ``map_cut`` is the one cut: Cut, Create UV Shell and the 3D Cut and Sew tool come here through ``uv_tools.cut``, the
+  Cut brush takes the same fans (``fans``) and opens them wider.
 - Create Shell (Grid) (polyUVRectangle): the two lowest selected vertices must be
   opposite corners of a rectangle of quads; its UVs become the uniform grid i / I, j / J over 0-1 (3D spacing and
   the old UVs don't matter), cut from the rest. Origin = the lower vertex id; U runs along the first edge (corner k -> k
@@ -34,7 +36,7 @@ from bpy.props import EnumProperty, StringProperty
 from mathutils import Vector
 
 from .. import compat, results, undo_steps
-from . import uv_tools
+from . import uv_selection, uv_tools
 from .uv_shells import _index_loops, _meshes, _poll
 from .uv_tools import EPS, NUDGE, islands, sync
 
@@ -109,7 +111,8 @@ def _picked_faces(bm, uv, synced, uv_mode):
     shown = [f for f in bm.faces if not f.hide and (synced or f.select)]
     if synced:
         own = [f for f in shown if f.select]
-        return own or [f for f in shown if any(v.select for v in f.verts)]
+        test = uv_selection.synced_test(bm)
+        return own or [f for f in shown if any(test(l) for l in f.loops)]
     if uv_mode == 'FACE':
         own = [f for f in shown if all(compat.uv_vert_selected(l, uv) for l in f.loops)]
         if own:
@@ -123,10 +126,62 @@ def _fan_edges(loop):
     return (loop.edge, loop.link_loop_prev.edge)
 
 
-def map_cut(bm, uv, edges, keep=()):
+def _apart(l, o, e, v, uv):
+    """The faces of ``l`` and ``o`` (corners on one UV of ``v``) are cut apart along ``e``: their UVs differ at its
+    other end."""
+    w = e.other_vert(v)
+    return not _same(uv_tools._uv_at(l.face, w, uv), uv_tools._uv_at(o.face, w, uv))
+
+
+def fans(v, uv, cut):
+    """Per UV of ``v`` with two or more corners, the fans (lists of loops) a cut along the edges ``cut`` leaves: faces
+    next to each other around ``v`` stay together unless the edge between them is cut, now or before (a seam, or UVs
+    apart at its other end)."""
+    groups = []
+    for l in v.link_loops:
+        if l.face.hide:
+            continue
+        for g in groups:
+            if _same(g[0][uv].uv, l[uv].uv):
+                g.append(l)
+                break
+        else:
+            groups.append([l])
+    out = []
+    for g in groups:
+        if len(g) < 2:
+            continue
+        parent = {l: l for l in g}
+
+        def find(x):
+            while parent[x] is not x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        by_face = {l.face: l for l in g}
+        for l in g:
+            for e in _fan_edges(l):
+                if e in cut or e.seam:
+                    continue
+                for f in e.link_faces:
+                    o = by_face.get(f)
+                    if o is not None and o is not l and not _apart(l, o, e, v, uv):
+                        ra, rb = find(l), find(o)
+                        if ra is not rb:
+                            parent[rb] = ra
+        pieces = {}
+        for l in g:
+            pieces.setdefault(find(l), []).append(l)
+        out.append(list(pieces.values()))
+    return out
+
+
+def map_cut(bm, uv, edges, keep=(), size=None):
     """Maya polyMapCut on ``edges``: seams on them, and at every end vertex each UV splits into the fans the cut
-    edges separate; every fan but one (one touching a face of ``keep``, else the one with the lowest loop index) moves
-    NUDGE towards its faces. Returns how many UVs were added."""
+    edges separate; every fan but one (one touching a face of ``keep``, else one on the largest side by ``size`` (face
+    -> number), else the one with the lowest loop index) moves NUDGE towards its faces. Returns how many UVs were
+    added."""
     keep = set(keep)
     cut = set(edges)
     for e in cut:
@@ -134,44 +189,11 @@ def map_cut(bm, uv, edges, keep=()):
     _index_loops(bm)
     added = 0
     for v in {v for e in cut for v in e.verts}:
-        loops = [l for l in v.link_loops if not l.face.hide]
-        groups = []
-        for l in loops:
-            for g in groups:
-                if _same(g[0][uv].uv, l[uv].uv):
-                    g.append(l)
-                    break
-            else:
-                groups.append([l])
-        for g in groups:
-            if len(g) < 2:
-                continue
-            parent = {l: l for l in g}
-
-            def find(x):
-                while parent[x] is not x:
-                    parent[x] = parent[parent[x]]
-                    x = parent[x]
-                return x
-
-            by_face = {l.face: l for l in g}
-            for l in g:
-                for e in _fan_edges(l):
-                    if e in cut:
-                        continue
-                    for f in e.link_faces:
-                        o = by_face.get(f)
-                        if o is not None and o is not l:
-                            ra, rb = find(l), find(o)
-                            if ra is not rb:
-                                parent[rb] = ra
-            pieces = {}
-            for l in g:
-                pieces.setdefault(find(l), []).append(l)
+        for pieces in fans(v, uv, cut):
             if len(pieces) < 2:
                 continue
-            ordered = sorted(pieces.values(), key=lambda ls: (not any(x.face in keep for x in ls),
-                                                              min(x.index for x in ls)))
+            ordered = sorted(pieces, key=lambda ls: (not any(x.face in keep for x in ls),
+                                                     -size(ls[0].face) if size else 0, min(x.index for x in ls)))
             c = ordered[0][0][uv].uv.copy()
             for piece in ordered[1:]:
                 centre = Vector((0.0, 0.0))

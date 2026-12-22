@@ -74,8 +74,8 @@ def _channel_commands(ed, menu, graph):
         f"{ed}/{menu}/Bake Channel": "graph.bake_keys" if graph else "action.bake_keys",
         f"{ed}/{menu}/Mute Channel": ("anim.channels_setting_enable", {"type": 'MUTE'}),
         f"{ed}/{menu}/Unmute Channel": ("anim.channels_setting_disable", {"type": 'MUTE'}),
-        f"{ed}/{menu}/Lock Channel": ("anim.channels_setting_enable", {"type": 'PROTECT'}),
-        f"{ed}/{menu}/Unlock Channel": ("anim.channels_setting_disable", {"type": 'PROTECT'}),
+        f"{ed}/{menu}/Lock Channel": ("allset.lock_channel", {"lock": True}),
+        f"{ed}/{menu}/Unlock Channel": ("allset.lock_channel", {"lock": False}),
     }
 
 
@@ -239,7 +239,7 @@ def _depth2(ed):
 
 def _help_menu(ed, page):
     return {
-        f"{ed}/Help/Search": _url(_MANUAL),
+        f"{ed}/Help/Search": "wm.search_menu",       # Maya Search (Ctrl+F): tools and commands
         f"{ed}/Help/Find Menu": "wm.search_menu",
         f"{ed}/Help/Maya Help": _url(_MANUAL),
         f"{ed}/Help/What's New/List of What's New": _url(_NOTES),
@@ -326,11 +326,11 @@ MAP = {
     **_help_menu(DS, "editors/dope_sheet/index.html"),
 
     # --- UV Editor (textureWindow menus); kit UV commands ---
-    f"{UV}/Edit/Copy": "uv.copy",
+    f"{UV}/Edit/Copy": "allset.uv_copy_faces",
     f"{UV}/Edit/Paste": "uv.paste",
-    f"{UV}/Edit/Pin Selection": "uv.pin",
-    f"{UV}/Edit/Invert Pinning": ("uv.pin", {"invert": True}),
-    f"{UV}/Edit/Unpin Selection": ("uv.pin", {"clear": True}),
+    f"{UV}/Edit/Pin Selection": "allset.uv_pin_selection",
+    f"{UV}/Edit/Invert Pinning": ("allset.uv_pin_selection", {"mode": 'INVERT'}),
+    f"{UV}/Edit/Unpin Selection": ("allset.uv_pin_selection", {"mode": 'UNPIN'}),
     f"{UV}/Create/Assign Checker Shader": "allset.checker_shader",
     f"{UV}/Create/Automatic": "allset.uv_automatic",
     f"{UV}/Create/Best Plane": "allset.uv_planar",          # same actions as the main UV menu (U2)

@@ -2,6 +2,7 @@
 modifier rule; the picks in a real viewport: tests/gui/gui_issue445_symmetry_select.py."""
 import math
 from importlib import import_module
+from types import SimpleNamespace
 
 import bmesh
 import bpy
@@ -10,6 +11,7 @@ from mathutils import Vector
 import kit
 
 ss = import_module(kit.MODULE + ".operators.symmetry_select")
+pf = import_module(kit.MODULE + ".operators.pick_finish")
 symmetry = import_module(kit.MODULE + ".operators.symmetry")
 
 
@@ -28,6 +30,14 @@ def _cube(rot=(0, 0, 0), loc=(0, 0, 0)):
     bpy.ops.mesh.subdivide(number_cuts=3)
     bpy.ops.mesh.select_all(action='DESELECT')
     return ob
+
+
+class _View:
+    """bpy.context as a 3D View has it."""
+    space_data = SimpleNamespace(type='VIEW_3D')
+
+    def __getattr__(self, name):
+        return getattr(bpy.context, name)
 
 
 def _index(ob, dom, centre):
@@ -105,15 +115,15 @@ def test_apply_takes_the_partners_with_the_pick():
     _mode("OBJECT_X")
     b, m = _index(ob, 'VERT', (0.5, 0.5, 1)), _index(ob, 'VERT', (-0.5, 0.5, 1))
     a = _index(ob, 'VERT', (-0.5, -0.5, 1))
-    ctx = bpy.context
+    ctx = _View()
     # Shift on a component whose partner alone is selected: the partner turns off, the component on
     before = {ob.name: ({m}, [])}
-    assert ss.apply(ctx, 'VERT', before, {ob.name: {b}}, 'XOR')
+    assert pf.finish(ctx, 'VERT', before, {ob.name: {b}}, 'XOR')
     assert ss.selected(ctx, 'VERT')[ob.name] == {b}
     # Ctrl+Shift adds both, Ctrl removes both
-    ss.apply(ctx, 'VERT', {ob.name: ({a}, [])}, {ob.name: {b}}, 'ADD')
+    pf.finish(ctx, 'VERT', {ob.name: ({a}, [])}, {ob.name: {b}}, 'ADD')
     assert ss.selected(ctx, 'VERT')[ob.name] == {a, b, m}
-    ss.apply(ctx, 'VERT', {ob.name: ({a, b, m}, [])}, {ob.name: {b}}, 'SUB')
+    pf.finish(ctx, 'VERT', {ob.name: ({a, b, m}, [])}, {ob.name: {b}}, 'SUB')
     assert ss.selected(ctx, 'VERT')[ob.name] == {a}
     _mode("OFF")
 

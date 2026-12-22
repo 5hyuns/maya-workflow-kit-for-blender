@@ -62,6 +62,7 @@ def test_bad_file():
     with open(ul.path(), "w", encoding="utf-8") as fh:
         fh.write("{not json")
     assert ul.layouts() == {} and ul.button_layout(2) == "Front/Persp"
+    ul._cache.clear()        # both files can be written within one step of the file clock
     with open(ul.path(), "w", encoding="utf-8") as fh:
         json.dump({"layouts": {"x": {"config": "quad", "panes": [["persp", "VIEW_3D"]]}}, "buttons": {"0": "x"}}, fh)
     assert ul.layouts() == {} and ul.button_layout(0) == "Single Perspective View"     # wrong pane count

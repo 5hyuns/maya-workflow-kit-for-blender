@@ -7,8 +7,8 @@ reads snapping only when it starts, takes every key while it runs and draws a lo
 ``allset.manip_move`` therefore moves the selection itself (the handle's axis, plane or the view plane through the
 pivot, applied with ``transform.translate`` EXEC from the saved state, no undo step), snapping included:
 
-- V: the pivot goes onto the vertex drawn nearest the mouse, however far it is (Maya point snapping has no radius),
-  kept on the handle's axis or plane;
+- V: the pivot goes onto the vertex, locator, joint or shown CV drawn nearest the mouse, however far it is (Maya point
+  snapping has no radius), kept on the handle's axis or plane;
 - C: the pivot goes onto the edge or curve drawn near the mouse; on an axis handle where that edge's line passes the
   axis, on a plane handle where it crosses the plane, as Blender's edge snap places it;
 - X / J: each move is rounded the way Blender's grid / increment snap rounds it (the Maya grid's finest lines at every
@@ -149,11 +149,14 @@ def snap_kinds(ts, ctrl=False):
     return {SNAP_KINDS[e] for e in elements}
 
 
-def snap_geometry(context, edges=False):
-    """What snapping can land on, in world space: the vertices of the visible meshes as an (n, 3) array, or with
-    ``edges`` the two ends of each edge of the visible meshes and curves ((m, 3) arrays a, b). What the drag moves is
-    left out: the selected objects; in Edit Mode the selected vertices (and their edges) of the meshes being
-    edited and the selected points of the curves and lattices being edited (their other points are snap targets)."""
+def snap_geometry(context, edges=False, drag=True):
+    """What snapping can land on, in world space: the vertices of the visible meshes, the locators, the joints, the CVs
+    of the curves and surfaces that show them (the ones in Edit Mode) and the pivots with a selection handle shown as an
+    (n, 3) array, or with ``edges`` the two ends of each edge of the visible meshes and curves ((m, 3) arrays a, b).
+    Like Maya, any other object's pivot (a group's too) is no target. What the drag moves is left out: the selected
+    objects; in Edit Mode the selected vertices (and their edges) of the meshes being edited and the selected points of
+    the curves and lattices being edited (their other points are snap targets); the selected joints and those below.
+    ``drag`` False = a tool that places a new point: it moves nothing, so nothing is left out."""
     import numpy as np
     depsgraph = context.evaluated_depsgraph_get()
     edit = context.mode == 'EDIT_MESH'
@@ -161,9 +164,18 @@ def snap_geometry(context, edges=False):
     for ob in context.visible_objects:
         if not edges and ob.mode == 'EDIT' and context.mode in manip_scale.POINT_MODES:
             # the curve / lattice being edited: its points the drag doesn't move
-            own = own_points(ob)
+            own = own_points(ob, drag)
             if len(own):
                 pts.append(own)
+            continue
+        if not edges and ob.type == 'ARMATURE':
+            own = joint_points(context, ob, drag)
+            if len(own):
+                pts.append(own)
+            continue
+        if not edges and ob.type == 'EMPTY':
+            if is_snap_locator(ob) and not (drag and ob.select_get()):
+                pts.append(np.array([tuple(ob.matrix_world.translation)], dtype=float))
             continue
         if ob.type != 'MESH' and not (edges and ob.type == 'CURVE'):
             continue
@@ -179,10 +191,12 @@ def snap_geometry(context, edges=False):
             e = np.empty(len(me.edges) * 2, dtype=np.int64)
             me.edges.foreach_get("vertices", e)
             e = e.reshape(-1, 2)
+            if not drag:
+                sel[:] = False
             e = e[~(sel[e[:, 0]] | sel[e[:, 1]])]
             co_pts = co[~sel]
         else:
-            if ob.select_get():
+            if drag and ob.select_get():
                 continue
             ev = ob.evaluated_get(depsgraph)
             try:
@@ -208,22 +222,74 @@ def snap_geometry(context, edges=False):
                 eb.append(w[e[:, 1]])
         elif len(co_pts):
             pts.append(co_pts @ mw[:3, :3].T + mw[:3, 3])
+    if not edges:
+        own = handle_pivots(context, drag)
+        if len(own):
+            pts.append(own)
     cat = (lambda parts: np.concatenate(parts) if parts else np.empty((0, 3)))
     return (cat(ea), cat(eb)) if edges else cat(pts)
 
 
-def own_points(ob):
-    """World positions of the unselected, shown points of a curve / surface / lattice in edit mode ((n, 3) array)."""
+def is_snap_locator(ob):
+    """Empty ``ob`` is a locator to snap to: one made as a locator, or one with nothing under it. An empty with children
+    is a group, whose pivot V passes over like Maya."""
+    from .shape_attrs import is_locator
+    return is_locator(ob) or not ob.children
+
+
+def joint_points(context, ob, drag=True):
+    """World positions of the shown joints of armature ``ob``, with ``drag`` only those it doesn't move ((n, 3)
+    array)."""
+    import numpy as np
+    from ..ui import layer_joints, maya_joints
+    if drag and ob.mode == 'OBJECT' and ob.select_get():
+        return np.empty((0, 3))
+    joints = maya_joints.skeleton(ob, context.scene)
+    moved = _moved_joints(ob) if drag else set()
+    out = [tuple(j.centre) for name, j in joints.items() if j.state != layer_joints.HIDDEN and name not in moved]
+    return np.array(out, dtype=float) if out else np.empty((0, 3))
+
+
+def _moved_joints(ob):
+    """Names of the selected joints of ``ob`` and every joint below them, in Pose Mode and Edit Mode."""
+    if ob.mode == 'EDIT':
+        bones = ob.data.edit_bones
+        picked = [b for b in bones if b.select or b.select_head]
+    elif ob.mode == 'POSE':
+        from ..ui.channel_box import bone_selected
+        bones = ob.pose.bones
+        picked = [pb for pb in bones if bone_selected(pb)]
+    else:
+        return set()
+    return {b.name for b in picked} | {c.name for b in picked for c in b.children_recursive}
+
+
+def handle_pivots(context, drag=True):
+    """World positions of the pivots whose selection handle is shown in the view, with ``drag`` without the selected
+    objects' ((n, 3) array); a joint is a target anyway."""
+    import numpy as np
+    from ..ui import selection_handles
+    space = context.space_data
+    if space is None or space.type != 'VIEW_3D':
+        return np.empty((0, 3))
+    out = [tuple(ob.matrix_world.translation) for ob, joint, _point, _state in selection_handles.points(context)
+           if joint is None and not (drag and ob.select_get())]
+    return np.array(out, dtype=float) if out else np.empty((0, 3))
+
+
+def own_points(ob, drag=True):
+    """World positions of the shown points of a curve / surface / lattice in edit mode, with ``drag`` only the
+    unselected ones ((n, 3) array)."""
     import numpy as np
     out = []
     if ob.type == 'LATTICE':
-        out = [p.co_deform for p in ob.data.points if not p.select and not getattr(p, "hide", False)]
+        out = [p.co_deform for p in ob.data.points if not (drag and p.select or getattr(p, "hide", False))]
     elif ob.type in ('CURVE', 'SURFACE'):
         for spline in ob.data.splines:
             if spline.type == 'BEZIER':
-                out += [bp.co for bp in spline.bezier_points if not bp.hide and not bp.select_control_point]
+                out += [bp.co for bp in spline.bezier_points if not (bp.hide or drag and bp.select_control_point)]
             else:
-                out += [p.co.xyz for p in spline.points if not p.hide and not p.select]
+                out += [p.co.xyz for p in spline.points if not (p.hide or drag and p.select)]
     if not out:
         return np.empty((0, 3))
     mw = np.array(ob.matrix_world)
@@ -302,14 +368,19 @@ def grid_step(context):
     """The step X / Snap to grids and J move in, or None: the Maya grid's finest lines at every zoom, in the
     orthographic views and with the grid hidden too (#718). Where Blender's own grid is shown, its step (in an
     axis-aligned orthographic view the level that follows the zoom)."""
-    rv3d, space, region = context.region_data, context.space_data, context.region
-    if rv3d is None or space is None or region is None:
+    return grid_step_in(context.scene, context.space_data, context.region, context.region_data)
+
+
+def grid_step_in(scene, space, region, rv3d):
+    """``grid_step`` for the 3D View ``space`` / ``region`` / ``rv3d`` (the drawing tools' view): one X / J step for
+    every tool, the Move drag's, Create Polygon's, the curve tools' and the Measure tools'."""
+    if rv3d is None or space is None or region is None or getattr(space, "type", None) != 'VIEW_3D':
         return None
     if not (space.overlay.show_floor or space.overlay.show_ortho_grid):
         from . import curve_draw
-        return curve_draw.grid_step(context.scene)
+        return curve_draw.grid_step(scene)
     if not rv3d.is_perspective and rv3d.is_orthographic_side_view:
-        step = view_grid_step(context.scene, space, region, rv3d)
+        step = view_grid_step(scene, space, region, rv3d)
     else:
         step = space.overlay.grid_scale_unit
     return step if step > 1e-12 else None
@@ -371,7 +442,112 @@ def frame_value(delta, frame):
         return delta
 
 
-class ALLSET_OT_manip_move(bpy.types.Operator):
+class DragOffset:
+    """The offset of a Move manipulator drag for the mouse, with Maya's snapping (V / C / X / J and the Status Line
+    buttons): one rule for every drag that moves something along a handle (the Move drag, the pivot drag).
+    The operator sets, when the drag starts: ``_dmode`` ('AXIS' / 'PLANE' / 'CENTER'), ``_daxis`` ('X' ...),
+    ``_dplane`` ('XY' ...), ``_center``, ``_frame``, ``_step_frame`` (the axes J steps along), ``_press`` /
+    ``_anchor`` / ``_base`` (window mouse), ``_precise``, ``_ctrl``, ``_points`` / ``_edges`` = None and
+    ``_moves_geometry`` (False: the drag moves no point, so the selection's own points are snap targets too)."""
+
+    # --- the drag's geometry ---------------------------------------------------------------------------------
+
+    def _axis(self):
+        return self._frame.col['XYZ'.index(self._daxis)].to_3d().normalized()
+
+    def _normal(self):
+        return self._frame.col['XYZ'.index({'XY': 'Z', 'YZ': 'X', 'XZ': 'Y'}[self._dplane])].to_3d().normalized()
+
+    def _project(self, off):
+        """``off`` straight onto the handle's axis or plane (the centre keeps it whole)."""
+        if self._dmode == 'AXIS':
+            axis = self._axis()
+            return axis * off.dot(axis)
+        if self._dmode == 'PLANE':
+            normal = self._normal()
+            return off - normal * off.dot(normal)
+        return off
+
+    def _constrain(self, context, off):
+        """``off`` onto the handle's axis or plane through the view, as Blender's constrained move maps a vector."""
+        rv3d = context.region_data
+        if self._dmode == 'AXIS':
+            return axis_offset(rv3d, self._center, self._axis(), off)
+        if self._dmode == 'PLANE':
+            normal = self._normal()
+            if abs(normal.dot(view_vector(rv3d, self._center))) < 0.001:     # the plane seen edge-on
+                return self._project(off)
+            return plane_offset(rv3d, self._center, normal, off)
+        return off
+
+    def _virtual(self, x, y):
+        """The mouse position the move follows: the real one, slowed to a tenth while Shift is held."""
+        f = PRECISION if self._precise else 1.0
+        return (self._base[0] + (x - self._anchor[0]) * f, self._base[1] + (y - self._anchor[1]) * f)
+
+    def _offset(self, context, x, y):
+        """World offset of the drag for the mouse at window (x, y), snapped as the held keys / Status Line say."""
+        region, rv3d = context.region, context.region_data
+        kinds = snap_kinds(context.scene.tool_settings, self._ctrl) or set()
+        mouse = (x - region.x, y - region.y)
+        if "point" in kinds:
+            # V: the pivot goes onto the vertex nearest the mouse on screen (along the handle's axis / plane)
+            if self._points is None:
+                self._points = snap_geometry(context, drag=self._moves_geometry)
+            target = nearest_on_screen(region, rv3d, self._points, mouse)
+            if target is not None:
+                return self._project(target - self._center)
+        if "curve" in kinds:
+            # C: the pivot goes onto the edge / curve drawn near the mouse
+            if self._edges is None:
+                self._edges = snap_geometry(context, edges=True, drag=self._moves_geometry)
+            hit = nearest_edge(region, rv3d, *self._edges, mouse, EDGE_SNAP_PX)
+            if hit is not None:
+                point, direction = hit
+                if self._dmode == 'AXIS':
+                    off = axis_meets_line(self._center, self._axis(), point, direction)
+                elif self._dmode == 'PLANE':
+                    off = line_meets_plane(self._center, self._normal(), point, direction)
+                else:
+                    off = point - self._center
+                return off if off is not None else self._project(point - self._center)
+        delta = self._mouse_offset(context, *self._virtual(x, y))
+        if not kinds & {"grid", "step"}:
+            return delta
+        step = grid_step(context)
+        if step is None:
+            return delta
+        if self._precise:
+            step *= PRECISION
+        if "grid" in kinds:
+            # X: the pivot onto the world grid point nearest the mouse (on the handle's axis / plane)
+            return grid_offset(self._mouse_offset(context, x, y, from_pivot=True), self._center, step,
+                               self._project)
+        # J: whole steps along the handle's axes (world axes for the centre)
+        return step_offset(delta, self._center, self._step_frame, step,
+                           context.scene.tool_settings.use_snap_grid_absolute,
+                           lambda v: self._constrain(context, v))
+
+    def _mouse_offset(self, context, x, y, from_pivot=False):
+        """World offset of the drag for the mouse at window (x, y), unsnapped; ``from_pivot``: the offset that puts
+        the pivot under the mouse (on the handle's axis / plane) instead of following the mouse from the press."""
+        region, rv3d = context.region, context.region_data
+        rx, ry = region.x, region.y
+        if from_pivot:
+            p0 = self._center
+        else:
+            p0 = view3d_utils.region_2d_to_location_3d(region, rv3d, (self._press[0] - rx, self._press[1] - ry),
+                                                       self._center)
+        p1 = view3d_utils.region_2d_to_location_3d(region, rv3d, (x - rx, y - ry), self._center)
+        inp = p1 - p0                                   # the mouse offset in the view plane through the pivot
+        if self._dmode == 'AXIS':
+            return axis_offset(rv3d, self._center, self._axis(), inp)
+        if self._dmode == 'PLANE':
+            return plane_offset(rv3d, self._center, self._normal(), inp)
+        return inp
+
+
+class ALLSET_OT_manip_move(DragOffset, bpy.types.Operator):
     """Drag the Move manipulator: X / C / V / J pressed during the drag snap it, like Maya"""
     bl_idname = "allset.manip_move"
     bl_label = "Move Manipulator Drag"
@@ -481,106 +657,13 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
         self._state = manip_scale.save_state(context)
         self._delta = Vector()
         self._points = self._edges = None
+        self._dmode, self._daxis, self._dplane, self._moves_geometry = self.mode, self.axis, self.plane, True
+        # J: whole steps along the handle's axes (world axes for the centre)
+        self._step_frame = self._value_frame if self.mode != 'CENTER' else Matrix.Identity(3)
         self._holds = hold_items(context)
         context.window_manager.modal_handler_add(self)
         self._update(context, event)
         return {'RUNNING_MODAL'}
-
-    # --- the drag's geometry ---------------------------------------------------------------------------------
-
-    def _axis(self):
-        return self._frame.col['XYZ'.index(self.axis)].to_3d().normalized()
-
-    def _normal(self):
-        return self._frame.col['XYZ'.index({'XY': 'Z', 'YZ': 'X', 'XZ': 'Y'}[self.plane])].to_3d().normalized()
-
-    def _project(self, off):
-        """``off`` straight onto the handle's axis or plane (the centre keeps it whole)."""
-        if self.mode == 'AXIS':
-            axis = self._axis()
-            return axis * off.dot(axis)
-        if self.mode == 'PLANE':
-            normal = self._normal()
-            return off - normal * off.dot(normal)
-        return off
-
-    def _constrain(self, context, off):
-        """``off`` onto the handle's axis or plane through the view, as Blender's constrained move maps a vector."""
-        rv3d = context.region_data
-        if self.mode == 'AXIS':
-            return axis_offset(rv3d, self._center, self._axis(), off)
-        if self.mode == 'PLANE':
-            normal = self._normal()
-            if abs(normal.dot(view_vector(rv3d, self._center))) < 0.001:     # the plane seen edge-on
-                return self._project(off)
-            return plane_offset(rv3d, self._center, normal, off)
-        return off
-
-    def _virtual(self, x, y):
-        """The mouse position the move follows: the real one, slowed to a tenth while Shift is held."""
-        f = PRECISION if self._precise else 1.0
-        return (self._base[0] + (x - self._anchor[0]) * f, self._base[1] + (y - self._anchor[1]) * f)
-
-    def _offset(self, context, x, y):
-        """World offset of the drag for the mouse at window (x, y), snapped as the held keys / Status Line say."""
-        region, rv3d = context.region, context.region_data
-        kinds = snap_kinds(context.scene.tool_settings, self._ctrl) or set()
-        mouse = (x - region.x, y - region.y)
-        if "point" in kinds:
-            # V: the pivot goes onto the vertex nearest the mouse on screen (along the handle's axis / plane)
-            if self._points is None:
-                self._points = snap_geometry(context)
-            target = nearest_on_screen(region, rv3d, self._points, mouse)
-            if target is not None:
-                return self._project(target - self._center)
-        if "curve" in kinds:
-            # C: the pivot goes onto the edge / curve drawn near the mouse
-            if self._edges is None:
-                self._edges = snap_geometry(context, edges=True)
-            hit = nearest_edge(region, rv3d, *self._edges, mouse, EDGE_SNAP_PX)
-            if hit is not None:
-                point, direction = hit
-                if self.mode == 'AXIS':
-                    off = axis_meets_line(self._center, self._axis(), point, direction)
-                elif self.mode == 'PLANE':
-                    off = line_meets_plane(self._center, self._normal(), point, direction)
-                else:
-                    off = point - self._center
-                return off if off is not None else self._project(point - self._center)
-        delta = self._mouse_offset(context, *self._virtual(x, y))
-        if not kinds & {"grid", "step"}:
-            return delta
-        step = grid_step(context)
-        if step is None:
-            return delta
-        if self._precise:
-            step *= PRECISION
-        if "grid" in kinds:
-            # X: the pivot onto the world grid point nearest the mouse (on the handle's axis / plane)
-            return grid_offset(self._mouse_offset(context, x, y, from_pivot=True), self._center, step,
-                               self._project)
-        # J: whole steps along the handle's axes (world axes for the centre)
-        frame = self._value_frame if self.mode != 'CENTER' else Matrix.Identity(3)
-        return step_offset(delta, self._center, frame, step, context.scene.tool_settings.use_snap_grid_absolute,
-                           lambda v: self._constrain(context, v))
-
-    def _mouse_offset(self, context, x, y, from_pivot=False):
-        """World offset of the drag for the mouse at window (x, y), unsnapped; ``from_pivot``: the offset that puts
-        the pivot under the mouse (on the handle's axis / plane) instead of following the mouse from the press."""
-        region, rv3d = context.region, context.region_data
-        rx, ry = region.x, region.y
-        if from_pivot:
-            p0 = self._center
-        else:
-            p0 = view3d_utils.region_2d_to_location_3d(region, rv3d, (self._press[0] - rx, self._press[1] - ry),
-                                                       self._center)
-        p1 = view3d_utils.region_2d_to_location_3d(region, rv3d, (x - rx, y - ry), self._center)
-        inp = p1 - p0                                   # the mouse offset in the view plane through the pivot
-        if self.mode == 'AXIS':
-            return axis_offset(rv3d, self._center, self._axis(), inp)
-        if self.mode == 'PLANE':
-            return plane_offset(rv3d, self._center, self._normal(), inp)
-        return inp
 
     def _apply(self, context, delta, final=False):
         kw = {"value": frame_value(delta, self._value_frame), "snap": False}
@@ -611,7 +694,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
         manip_scale.restore(self._state)
         try:
             self._apply(context, delta)
-            self._constrain()
+            self._keep_on_constraint()
         except RuntimeError as ex:
             print("allset: move preview failed", ex)
         if context.area is not None:
@@ -619,7 +702,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
             context.area.header_text_set(f"D: {d.x:.4f}  {d.y:.4f}  {d.z:.4f}")
             context.area.tag_redraw()
 
-    def _constrain(self):
+    def _keep_on_constraint(self):
         """The transform constraint after the plain move: every vertex onto its edge / the surface as it was."""
         if self._edge:
             from . import edge_constraint
@@ -671,7 +754,7 @@ class ALLSET_OT_manip_move(bpy.types.Operator):
                 if self._edge or self._surface:
                     # the edge slide / surface changes the points after the move: one undo step for both
                     self._apply(context, self._delta)
-                    self._constrain()
+                    self._keep_on_constraint()
                     bpy.ops.ed.undo_push(message="Move")
                 else:
                     self._apply(context, self._delta, final=True)

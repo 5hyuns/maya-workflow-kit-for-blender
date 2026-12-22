@@ -89,7 +89,8 @@ class ALLSET_OT_mm_select_hierarchy(bpy.types.Operator):
             return {'CANCELLED'}
         if context.mode != 'OBJECT':      # from component mode: back to objects first
             bpy.ops.object.mode_set(mode='OBJECT')
-        _select_only(context, [ob, *ob.children_recursive], ob)
+        from ..operators import dag
+        dag.select_hierarchy(context, [ob], add=False)        # select -hierarchy <object>: the selection
         return {'FINISHED'}
 
 
@@ -106,11 +107,17 @@ def joint_targets(context):
     pb = arm.pose.bones.get(name) if name else None
     if pb is not None:
         return arm, [pb]
-    return arm, [b for b in arm.pose.bones if b.select]
+    from ..operators import picked_nodes
+    return arm, [arm.pose.bones[n] for n in picked_nodes.joint_names(arm) if n in arm.pose.bones]
 
 
 def _select_joints(context, arm, bones):
     """``bones`` become the selection (replace), the first one the lead."""
+    names = [b.name for b in bones]
+    if context.mode == 'EDIT_ARMATURE':         # joints picked with the Move tool
+        from ..operators import joint_selection
+        joint_selection.leave_edit(context, 'POSE')
+        bones = [arm.pose.bones[n] for n in names]
     if arm.mode != 'POSE':
         _select_only(context, [arm], arm)
         bpy.ops.object.mode_set(mode='POSE')
@@ -282,7 +289,7 @@ POLY_KINDS = (
 
 def _loops(ring):
     bpy.ops.mesh.select_mode(type='EDGE', use_expand=True)
-    bpy.ops.allset.select_loops(ring=ring)
+    bpy.ops.allset.select_loops(ring=ring, border=not ring)       # the loop of Convert Selection > To Edge Loop
 
 
 def vertex_perimeter(bm):

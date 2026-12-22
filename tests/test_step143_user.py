@@ -124,10 +124,10 @@ def _selected(ob):
     return sum(v.select for v in bm.verts), sum(e.select for e in bm.edges), sum(f.select for f in bm.faces)
 
 
-def test_f12_then_f9_is_vertex_mode_with_the_old_selection():
+def test_f12_then_f9_f10_f11_show_each_modes_own_selection():
     ts = bpy.context.tool_settings
-    # one edge selected before F12; F11 then keeps no face, like F11 straight from that selection
-    for kind, mode, want in (('VERT', (True, False, False), (2, 1, 0)), ('EDGE', (False, True, False), (2, 1, 0)),
+    # one edge picked in Edge mode before F12: F10 shows it again, F9 / F11 have nothing of their own
+    for kind, mode, want in (('VERT', (True, False, False), (0, 0, 0)), ('EDGE', (False, True, False), (2, 1, 0)),
                              ('FACE', (False, False, True), (0, 0, 0))):
         ob = _cube_one_edge()
         assert bpy.ops.allset.uv_component(mode='UV') == {'FINISHED'}      # F12
@@ -143,14 +143,14 @@ def test_f12_twice_keeps_the_first_selection():
     ob = _cube_one_edge()
     bpy.ops.allset.uv_component(mode='UV')
     bpy.ops.allset.uv_component(mode='SHELL')          # Alt+F12 while already in UV mode: nothing new to keep
-    bpy.ops.allset.component_mode(type='VERT')
+    bpy.ops.allset.component_mode(type='EDGE')
     assert _selected(ob) == (2, 1, 0)
 
 
-def test_uv_editor_vertex_button_after_f12_restores_too():
+def test_uv_editor_edge_button_after_f12_restores_too():
     ob = _cube_one_edge()
     bpy.ops.allset.uv_component(mode='UV')
-    assert bpy.ops.allset.uv_component(mode='VERTEX') == {'FINISHED'}    # UV Editor / marking menu Vertex
+    assert bpy.ops.allset.uv_component(mode='EDGE') == {'FINISHED'}    # UV Editor / marking menu Edge
     assert bpy.context.tool_settings.use_uv_select_sync and _selected(ob) == (2, 1, 0)
 
 

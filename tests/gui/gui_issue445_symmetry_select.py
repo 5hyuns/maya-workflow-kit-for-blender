@@ -5,6 +5,7 @@ Partner lookup and the modifier rule: tests/test_issue445_symmetry_select.py."""
 import math
 import os
 import sys
+from importlib import import_module
 
 import bmesh
 import bpy
@@ -12,7 +13,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim import check, ev, run, setup, step, view3d, win  # noqa: E402
+from sim import MODULE, check, ev, run, setup, step, view3d, win  # noqa: E402
 
 C = {}
 B = {'VERT': [(0.5, 0.5, 1)], 'EDGE': [(0.5, 0.5, 1), (0.5, 0.0, 1)], 'FACE': [(0.25, 0.25, 1)]}
@@ -231,6 +232,37 @@ def s_check_edges():
     got = picked('EDGE')
     check(f"an edge marquee also takes the partners of the edges it touches ({len(got)})",
           centre_of(B['EDGE'][0:2]) in got and symmetric(got))
+    dom_mode('FACE')
+    view3d()[0].spaces.active.shading.type = 'WIREFRAME'
+
+
+def highlighted():
+    """Centre of the face the preselection highlight shows under the last click."""
+    ps = import_module(MODULE + ".operators.preselect")
+    _area, region = view3d()
+    x, y = C['wire']
+    with override():
+        hit = ps.pick(bpy.context, region, region.data, (x - region.x, y - region.y), handles=False)
+        return centre(seq('FACE')[hit[2]])
+
+
+click('wire', [(0.1, 0.3, 1)])
+
+
+@step
+def s_check_wire():
+    got, face = picked('FACE'), highlighted()
+    check(f"a wireframe click takes the highlighted face {face} and its partner ({sorted(got)})",
+          got == {face, mirror(face)})
+
+
+click('wire', [(0.1, 0.3, 1)], ctrl=True)
+
+
+@step
+def s_check_wire_ctrl():
+    check(f"a wireframe Ctrl+click takes both away ({sorted(picked('FACE'))})", not picked('FACE'))
+    view3d()[0].spaces.active.shading.type = 'SOLID'
     dom_mode('EDGE')
 
 

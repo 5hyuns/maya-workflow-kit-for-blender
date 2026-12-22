@@ -51,6 +51,7 @@ def rename_target(row):
 
 def rename(row, text):
     """Rename what ``row`` = (kind, ob, sub) shows; returns the new name, None when nothing changed."""
+    from ..operators import naming
     from . import input_line
     target = rename_target(row)
     if target is None:
@@ -66,7 +67,7 @@ def rename(row, text):
     taken = {o.name for o in bpy.data.objects}
     if kind == 'JOINT':
         taken |= {b.name for b in bpy.data.objects[row[1]].data.bones}
-    name = input_line.number_hash(name, taken - {target.name})
+    name = naming.free_name(input_line.number_hash(name, taken - {target.name}), taken - {target.name})
     if name == target.name:
         return None
     old = target.name
@@ -423,10 +424,14 @@ def _drop(context, dragged, target, where):
         coll = sets.get(target.ob if target.kind == 'SET' else target.sub)
         if coll is None:
             return 0, ""
-        for ob in objs + skel:
-            if ob.name not in coll.objects:
-                coll.objects.link(ob)
-                changed += 1
+        # the set's own add (objects and joints, each joint a node of its own like Maya): the one owner
+        joints_by_skel = {}
+        for arm, name in jts:
+            joints_by_skel.setdefault(arm, []).append(name)
+        before = len(coll.objects) + sum(len(n) for n in sets.joint_members(coll).values())
+        sets.add(coll, objs)
+        sets.add_joints(coll, joints_by_skel)
+        changed = len(coll.objects) + sum(len(n) for n in sets.joint_members(coll).values()) - before
         return changed, msg
     if target is not None and target.kind in ('CAMERA', 'DEFAULT_SET', 'SHAPE'):
         return 0, ""            # nothing behind a drawn row; a shape can't hold children
@@ -620,11 +625,7 @@ def delete_selected(context):
     if context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     n = len(context.selected_objects) + len(extra)
-    if context.selected_objects:
-        bpy.ops.allset.delete()
-    if extra:
-        from ..operators import dag
-        dag.delete_hierarchy(context, [o for o in extra if o.name in bpy.data.objects])
+    bpy.ops.allset.delete()             # the hidden picks too
     return n
 
 

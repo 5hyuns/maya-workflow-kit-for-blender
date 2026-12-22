@@ -116,7 +116,8 @@ def test_bone_channels_paths_and_entry():
     assert abs(math.degrees(pb2.rotation_euler[2]) - 10) < 1e-4
     assert abs(math.degrees(pb3.rotation_euler[2]) - 15) < 1e-4
     assert bpy.context.scene.allset_cb.rz_text == "10", bpy.context.scene.allset_cb.rz_text
-    assert cb.apply_entry("tx", "2") == 2 and abs(pb2.location[0] - 0.02) < 1e-6   # 2 cm
+    # 2 cm: a joint's Translate = its offset in its parent's frame, like Maya (cb_nodes.joint_translate)
+    assert cb.apply_entry("tx", "2") == 2 and abs(cb.get_value(pb2, "tx") - 0.02) < 1e-6
     cb.set_value(pb2, "v", False)
     assert compat.bone_hidden(pb2) and not cb.get_value(pb2, "v")
     assert not cb.is_keyable(pb2, "v"), "Bone.hide is armature data: not in the object's action"
@@ -158,17 +159,19 @@ def test_channel_menu_ops_on_joints():
     assert "Scale X" not in _draw_cb().texts("operator")
     bpy.ops.allset.cb_show_all()
     assert not cb.is_hidden(pb2, "sx")
-    cb.set_selected_channels(["tx"])
+    # a rotate channel: a joint's Translate X / Y / Z share the bone's location keys (rest axes, like the root)
+    cb.set_selected_channels(["rx"])
     bpy.ops.allset.cb_keyable(keyable=False)
-    assert not cb.is_keyable(pb3, "tx")
+    assert not cb.is_keyable(pb3, "rx")
     bpy.ops.allset.cb_key_selected()
-    assert cb.fcurve(pb3, "tx") is None
-    pb2.location[0] = 0.3
+    assert cb.fcurve(pb3, "rx") is None
+    cb.set_value(pb2, "tx", 0.3)
+    cb.set_selected_channels(["tx"])
     bpy.ops.allset.cb_duplicate_values()
-    assert abs(pb3.location[0] - 0.3) < 1e-6
+    assert abs(cb.get_value(pb3, "tx") - 0.3) < 1e-6, cb.get_value(pb3, "tx")
     cb.set_selected_channels([])
     bpy.ops.allset.cb_key_all()                      # every keyable visible channel that isn't locked
-    assert cb.fcurve(pb2, "ry") is not None and cb.fcurve(pb3, "tx") is None
+    assert cb.fcurve(pb2, "ry") is not None and cb.fcurve(pb3, "rx") is None
     assert cb.fcurve(pb2, "sz") is None, "Scale stays locked after Show All: not keyed"
 
 

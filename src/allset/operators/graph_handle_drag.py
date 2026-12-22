@@ -6,7 +6,9 @@ While the kit draws a Graph Editor's handles, Blender's own handle picking is of
 - a left press on a handle end (closer than any key) selects that handle: plain / Ctrl = only it (a handle that is
   already selected keeps the selection, so several drag together), Shift = toggle, Ctrl+Shift = add; a drag from
   there moves every selected handle. Anywhere else the press passes through to the Graph Editor's own click.
-- a middle drag with the Move Keys tool and selected handles but no selected key moves those handles.
+- a middle drag with the Move Keys or Rotate Tangents tool and selected handles but no selected key moves those
+  handles; with Shift (``length``) only the length of a weighted tangent changes, by the drag along the axis its first
+  3 px pick, and a non-weighted tangent stays as it is.
 - a marquee also picks the handle ends inside it (Shift toggles them, Ctrl deselects); when it caught handle ends,
   only the keys inside it count (Blender's marquee would also take a whole curve it merely crosses).
 
@@ -16,18 +18,20 @@ where the moved end is (with Lock Tangent Length its length stays). A handle nev
 aligned (unified) tangent turns its other side along; an automatic one becomes aligned, a vector one free. Esc /
 right click puts everything back; a drag is one undo step.
 
-Pure rule: ``arm_for`` (screen motion -> stored arm).
+Pure rules: ``arm_for`` (screen motion -> stored arm), ``length_arm``.
 """
 
 import math
+from functools import partial
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import BoolProperty, EnumProperty
 
-from . import graph_move
+from . import graph_move, key_nodes
 
 CLICK_PX = 10.0           # how close to a handle end a press picks it (x UI scale)
 AUTO_TYPES = {'AUTO', 'AUTO_CLAMPED'}
+MIN_LENGTH = 1e-3         # the shortest a Shift drag makes a weighted tangent
 
 
 # --- pure rules -------------------------------------------------------------------------------------------------
@@ -55,6 +59,21 @@ def arm_for(side, dx_px, dy_px, px_frame, px_value, factor, weighted, third=None
         if n > 1e-12:
             return vx / n * length, vy / n * length
     return vx, vy
+
+
+def length_arm(side, arm, axis, d):
+    """``arm`` with its direction kept and its length changed by a Shift drag of ``d`` along ``axis`` ('TIME' in frames,
+    'VALUE' in stored units): a drag the way the tangent points makes it longer."""
+    ax, ay = arm
+    n = math.hypot(ax, ay)
+    if n < 1e-12:
+        return None
+    if axis == 'TIME':
+        out = -d if side == 0 else d
+    else:
+        out = d if ay >= 0.0 else -d
+    k = max(n + out, MIN_LENGTH) / n
+    return ax * k, ay * k
 
 
 def opposite_arm(arm, length=None, third=None, weighted=True):
@@ -113,8 +132,7 @@ def _flag(side):
 
 
 def _editable(context):
-    return [fc for fc in (getattr(context, "visible_fcurves", None) or ()) if not fc.lock and
-            (fc.group is None or not fc.group.lock)]
+    return key_nodes.editable(getattr(context, "visible_fcurves", None) or (), 'TANGENT')
 
 
 def deselect_all(context):
@@ -185,7 +203,7 @@ class Drag:
             coupled = types[0] == 'ALIGNED' and types[1] == 'ALIGNED' and other not in picked[key]
             self.items.append({
                 "fc": fc, "i": i, "side": side, "weighted": weighted, "factor": factor or 1.0, "lock": lock,
-                "key_px": tuple(handles.key_px[r]), "end_px": tuple(handles.end_px[r]),
+                "arm": _arm(kp, side), "key_px": tuple(handles.key_px[r]), "end_px": tuple(handles.end_px[r]),
                 "third": graph_weights.third(fc, i, side), "other_third": graph_weights.third(fc, i, other),
                 "other_len": math.hypot(*_arm(kp, other)), "types": types, "coupled": coupled})
 
@@ -210,6 +228,26 @@ class Drag:
                     _set_arm(kp, 1 - side, *opp)
         for fc in self.curves.values():
             fc.id_data.update_tag()
+
+    def apply_length(self, dx, dy, axis):
+        """The weighted handles made longer or shorter by (``dx``, ``dy``) region pixels along ``axis``; a locked
+        length and a non-weighted tangent stay. True when a handle changed."""
+        changed = False
+        for it in self.items:
+            if not it["weighted"] or it["lock"] is not None:
+                continue
+            d = dx / self.px_frame if axis == 'TIME' else dy / self.px_value / it["factor"]
+            arm = length_arm(it["side"], it["arm"], axis, d)
+            if arm is None:
+                continue
+            kp = it["fc"].keyframe_points[it["i"]]
+            if _types(kp) != it["types"]:
+                _set_types(kp, it["types"])
+            _set_arm(kp, it["side"], *arm)
+            changed = True
+        for fc in self.curves.values():
+            fc.id_data.update_tag()
+        return changed
 
     def restore(self):
         for fc, i, co, left, right, types in self.saved.values():
@@ -280,6 +318,7 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
 
     button: EnumProperty(items=_BUTTONS, options={'SKIP_SAVE'})
     mode: EnumProperty(items=_MODES, options={'SKIP_SAVE'})
+    length: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})       # Shift+middle drag: only the tangent's length
 
     def invoke(self, context, event):
         from ..ui import graph_handles
@@ -309,7 +348,7 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
                 return {'FINISHED'}
             handles = graph_handles.current(context)
         else:
-            if graph_move.key_tool(context) not in {'MOVE', 'REGION'}:
+            if graph_move.key_tool(context) not in {'MOVE', 'REGION', 'ROTATE'}:
                 return {'PASS_THROUGH'}
             if any(kp.select_control_point for fc in _editable(context) for kp in fc.keyframe_points):
                 return {'PASS_THROUGH'}         # keys selected: the key drag moves them
@@ -322,6 +361,7 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
             return {'PASS_THROUGH'}
         self._region = region
         self._press = (x, y)
+        self._axis = None
         self._changed = changed
         self._moved = False
         self._release = 'LEFTMOUSE' if self.button == 'LEFT' else 'MIDDLEMOUSE'
@@ -332,7 +372,7 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event):
-        if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
+        if graph_move.drag_cancelled(event):
             if self._moved:
                 self._drag.restore()
             _redraw(context)
@@ -340,6 +380,15 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
             x, y = event.mouse_x - self._region.x, event.mouse_y - self._region.y
             dx, dy = x - self._press[0], y - self._press[1]
+            if self.length:
+                if self._axis is None:
+                    self._axis = graph_move.decide(dx, dy)
+                    if self._axis is not None:
+                        self._press = (x, y)            # the deciding move itself is dropped, like a key drag
+                    return {'RUNNING_MODAL'}
+                self._moved = self._drag.apply_length(dx, dy, self._axis) or self._moved
+                _redraw(context)
+                return {'RUNNING_MODAL'}
             if not self._moved and max(abs(dx), abs(dy)) < self._drag_px:
                 return {'RUNNING_MODAL'}        # not a drag yet: a click stays a click
             self._moved = True
@@ -356,7 +405,6 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
 
 # --- marquee: handle ends inside the box ------------------------------------------------------------------------
 
-_PENDING = {}
 _PRESS = {}
 
 
@@ -433,50 +481,18 @@ def selected_handles(handles):
             for r in range(len(handles)) if handles.selected[r]}
 
 
-def _finish_box():
-    from .. import live_refs
-    p = _PENDING.get("box")
-    if p is None:
-        return None
-    wm = bpy.context.window_manager
-    running = any(op.bl_idname == "GRAPH_OT_select_box" for w in wm.windows for op in live_refs.running_modals(w))
-    if not p["started"]:
-        last = wm.operators[-1].as_pointer() if len(wm.operators) else 0
-        p["started"] = running or last != p["last"]
-        p["ticks"] += 1
-        if not p["started"] and p["ticks"] < 40:
-            return 0.02
-    if running:
-        return 0.02
-    if p["mode"] == 'XOR':
-        from . import select_2d
-        if select_2d._PENDING.get("box") is not None and p["ticks"] < 80:
-            p["ticks"] += 1
-            return 0.02                 # the key toggle first: it clears the handles of keys it deselects
-    _PENDING.pop("box", None)
-    last = wm.operators[-1] if len(wm.operators) else None
-    if last is None or last.as_pointer() == p["last"] or last.bl_idname != "GRAPH_OT_select_box":
-        return None
-    _win, area = live_refs.find_area(p["area"], p["window"])
-    if area is None:
-        return None
-    props = last.properties
+def finish_marquee(p, context, props):
+    """After Blender's box: the tangent ends inside it. Returns the number of changes."""
     handles = p["handles"]          # the handles shown at the press (On Active Keys hides them once deselected)
-    try:
-        rows = box_rows(handles, props.xmin, props.ymin, props.xmax, props.ymax)
-        n = 0
-        if rows and p["mode"] != 'XOR':
-            n += box_keys(p, props)
-        n += apply_box(handles, rows, p["mode"], p["before"])
-        if p["mode"] == 'XOR':      # Blender ran the box as Set: handles outside it keep what they were
-            inside = set(rows)
-            outside = [r for r in range(len(handles)) if r not in inside]
-            n += apply_box(handles, outside, 'KEEP', p["before"])
-        if n:
-            area.tag_redraw()
-    except (AttributeError, ReferenceError, RuntimeError, TypeError, IndexError):
-        pass
-    return None
+    rows = box_rows(handles, props.xmin, props.ymin, props.xmax, props.ymax)
+    n = 0
+    if rows and p["mode"] != 'XOR':
+        n += box_keys(p, props)
+    n += apply_box(handles, rows, p["mode"], p["before"])
+    if p["mode"] == 'XOR':          # Blender ran the box as Set: handles outside it keep what they were
+        inside = set(rows)
+        n += apply_box(handles, [r for r in range(len(handles)) if r not in inside], 'KEEP', p["before"])
+    return n
 
 
 class ALLSET_OT_graph_handle_box(bpy.types.Operator):
@@ -497,15 +513,10 @@ class ALLSET_OT_graph_handle_box(bpy.types.Operator):
         if press.get("area") != context.area.as_pointer() or not len(press["handles"]):
             return {'PASS_THROUGH'}
         handles = press["handles"]      # the handles shown at the press
-        wm = context.window_manager
-        _PENDING["box"] = {"mode": self.mode, "before": press["before"], "handles": handles,
-                           "keys_before": press["keys_before"],
-                           "key_px": graph_handles.key_positions(context, context.space_data, context.region),
-                           "last": wm.operators[-1].as_pointer() if len(wm.operators) else 0,
-                           "started": False, "ticks": 0, "window": context.window.as_pointer(),
-                           "area": context.area.as_pointer()}
-        if not bpy.app.timers.is_registered(_finish_box):
-            bpy.app.timers.register(_finish_box, first_interval=0.02)
+        p = {"mode": self.mode, "before": press["before"], "handles": handles, "keys_before": press["keys_before"],
+             "key_px": graph_handles.key_positions(context, context.space_data, context.region)}
+        from . import select_2d
+        select_2d.watch_marquee(context, event, "GRAPH_OT_select_box", 'TANGENTS', partial(finish_marquee, p))
         return {'PASS_THROUGH'}
 
 
@@ -513,7 +524,4 @@ classes = (ALLSET_OT_graph_handle_drag, ALLSET_OT_graph_handle_box)
 
 
 def unregister_timers():
-    _PENDING.clear()
     _PRESS.clear()
-    if bpy.app.timers.is_registered(_finish_box):
-        bpy.app.timers.unregister(_finish_box)

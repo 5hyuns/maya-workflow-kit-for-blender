@@ -6,7 +6,7 @@ drawn.
 
 - ``begin``: for a click that Blender's own operator takes after a PASS_THROUGH. A timer puts the flag back (timers
   run after the events of a main loop pass and before its drawing).
-- ``off``: for a pick the kit runs itself, as a ``with`` block.
+- ``off``: for a pick the kit runs itself (a double-click too), as a ``with`` block.
 - A box or lasso: ``marquee`` (the release that ends the drag) uses ``on``.
 """
 

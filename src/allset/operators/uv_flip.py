@@ -46,16 +46,20 @@ def _box_centre(points):
     return (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
 
 
+def perimeter(faces):
+    """The edges between ``faces`` and the other shown faces."""
+    fs = set(faces)
+    return {e for f in faces for e in f.edges if any(g not in fs and not g.hide for g in e.link_faces)}
+
+
 def flip_loops(faces, uv, cut):
     """The loops a flip of ``faces`` moves: their own loops, plus (``cut`` off) every loop that shares one of their
     UVs. With ``cut`` the border edges to the other faces become seams."""
     loops = {l for f in faces for l in f.loops}
     fs = set(faces)
     if cut:
-        for f in faces:
-            for e in f.edges:
-                if any(g not in fs and not g.hide for g in e.link_faces):
-                    e.seam = True
+        for e in perimeter(faces):
+            e.seam = True
         return loops
     extra = set()
     for l in loops:
@@ -131,6 +135,8 @@ class ALLSET_OT_uv_flip(bpy.types.Operator):
                 p = l[uv].uv.copy()
                 p[axis] = 2.0 * centre[axis] - p[axis]
                 l[uv].uv = p
+            if self.cut:        # a border edge on the mirror line lands on itself: still a cut
+                uv_tools.keep_cut(bm, uv, perimeter(faces))
             bmesh.update_edit_mesh(ob.data)
         return {'FINISHED'}
 

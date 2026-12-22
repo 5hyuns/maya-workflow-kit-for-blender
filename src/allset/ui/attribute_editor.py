@@ -42,7 +42,7 @@ from .ae_menus import (  # noqa: F401
     LIST_TYPE_MENUS)
 from .ae_operators import (  # noqa: F401
     DOCK_ITEMS, DOCK_TABS, dock_mode, set_tab, ALLSET_OT_ae_tab, ALLSET_OT_ae_step, ALLSET_OT_ae_modifier, ALLSET_OT_ae_add_limit,
-    ALLSET_OT_ae_select, show_dock, ALLSET_OT_ae_toggle, ALLSET_OT_dock_show, ALLSET_OT_object_attributes, _redraw,
+    ALLSET_OT_ae_on_node, ALLSET_OT_ae_select, show_dock, ALLSET_OT_ae_toggle, ALLSET_OT_dock_show, ALLSET_OT_object_attributes, _redraw,
     ALLSET_OT_ae_focus, ALLSET_OT_ae_show_types, ALLSET_OT_ae_hide_type, ALLSET_OT_ae_load, ALLSET_OT_ae_show_node,
     COPY_TABS, copy_tab_target, ALLSET_OT_ae_copy_tab, MODIFIER_TYPES, modifier_owner, ALLSET_OT_ae_blender_modifiers,
     open_pinned_properties)
@@ -179,6 +179,8 @@ def draw(layout, context, ob):
         creation_inputs.draw_ae(layout, context, ob)
     elif kind == "M":
         draw_history(layout, context, ob, target)
+    elif kind == "BS":
+        draw_blend_shape(layout, context, target)
     else:
         sections, layout_id = sections_for(ob, key)
         draw_sections(layout, context, ob, target, sections, layout_id or "data")
@@ -190,6 +192,22 @@ def draw(layout, context, ob):
     draw_bottom(layout, context)
 
 
+def draw_blend_shape(layout, context, key):
+    """Maya's blendShape node: Envelope (Blender has none: it reads 1, like the Channel Box), then one weight per
+    target named after it (the Channel Box INPUTS rows, cb_panel.draw_blend_shape)."""
+    from .cb_inputs import blend_shape_targets
+    col = layout.column(align=True)
+    split = col.split(factor=0.4, align=True)
+    split.label(text="Envelope")
+    right = split.row(align=True)
+    right.enabled = False
+    right.label(text="1.000")
+    for kb in blend_shape_targets(key):
+        split = col.split(factor=0.4, align=True)
+        split.label(text=kb.name, translate=False)
+        split.prop(kb, "value", text="")
+
+
 def draw_head(layout, context, ob, key, target, entry):
     """Maya's node row: "<type>: [name]" with the in / out arrows, Focus / Presets, Show / Hide
     (tooltips as Maya's)."""
@@ -197,14 +215,16 @@ def draw_head(layout, context, ob, key, target, entry):
     top = layout.row(align=True)
     head = top.row(align=True)
     head.label(text=f"{entry[2]}:")
-    if kind in ("SG", "H", "CH"):
+    if kind in ("SG", "H", "CH", "BS"):
         head.label(text=entry[1])
     elif (kind == "M" and entry[1] != target.name) or (kind == "S" and target is ob):
         # (an image plane with no image yet: the shape's name, not the transform's field)
         head.label(text=entry[1])           # the Maya node name (polyBevel31); renaming keeps Blender's name
+    elif target is not None and target == ae_node(context):
+        head.prop(context.scene.allset_cb, "ae_name", text="")     # Maya's rename rule (channel_box.rename_lead)
     else:
         head.prop(target, "name", text="")
-    if kind in ("M", "H", "CH"):
+    if kind in ("M", "H", "CH", "BS"):
         sub = head.row(align=True)
         sub.operator("allset.ae_step", text="", icon='TRIA_LEFT').forward = False
         sub.operator("allset.ae_step", text="", icon='TRIA_RIGHT').forward = True
@@ -333,7 +353,7 @@ def fits(context, entries):
 
 
 classes = (ALLSET_OT_ae_tab, ALLSET_OT_ae_step, ALLSET_OT_ae_modifier, ALLSET_OT_ae_add_limit,
-           ALLSET_OT_ae_select, ALLSET_OT_ae_toggle, ALLSET_OT_dock_show, ALLSET_OT_object_attributes,
+           ALLSET_OT_ae_on_node, ALLSET_OT_ae_select, ALLSET_OT_ae_toggle, ALLSET_OT_dock_show, ALLSET_OT_object_attributes,
            ALLSET_OT_ae_focus, ALLSET_OT_ae_show_types, ALLSET_OT_ae_hide_type, ALLSET_OT_ae_load,
            ALLSET_OT_ae_copy_tab, ALLSET_OT_ae_blender_modifiers, ALLSET_OT_ae_show_node) + MENUS
 

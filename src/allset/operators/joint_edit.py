@@ -17,7 +17,7 @@ import bpy
 from mathutils import Matrix, Quaternion
 
 from .. import live_refs
-from . import joints
+from . import joint_frames, joints
 
 TRANSLATE_OPS = frozenset({"TRANSFORM_OT_translate"})
 SKIP_MODALS = ("TRANSFORM_OT_", "ALLSET_OT_joint_tool", "ALLSET_OT_insert_joint_tool")
@@ -211,7 +211,8 @@ def joint_translate(eb, ob=None):
     like every object Translate (the same numbers as the Pose-mode Channel Box, ``cb_nodes.root_translate``)."""
     if eb.parent is None:
         return ob.matrix_basis @ eb.head if ob is not None else eb.head.copy()
-    return local_frame(eb.parent).transposed() @ (eb.head - eb.parent.head)
+    # = cb_nodes.joint_translate (Pose)
+    return joint_frames.translate_frame(eb.parent, ob).transposed() @ (eb.head - eb.parent.head)
 
 
 def _move_head(eb, head):
@@ -228,7 +229,7 @@ def set_joint_translate(ob, eb, t, preserve=False):
     if eb.parent is None:
         head = ob.matrix_basis.inverted_safe() @ t
     else:
-        head = eb.parent.head + local_frame(eb.parent) @ t
+        head = eb.parent.head + joint_frames.translate_frame(eb.parent, ob) @ t
     delta = head - eb.head
     if delta.length < 1e-9:
         return False

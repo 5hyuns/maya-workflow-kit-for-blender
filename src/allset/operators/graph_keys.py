@@ -10,11 +10,11 @@ Shift+S = ``KeyTangentBinding``: hold + LMB opens the marking menu; a tap does n
 """
 
 import bpy
-from bpy.props import EnumProperty, FloatVectorProperty
+from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty
 
 from .. import results
 from .. import undo_steps
-from . import graph_key_menu, keystate, taphold, time_keys
+from . import graph_key_menu, graph_move, key_nodes, keystate, taphold, time_keys
 from .. import i18n
 
 KEY_ACTIONS = [(k, l, d) for k, l, d in time_keys.ACTIONS if k not in {"SNAP", "TANGENT"}]
@@ -144,37 +144,32 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
         act = self.action
         if in_dope_sheet(context) and act in {"CUT", "COPY", "PASTE", "DELETE"}:
             # the Dope Sheet's own clipboard ops (Maya Dope Sheet Edit menu)
-            if act in {"CUT", "COPY"}:
-                bpy.ops.action.copy()
-                graph_key_menu._clip["from"] = "editor"
+            copied = graph_key_menu.copy_selected(context) if act in {"CUT", "COPY"} else 0
             if act == "PASTE":
-                bpy.ops.action.paste()
-            elif act in {"CUT", "DELETE"}:
-                bpy.ops.action.delete(confirm=False)
+                graph_key_menu.paste_editor(context)
+            elif act == "DELETE" or (act == "CUT" and copied):
+                graph_key_menu.delete_dope(context)
             _redraw(context)
             return {'FINISHED'}
-        if not in_graph_editor(context) or act in {"ADD_INBETWEEN", "REMOVE_INBETWEEN"}:
+        if act in {"ADD_INBETWEEN", "REMOVE_INBETWEEN"} and graph_key_menu.in_key_editor(context):
+            # the curves the editor shows, like its Keys menu
+            graph_key_menu.inbetween(context, 1.0 if act == "ADD_INBETWEEN" else -1.0)
+            _redraw(context)
+            return {'FINISHED'}
+        if not in_graph_editor(context):
             try:
                 return bpy.ops.allset.time_keys(action=act)
             except RuntimeError:     # time_keys polls on a Channel Box node
                 self.report({'WARNING'}, "Select an animated object")
                 return {'CANCELLED'}
-        if act in {"COPY", "CUT"}:
+        if act == "COPY":
             graph_key_menu.copy_selected(context)       # driven keys to the kit's clipboard too
-        if act == "PASTE":
+        elif act == "CUT":
+            graph_key_menu.cut_selected(context)
+        elif act == "PASTE":
             graph_key_menu.paste_editor(context)
-        elif act in {"CUT", "DELETE"}:
-            from . import graph_driven_keys
-            graph_driven_keys.delete_selected(context)      # a driven-key curve without keys goes, like Maya
-            for fc, _pts in selected_keys(context):
-                # one at a time: removing a point invalidates the references to the later ones
-                while True:
-                    kp = next((k for k in fc.keyframe_points if k.select_control_point), None)
-                    if kp is None:
-                        break
-                    fc.keyframe_points.remove(kp)
-                fc.update()
-                time_keys._maya_auto(fc)
+        elif act == "DELETE":
+            graph_key_menu.delete_selected(context)     # a curve that lost its last key goes, like Maya
         elif act in {"TO_KEY", "TO_BREAKDOWN"}:
             for _fc, pts in selected_keys(context):
                 for kp in pts:
@@ -246,6 +241,60 @@ def in_dope_sheet(context):
     return space is not None and space.type == 'DOPESHEET_EDITOR' and space.mode != 'TIMELINE'
 
 
+def _lock_targets(context):
+    """[(curve, picked by its group)] Lock / Unlock Channel acts on: the selected curves of the channels this editor
+    lists, also in folded rows (no Blender context list holds those); with no curve selected those of the selected
+    channel groups (not in the kit's Graph Editor, whose list has no groups)."""
+    from .. import compat
+    from ..ui import graph_driven, graph_list
+    from ..ui.graph_channels import is_driver
+    space = context.space_data
+    curves = list(getattr(context, "visible_fcurves", None) or ())
+    if space.mode in {'FCURVES', 'DOPESHEET'}:
+        curves += [fc for _k, _n, listed in graph_list.listed_nodes(context, space) for fc in listed
+                   if not is_driver(fc)]
+    elif getattr(space, "action", None) is not None:        # the Dope Sheet's Action Editor
+        curves += compat.action_fcurves(space.action, getattr(space, "action_slot", None))
+    curves = list({fc.as_pointer(): fc for fc in curves}.values())
+    picked = [(fc, False) for fc in curves if fc.select]
+    if picked or graph_driven.editor_space(context) is not None:
+        return picked
+    return [(fc, True) for fc in curves if fc.group is not None and fc.group.select]
+
+
+def lock_channels(context, lock):
+    """Maya Lock / Unlock Channel in the Graph Editor and the Dope Sheet. Returns how many channels changed."""
+    n = 0
+    for fc, by_group in _lock_targets(context):
+        group = fc.group if fc.group is not None and (by_group or not lock) else None   # a locked group locks its curves
+        if fc.lock != lock or (group is not None and group.lock != lock):
+            n += 1
+        fc.lock = lock
+        if group is not None:
+            group.lock = lock
+    return n
+
+
+class ALLSET_OT_lock_channel(bpy.types.Operator):
+    """Lock or unlock the selected channels in the Graph Editor or the Dope Sheet, also in folded rows"""
+    bl_idname = "allset.lock_channel"
+    bl_label = "Lock Channel"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    lock: BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'})
+
+    @classmethod
+    def poll(cls, context):
+        return in_graph_editor(context) or in_dope_sheet(context)
+
+    def execute(self, context):
+        if not lock_channels(context, self.lock):
+            return {'CANCELLED'}
+        for area in context.screen.areas if context.screen else ():
+            area.tag_redraw()
+        return {'FINISHED'}
+
+
 class ALLSET_OT_dope_sheet_key(bpy.types.Operator):
     """Maya 2026 Dope Sheet keys: g frames the playback range, t centres the current time, h / j lock / unlock the
     selected channels (the same as the Graph Editor's keys in Maya 2026)"""
@@ -272,20 +321,8 @@ class ALLSET_OT_dope_sheet_key(bpy.types.Operator):
             if dx:
                 bpy.ops.view2d.pan(deltax=dx, deltay=0)
             return {'FINISHED'}
-        # Blender's channel settings only reach channels shown in an expanded list; Maya locks the selected
-        # channels however the list is folded, so set the curves' lock directly
-        from .. import compat
-        lock = self.action == 'LOCK'
-        space = context.space_data
-        only_sel = space.dopesheet.show_only_selected
-        obs = [o for o in context.scene.objects if o.animation_data and (o.select_get() or not only_sel)]
-        for ob in obs:
-            for fc in compat.id_fcurves(ob):
-                if fc.select:
-                    fc.lock = lock
-        for a in context.screen.areas:
-            a.tag_redraw()
-        return {'FINISHED'}
+        # the Graph Editor's h / j and both editors' menus run the same command (its own undo step)
+        return bpy.ops.allset.lock_channel('EXEC_DEFAULT', True, lock=self.action == 'LOCK')
 
 
 def snap_target(times):
@@ -390,9 +427,9 @@ def insert_frame(view_x):
 
 
 def insert_curves(curves):
-    """Curves the Insert Key tool keys: the selected ones (a selected key or the channel selected), unlocked."""
-    return [fc for fc in curves
-            if not fc.lock and (fc.select or any(kp.select_control_point for kp in fc.keyframe_points))]
+    """Curves the Insert Key tool keys: the selected ones (a selected key or the channel selected), not locked."""
+    return [fc for fc in key_nodes.editable(curves, 'KEYS')
+            if fc.select or any(kp.select_control_point for kp in fc.keyframe_points)]
 
 
 def insert_on(curves, frame):
@@ -468,6 +505,8 @@ class ALLSET_OT_insert_key_tool(bpy.types.Operator):
             bpy.ops.ed.undo_push(message="Insert Key")
 
     def modal(self, context, event):
+        if graph_move.drag_cancelled(event, ()):        # no key for the drag; the held key's release never comes
+            return self._finish(context)
         if event.type == self._key:
             if event.value == 'RELEASE' and not self._drag:
                 return self._finish(context)
@@ -598,7 +637,7 @@ class ALLSET_OT_curve_color(bpy.types.Operator):
 
 
 classes = (ALLSET_OT_set_tangent, ALLSET_OT_key_edit, ALLSET_OT_curve_infinity, ALLSET_OT_curve_color, ALLSET_OT_graph_view_mode, ALLSET_OT_graph_center_time,
-           ALLSET_OT_dope_sheet_key, ALLSET_OT_snap_time_toggle, ALLSET_OT_insert_key_tool)
+           ALLSET_OT_lock_channel, ALLSET_OT_dope_sheet_key, ALLSET_OT_snap_time_toggle, ALLSET_OT_insert_key_tool)
 
 
 def register_bindings():

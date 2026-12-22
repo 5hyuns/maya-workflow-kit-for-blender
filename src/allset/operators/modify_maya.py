@@ -244,9 +244,8 @@ def show_last_input(context):
 def align_to_lead(context, axis, mode):
     """Line the selected objects up with the lead's world bounding box (min / mid / max) along world ``axis``."""
     from .snap_align import bbox_world
-    lead = context.view_layer.objects.active
-    others = [ob for ob in context.selected_objects if ob is not lead]
-    if lead is None or not others:
+    *others, lead = selection_order(context) or [None]
+    if not others:
         return 0
 
     def key(bb):
@@ -323,11 +322,14 @@ ERR_SELECTION = "Position Along Curve: Nothing selected. Select a curve and two 
 
 
 def selection_order(context):
-    """Selected objects in Maya selection order as far as Blender knows it: Blender keeps no order, the active object
-    is the last one picked, the others go by name (operators/curve_tools._curves, mesh_maya._first_selected)."""
+    """The selected objects in the order they were picked (operators/pick_order.py), the lead last: every command
+    whose result depends on the order asks here."""
+    from . import pick_order
+    chosen = list(context.selected_objects)
+    obs = [ob for ob in pick_order.ordered(context) if ob in chosen]
     lead = context.view_layer.objects.active
-    obs = sorted((ob for ob in context.selected_objects if ob is not lead), key=lambda o: o.name)
-    if lead is not None and lead.select_get():
+    if lead in obs:
+        obs.remove(lead)
         obs.append(lead)
     return obs
 

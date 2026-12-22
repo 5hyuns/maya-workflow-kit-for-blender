@@ -12,12 +12,15 @@ Results in Maya (defaults of the commands):
 - Pencil Curve Tool / Add Points Tool: Blender's curve Draw tool on a new curve / extruding the curve's end
   points (curve edit mode).
 
-Selection order: Maya lofts / extrudes in selection order; Blender objects have none, so the active (last
-selected) object is last, the others keep their name order.
+- Reverse Direction / Open/Close: the picked curves in curve edit mode, every selected curve whole in object mode;
+  the menu items and the option window run the same functions.
+
+The curves come in the order they were picked, the lead last (modify_maya.selection_order).
 """
 
 import bpy
 
+from .. import undo_steps
 from . import naming, units
 
 # Maya Bevel Plus defaults (bevelPlus node): bevel width / depth 0.1, extrude depth 0.25.
@@ -25,13 +28,9 @@ BEVEL_WIDTH, BEVEL_DEPTH, EXTRUDE_DEPTH = 0.1, 0.1, 0.25
 
 
 def _curves(context):
-    """Selected curve objects, active last (module docstring: selection order)."""
-    obs = sorted((ob for ob in context.selected_objects if ob.type == 'CURVE'), key=lambda o: o.name)
-    act = context.active_object
-    if act in obs:
-        obs.remove(act)
-        obs.append(act)
-    return obs
+    """The selected curve objects in pick order, the lead last."""
+    from .modify_maya import selection_order
+    return [ob for ob in selection_order(context) if ob.type == 'CURVE']
 
 
 def _link_new(context, ob, base, select=True):
@@ -267,6 +266,77 @@ class ALLSET_OT_sweep_mesh(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# --- Reverse Direction / Open/Close ---------------------------------------------------------------
+
+EDIT_MODES = {'EDIT_CURVE', 'EDIT_SURFACE'}
+
+
+def _whole_curves(context, command):
+    """Run the curve edit ``command`` on what is picked in edit mode, or in object mode on every selected curve whole.
+    False when there is no curve to work on."""
+    if context.mode in EDIT_MODES:
+        return 'FINISHED' in command()
+    curves = _curves(context)
+    if context.mode != 'OBJECT' or not curves:
+        return False
+    view_layer = context.view_layer
+    selected, active = list(context.selected_objects), view_layer.objects.active
+    for ob in selected:
+        ob.select_set(ob in curves)
+    view_layer.objects.active = curves[-1]
+    try:
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.curve.select_all(action='SELECT')
+        done = 'FINISHED' in command()
+        bpy.ops.curve.select_all(action='DESELECT')
+    finally:
+        if context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        for ob in selected:
+            ob.select_set(True)
+        view_layer.objects.active = active
+    return done
+
+
+def reverse_direction(context):
+    """Maya Curves > Reverse Direction (menu item and option window)."""
+    return _whole_curves(context, bpy.ops.curve.switch_direction)
+
+
+def open_close(context):
+    """Maya Curves > Open/Close: an open curve closes, a closed one opens."""
+    return _whole_curves(context, bpy.ops.curve.cyclic_toggle)
+
+
+class _WholeCurveOp:
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode in EDIT_MODES or (context.mode == 'OBJECT'
+                                              and any(o.type == 'CURVE' for o in context.selected_objects))
+
+
+@undo_steps.no_redo_panel
+class ALLSET_OT_curve_reverse(_WholeCurveOp, bpy.types.Operator):
+    """Reverse the direction of the selected curves (Maya Curves > Reverse Direction)"""
+    bl_idname = "allset.curve_reverse"
+    bl_label = "Reverse Direction"
+
+    def execute(self, context):
+        return {'FINISHED'} if reverse_direction(context) else {'CANCELLED'}
+
+
+@undo_steps.no_redo_panel
+class ALLSET_OT_curve_open_close(_WholeCurveOp, bpy.types.Operator):
+    """Close the selected open curves and open the closed ones (Maya Curves > Open/Close)"""
+    bl_idname = "allset.curve_open_close"
+    bl_label = "Open/Close"
+
+    def execute(self, context):
+        return {'FINISHED'} if open_close(context) else {'CANCELLED'}
+
+
 # --- Pencil Curve Tool / Add Points Tool --------------------------------------------------------
 
 class ALLSET_OT_pencil_curve(bpy.types.Operator):
@@ -333,4 +403,5 @@ class ALLSET_OT_add_points(bpy.types.Operator):
 
 
 classes = (ALLSET_OT_surface_planar, ALLSET_OT_bevel_plus,
-           ALLSET_OT_offset_curve, ALLSET_OT_sweep_mesh, ALLSET_OT_pencil_curve, ALLSET_OT_add_points)
+           ALLSET_OT_offset_curve, ALLSET_OT_sweep_mesh, ALLSET_OT_pencil_curve, ALLSET_OT_add_points,
+           ALLSET_OT_curve_reverse, ALLSET_OT_curve_open_close)

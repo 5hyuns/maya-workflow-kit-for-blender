@@ -53,19 +53,20 @@ def _dope_header(self, context):
 # top and draws the toolbar. Timeline mode keeps Blender's footer.
 @_own_draw.kit_draw("GRAPH_HT_playback_controls")
 def _graph_footer(self, context):
-    if not (enabled(context) and is_graph(context.space_data)):
+    if not (enabled(context) and is_graph(context.space_data) and toolbar_row(context.area)):
         return _own_draw.original("GRAPH_HT_playback_controls", _graph_footer)(self, context)
     draw_icons(self.layout, context, GE)
 
 
 @_own_draw.kit_draw("DOPESHEET_HT_playback_controls")
 def _dope_footer(self, context):
-    if not (enabled(context) and is_dope(context.space_data)):
+    if not (enabled(context) and is_dope(context.space_data) and toolbar_row(context.area)):
         return _own_draw.original("DOPESHEET_HT_playback_controls", _dope_footer)(self, context)
     draw_icons(self.layout, context, DS)
 
 
-_set_up = set()          # area pointers given the Maya toolbar row this session (a later user choice is kept)
+_set_up = set()          # (area pointer, editor type) given the Maya toolbar row this session (a later user choice is
+                         # kept); an area switched from the Graph Editor to the Dope Sheet holds a second editor
 
 
 def _flip_footer(window, area):
@@ -82,11 +83,11 @@ def _flip_footer(window, area):
 def setup_toolbar_row(window, area):
     """Maya Graph Editor / Dope Sheet layout of one editor, once per session: toolbar row on top; the Graph Editor
     draws tangent handles on selected keys only (Maya View > Tangents, default On Active Keys)."""
-    key = area.as_pointer()
+    space = area.spaces.active
+    key = (area.as_pointer(), space.type)
     if key in _set_up:
         return False
     _set_up.add(key)
-    space = area.spaces.active
     if space.type == 'GRAPH_EDITOR':
         space.use_only_selected_keyframe_handles = True
     if toolbar_row(area):
@@ -106,6 +107,9 @@ def release_toolbar_rows():
     for window in wins:
         for area in window.screen.areas:
             sp = area.spaces.active
+            for other in area.spaces:      # an editor the area isn't showing: its footer can only be hidden
+                if other != sp and (area.as_pointer(), other.type) in _set_up and (is_graph(other) or is_dope(other)):
+                    other.show_region_footer = False
             if not (is_graph(sp) or is_dope(sp)) or not toolbar_row(area):
                 continue
             _flip_footer(window, area)

@@ -126,7 +126,8 @@ def renamed_shape(old_name, old_shape, new_name):
     """Maya's shape name after renaming its transform ``old_name`` -> ``new_name`` (Maya's rule): a
     shape named like the old transform's ``<base>Shape<N>`` follows as ``shape_name_for(new)`` (pCube1 -> box10:
     boxShape10, -> hero: heroShape); any other shape becomes ``<new>Shape`` (ctrl / ctrlShape -> ctrl2: ctrl2Shape)."""
-    return shape_name_for(new_name) if old_shape == shape_name_for(old_name) and _TRAIL.match(old_name)         else f"{new_name}Shape"
+    from ..operators import naming
+    return naming.follow_shape(old_name, old_shape, new_name)
 
 
 _LIGHT_TYPES = {'POINT': "pointLight", 'SUN': "directionalLight", 'SPOT': "spotLight", 'AREA': "areaLight"}
@@ -191,9 +192,10 @@ def _view_layer():
 
 
 def _selection():
-    """Selected objects in Maya order: the active (lead) object last."""
+    """Picked objects in Maya order (``dag.picked``: hidden ones too, like Maya), the active (lead) object last."""
     vl = _view_layer()
-    sel = [o for o in vl.objects if o is not None and o.select_get()]
+    from ..operators import dag
+    sel = [o for o in dag.picked(bpy.context) if o is not None]
     active = vl.objects.active
     if active in sel:
         sel.remove(active)
@@ -204,15 +206,8 @@ def _selection():
 def _select_only(obs):
     """Maya commands that make nodes select them (Maya: polyCube, group, duplicate, parent, spaceLocator)."""
     vl = _view_layer()
-    for o in vl.objects:
-        if o is not None and o.select_get():
-            o.select_set(False)
-    for o in obs:
-        try:
-            o.select_set(True)
-        except RuntimeError:     # not in this view layer
-            continue
-        vl.objects.active = o
+    from ..operators import dag
+    dag.set_picked(bpy.context, [o for o in obs if o.name in vl.objects])
 
 
 # Maya's startup cameras: the kit draws them as Outliner rows, Maya's names are taken (Maya: group -n top
@@ -233,13 +228,17 @@ def unique_name(name, exclude=None):
 
 def set_name(ob, name, shape=True):
     """Rename ``ob`` the Maya way: unique, and a single-user shape follows (``renamed_shape``)."""
+    from ..operators import naming
+    from ..ui import input_line
+    clean = input_line.clean_name(str(name))
+    if clean is None:
+        raise RuntimeError(f"New name has no legal characters: {name}")
+    clean = input_line.number_hash(clean, {o.name for o in bpy.data.objects if o != ob})     # box# -> box1
     old, old_shape = ob.name, shape_of(ob)
-    ob.name = unique_name(str(name), exclude=ob)
+    naming.rename_object(ob, clean, shape=shape)     # the rename rule of every entry
     if shape and old_shape is not None:
         new_shape = renamed_shape(old, old_shape, ob.name)
-        if ob.data is not None and ob.data.users == 1:
-            ob.data.name = new_shape
-        elif is_locator(ob):
+        if ob.data is None and is_locator(ob):
             from ..operators import create
             ob[create.LOCATOR_PROP] = PLAIN_SHAPE if new_shape == f"{ob.name}Shape" and                 new_shape != shape_name_for(ob.name) else True
     return ob.name
@@ -311,24 +310,28 @@ def select(*args, **kwargs):
     add = f.get("add", None, False) or f.get("addFirst", "af", False)
     deselect = f.get("deselect", "d", False)
     toggle = f.get("toggle", "tgl", False)
+    hi = f.get("hierarchy", "hi", False)
     f.get("replace", "r", False)
     f.done()
-    vl = _view_layer()
-    obs = [o for n in _flatten(args) for _k, o in _match(n)]
+    _view_layer()
+    from ..operators import dag
+    obs = list(dict.fromkeys(o for n in _flatten(args) for _k, o in _match(n)))
+    if hi and obs:
+        obs = dag.hierarchy(obs)         # dag.select_hierarchy's nodes: everything below, hidden ones too
     if clear or not obs:  # select with nothing given clears the selection
-        for o in vl.objects:
-            if o is not None:
-                o.select_set(False)
+        dag.set_picked(bpy.context, [])
         return None
-    if not (add or deselect or toggle):
-        for o in vl.objects:
-            if o is not None:
-                o.select_set(False)
-    for o in obs:
-        state = not o.select_get() if toggle else not deselect
-        o.select_set(state)
-        if state:
-            vl.objects.active = o
+    # the picking rule of the viewport and the Outliner (dag.set_picked): a hidden node is picked too, like Maya
+    now = _selection()
+    if toggle:
+        picked = [o for o in now if o not in obs] + [o for o in obs if o not in now]
+    elif deselect:
+        picked = [o for o in now if o not in obs]
+    elif add:
+        picked = [o for o in now if o not in obs] + obs
+    else:
+        picked = obs
+    dag.set_picked(bpy.context, picked)
     return None
 
 
@@ -359,9 +362,14 @@ def move(*args, **kwargs):
         if os_ and relative:      # along the object's own axes (its rotate), in its parent's units
             ob.location = ob.location + ob.rotation_euler.to_matrix() @ v
             continue
-        # Maya ``move -a`` puts the rotate pivot at the point: the kit's pivot is the origin
+        # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the kit's
+        # pivot offset (delta_location) stays on top of it
         mw = ob.matrix_world.copy()
-        mw.translation = mw.translation + v if relative else v
+        if relative:
+            mw.translation = mw.translation + v
+        else:
+            parent = ob.matrix_world @ ob.matrix_basis.inverted_safe()
+            mw.translation = v + parent.to_3x3() @ Vector(ob.delta_location)
         ob.matrix_world = mw
     return None
 
@@ -700,9 +708,7 @@ def setAttr(attr, *values, **kwargs):
     if name in ("rotateOrder", "ro"):
         v = list(_flatten(values))
         if v:
-            euler = tuple(ob.rotation_euler)
-            ob.rotation_mode = ROTATE_ORDERS[int(v[0])]
-            ob.rotation_euler = euler       # Maya keeps the rotate values (Blender would convert them)
+            _cb().set_rotate_order(ob, ROTATE_ORDERS[int(v[0])])     # the Rotate Order rule of every entry
         return None
     if keys is None and (lock is not None or keyable is not None or in_cb is not None):
         raise ValueError(f"No attribute '{name}' on {ob.name}")

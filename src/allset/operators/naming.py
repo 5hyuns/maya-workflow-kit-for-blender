@@ -38,6 +38,53 @@ def next_number(base, taken, shape_taken=(), shape_base=None):
     return n
 
 
+def free_name(name, taken):
+    """``name`` when no node has it, else its base with one more than the highest number (Maya: a node renamed to a
+    taken pSphere1 becomes pSphere2)."""
+    if name not in taken:
+        return name
+    base = base_name(name)
+    return f"{base}{next_number(base, taken)}"
+
+
+STARTUP_NAMES = ("persp", "top", "front", "side")     # Maya's startup cameras: their names are always taken
+
+
+def numbered_shape(name):
+    """Maya's shape name of a transform called ``name``: box -> boxShape, box1 -> boxShape1, box01 -> boxShape1."""
+    m = _TRAIL.match(name)
+    return f"{m.group(1)}Shape{int(m.group(2))}" if m and m.group(1) else f"{name}Shape"
+
+
+def follow_shape(old, old_shape, new):
+    """Maya's name for the shape ``old_shape`` of a transform renamed (or copied) ``old`` -> ``new``: a numbered
+    shape (pCube1 / pCubeShape1) becomes the new name's (box01: boxShape1); a shape holding the old transform's name
+    gets the new one in its place (ctrl / ctrlShape -> ctrl2Shape, box / boxMesh -> box1Mesh); any other shape
+    becomes ``<new>Shape``."""
+    if _TRAIL.match(old) and old_shape == numbered_shape(old):
+        return numbered_shape(new)
+    if old and old in old_shape:
+        return old_shape.replace(old, new, 1)
+    return f"{new}Shape"
+
+
+def rename_object(ob, name, shape=True):
+    """Maya rename of a transform (one rule for every entry: Channel Box, Attribute Editor, Outliner, the Status
+    Line input, maya.cmds rename): ``name`` is already a valid Maya name; one another node (or a startup camera) has
+    gets its base's next number (pCube2 -> "pCube1" stays pCube2, "top" -> top1); a single-user shape follows
+    (``follow_shape``). Returns the new name."""
+    taken = {o.name for o in bpy.data.objects if o != ob} | set(STARTUP_NAMES)
+    if ob.name in STARTUP_NAMES:
+        taken.discard(ob.name)
+    old = ob.name
+    ob.name = free_name(name, taken)
+    data = ob.data
+    if shape and data is not None and data.users == 1 and getattr(data, "library", None) is None \
+            and hasattr(data, "name"):
+        data.name = follow_shape(old, data.name, ob.name)
+    return ob.name
+
+
 def orphan(idb):
     """True for local data nothing uses and Blender won't save (users 0, no fake user)."""
     return idb.users == 0 and not idb.use_fake_user and idb.library is None

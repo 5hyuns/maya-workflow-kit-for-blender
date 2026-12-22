@@ -27,6 +27,7 @@ from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from .. import results
 from ..names import PRODUCT
+from . import saved_options
 
 # Maya's standard project folders (Scenes, Templates = assets, Images, Source Images, Render Data,
 # Clips, Sound, Scripts, Disk Cache = data, Movies, ..., AutoSave); "cache" for Blender's simulation caches.
@@ -389,13 +390,18 @@ class ALLSET_OT_save_scene(bpy.types.Operator):
     bl_idname = "allset.save_scene"
     bl_label = "Save Scene"
 
+    use_saved: saved_options.flag()
+
     def invoke(self, context, event):
+        return saved_options.invoke(self, context, "File/Save Scene")
+
+    def execute(self, context):
+        res = saved_options.execute(self, context, "File/Save Scene")
+        if res is not None:
+            return res
         if bpy.data.filepath:
             return bpy.ops.wm.save_mainfile('INVOKE_DEFAULT', **_save_args(bpy.ops.wm.save_mainfile))
         return bpy.ops.allset.save_scene_as('INVOKE_DEFAULT')
-
-    def execute(self, context):
-        return self.invoke(context, None)
 
 
 # --- references ------------------------------------------------------------------------------------------

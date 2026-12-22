@@ -153,6 +153,18 @@ def grid_step(scene=None):
     return max(step, 1e-6) * units.cm_unit(scene)
 
 
+def view_step(context, area, region):
+    """The X step of a drawing tool in the 3D View ``area`` / ``region``: the Move drag's (``manip_move.grid_step``,
+    the grid shown in that view), Maya's fine grid step when the view has none."""
+    from . import manip_move
+    try:
+        space = area.spaces.active if area is not None else None
+    except (AttributeError, ReferenceError):
+        space = None
+    step = manip_move.grid_step_in(context.scene, space, region, getattr(region, "data", None))
+    return step if step is not None else grid_step(context.scene)
+
+
 def snap_grid(p, step):
     return Vector(round(c / step) * step for c in p)
 
@@ -294,7 +306,7 @@ class _CurveDrawTool:
                 return p
         p = plane_point(region, rv3d, mouse)
         if curve_snap.GRID in modes:
-            p = snap_grid(p, grid_step(context.scene))
+            p = snap_grid(p, view_step(context, area, region))
         return p
 
     def _modes(self, context, event):

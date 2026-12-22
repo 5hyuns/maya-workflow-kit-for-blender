@@ -589,7 +589,7 @@ def test_a_selection_or_pose_mode_keeps_the_label_joints():
             labels.label_points(ctx)
             kept = labels._labelled[a.as_pointer()][1]
         for step, act in enumerate((lambda: setattr(a.data.bones[2], "name", "renamed"),
-                                    lambda: setattr(a.data.bones[5], "hide", True),
+                                    lambda: setattr(a.pose.bones[5], "hide", True),
                                     lambda: labels.set_label(a.data.bones[7], side=labels.CENTER, draw=True))):
             act()
             bpy.context.view_layer.update()

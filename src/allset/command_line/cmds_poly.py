@@ -64,9 +64,10 @@ def compact_components(ob_name, kind, ids):
 
 
 def _extrude_object(context, ob, ids, params, world_t, name, history):
-    """Maya polyExtrudeFace on faces ``ids`` of ``ob`` (``operators/extrude_face.py`` geometry); the extruded faces keep
-    their Maya ids and the new side faces come after them. Returns the node name (None without history)."""
-    from ..operators import extrude, units
+    """Maya polyExtrudeFace on faces ``ids`` of ``ob`` through the kit's extrusion (``extrude.extrude_faces``, the
+    same mesh, numbering and node as Edit Mesh > Extrude); ``world_t`` = the node's Translate. Returns the node name
+    (None without history)."""
+    from ..operators import extrude
     me = ob.data
     in_edit = ob.mode == 'EDIT'
     if in_edit:
@@ -76,82 +77,15 @@ def _extrude_object(context, ob, ids, params, world_t, name, history):
         bm.from_mesh(me)
     try:
         bm.faces.ensure_lookup_table()
-        bm.faces.index_update()
         faces = [bm.faces[i] for i in sorted(set(ids)) if 0 <= i < len(bm.faces)]
         if not faces:
             raise RuntimeError("polyExtrudeFacet: no faces to extrude")
-        pre = bm.copy()
-        unit = units.maya_unit(context.scene)
-        # each vertex's index + 1, copied to the new vertices: they are matched by identity, not position (#713);
-        # adding the layer invalidates element references, so the faces are collected again after it
-        picked = [fc.index for fc in faces]
-        src = bm.verts.layers.int.new(".allset_extrude_src")
-        bm.verts.index_update()
-        for v in bm.verts:
-            v[src] = v.index + 1
-        bm.faces.ensure_lookup_table()
-        faces = [bm.faces[i] for i in picked]
-        keep_index = {fc: fc.index for fc in bm.faces}
-        by_shape = {frozenset(extrude._key(v.co) for v in fc.verts): fc.index for fc in faces}
-        caps, levels, vectors = extrude.extrude_topology(bm, faces, params["divisions"],
-                                                         params["keep_faces_together"], ids=src,
-                                                         **extrude.mesh_axes(ob))
-        cap_index = {cap: by_shape.get(frozenset(extrude._key(v.co) for v in cap.verts)) for cap in caps}
-        moved = extrude.moved_vertices(levels, vectors, unit)
-        extrude.place(moved, params["thickness"], params["local_translate_z"], params["offset"],
-                      **{k: params[k] for k in extrude.MANIP_FIELDS})
-        if world_t.length:
-            local = ob.matrix_world.to_3x3().inverted_safe() @ (world_t * unit)
-            for v in {v for cap in caps for v in cap.verts}:
-                v.co += local
-        # Maya ids: the extruded faces keep theirs, new faces go after the old ones (bmesh made new caps); an
-        # extrusion of the whole mesh keeps the old faces as its bottom, first among the new ones
-        big = len(keep_index) + len(bm.faces) + 1
-        bottoms = {fc for fc in faces if fc.is_valid}
-        order = {}
-        for i, fc in enumerate(bm.faces):
-            if fc in cap_index and cap_index[fc] is not None:
-                order[fc] = cap_index[fc]
-            elif fc in bottoms:
-                order[fc] = len(keep_index) + keep_index[fc]
-            elif fc in keep_index:
-                order[fc] = keep_index[fc]
-            else:
-                order[fc] = big + i
-        extrude.deselect_all(bm)
-        for cap in caps:
-            cap.select_set(True)
-        bm.select_flush_mode()
-        rank = {fc: i for i, fc in enumerate(sorted(bm.faces, key=lambda fc: order[fc]))}
-        cap_ranks = [rank[cap] for cap in caps]
-        # sorting moves the elements in memory: Python face references afterwards point elsewhere
-        bm.faces.sort(key=lambda fc: order[fc])
-        bm.faces.index_update()
-        bm.faces.ensure_lookup_table()
-        bm.verts.index_update()
-        moved_ids = [(v.index, rest) for v, *rest in moved]
-        bm.verts.layers.int.remove(src)     # removing a layer invalidates element references too
-        bm.verts.ensure_lookup_table()
-        bm.faces.ensure_lookup_table()
-        caps = [bm.faces[i] for i in cap_ranks]
-        moved = [(bm.verts[i], *rest) for i, rest in moved_ids]
-        bm.normal_update()
+        values = dict(params, translate_x=world_t.x, translate_y=world_t.y, translate_z=world_t.z)
         node = None
         if history:
-            node = extrude.next_name(context.scene)
-            if name:
-                node = unique_node_name(str(name))
-            rec = extrude.Record(node, pre, {k: params[k] for k in extrude.FACE.all_fields})
-            rec.mesh_uid = me.session_uid
-            extrude._store(rec, bm, caps, moved, rec.params)
-            old = extrude.RECORDS.get(ob.name)
-            if old is not None and old is not rec:
-                old.free()
-            extrude.keep(context, ob, rec)
-            if extrude.RECORDS.get(ob.name) is not rec:
-                node = None                  # Construction History off
-        else:
-            pre.free()
+            node = unique_node_name(str(name)) if name else None
+        rec, _caps = extrude.extrude_faces(context, ob, bm, faces, values, name=node, history=history)
+        node = rec.name if rec is not None else None
         if in_edit:
             bmesh.update_edit_mesh(me)
         else:
@@ -162,7 +96,6 @@ def _extrude_object(context, ob, ids, params, world_t, name, history):
             bm.free()
     if node is not None:
         entries = [e.to_dict() if hasattr(e, "to_dict") else dict(e) for e in me.get(HISTORY_PROP, ())]
-        values = dict(params, translate_x=world_t.x, translate_y=world_t.y, translate_z=world_t.z)
         entries.append({"name": node, "type": extrude.NODE, "values": values})
         me[HISTORY_PROP] = entries
     return node
@@ -170,8 +103,9 @@ def _extrude_object(context, ob, ids, params, world_t, name, history):
 
 def polyExtrudeFacet(*args, **kwargs):
     """``polyExtrudeFacet pCube1.f[1] -ltz 2`` = Maya polyExtrudeFace through the kit's extrusion (the In-View
-    Editor / Channel Box INPUTS show the node); returns [polyExtrudeFaceN]. ``-t`` / ``-tx`` … is a world move of
-    the extruded faces in the kit's axes (Blender's, like ``move``); the faces stay selected."""
+    Editor / Channel Box INPUTS show the node); returns [polyExtrudeFaceN]. ``-t`` / ``-tx`` … is the node's
+    Translate, a world move of the extruded faces in the kit's axes (Blender's, like ``move``); the faces stay
+    selected."""
     from ..operators import extrude
     f = _Flags("polyExtrudeFacet", kwargs)
     params = dict(extrude.DEFAULTS, **extrude.MANIP_DEFAULTS)

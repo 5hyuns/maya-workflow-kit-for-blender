@@ -93,6 +93,7 @@ def open_point(menu):
 @step
 def s_setup():
     C["x"], C["y"] = setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
     bpy.ops.allset.keymap_activate()
     bpy.context.preferences.view.show_tooltips = False
     ms = mod(".ui.menu_sets")

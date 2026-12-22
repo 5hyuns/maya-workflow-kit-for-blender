@@ -50,7 +50,11 @@ def _entry_spec(action):
             return None
         name, is_pie = found
         return ("pie" if is_pie else "menu", name, {})
-    return menu_map.normalize(action)
+    # an entry with a Maya menu item's action runs that item, like the engine (modal.run_action: one owner)
+    from .modal import menu_item_of
+    area = getattr(bpy.context, "area", None)
+    path = menu_item_of(action, area.type if area is not None else None)
+    return menu_map.normalize(("item", path) if path is not None else action)
 
 
 def live_label(label, action):
@@ -358,10 +362,11 @@ def resolve(trigger, context, picked=None):
         return ("pie", idname("RMB_CURVE"))
     if mode == 'EDIT_LATTICE':
         return ("pie", idname("RMB_LATTICE"))
-    if mode == 'POSE':
+    if mode in {'POSE', 'EDIT_ARMATURE'}:       # (Edit Mode: joints picked with the Move tool)
         # joints: the joint menu over a joint or while a joint is selected, else Maya's empty-space menu
         joint = getattr(context.window_manager, "allset_mm_joint", "")
-        if joint or (ob is not None and ob.type == 'ARMATURE' and any(pb.select for pb in ob.pose.bones)):
+        from ..operators import picked_nodes
+        if joint or (ob is not None and ob.type == 'ARMATURE' and picked_nodes.joint_names(ob)):
             return ("pie", idname("RMB_JOINT"))
         return ("pie", idname("RMB_EMPTY"))
     if mode == 'OBJECT':
@@ -464,7 +469,7 @@ class ALLSET_OT_marking_menu(bpy.types.Operator):
             from ..ui import hypershade_hands      # the graph node under the mouse (Maya's node menus)
             node = hypershade_hands.pick(context, event)
             context.window_manager.allset_mm_node = node.name if node is not None else ""
-        elif self.trigger in {"RMB", "CTRL_RMB"} and context.mode in {'OBJECT', 'POSE'}:
+        elif self.trigger in {"RMB", "CTRL_RMB"} and context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}:
             hit = pick_joint(context, event)       # Maya: a joint under the mouse gets the joint menu
             if hit is not None:
                 picked, joint = hit
@@ -489,7 +494,8 @@ class ALLSET_OT_marking_menu(bpy.types.Operator):
 COMPONENTS = (("VERT", "Vertex", ""), ("EDGE", "Edge", ""), ("FACE", "Face", ""),
               ("MULTI", "Multi", ""), ("CV", "Control Vertex", "Curve edit mode"),
               ("LATTICE", "Lattice Point", "Lattice edit mode"),
-              ("NONE", "Select", "Only select the object"))
+              ("NONE", "Select", "Only select the object"),
+              ("OBJECT", "Object Mode", ""))
 
 
 class ALLSET_OT_mm_component(bpy.types.Operator):
@@ -506,6 +512,11 @@ class ALLSET_OT_mm_component(bpy.types.Operator):
         return bool(getattr(wm, "allset_mm_target", "")) or context.active_object is not None
 
     def execute(self, context):
+        if self.type == "OBJECT":
+            # F8's way out of the components (mode_selection.leave_components): every object showing components
+            # goes back, and the component type and picks are kept for F8
+            from ..operators import mode_selection
+            return {'FINISHED'} if mode_selection.leave_components(context) else {'CANCELLED'}
         target = bpy.data.objects.get(context.window_manager.allset_mm_target)
         if target is not None and context.mode == 'OBJECT':
             vl = context.view_layer
@@ -520,22 +531,21 @@ class ALLSET_OT_mm_component(bpy.types.Operator):
             return {'FINISHED'}
         if self.type == "NONE" or ob is None:
             return {'FINISHED'}
-        from ..operators import maya_errors
+        from ..operators import maya_errors, mode_selection
         if maya_errors.refuse_hidden(self, ob):        # #187
             return {'CANCELLED'}
         if self.type == "CV":
             if ob.type in {'CURVE', 'SURFACE'} and context.mode == 'OBJECT':
-                bpy.ops.object.mode_set(mode='EDIT')
+                return {'FINISHED'} if mode_selection.enter_components(self, context) else {'CANCELLED'}
             return {'FINISHED'}
         if self.type == "LATTICE":
             # #227: Lattice Point on a lattice = its edit mode
             if ob.type == 'LATTICE' and context.mode == 'OBJECT':
-                bpy.ops.object.mode_set(mode='EDIT')
+                return {'FINISHED'} if mode_selection.enter_components(self, context) else {'CANCELLED'}
             return {'FINISHED'}
         if ob.type != 'MESH':
             return {'CANCELLED'}
-        bpy.ops.allset.component_mode(type=self.type)
-        return {'FINISHED'}
+        return bpy.ops.allset.component_mode(type=self.type)
 
 
 class ALLSET_OT_mm_python(bpy.types.Operator):
@@ -592,45 +602,21 @@ class ALLSET_OT_mm_clear_selection(bpy.types.Operator):
 
 # --- Q/W/E/R hold + LMB (tap/hold framework) -------------------------------------
 
-HANDLE_KINDS = {"builtin.move": 'TRANSLATE', "builtin.rotate": 'ROTATE', "builtin.scale": 'RESIZE'}
-
-
 class ToolOptionsBinding(taphold.TapHoldBinding):
     """Key press = this tool (Maya activates it on press); hold + LMB = its options
     marking menu (Maya's tool hold menus)."""
     tool = ""
     menu = ""
 
-    def _set_tool(self):
-        # Maya: a tool key ends the Channel Box middle-drag on the picked channels (they stay highlighted)
-        from ..ui import channel_box
-        channel_box.disarm_slider()
-        # Maya: a tool key ends Skin > Move Skinned Joints, also the Move tool's key while it is active
-        from ..operators import joint_selection
-        joint_selection.tool_picked(bpy.context, self.tool, again=True)
+    def _set_tool(self, tap=False):
+        from ..operators import tool_keys
         try:
-            bpy.ops.wm.tool_set_by_id(name=self.tool, space_type='VIEW_3D')
+            tool_keys.pick(bpy.context, self.tool, tap)
         except RuntimeError:  # e.g. the tool doesn't exist in this mode
             pass
-        # Maya: a tool key after an extrusion / bevel shows that tool's manipulator instead of the extrude one
-        # (issue #80: the hidden Move manipulator left W without a way to move the new faces)
-        from ..operators import extrude
-        if extrude.dismiss(bpy.context):
-            for area in bpy.context.screen.areas if bpy.context.screen else ():
-                if area.type == 'VIEW_3D':
-                    area.tag_redraw()
 
     def tap(self, context):
-        # Tapping the key of the active tool again goes back to the centre handle (free MMB
-        # drag), like Maya.
-        kind = HANDLE_KINDS.get(self.tool)
-        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-        if kind and tool is not None and tool.idname == self.tool:
-            from ..operators import manip
-            manip.reset_handle(kind)
-        from ..operators import hold
-        hold.end_pivot_edit(context)
-        self._set_tool()
+        self._set_tool(tap=True)
 
     def click(self, context, event):
         self._set_tool()
@@ -674,21 +660,20 @@ class SelectComponentBinding(ToolOptionsBinding):
     tool = "builtin.select_box"
     menu = "SELECT_COMPONENT"
 
-    def _set_tool(self):
+    def _set_tool(self, tap=False):
         context = bpy.context
         ob = context.active_object
-        from ..operators import maya_errors
-        if context.mode == 'OBJECT' and maya_errors.is_hidden(ob):
+        from ..operators import live, maya_errors, mode_selection
+        hidden = maya_errors.is_hidden(ob)
+        if context.mode == 'OBJECT' and (hidden or live.contains(context.scene, ob)):
             from ..ui import view_message      # #187: stay in object mode, say why
-            view_message.show(context, maya_errors.hidden_text(ob), 'TOP_CENTER')
+            text = maya_errors.hidden_text(ob) if hidden else mode_selection.live_text(ob)
+            view_message.show(context, text, 'TOP_CENTER')
         elif context.mode == 'OBJECT' and ob is not None and ob.type == 'MESH':
-            bpy.ops.object.mode_set(mode='EDIT')     # selectMode -component
+            mode_selection.into_edit(context)     # selectMode -component
             # a tool is set for the mode the call starts in: set the edit-mode tool once in it
             bpy.app.timers.register(lambda: _tool_later(self.tool), first_interval=0.0)
-        super()._set_tool()
-
-    def tap(self, context):
-        self._set_tool()
+        super()._set_tool(tap)
 
 
 class SelectPolygonBinding(ToolOptionsBinding):
@@ -698,9 +683,6 @@ class SelectPolygonBinding(ToolOptionsBinding):
     label = "Select Tool / Polygon Components"
     tool = "builtin.select_box"
     menu = "SELECT_POLYGON"
-
-    def tap(self, context):
-        self._set_tool()
 
 
 SELECT_BINDINGS = (SelectComponentBinding, SelectPolygonBinding)
@@ -733,6 +715,7 @@ def unregister():
     menu_editor.unregister()
     _clear_user_menus()
     modal.unregister_clock()
+    modal._ITEMS.clear()          # menu item paths by action (rebuilt from the menus on the next run)
     icons.unregister()
     draw.unregister()
     for cls in (*TOOL_BINDINGS, *SELECT_BINDINGS):

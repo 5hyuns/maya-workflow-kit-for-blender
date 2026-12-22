@@ -12,6 +12,8 @@ import bpy
 import kit
 
 sc = import_module(kit.MODULE + ".operators.sel_constraint")
+pf = import_module(kit.MODULE + ".operators.pick_finish")
+ss = import_module(kit.MODULE + ".operators.symmetry_select")
 menus = import_module(kit.MODULE + ".marking.menus")
 notices = import_module(kit.MODULE + ".ui.notices")
 
@@ -96,19 +98,15 @@ def test_modifier_rules_and_tolerance_zero():
     wm.allset_sel_constraint_angle = 10.0
     assert sc.active(bpy.context)
     bpy.context.scene.tool_settings.mesh_select_mode = (False, False, True)
-    bm = _bm(ob)
 
-    def pick(before, now, shift=False, ctrl=False):
-        sc.write(ob, bm, 'FACE', before)
-        _kind, snap = sc.snapshot(bpy.context)
-        sc.write(ob, bm, 'FACE', now)
-        sc.apply(bpy.context, 'FACE', snap, 10.0, shift, ctrl)
-        return sc._selected(_bm(ob), 'FACE')
+    def pick(before, hits, shift=False, ctrl=False):
+        pf.finish(bpy.context, 'FACE', {ob.name: (before, [])}, {ob.name: hits}, ss.pick_mode(shift, ctrl))
+        return ss.selected(bpy.context, 'FACE')[ob.name]
     assert pick({4}, {0}) == {0, 1, 2}                                   # plain click: replace
-    assert pick({0, 1, 2}, {0, 1, 2, 4}, shift=True, ctrl=True) == {0, 1, 2, 3, 4, 5}    # Ctrl+Shift: add
-    assert pick({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3, 5}, ctrl=True) == {0, 1, 2}              # Ctrl: remove
-    assert pick({0, 1, 2}, {0, 1, 2, 4}, shift=True) == {0, 1, 2, 3, 4, 5}                # Shift: toggle on
-    assert pick({0, 1, 2, 3, 4, 5}, {1, 2, 3, 4, 5}, shift=True) == {3, 4, 5}             # Shift: toggle off
+    assert pick({0, 1, 2}, {4}, shift=True, ctrl=True) == {0, 1, 2, 3, 4, 5}    # Ctrl+Shift: add
+    assert pick({0, 1, 2, 3, 4, 5}, {4}, ctrl=True) == {0, 1, 2}              # Ctrl: remove
+    assert pick({0, 1, 2}, {4}, shift=True) == {0, 1, 2, 3, 4, 5}                # Shift: toggle on
+    assert pick({0, 1, 2, 3, 4, 5}, {0}, shift=True) == {3, 4, 5}             # Shift: toggle off
     wm.allset_sel_constraint = 'OFF'
     assert not sc.active(bpy.context)
     bpy.ops.object.mode_set(mode='OBJECT')

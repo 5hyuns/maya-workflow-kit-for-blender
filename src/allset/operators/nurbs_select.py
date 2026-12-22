@@ -17,7 +17,7 @@ direction has no edge there, its neighbours wrap around. The CVs are picked in e
 
 import bpy
 
-from . import maya_errors
+from . import mode_selection
 
 CURVE_TYPES = {'CURVE', 'SURFACE'}
 
@@ -89,6 +89,12 @@ def _edit(context, objects):
         bpy.ops.object.mode_set(mode='EDIT')
 
 
+def _refused(op, context, targets):
+    """Object mode: one of the surfaces whose CVs would be edited can't be (hidden, live); says why on ``op``."""
+    return context.mode == 'OBJECT' and any(mode_selection.refused(op, context, o) for o in targets
+                                            if o.type == 'SURFACE')
+
+
 def _points(sp):
     return sp.points if sp.type != 'BEZIER' else ()
 
@@ -147,13 +153,14 @@ class ALLSET_OT_nurbs_component(bpy.types.Operator):
 
     def execute(self, context):
         ob = context.active_object
-        if maya_errors.refuse_hidden(self, ob):
+        if mode_selection.refused(self, context, ob):
             return {'CANCELLED'}
         if context.mode == 'OBJECT':
             for o in context.selected_objects:     # Blender edits one object type at a time: the active one's
                 if o.type != ob.type:
                     o.select_set(False)
-            bpy.ops.object.mode_set(mode='EDIT')
+            if not mode_selection.enter_components(self, context):
+                return {'CANCELLED'}
         return {'FINISHED'}
 
 
@@ -168,7 +175,10 @@ class ALLSET_OT_select_surface_border(bpy.types.Operator):
         return bool(_targets(context))
 
     def execute(self, context):
-        select_border(context, _targets(context))
+        targets = _targets(context)
+        if _refused(self, context, targets):
+            return {'CANCELLED'}
+        select_border(context, targets)
         return {'FINISHED'}
 
 
@@ -183,7 +193,10 @@ class ALLSET_OT_select_cv_boundary(bpy.types.Operator):
         return bool(_targets(context))
 
     def execute(self, context):
-        select_boundary(context, _targets(context))
+        targets = _targets(context)
+        if _refused(self, context, targets):
+            return {'CANCELLED'}
+        select_boundary(context, targets)
         return {'FINISHED'}
 
 

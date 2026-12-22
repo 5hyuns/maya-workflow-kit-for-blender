@@ -20,6 +20,8 @@ command keeps the Maya frames of the joints it touches and stores what the bones
 import json
 
 import bpy
+
+from .. import i18n
 from bpy.props import EnumProperty, BoolProperty, StringProperty
 from bpy_extras import view3d_utils
 from mathutils import Vector
@@ -369,7 +371,10 @@ CONNECT_MODES = (("CONNECT", "Connect joint", "Move the first skeleton's root on
 class ALLSET_OT_connect_joint(bpy.types.Operator):
     """Maya Connect Joint: select a root joint, then the joint to connect it to"""
     bl_idname = "allset.connect_joint"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Connect Joint Options"
+    option_action = i18n.mark("Connect")
+    option_width = 320
     bl_options = {'UNDO'}
 
     mode: EnumProperty(name="Mode", items=CONNECT_MODES, default="CONNECT")
@@ -381,7 +386,8 @@ class ALLSET_OT_connect_joint(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=320, confirm_text="Connect")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         joints._load_options(self, "connect_joint", ("mode",))
         return self.execute(context)
 

@@ -1183,9 +1183,6 @@ MARKING = {
         "Modifier stack", "Blender's history is the modifier stack, which has no upstream / downstream nodes to "
         "select or switch off: show / hide modifiers in Properties > Modifiers.")
        for label in ("Select All Inputs", "Select All Outputs", "Enable All Outputs", "Disable All Outputs")},
-    "HB_NORTH/Persp/Relationship Editor": (
-        "Workspaces", "Blender has no relationship editor layout: the Outliner and Properties sit beside the view "
-        "in every workspace."),
     "HB_EAST/Time Slider": (
         "Timeline area", "Blender's Time Slider is the Timeline area: drag its edge to hide it, or maximize the view "
         "(Ctrl+Space) for more room."),

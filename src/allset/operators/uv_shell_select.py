@@ -71,18 +71,12 @@ def shell_labels(a):
     return lab
 
 
-def apply_rule(before, shell, shift, ctrl, clicked_selected=None):
-    """Maya click / box rule on face index sets: plain replace, Ctrl+Shift add, Ctrl remove, Shift = toggle
-    for a click (by the clicked face's state) / add for a box (``clicked_selected`` None)."""
-    if shift and ctrl:
-        return before | shell
-    if ctrl:
-        return before - shell
-    if shift:
-        if clicked_selected is None:
-            return before | shell
-        return (before - shell) if clicked_selected else (before | shell)
-    return set(shell)
+def shell_grow(lab):
+    """For ``pick_finish.result``: a set of faces -> every face of their shells (``lab`` None, no UV set: nothing)."""
+    def grow(faces):
+        wanted = {int(lab[i]) for i in faces if lab[i] >= 0} if lab is not None else set()
+        return set(np.nonzero(np.isin(lab, list(wanted)))[0].tolist()) if wanted else set()
+    return grow
 
 
 def write_selection(ob, bm, chosen):
@@ -105,6 +99,11 @@ def _arrays(context, ob):
         return bm, None, None
     a = uv_arrays.read(ob, bm, uv, context.view_layer.depsgraph)
     return bm, a, shell_labels(a)
+
+
+def labels(context, ob):
+    """Shell label per face of the edit mesh ``ob`` in its current UV set (None without one)."""
+    return _arrays(context, ob)[2]
 
 
 # --- picking ------------------------------------------------------------------------------------------------
@@ -171,17 +170,14 @@ def _uv_face(context, region, xy):
 
 def pick(context, ob, face, shift, ctrl):
     """Apply a shell click on ``face`` of ``ob`` (None: a click on nothing) to every edit mesh."""
+    from . import pick_finish
+    from .symmetry_select import pick_mode
     changed = False
     for o in edit_meshes(context):
-        bm, a, lab = _arrays(context, o)
+        bm, _a, lab = _arrays(context, o)
         before = {f.index for f in bm.faces if f.select}
-        if o == ob and lab is not None and face is not None and lab[face] >= 0:
-            shell = set(np.nonzero(lab == lab[face])[0].tolist())
-            after = apply_rule(before, shell, shift, ctrl, clicked_selected=face in before)
-        elif shift or ctrl:
-            continue                       # a modified click elsewhere leaves this mesh as it is
-        else:
-            after = set()                  # plain click: the other meshes (or nothing hit) clear
+        hits = {face} if o == ob and face is not None else set()     # the other meshes: a plain click clears them
+        after = pick_finish.result(before, hits, pick_mode(shift, ctrl), shell_grow(lab), whole=True)
         if after != before:
             write_selection(o, bm, after)
             changed = True
@@ -198,9 +194,6 @@ class ALLSET_OT_uv_shell_pick(bpy.types.Operator):
         region = context.region
         space = context.space_data
         if not active(context) or region is None or region.type != 'WINDOW' or space is None:
-            from . import sel_constraint     # Selection Constraint > Angle grows Blender's pick afterwards (#435)
-            if region is not None and region.type == 'WINDOW':
-                sel_constraint.watch(context, event)
             return {'PASS_THROUGH'}
         xy = (event.mouse_region_x, event.mouse_region_y)
         if space.type == 'VIEW_3D':
@@ -216,7 +209,8 @@ class ALLSET_OT_uv_shell_pick(bpy.types.Operator):
         return {'FINISHED'}
 
 
-# --- box / lasso: Blender selects the faces under it, the kit grows them to shells afterwards ----------------
+# --- box / lasso in the UV Editor: Blender selects the faces under it, the kit grows them to shells afterwards
+# (the 3D View's marquee and lasso: ``symmetry_select.region_pick``)
 
 _box = {}
 
@@ -231,20 +225,20 @@ def _face_sets(context):
 
 def grow_box(context, before, shift, ctrl):
     """After Blender's box: the faces it changed (before vs now) grown to their shells with Maya's box rule."""
+    from . import pick_finish
+    from .symmetry_select import pick_mode
     for ob in edit_meshes(context):
         if ob.name not in before:
             continue
         n, was = before[ob.name]
-        bm, a, lab = _arrays(context, ob)
+        bm, _a, lab = _arrays(context, ob)
         if lab is None or len(bm.faces) != n:
             continue
         now = {f.index for f in bm.faces if f.select}
         touched = (now ^ was) if (shift or ctrl) else now
         if not touched and (shift or ctrl):
             continue
-        labels = {int(lab[i]) for i in touched if lab[i] >= 0}
-        shell = set(np.nonzero(np.isin(lab, list(labels)))[0].tolist()) if labels else set()
-        after = apply_rule(was, shell, shift, ctrl)
+        after = pick_finish.result(was, touched, pick_mode(shift, ctrl), shell_grow(lab), whole=True, box=True)
         if after != now:
             write_selection(ob, bm, after)
 
@@ -293,9 +287,6 @@ class ALLSET_OT_uv_shell_box(bpy.types.Operator):
         elif face_marquee.uv_box_takes(context):
             face_marquee.start_box(context, event, 'UV')
             return {'FINISHED'}
-        if not active(context):
-            from . import sel_constraint     # Selection Constraint > Angle grows Blender's marquee afterwards (#435)
-            sel_constraint.watch(context, event)
         if active(context):
             _box["state"] = {"before": _face_sets(context), "shift": event.shift, "ctrl": event.ctrl, "ticks": 0}
             if not bpy.app.timers.is_registered(_box_tick):

@@ -1,6 +1,7 @@
-"""#546 in a real UI: an edge clicked in edge mode (F10), then the top face Shift+clicked in face mode (F11 or the
-header button); Edit Mesh > Wedge then turns the face around that edge (each edge gives its own result). In
-Multi-Component mode (F7) the edge and the face picked in either order. The top face picked in face mode, then F10:
+"""#546 in a real UI: in Multi-Component mode (F7) the edge and the top face picked in either order; Edit Mesh > Wedge
+then turns the face around that edge (each edge gives its own result). Like Maya, an edge clicked in edge mode (F10)
+is dropped when face mode comes on (F11 or the header button), so with the top face Shift+clicked after it Wedge
+warns and leaves the mesh alone. The top face picked in face mode, then F10:
 edge mode shows its own picks (#750, like Maya), so an edge clicked there gives Wedge no face."""
 
 import os
@@ -114,7 +115,7 @@ def wedge_case(name, edge_mid, hinge_axis, hinge_value):
 
 def edge_first_case(name, edge_mid, hinge_axis, hinge_value, header=False):
     """Edge mode (F10): click a top edge; face mode (F11, or ``header``: the header's mode button, which sets the
-    select mode directly): Shift+click the top face; Wedge turns about that edge."""
+    select mode directly): Shift+click the top face; the edge is dropped, so Wedge leaves the mesh alone (Maya)."""
     @step
     def s_reset():
         ob = bpy.data.objects["Cube"]
@@ -166,9 +167,9 @@ def edge_first_case(name, edge_mid, hinge_axis, hinge_value, header=False):
         check(f"{name}: edge picked, then the face added in face mode ({C[name + 'after_edge']} -> "
               f"{C[name + 'after_face']})",
               C[name + "after_edge"][2] == 1 and C[name + "after_face"][1] == 1)
-        check(f"{name}: Wedge stands the face up on the edge picked first ({C[name + 'result']}, top {len(top)})",
-              C[name + "result"] == {'FINISHED'} and len(top) == 2
-              and all(abs(getattr(v, hinge_axis) - hinge_value) < 1e-3 for v in top))
+        check(f"{name}: the edge picked before face mode is no hinge: Wedge leaves the mesh alone "
+              f"({C[name + 'result']}, top {len(top)})",
+              C[name + "result"] == {'CANCELLED'} and len(top) == 0)
 
 
 def multi_case(name, edge_mid, hinge_axis, hinge_value, edge_first):

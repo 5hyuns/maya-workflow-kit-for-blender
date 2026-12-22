@@ -103,7 +103,12 @@ class NumericField:
         path = self.owner.path_from_id(self.name)
         index = max(self.index, 0)
         if curves is not None and curves.find(path, index=index) is not None:
-            self.owner.keyframe_insert(self.name, index=self.index if self.property.is_array else -1)
+            from . import channel_box
+            key = channel_box.field_channel(self.owner, self.name, self.index)
+            if key is not None:
+                channel_box.keyframe(self.owner, key)
+            else:
+                channel_box.insert_key(self.owner, self.name, self.index if self.property.is_array else -1)
 
     def undoable(self):
         return not isinstance(self.owner.id_data, bpy.types.WindowManager)

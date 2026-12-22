@@ -29,6 +29,8 @@ drops records whose keys went away.
 """
 
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 
 from .. import update_summary
@@ -500,6 +502,7 @@ class ALLSET_OT_shape_add_inbetween(bpy.types.Operator):
     (Maya Shape Editor Create > Add In-Between Target)"""
     bl_idname = "allset.shape_add_inbetween"
     bl_label = "Add In-Between Target"
+    option_title = i18n.mark("Add In-Between Target Options")
     bl_options = {'UNDO'}
 
     key: StringProperty(options={'SKIP_SAVE'})
@@ -512,7 +515,8 @@ class ALLSET_OT_shape_add_inbetween(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, title="Add In-Between Target Options")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, context):
@@ -572,6 +576,7 @@ class ALLSET_OT_shape_add_combination(bpy.types.Operator):
     (Maya Shape Editor Create > Add Combination Target)"""
     bl_idname = "allset.shape_add_combination"
     bl_label = "Add Combination Target"
+    option_title = i18n.mark("Add Combination Target Options")
     bl_options = {'UNDO'}
 
     key: StringProperty(options={'SKIP_SAVE'})
@@ -585,7 +590,8 @@ class ALLSET_OT_shape_add_combination(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, title="Add Combination Target Options")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, context):

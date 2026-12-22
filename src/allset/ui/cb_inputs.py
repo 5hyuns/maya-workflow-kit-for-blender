@@ -62,10 +62,19 @@ def driven_modifiers(ob):
 def _inputs(ob):
     # + the kit deformers a lattice / handle drives: Maya shows ffd1 / bend1 in the INPUTS of ffd1Lattice /
     # bend1Handle
+    # in stack order (oldest first); ``shown_inputs`` = the order they are shown in
     from ..operators import deformers, skin_method, skin_tools_199, type_manip
     return [m for m in getattr(ob, "modifiers", ()) if not display.is_preview(m) and not deformers.is_base(m)
             and not skin_tools_199.is_part(m) and not skin_method.is_part(m) and not type_manip.is_part(m)] \
         + driven_modifiers(ob)
+
+
+def shown_inputs(ob):
+    """``_inputs`` in Maya's history order, the newest node first: the Channel Box INPUTS, its RMB node list and the
+    Attribute Editor's tabs (ae_nodes.tabs) show them this way (cluster2, cluster1 ...)."""
+    mods = _inputs(ob)
+    own = [m for m in mods if m.id_data == ob]
+    return own[::-1] + [m for m in mods if m.id_data != ob]
 
 
 def _virtual(owner, name):
@@ -447,7 +456,7 @@ def wanted_rows(ob):
             rna = data.bl_rna.properties.get(prop)
             if (rna is not None and cb_entry.kind_of_rna(rna)) or _virtual(data, prop) is not None:
                 out.append(("SHAPE", prop, "", 0))
-    for mod in _inputs(ob):
+    for mod in shown_inputs(ob):
         if is_open(ob, mod_node(mod)):
             for prop in _modifier_props(mod):
                 out.append(("INPUT", prop, mod.type, _nth_of_type(ob, mod)))

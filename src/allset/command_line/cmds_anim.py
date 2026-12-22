@@ -54,13 +54,23 @@ def _targets(args, at, mode):
     """[(object, [channel keys])]: ``node.attr`` names that attribute, else ``at`` or (``mode``) every keyable
     channel ("keyable") / every animated channel ("animated")."""
     names = list(_flatten(args))
-    if not names:
-        names = _selection()
-        if not names:
-            raise RuntimeError("Nothing selected")
     attrs = list(_flatten([at])) if at is not None else None
     out = []
+    if not names:
+        from ..operators import key_nodes
+        nodes = key_nodes.nodes(bpy.context)       # the S key's nodes: picked joints are the joints
+        if not nodes:
+            raise RuntimeError("Nothing selected")
+        for node in nodes:
+            out.append((node, _node_keys(node, attrs, mode)))
+        return out
+    from . import cmds_rig_common
     for n in names:
+        hit = cmds_rig_common.find_joint(n) if isinstance(n, str) and bpy.data.objects.get(n) is None else None
+        if hit is not None:
+            arm, bone = hit
+            out.append((arm.pose.bones[bone.name], _node_keys(arm.pose.bones[bone.name], attrs, mode)))
+            continue
         if isinstance(n, str) and "." in n.rsplit("|", 1)[-1]:
             ob, attr = _split_attr(n)
             out.append((ob, _attr_keys(ob, [attr])))
@@ -75,6 +85,16 @@ def _targets(args, at, mode):
             keys = [k for k in _all_keys(ob) if _cb().fcurve(ob, k) is not None]
         out.append((ob, keys))
     return out
+
+
+def _node_keys(node, attrs, mode):
+    """The channel keys of ``node`` a key command acts on: ``attrs``, else every keyable / animated one."""
+    if attrs:
+        return _attr_keys(node, attrs)
+    if mode == "keyable":
+        from ..operators import time_keys
+        return time_keys.keyable_channels(node)
+    return [k for k in _all_keys(node) if _cb().fcurve(node, k) is not None]
 
 
 def _times(t):
@@ -143,7 +163,9 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
         return False
     keytype = 'BREAKDOWN' if breakdown else 'KEYFRAME'
     scene = bpy.context.scene
-    if anim_layers.has_layers(ob):
+    if value is None and abs(frame - scene.frame_current - scene.frame_subframe) <= EPS:
+        return bool(cb.keyframe(ob, key, keytype))     # the S key's owner (bones, rotation modes, layers, characters)
+    if anim_layers.has_layers(ob.id_data):
         if value is not None or abs(frame - scene.frame_current) > EPS:
             raise RuntimeError(f"{ob.name} is in an animation layer: key it at the current time without -value")
         return bool(cb.keyframe(ob, key, keytype))
@@ -201,6 +223,9 @@ def _remove_points(ob, key, a, b):
     fc = cb.fcurve(ob, key)
     if fc is None:
         return 0
+    from ..operators import key_nodes, key_scope
+    if not key_nodes.may_edit(fc, 'CHANNEL', key_nodes.channel_box_locked(ob)):
+        return 0                         # a locked channel keeps its keys, like Maya (no warning)
     pts = sorted((kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS), key=lambda p: -p.co.x)
     for kp in pts:
         fc.keyframe_points.remove(kp, fast=True)
@@ -208,7 +233,7 @@ def _remove_points(ob, key, a, b):
         if len(fc.keyframe_points) == 0:
             cb.remove_channel_curves(ob, key)
         else:
-            fc.update()
+            key_scope.after_removal(fc)  # the Delete entries' rule: the keys left take Maya's tangents again
     return len(pts)
 
 
@@ -247,7 +272,7 @@ def keyframe(*args, **kwargs):
     relative = f.get("relative", "r", False)
     f.get("absolute", "a", False)
     f.get("index", None)
-    f.get("option", "o", "move")
+    option = f.get("option", "o", "move")
     f.done()
     a, b = _range(t)
     cb = _cb()
@@ -275,16 +300,23 @@ def keyframe(*args, **kwargs):
         return out or None
     if not (edit or tc is not None or vc is not None):
         raise TypeError("keyframe: use -query or -edit with -timeChange / -valueChange")
+    from ..operators import key_insert, key_nodes
+    groups = [g for g in groups if g[3]
+              and key_nodes.may_edit(g[2], 'CHANNEL', key_nodes.channel_box_locked(g[0]))]  # locked: kept, like Maya
+    moves = []
+    if tc is not None:
+        # every curve is checked before any key moves: a refused move changes nothing, like Maya
+        for _ob, _key, fc, pts in groups:
+            xs = [kp.co.x for kp in pts]
+            if not relative and len(xs) > 1:
+                raise RuntimeError("Cannot move keys")      # several keys to one time
+            dx = float(tc) if relative else float(tc) - xs[0]
+            if option != "over" and key_insert.passes_keys(fc, xs, dx):
+                raise RuntimeError("Cannot move keys")      # option move: keys keep their order
+            moves.append((fc, xs, dx))
     changed, touched = 0, []
     for ob, key, fc, pts in groups:
-        if not pts:
-            continue
         for kp in pts:
-            if tc is not None:
-                dx = float(tc) if relative else float(tc) - kp.co.x
-                kp.co.x += dx
-                kp.handle_left.x += dx
-                kp.handle_right.x += dx
             if vc is not None:
                 if relative:
                     y = kp.co.y + to_internal(key, float(vc)) - to_internal(key, 0.0)
@@ -294,6 +326,10 @@ def keyframe(*args, **kwargs):
         fc.update()
         changed += 1
         touched.append((ob, key))
+    for fc, xs, dx in moves:
+        if dx:
+            # the owner Nudge Keys uses: a key landing on another key's time stays beside it, both kept (Maya)
+            key_insert.move_keys(fc, xs, dx, land='BESIDE')
     refresh(touched)
     return changed
 

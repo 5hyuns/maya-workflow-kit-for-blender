@@ -16,18 +16,13 @@ from mathutils import Vector
 
 from .. import compat, undo_steps
 from . import uv_tools
+from .uv_selection import loop_test, synced_test  # noqa: F401
 from .uv_tools import EPS, islands, sync, uv_bounds
 
 DELETED = Vector((0.0, 0.0))      # Delete UVs: Blender has no unmapped face — its UVs collapse here
 
 
 # --- selection -----------------------------------------------------------------------------------------
-
-def _loop_selected(loop, uv, synced):
-    if synced:
-        return loop.vert.select
-    return compat.uv_vert_selected(loop, uv)
-
 
 def uv_points(bm, uv, loops):
     """Group ``loops`` into Maya UVs (same vertex, same coordinate), ordered by their first loop index."""
@@ -52,22 +47,6 @@ def uv_points(bm, uv, loops):
     return pts
 
 
-def _all_loops(bm):
-    return [l for f in bm.faces if not f.hide for l in f.loops]
-
-
-def synced_test(bm):
-    """With UV Sync Selection the mesh selection picks the UVs like Maya converts it: a selected vertex = every UV
-    on it, a selected edge = the UVs at its ends on the faces beside it, a selected face = the UVs of its corners
-    (UVs of other faces on the same vertex stay out)."""
-    mode = bm.select_mode
-    if 'VERT' in mode:
-        return lambda l: l.vert.select
-    if 'EDGE' in mode:
-        return lambda l: l.edge.select or l.link_loop_prev.edge.select
-    return lambda l: l.face.select
-
-
 def selected_loops(bm, uv, synced):
     """The loops of the selected UVs (a UV shared by several faces of a shell: all its loops), on shown faces."""
     if not synced:
@@ -76,7 +55,9 @@ def selected_loops(bm, uv, synced):
         return {l for f in bm.faces if not f.hide for l in f.loops if l.vert.select}
     test = synced_test(bm)
     _index_loops(bm)
-    return {l for ls in uv_points(bm, uv, _all_loops(bm)) if any(test(l) for l in ls) for l in ls}
+    verts = {l.vert for f in bm.faces if not f.hide for l in f.loops if test(l)}
+    near = [l for v in verts for l in v.link_loops if not l.face.hide]
+    return {l for ls in uv_points(bm, uv, near) if any(test(l) for l in ls) for l in ls}
 
 
 def selected_points(bm, uv, synced):
@@ -138,16 +119,22 @@ def target_shells(bm, uv, synced, fallback=True):
 
 # --- Stack / Orient / Orient to Edges -------------------------------------------------------------------
 
-def stack(groups, uv):
-    """Every shell's bbox centre to the centre of the bbox of all of them (Stack)."""
-    if not groups:
+def common_bounds(parts):
+    """The UV box around all shells of ``parts`` = [(shell, UV layer)], which can lie on several meshes."""
+    bs = [uv_bounds(g, uv) for g, uv in parts]
+    return (Vector((min(b[0].x for b in bs), min(b[0].y for b in bs))),
+            Vector((max(b[1].x for b in bs), max(b[1].y for b in bs))))
+
+
+def stack(parts):
+    """Every shell's bbox centre to the centre of the bbox of all of them, over all meshes (Stack)."""
+    if not parts:
         return 0
-    lo = Vector((min(uv_bounds(g, uv)[0].x for g in groups), min(uv_bounds(g, uv)[0].y for g in groups)))
-    hi = Vector((max(uv_bounds(g, uv)[1].x for g in groups), max(uv_bounds(g, uv)[1].y for g in groups)))
+    lo, hi = common_bounds(parts)
     centre = (lo + hi) / 2
-    for g in groups:
+    for g, uv in parts:
         _move(g, uv, centre - bbox_centre(g, uv))
-    return len(groups)
+    return len(parts)
 
 
 def _hull(points):
@@ -270,41 +257,38 @@ def snap_stack(bm, uv, synced):
     return len(pts)
 
 
-def snap_together(bm, uv, synced, method=0):
-    """Exactly two UVs: method 0 moves the first UV's shell so it lands on the second, 1 the other way."""
-    pts = selected_points(bm, uv, synced)
-    if len(pts) != 2:
-        return None
-    a, b = (pts[0], pts[1]) if method == 0 else (pts[1], pts[0])
+def snap_together(first, second, method=0):
+    """Two UVs, each (bm, uv, its loops) and on one mesh or on two: method 0 moves the first UV's shell so it lands on
+    the second, 1 the other way."""
+    (bm, uv, a), (_bm, uv_b, b) = (first, second) if method == 0 else (second, first)
     groups = shells(bm, uv)
-    where = owner_map(groups)
-    _move(groups[where[a[0].face]], uv, b[0][uv].uv.copy() - a[0][uv].uv)
-    return 1
+    _move(groups[owner_map(groups)[a[0].face]], uv, b[0][uv_b].uv - a[0][uv].uv)
 
 
 DIRECTIONS = {'RIGHT': (0, 1), 'LEFT': (0, -1), 'UP': (1, 1), 'DOWN': (1, -1)}
 
 
-def distribute(groups, uv, padding=0.0, direction='RIGHT'):
+def distribute(parts, padding=0.0, direction='RIGHT'):
     """Right: widest shell first at the selection centre, the others to its right, ``padding`` apart, centred on its
-    v. Left the same to the left; Up / Down: tallest first, the others above / below, centred on its u."""
-    if not groups:
+    v. Left the same to the left; Up / Down: tallest first, the others above / below, centred on its u. The shells of
+    all meshes (``parts`` as in ``common_bounds``) make one row."""
+    if not parts:
         return 0
     k, sign = DIRECTIONS[direction]
     o = 1 - k
-    lo = Vector((min(uv_bounds(g, uv)[0].x for g in groups), min(uv_bounds(g, uv)[0].y for g in groups)))
-    hi = Vector((max(uv_bounds(g, uv)[1].x for g in groups), max(uv_bounds(g, uv)[1].y for g in groups)))
+    lo, hi = common_bounds(parts)
     centre = (lo + hi) / 2
 
-    def size(g):
-        a, b = uv_bounds(g, uv)
+    def size(part):
+        a, b = uv_bounds(*part)
         return b[k] - a[k]
-    order = sorted(groups, key=size, reverse=True)
-    _move(order[0], uv, centre - bbox_centre(order[0], uv))
+    order = sorted(parts, key=size, reverse=True)
+    g, uv = order[0]
+    _move(g, uv, centre - bbox_centre(g, uv))
     mid = centre[o]
-    a, b = uv_bounds(order[0], uv)
+    a, b = uv_bounds(g, uv)
     edge = b[k] if sign > 0 else a[k]
-    for g in order[1:]:
+    for g, uv in order[1:]:
         a, b = uv_bounds(g, uv)
         d = Vector((0.0, 0.0))
         d[k] = edge + padding - a[k] if sign > 0 else edge - padding - b[k]
@@ -312,7 +296,7 @@ def distribute(groups, uv, padding=0.0, direction='RIGHT'):
         _move(g, uv, d)
         a, b = uv_bounds(g, uv)
         edge = b[k] if sign > 0 else a[k]
-    return len(groups)
+    return len(parts)
 
 
 def gather(groups, uv):
@@ -372,12 +356,15 @@ def _along(e, fs):
     return fs[0]
 
 
-def move_sew(bm, uv, edges, max_faces=None):
+def move_sew(bm, uv, edges, max_faces=None, opened=None):
     """Maya Move and Sew: per pair of shells the one with fewer faces moves rigidly onto the other along the selected
     seam edges (seams centred), then each seam UV pair merges at its average. With equal face counts the shell on the
     side of the first seam edge whose face runs along the edge's own direction moves, like Maya. A border inside one shell is sewn
     like Sew UV Edges (its UV pairs meet half-way). ``max_faces`` = the Limit shell size option: a pair whose moving
-    shell has more faces than that stays apart. Returns the edges sewn."""
+    shell has more faces than that stays apart. ``opened`` = ``uv_tools.open_seams`` from before the caller moved a
+    shell. Returns the edges sewn."""
+    opened = uv_tools.open_seams(bm, uv) if opened is None else opened
+    joined = set()          # the vertices of the sewn edges
     groups = shells(bm, uv)
     where = owner_map(groups)
     by_pair = {}
@@ -427,17 +414,20 @@ def move_sew(bm, uv, edges, max_faces=None):
                     l[uv].uv = mid.copy()
         for e, _fs in items:
             e.seam = False
+            joined.update(e.verts)
         sewn += len(items)
     for e, (a, b) in inside:
-        if uv_tools.weld_edge(e, a, b, uv):
+        if uv_tools.weld_edge(e, a, b, uv) or e.seam:
             e.seam = False
+            joined.update(e.verts)
             sewn += 1
+    uv_tools.end_join(bm, uv, opened, joined)
     return sewn
 
 
 def create_shell(bm, uv, faces):
-    """Maya Create UV Shell: cut along the border of ``faces`` (edges to unselected faces); uv_tools.cut nudges the
-    smaller side by uv_islands.NUDGE so the island rule sees two shells."""
+    """Maya Create UV Shell: cut along the border of ``faces`` (edges to unselected faces); uv_tools.cut moves the
+    smaller side uv_islands.NUDGE off it so the island rule sees two shells."""
     fs = set(faces)
     border = [e for f in faces for e in f.edges
               if len([g for g in e.link_faces if not g.hide]) == 2 and any(g not in fs for g in e.link_faces)]
@@ -457,7 +447,7 @@ def delete_faces(bm, uv, synced, uv_mode='VERTEX'):
         return uv_tools.selected_faces(bm, uv, False)
     if uv_mode == 'EDGE':
         return [f for f in bm.faces if not f.hide and f.select and any(compat.uv_edge_selected(l, uv) for l in f.loops)]
-    return [f for f in bm.faces if not f.hide and f.select and any(_loop_selected(l, uv, False) for l in f.loops)]
+    return [f for f in bm.faces if not f.hide and f.select and any(compat.uv_vert_selected(l, uv) for l in f.loops)]
 
 
 def delete_uvs(faces, uv):
@@ -510,8 +500,36 @@ class _ShellOp:
         return {'FINISHED'}
 
 
+class _TogetherOp(_ShellOp):
+    """A shell command that lays out the shells of every mesh in edit mode as one set."""
+
+    def run_all(self, parts):
+        raise NotImplementedError
+
+    def execute(self, context):
+        synced = sync(context)
+        fallback = not uv_tools.picked_anywhere(context)
+        parts, meshes = [], []
+        held = []          # the edit BMeshes stay alive while their shells move
+        for ob in _meshes(context):
+            bm = bmesh.from_edit_mesh(ob.data)
+            uv = bm.loops.layers.uv.verify()
+            _index_loops(bm)
+            groups = target_shells(bm, uv, synced, fallback)
+            if groups:
+                parts += [(g, uv) for g in groups]
+                meshes.append(ob.data)
+                held.append(bm)
+        if not self.run_all(parts):
+            self.report({'WARNING'}, self.empty)
+            return {'CANCELLED'}
+        for me in meshes:
+            bmesh.update_edit_mesh(me)
+        return {'FINISHED'}
+
+
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_stack(_ShellOp, bpy.types.Operator):
+class ALLSET_OT_uv_stack(_TogetherOp, bpy.types.Operator):
     """Stack the selected UV shells on the centre of their bounding box (Maya Stack Shells)"""
     bl_idname = "allset.uv_stack"
     bl_label = "Stack Shells"
@@ -519,11 +537,11 @@ class ALLSET_OT_uv_stack(_ShellOp, bpy.types.Operator):
     orient: EnumProperty(items=[('NONE', "Stack", ""), ('ORIENT', "Stack and Orient", "")], default='NONE',
                          options={'SKIP_SAVE'})
 
-    def run(self, context, bm, uv, synced):
-        groups = target_shells(bm, uv, synced, self._fallback)
-        n = stack(groups, uv)
+    def run_all(self, parts):
+        n = stack(parts)
         if self.orient == 'ORIENT':
-            orient(groups, uv)
+            for g, uv in parts:
+                orient([g], uv)
         return n
 
 
@@ -569,23 +587,23 @@ class ALLSET_OT_uv_snap_together(_ShellOp, bpy.types.Operator):
     method: EnumProperty(items=[('0', "First onto Second", ""), ('1', "Second onto First", "")], default='0',
                          options={'SKIP_SAVE'})
 
-    def run(self, context, bm, uv, synced):
-        return snap_together(bm, uv, synced, int(self.method))
-
     def execute(self, context):
-        total = 0
+        found = []          # the two UVs can be on two meshes
         for ob in _meshes(context):
             bm = bmesh.from_edit_mesh(ob.data)
-            _index_loops(bm)
-            total += len(selected_points(bm, bm.loops.layers.uv.verify(), sync(context)))
-        if total != 2:
+            uv = bm.loops.layers.uv.verify()
+            found += [(ob, (bm, uv, pt)) for pt in selected_points(bm, uv, sync(context))]
+        if len(found) != 2:
             self.report({'WARNING'}, "Snap Together needs exactly two UVs selected")
             return {'CANCELLED'}
-        return super().execute(context)
+        snap_together(found[0][1], found[1][1], int(self.method))
+        for ob, _pt in found:
+            bmesh.update_edit_mesh(ob.data)
+        return {'FINISHED'}
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_distribute(_ShellOp, bpy.types.Operator):
+class ALLSET_OT_uv_distribute(_TogetherOp, bpy.types.Operator):
     """Line the selected shells up to the right, widest first, touching (Maya Distribute Shells)"""
     bl_idname = "allset.uv_distribute"
     bl_label = "Distribute Shells"
@@ -594,8 +612,8 @@ class ALLSET_OT_uv_distribute(_ShellOp, bpy.types.Operator):
     direction: EnumProperty(items=[(d, d.title(), "") for d in DIRECTIONS], default='RIGHT', options={'SKIP_SAVE'})
     padding: FloatProperty(name="Shell Padding", default=0.0, options={'SKIP_SAVE'})
 
-    def run(self, context, bm, uv, synced):
-        return distribute(target_shells(bm, uv, synced, self._fallback), uv, self.padding, self.direction)
+    def run_all(self, parts):
+        return distribute(parts, self.padding, self.direction)
 
 
 @undo_steps.no_redo_panel
@@ -620,6 +638,16 @@ class ALLSET_OT_uv_normalize(_ShellOp, bpy.types.Operator):
     each_face: BoolProperty(name="Each face separately", default=False, options={'SKIP_SAVE'})
     keep_aspect: BoolProperty(name="Preserve aspect ratio", default=False, options={'SKIP_SAVE'})
     closest_tile: BoolProperty(name="Center on closest tile", default=True, options={'SKIP_SAVE'})
+    # the UV Toolkit's Normalize button and its hotkeys: their own U / V with the rest of the Normalize options (saved
+    # values, else the option defaults)
+    use_options: BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
+
+    def execute(self, context):
+        if self.use_options:
+            v = uv_tools.option_values("uv_normalize")
+            self.each_face = v["each"] != "Collectively"
+            self.keep_aspect, self.closest_tile = v["keep_aspect"], v["closest_tile"]
+        return super().execute(context)
 
     def run(self, context, bm, uv, synced):
         faces = uv_tools.selected_faces(bm, uv, synced)
@@ -681,9 +709,7 @@ class ALLSET_OT_uv_unstack(_ShellOp, bpy.types.Operator):
 
 
 def _group_bounds(groups, uv):
-    bs = [uv_bounds(g, uv) for g in groups]
-    return (Vector((min(b[0].x for b in bs), min(b[0].y for b in bs))),
-            Vector((max(b[1].x for b in bs), max(b[1].y for b in bs))))
+    return common_bounds([(g, uv) for g in groups])
 
 
 @undo_steps.no_redo_panel
@@ -727,6 +753,44 @@ class ALLSET_OT_uv_delete(_ShellOp, bpy.types.Operator):
 
     def run(self, context, bm, uv, synced):
         return delete_uvs(delete_faces(bm, uv, synced, context.scene.tool_settings.uv_select_mode), uv)
+
+
+@undo_steps.no_redo_panel
+class ALLSET_OT_uv_pin_selection(_ShellOp, bpy.types.Operator):
+    """Pin, unpin or invert the pins of the selected UVs; an edge gives the UVs of its ends on the faces beside it
+    (Maya Pin Selection)"""
+    bl_idname = "allset.uv_pin_selection"
+    bl_label = "Pin Selection"
+    empty = "Select UVs, edges or faces"
+
+    mode: EnumProperty(items=[('PIN', "Pin", ""), ('UNPIN', "Unpin", ""), ('INVERT', "Invert", "")], default='PIN',
+                       options={'SKIP_SAVE'})
+
+    def run(self, context, bm, uv, synced):
+        pts = selected_points(bm, uv, synced)
+        for loops in pts:
+            on = self.mode == 'PIN' or (self.mode == 'INVERT' and not any(l[uv].pin_uv for l in loops))
+            for l in loops:
+                l[uv].pin_uv = on
+        return len(pts)
+
+
+@undo_steps.no_redo_panel
+class ALLSET_OT_uv_copy_faces(bpy.types.Operator):
+    """Copy the UVs of the selected faces; vertices, edges and UVs are refused (Maya Copy)"""
+    bl_idname = "allset.uv_copy_faces"
+    bl_label = "Copy UVs"
+    bl_options = {'REGISTER'}
+
+    poll = classmethod(lambda cls, context: _poll(context))
+
+    def execute(self, context):
+        ts = context.scene.tool_settings
+        faces = bool(ts.mesh_select_mode[2]) if sync(context) else ts.uv_select_mode in ('FACE', 'ISLAND')
+        if not faces or not uv_tools.picked_anywhere(context):
+            self.report({'WARNING'}, "Copy UVs needs faces: select the faces to copy from")
+            return {'CANCELLED'}
+        return bpy.ops.uv.copy()
 
 
 def merge_points(pts, uv, distance):
@@ -785,10 +849,13 @@ class ALLSET_OT_uv_merge(_ShellOp, bpy.types.Operator):
         pts = selected_points(bm, uv, synced)
         if not pts:
             return 0
+        opened = uv_tools.open_seams(bm, uv)
         merge_points(pts, uv, self.distance)
+        uv_tools.end_join(bm, uv, opened, {pt[0].vert for pt in pts})
         return len(pts)
 
 
 classes = (ALLSET_OT_uv_merge, ALLSET_OT_uv_stack, ALLSET_OT_uv_orient_shells, ALLSET_OT_uv_orient_edges, ALLSET_OT_uv_snap_stack,
            ALLSET_OT_uv_snap_together, ALLSET_OT_uv_distribute, ALLSET_OT_uv_gather, ALLSET_OT_uv_normalize,
-           ALLSET_OT_uv_unstack, ALLSET_OT_uv_move_sew, ALLSET_OT_uv_create_shell, ALLSET_OT_uv_delete)
+           ALLSET_OT_uv_unstack, ALLSET_OT_uv_move_sew, ALLSET_OT_uv_create_shell, ALLSET_OT_uv_delete,
+           ALLSET_OT_uv_pin_selection, ALLSET_OT_uv_copy_faces)

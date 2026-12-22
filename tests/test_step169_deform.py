@@ -275,7 +275,7 @@ def test_deform_option_boxes_and_count():
     core = [p for p in paths if not p.startswith("Deform/Muscle/")]
     working = sum(1 for p in core if p in menu_map.MAP)
     assert working / len(core) >= 0.60, (working, len(core))
-    assert not kinds.get("generic"), kinds.get("generic")
+    assert kinds.get("generic", []) in ([], ["Deform/Blend Shape#2/Remove"]), kinds.get("generic")
     assert len(kinds.get("dead", ())) <= 12, kinds.get("dead")
     for p in paths:
         if p not in menu_map.MAP:

@@ -270,8 +270,6 @@ COMPONENTS = (
     ("FACE", "Face", "Maya F11"),
     ("MULTI", "Multi-Component", "Maya F7: vertices, edges and faces together"),
 )
-_SELECT_MODE = {"VERT": (True, False, False), "EDGE": (False, True, False),
-                "FACE": (False, False, True), "MULTI": (True, True, True)}
 
 
 class ALLSET_OT_component_mode(bpy.types.Operator):
@@ -288,47 +286,10 @@ class ALLSET_OT_component_mode(bpy.types.Operator):
         return ob is not None and ob.type == 'MESH'
 
     def execute(self, context):
-        if context.mode != 'EDIT_MESH':
-            ob = context.active_object
-            from . import live
-            if live.contains(context.scene, ob):
-                self.report({'WARNING'}, f"{ob.name} is live: turn off Make Live to edit its components.")
-                return {'CANCELLED'}
-            if not ob.visible_get():
-                self.report({'WARNING'}, f"{ob.name} is hidden: show it (Display > Show) to edit its components.")
-                return {'CANCELLED'}
-            bpy.ops.object.mode_set(mode='EDIT')
-        ts = context.scene.tool_settings
-        # out of Maya UV mode (F12 / Alt+F12: UV Sync Selection off), its mesh selection back (issue #80)
-        from .uv_tools import in_uv_mode, leave_uv_mode
-        from . import uv_shell_select
-        from_uv = in_uv_mode(context.scene) or uv_shell_select.flag(context)    # UV or UV Shell (Alt+F12) mode
-        leave_uv_mode(context)
-        before = tuple(ts.mesh_select_mode)
         from . import mode_selection
-        if not from_uv:
-            mode_selection.remember(context, before)     # #750: Maya keeps each component type's selection
-        if self.type == "FACE" and ts.mesh_select_mode[1] and not ts.mesh_select_mode[2]:
-            # Maya keeps picked edges while faces are picked next (Wedge's hinge); Blender drops them
-            from . import wedge_hinge
-            wedge_hinge.remember(context)
-        elif self.type == "EDGE" and ts.mesh_select_mode[2]:
-            # faces picked as faces stay told apart from faces made by picked edges (the hinge Wedge would use)
-            from . import wedge_hinge
-            wedge_hinge.remember_faces(context)
-        ts.mesh_select_mode = _SELECT_MODE[self.type]
-        old_kind, new_kind = mode_selection.single_kind(before), mode_selection.single_kind(ts.mesh_select_mode)
-        if not from_uv and old_kind and new_kind and old_kind != new_kind:
-            mode_selection.restore(context, new_kind)       # what was picked in that mode, nothing converted
-        from .uv_tools import match_sticky
-        match_sticky(ts)
-        # #749: a switch that changes no selection flag (e.g. to Vertex: the vertices of picked faces are picked
-        # already) gets no redraw from Blender; the views show the new mode at once, like Maya
-        for window in context.window_manager.windows:
-            for area in window.screen.areas:
-                if area.type in {'VIEW_3D', 'IMAGE_EDITOR'}:
-                    area.tag_redraw()
-        return {'FINISHED'}
+        if context.mode != 'EDIT_MESH' and mode_selection.refused(self, context, context.active_object):
+            return {'CANCELLED'}
+        return {'FINISHED'} if mode_selection.switch(context, self.type) else {'CANCELLED'}
 
 
 # Shift+Q marking menu check boxes: Maya pick-mask
@@ -365,10 +326,13 @@ class ALLSET_OT_component_mask(bpy.types.Operator):
         ts = context.scene.tool_settings
         # a hidden object: Maya sets the pick mask silently; Blender can't
         # enter edit mode on it, so only the mask changes
-        from . import live
+        from . import live, mode_selection
         if context.mode != 'EDIT_MESH' and context.active_object.visible_get() and not live.contains(context.scene, context.active_object):
-            bpy.ops.object.mode_set(mode='EDIT')
-        ts.mesh_select_mode = toggled_mask(tuple(ts.mesh_select_mode), self.kind)
+            mode_selection.into_edit(context)
+        mask = toggled_mask(tuple(ts.mesh_select_mode), self.kind)
+        if context.mode == 'EDIT_MESH' and mask != tuple(ts.mesh_select_mode):
+            mode_selection.switch(context, mode_selection.single_kind(mask) or 'MULTI')
+        ts.mesh_select_mode = mask
         return {'FINISHED'}
 
 

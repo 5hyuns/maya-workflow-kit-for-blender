@@ -11,9 +11,9 @@ import bpy
 from .. import compat
 from . import cb_entry
 
-from .cb_nodes import full_path, is_bone, is_root_joint, lead, root_translate, set_root_translate
-from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX, blend_path,
-                      channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
+from .cb_nodes import full_path, is_bone, joint_translate, lead, set_joint_translate
+from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX,
+                      blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
 from .cb_inputs import (SHAPE_PROPS, _row_kind, _row_read, _row_write, _virtual, blend_target, input_label, row_owner,
                         shape_label)
@@ -269,8 +269,8 @@ def get_value(ob, key):
     if _non_euler_rot(ob, kind):
         from .. import rotation_display
         return rotation_display.shown_euler(ob)[idx]
-    if kind == "LOC" and is_root_joint(ob):
-        return root_translate(ob)[idx]
+    if kind == "LOC" and is_bone(ob):
+        return joint_translate(ob)[idx]
     return getattr(ob, path)[idx]
 
 
@@ -340,12 +340,53 @@ def set_value(ob, key, value):
     elif _non_euler_rot(ob, kind):
         from .. import rotation_display
         rotation_display.set_component(ob, idx, value)
-    elif kind == "LOC" and is_root_joint(ob):
-        t = root_translate(ob)
+    elif kind == "LOC" and is_bone(ob):
+        t = joint_translate(ob)
         t[idx] = value
-        set_root_translate(ob, t)
+        set_joint_translate(ob, t)
     else:
         getattr(ob, path)[idx] = value
+
+
+def enter_value(ob, key, value, context=None):
+    """A value typed for one channel (Channel Box, Status Line): a locked channel keeps its value, and Auto Key keys
+    a channel that has keys. True when it was written."""
+    if not has_channel(ob, key) or is_locked(ob, key):
+        return False
+    context = context or bpy.context
+    set_value(ob, key, value)
+    from ..operators import auto_key
+    if auto_key.enabled(context.scene) and auto_keys(ob, key, context):
+        keyframe(ob, key)
+    return True
+
+
+def insert_key(struct, name, index, keytype='KEYFRAME'):
+    """Key property ``name`` of ``struct`` (an ID or a struct inside one) at the current frame with the default
+    tangents. True when a key was set."""
+    from ..operators import graph_key_menu, references
+    references.editable_action(struct.id_data)     # a referenced node animated in its file (#745)
+    try:
+        if not struct.keyframe_insert(name, index=index, keytype=keytype):
+            return False
+    except (TypeError, RuntimeError, ValueError):
+        return False
+    graph_key_menu.after_insert(struct, name, index, bpy.context.scene.frame_current)
+    return True
+
+
+def field_channel(struct, name, index):
+    """The channel key a number field on ``struct`` edits (a Translate / Rotate / Scale component, a custom
+    attribute), or None when the field is no channel of an object or a joint."""
+    if not (isinstance(struct, bpy.types.Object) or is_bone(struct)):
+        return None
+    if name.startswith('["'):
+        return CUSTOM_PREFIX + bpy.utils.unescape_identifier(name[2:-2])
+    if name.startswith("rotation_"):
+        from .. import rotation_display
+        if _non_euler_rot(struct, "ROT"):       # one rotation: Rotate X / Y / Z key all its components
+            return "rx" if name == rotation_display.curve_path(struct) else None
+    return next((c[0] for c in MAIN if c[4] in {"LOC", "ROT", "SCALE"} and c[2] == name and c[3] == index), None)
 
 
 def keyframe(ob, key, keytype='KEYFRAME'):
@@ -385,23 +426,20 @@ def keyframe(ob, key, keytype='KEYFRAME'):
         # a quaternion is one rotation: Rotate X / Y / Z key all its components
         from .. import rotation_display
         path, idx = rotation_display.curve_path(ob), -1
-    elif kind == "LOC" and is_root_joint(ob):
-        # a root joint's Translate X / Y / Z mixes the bone's location components (rest axes): key all three
+    elif kind == "LOC" and is_bone(ob):
+        # a joint's Translate X / Y / Z mixes the bone's location components (rest axes): key all three
         idx = -1
     if kind in ("SHAPE", "INPUT"):
         owner = shape_owner(ob, key) if kind == "SHAPE" else input_owner(ob, key)
         if owner is None:
             return False
-        from ..operators import graph_key_menu
         done = False
         for p, i in (shape_paths(owner, key) if kind == "SHAPE" else input_paths(owner, key)):
             try:
                 sub, name = path_struct(owner, p)
-                if sub.keyframe_insert(name, index=i, keytype=keytype):
-                    graph_key_menu.after_insert(sub, name, i, bpy.context.scene.frame_current)
-                    done = True
-            except (TypeError, RuntimeError, ValueError):
-                pass
+            except (TypeError, ValueError):
+                continue
+            done = insert_key(sub, name, i, keytype) or done
         return done
     from ..operators import anim_layers
     if isinstance(ob, bpy.types.Object) and anim_layers.has_layers(ob):

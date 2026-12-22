@@ -458,6 +458,11 @@ class ALLSET_OT_loop_pick(bpy.types.Operator):
         return {'FINISHED'} if self.between and self._between(context) else {'CANCELLED'}
 
     def invoke(self, context, event):
+        from . import cull_pick
+        with cull_pick.off(context):      # Backface Culling hides back faces, it doesn't protect them (#802)
+            return self._finished_pick(context, event)
+
+    def _finished_pick(self, context, event):
         from . import symmetry_select     # #445: with Symmetry on the mirrored loop / shell too
         if not symmetry_select.applies(context):
             return self._pick(context, event)

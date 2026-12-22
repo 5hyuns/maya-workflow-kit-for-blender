@@ -38,7 +38,8 @@ class ALLSET_OT_uv_rotate(bpy.types.Operator):
             self.report({'WARNING'}, "Open the UV Editor to rotate UVs")
             return {'CANCELLED'}
         value = QUARTER_TURN if self.clockwise else -QUARTER_TURN
-        with context.temp_override(area=area, region=region):
+        from .uv_selection import ForTransform
+        with context.temp_override(area=area, region=region), ForTransform(context):
             bpy.ops.transform.rotate('EXEC_DEFAULT', value=value)
         return {'FINISHED'}
 

@@ -42,15 +42,11 @@ DRAWN = {}              # region pointer -> [(shapes, colour, matrix)] of the ha
 
 def _picked_loops(a, bm, uv, shown, sync, ts):
     """Per loop: its UV is selected (the UVs a UV transform moves)."""
-    if not sync or getattr(bm, "uv_select_sync_valid", False):
-        # UV Sync on keeps its own UV selection while that is valid. A UV pick changes no mesh data, so the shared
-        # arrays outlive it: read again when the UV Editor says the selection changed (#579)
-        from ..operators import uv_arrays
-        return a.uv_sel(bm, uv, shown, epoch=uv_arrays.selection_epoch())
-    vert, _edge, face = ts.mesh_select_mode
-    if face and not vert:
-        return a.face_sel[a.corner_face]    # face mode: the selected faces' UVs
-    return a.vert_sel[a.corner_vert]
+    # A UV pick changes no mesh data, so the shared arrays outlive it: read again when the UV Editor says the
+    # selection changed (#579)
+    from ..operators import uv_arrays
+    from ..operators.uv_selection import loop_mask
+    return loop_mask(a, bm, uv, shown, sync, uv_arrays.selection_epoch())
 
 
 def selected_uv_bounds(context):

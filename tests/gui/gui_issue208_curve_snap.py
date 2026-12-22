@@ -1,6 +1,6 @@
 """Issue #208 in a real UI (Maya Workflow Kit layout): snapping in the EP Curve Tool. curve1 = an EP curve on the
 ground; EP Curve Tool again: hold C + click beside curve1 -> the point is on curve1, C + drag slides along it; hold V +
-click near curve1's end -> the point = its end CV; a plain click stays free on the ground; middle-drag moves the last
+click near curve1's end -> the point = the locator beside it (the CVs aren't shown); a plain click stays free on the ground; middle-drag moves the last
 point (with C: onto curve1); Ctrl+click inverts Blender's scene snapping (Vertex); Enter -> curve2 starts on curve1."""
 
 import os
@@ -86,6 +86,9 @@ def s_curve1():
     C["curve"] = mc.math()
     C["samples"] = curve_samples()
     C["end_cv"] = Vector(mc.cvs[-1])
+    C["point"] = world(5, 4)
+    ctx.scene.collection.objects.link(bpy.data.objects.new("locator1", None))
+    bpy.data.objects["locator1"].location = C["point"]
     check(f"curve1 made ({ob.name})", ob.name == "curve1")
     ts = ctx.scene.tool_settings
     ts.use_snap = False
@@ -164,7 +167,7 @@ def s_c_slid():
     ev('C', 'RELEASE', x=C["xy"][0], y=C["xy"][1])
 
 
-# --- V hold + click near the end: the point = curve1's end CV --------------------------------------
+# --- V hold + click near the end: past the CV, which isn't shown, onto the locator ---------------------
 
 @step
 def s_v_move():
@@ -191,8 +194,8 @@ def s_v_release():
 @step
 def s_v_check():
     p = pts()[-1]
-    check(f"V + click: the point = curve1's end CV ({(p - C['end_cv']).length / u():.2e} units)",
-          len(pts()) == 2 and (p - C["end_cv"]).length < 1e-4 * u())
+    check(f"V + click: the point = the locator, not the hidden CV ({(p - C['point']).length / u():.2e} units)",
+          len(pts()) == 2 and (p - C["point"]).length < 1e-4 * u())
     ev('V', 'RELEASE', x=C["xy"][0], y=C["xy"][1])
 
 
@@ -274,7 +277,7 @@ def s_mmb_c_check():
 
 @step
 def s_ctrl_move():
-    x, y = to_window(C["end_cv"])
+    x, y = to_window(C["point"])
     C["xy"] = (x + 8, y - 6)
     ev('MOUSEMOVE', 'NOTHING', x=C["xy"][0], y=C["xy"][1])
 
@@ -298,9 +301,9 @@ def s_ctrl_release():
 def s_ctrl_check():
     ev('LEFT_CTRL', 'RELEASE')
     p = pts()[-1]
-    check(f"Ctrl+click with Blender snapping off (Vertex): snaps to curve1's end CV "
-          f"({(p - C['end_cv']).length / u():.2e}, {len(pts())} points)",
-          len(pts()) == 4 and (p - C["end_cv"]).length < 1e-4 * u())
+    check(f"Ctrl+click with Blender snapping off (Vertex): snaps to the locator "
+          f"({(p - C['point']).length / u():.2e}, {len(pts())} points)",
+          len(pts()) == 4 and (p - C["point"]).length < 1e-4 * u())
     bpy.context.scene.tool_settings.use_snap = True
 
 
@@ -317,8 +320,8 @@ def s_snap_on_release():
 @step
 def s_snap_on_check():
     p = pts()[-1]
-    check(f"plain click with Blender snapping on (Vertex): snaps ({(p - C['end_cv']).length / u():.2e})",
-          len(pts()) == 5 and (p - C["end_cv"]).length < 1e-4 * u())
+    check(f"plain click with Blender snapping on (Vertex): snaps ({(p - C['point']).length / u():.2e})",
+          len(pts()) == 5 and (p - C["point"]).length < 1e-4 * u())
 
 
 @step
@@ -341,8 +344,8 @@ def s_ctrl2_check():
     ev('LEFT_CTRL', 'RELEASE')
     p = pts()[-1]
     check(f"Ctrl+click with Blender snapping on: no snap, free on the ground "
-          f"({(p - C['end_cv']).length / u():.3f} units from the CV, z {p.z:.1e})",
-          len(pts()) == 6 and (p - C["end_cv"]).length > 0.05 * u() and abs(p.z) < 1e-6)
+          f"({(p - C['point']).length / u():.3f} units from the locator, z {p.z:.1e})",
+          len(pts()) == 6 and (p - C["point"]).length > 0.05 * u() and abs(p.z) < 1e-6)
     bpy.context.scene.tool_settings.use_snap = False
     for a in win().screen.areas:
         a.tag_redraw()

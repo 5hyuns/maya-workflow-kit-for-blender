@@ -46,11 +46,14 @@ def _hierarchy(objects):
     return out
 
 
-def _rename(ob, fn):
-    """Rename the object and (like Maya renames the shape with its transform) its single-user data."""
-    ob.name = fn(ob.name)
+def _rename(ob, fn, shapes=True):
+    """Rename the transform with the rename rule (``naming.rename_object``: a taken name gets the next number, like
+    Maya). ``shapes``: its single-user shape is a node of the operation too and gets ``fn`` of its own name
+    (pCubeShape1 -> boxShape1); else the shape follows the transform like any rename (pCube1 -> box2: boxShape2)."""
+    from . import naming
+    naming.rename_object(ob, fn(ob.name), shape=not shapes)
     data = ob.data
-    if data is not None and data.users == 1 and data.library is None:
+    if shapes and data is not None and data.users == 1 and data.library is None:
         data.name = fn(data.name)
 
 
@@ -123,7 +126,9 @@ class ALLSET_OT_search_replace_names(bpy.types.Operator):
         n = 0
         for ob in obs:
             if replace_name(ob.name, self.search, self.replace) != ob.name:
-                _rename(ob, lambda name: replace_name(name, self.search, self.replace))
+                # Hierarchy / All take the shapes as nodes of their own; Selected renames the transforms (like Maya)
+                _rename(ob, lambda name: replace_name(name, self.search, self.replace),
+                        shapes=self.scope != 'SELECTED')
                 n += 1
         results.result(self, f"Renamed {n} object(s)")
         return {'FINISHED'}
@@ -211,20 +216,27 @@ class ALLSET_OT_object_display(bpy.types.Operator):
         if not obs:
             self.report({'WARNING'}, "Nothing selected.")
             return {'CANCELLED'}
+        from ..marking.rmb_items import BBOX_OWN     # the display before Bounding Box, as the right-click item keeps it
+        from ..ui import display_layers
         for ob in obs:
+            # the object's own Template (a Template layer is separate, like Maya): ui/display_layers owns it
             if self.kind == 'TEMPLATE':
-                ob[TEMPLATE_PROP] = ob.display_type
-                ob.display_type = 'WIRE'
+                if TEMPLATE_PROP not in ob:
+                    ob[TEMPLATE_PROP] = display_layers.own_display(ob, "display_type")
                 ob.select_set(False)
-                ob.hide_select = True
+                display_layers.set_own_display(ob, display_type='WIRE', hide_select=True)
             elif self.kind == 'UNTEMPLATE':
-                ob.hide_select = False
-                ob.display_type = ob.get(TEMPLATE_PROP) or 'TEXTURED'
+                display_layers.set_own_display(ob, hide_select=False,
+                                               display_type=ob.get(TEMPLATE_PROP) or 'TEXTURED')
                 del ob[TEMPLATE_PROP]
             elif self.kind == 'BBOX':
-                ob.display_type = 'BOUNDS'
+                if ob.display_type != 'BOUNDS':
+                    ob[BBOX_OWN] = ob.display_type
+                    ob.display_type = 'BOUNDS'
             elif ob.display_type == 'BOUNDS':
-                ob.display_type = 'TEXTURED'
+                ob.display_type = ob.get(BBOX_OWN) or 'TEXTURED'
+                if BBOX_OWN in ob:
+                    del ob[BBOX_OWN]
         return {'FINISHED'}
 
 

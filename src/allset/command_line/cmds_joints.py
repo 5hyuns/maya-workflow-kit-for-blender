@@ -7,6 +7,7 @@ operators/joint_tool.py; re-exported by cmds_rig.py."""
 import bpy
 from mathutils import Vector
 
+from .. import compat
 from .cmds_shim import _Flags, _flatten, _selection, _view_layer, _to_bu, _from_bu, _from_rad, linear_factor
 from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, _KEY, _cb, _taken_names, _channel_values, find_joint,
                               joint_world, joint_local)
@@ -16,6 +17,9 @@ def _joint_attr(arm, bone, attr, time=None):
     """getAttr on a joint (translate / rotate / scale / radius / jointOrient / visibility)."""
     _view_layer()
     vals = _channel_values(arm, joint_local(arm, bone))
+    from ..ui import cb_nodes        # Translate: the Channel Box's reading (one owner, cb_nodes.joint_translate)
+    for a, v in zip("xyz", cb_nodes.joint_translate(arm.pose.bones[bone.name])):
+        vals["t" + a] = _from_bu(v)
     comp = {"translate": "t", "t": "t", "rotate": "r", "r": "r", "scale": "s", "s": "s"}
     if attr in comp:
         return [tuple(vals[comp[attr] + a] for a in "xyz")]
@@ -31,7 +35,7 @@ def _joint_attr(arm, bone, attr, time=None):
         jo = bone.get(JOINT_ORIENT, (0.0, 0.0, 0.0))
         return _from_rad(float(jo["XYZ".index(attr[-1].upper())]))
     if attr in ("visibility", "v"):
-        return not bone.hide
+        return not compat.bone_hidden(arm.pose.bones[bone.name])
     raise ValueError(f"No attribute '{attr}' on {bone.name}")
 
 

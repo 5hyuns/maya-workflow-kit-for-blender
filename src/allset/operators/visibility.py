@@ -206,6 +206,9 @@ def toggle_dependent():
 
 def _first(objects, active):
     from .mesh_maya import _first_selected
+    if any(_hidden(ob) for ob in objects):       # Blender keeps no pick order for a hidden object: by name
+        rest = [ob for ob in objects if ob != active]
+        return min(rest, key=lambda ob: ob.name) if rest else active
     return _first_selected(objects, active)
 
 
@@ -281,7 +284,9 @@ def apply(context, action, dependent=None, kind='NONE'):
         # a kit skeleton picked (or the lead) with its root joints hidden: they come back
         skeletons = [ob for ob in objs if not ob.hide_viewport and (ob.select_get() or ob == act)
                      and joint_visibility.is_kit_skeleton(ob) and joint_visibility.roots_hidden(ob)]
-        return _show([ob for ob in hidden if KEPT in ob or ob == act], vl) + sum(
+        from .dag import hidden_picks
+        picks = hidden_picks(context)               # hidden while selected, and still the selection
+        return _show([ob for ob in hidden if ob in picks or ob == act], vl) + sum(
             joint_visibility.show_roots(ob) for ob in skeletons)
     if action == 'SHOW_LAST':        # the last hide may have been joints (Pose / Edit mode)
         return _show([ob for ob in hidden if LAST in ob], vl) + joint_visibility.show_last(context, in_mode=False)
@@ -362,11 +367,15 @@ class ALLSET_OT_visibility(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.view_layer is not None and (context.mode == 'OBJECT' or
+        return context.view_layer is not None and (context.mode in ('OBJECT', 'EDIT_MESH') or
                                                    context.mode in joint_visibility.JOINT_MODES)
 
     def execute(self, context):
         vl = context.view_layer
+        if context.mode == 'EDIT_MESH':      # components: one owner for the keys and the Display menu items
+            from . import component_visibility
+            component_visibility.apply(context, self.action)
+            return {'FINISHED'}
         if context.mode in joint_visibility.JOINT_MODES:
             had_selection = joint_visibility.selection_count(context) > 0
         else:
@@ -428,8 +437,10 @@ class ALLSET_OT_show_all_components(bpy.types.Operator):
 
     def execute(self, context):
         editing = {ob.data for ob in context.objects_in_mode_unique_data} if context.mode == 'EDIT_MESH' else set()
+        from . import component_visibility
         if editing:
-            bpy.ops.mesh.reveal(select=False)         # the meshes in Edit Mode keep their data in the edit mesh
+            component_visibility.show_all(context)    # the meshes in Edit Mode keep their data in the edit mesh
+        component_visibility.forget(ob for ob in context.view_layer.objects if ob.type == 'MESH')
         others = {ob.data for ob in context.view_layer.objects if ob.type == 'MESH'} - editing
         reveal_components(m for m in others if not m.library)
         return {'FINISHED'}
@@ -463,6 +474,8 @@ class ALLSET_OT_select_all(bpy.types.Operator):
         return context.mode == 'OBJECT' and context.view_layer is not None
 
     def execute(self, context):
+        from .dag import drop_hidden_picks
+        drop_hidden_picks(context)
         result = bpy.ops.object.select_all(action=self.action)
         if 'FINISHED' in result and self.action != 'DESELECT':
             drop_hidden_skeletons(context)

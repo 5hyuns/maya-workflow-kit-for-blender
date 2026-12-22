@@ -40,7 +40,7 @@ def input_nodes(ob):
     rec = ae.history_record(ob)
     if rec is not None:
         out.append((rec.name, rec.spec.node_type, ob, "H", cb.history_node(rec.name), None))
-    for md in cb._inputs(ob):
+    for md in cb.shown_inputs(ob):
         owner = md.id_data
         try:
             name, mtype = ae.modifier_node(owner, md)
@@ -263,7 +263,7 @@ class ALLSET_OT_mm_paint(bpy.types.Operator):
             return {'CANCELLED'}
         if self.kind == 'SELECT':           # Maya's Paint Selection Tool paints components
             bpy.ops.object.mode_set(mode='EDIT')
-            bpy.ops.wm.tool_set_by_id(name="builtin.select_circle")
+            bpy.ops.allset.drag_tool(style='PAINT')
         elif self.kind == 'TEXTURE':
             bpy.ops.object.mode_set(mode='TEXTURE_PAINT')
         elif self.kind == 'COLOR':

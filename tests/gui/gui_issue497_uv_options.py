@@ -30,6 +30,7 @@ def centre():
 @step
 def s_setup():
     setup()
+    __import__("sim").dialog_option_boxes()       # these steps drive the dialog
 
 
 @step

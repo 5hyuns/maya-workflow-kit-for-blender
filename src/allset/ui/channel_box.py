@@ -31,6 +31,7 @@ from ..operators import auto_key
 from . import cb_entry
 
 from .cb_nodes import (is_bone, is_root_joint, root_translate, set_root_translate, bone_selected, set_bone_selected,
+                       MAYA_ROTATE_ORDERS, set_rotate_order,
                        active_object, pose_armature, placing_joints, _generation, _skeletons, layer_armatures,
                        pose_objects, _picked, selected_bones, _drawing_lead, _field_lead, _field_texts, _in_draw,
                        field_lead, _end_field_reads, region_drawn, lead, targets, target_count, full_path,
@@ -45,7 +46,7 @@ from .cb_keys import (MAIN, MAIN_BY_KEY, _LOCK_PROP, HIDDEN_PROP, NONKEYABLE_PRO
                       channel_flags, set_channel_flags, in_channel_box,
                       is_shape_key, is_input_key, is_constraint_key, input_key, constraint_key, input_parts,
                       is_blend_key, blend_path, is_history_key, row_key, channel_path, nice_name)
-from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, _virtual, input_label, SHAPE_LABELS,
+from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, shown_inputs, _virtual, input_label, SHAPE_LABELS,
                         shape_label, _open, lead_key, open_nodes, is_open, set_open, pick_node, picked_node, mod_node,
                         history_node, con_node, reset_open, MAYA_CONSTRAINT, _AIM, constraints, constraint_enabled,
                         _nth_constraint, maya_constraint_type, constraint_node_name, weight_name, _axes,
@@ -54,7 +55,8 @@ from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, _virtu
                         rebuild_rows, row_for, blend_shape_key, blend_shape_node, blend_shape_targets)
 from .cb_values import (model_node, shape_owner, shape_paths, input_owner, input_paths, constraint_weight, _own_weight,
                         input_curve_id, input_curve_paths, history_node_of, _history_get, _history_set, curve_owner,
-                        channel_label, has_channel, _non_euler_rot, get_value, WRITE_HOOKS, set_value, keyframe,
+                        channel_label, has_channel, _non_euler_rot, get_value, WRITE_HOOKS, set_value, enter_value,
+                        insert_key, field_channel, keyframe,
                         _fcurves, shape_fcurves, input_fcurves, blend_fcurves, fcurve, channel_fcurves,
                         remove_channel_curves, driver, channel_state, keyed_at, _held_states, _holding, _UNSET,
                         _holds_states, row_state, auto_keys, _KIND_ENTRY, entry_kind)
@@ -134,14 +136,20 @@ def _proxy_get(key):
 def _proxy_set(key):
     def set_(_self, value):
         context = bpy.context
-        autokey = auto_key.enabled(context.scene)
         for ob in targets(context):
-            if not has_channel(ob, key) or is_locked(ob, key):
-                continue
-            set_value(ob, key, value)
-            if autokey and auto_keys(ob, key, context):
-                keyframe(ob, key)
+            enter_value(ob, key, value, context)
     return set_
+
+
+def _lead_visible_get(_self):
+    ob = field_lead()
+    return ob is not None and bool(get_value(ob, "v"))
+
+
+def _lead_visible_set(_self, value):
+    ob = lead()
+    if ob is not None:
+        enter_value(ob, "v", value)
 
 
 def apply_entry(key, text, context=None):
@@ -335,20 +343,13 @@ def rename_lead(ob, text):
         name = input_line.number_hash(name, {o.name for o in bpy.data.objects if o != ob})
     if name == ob.name:
         return None
-    if is_bone(ob):
-        ob.name = name
-        return ob.name
     from ..operators import naming
-    taken = {o.name for o in bpy.data.objects if o != ob}
-    if name in taken:       # a taken name: its base with one more than the highest number (pCube1 -> pCube2)
-        base = naming.base_name(name)
-        name = f"{base}{naming.next_number(base, taken)}"
-    new = name
-    ob.name = new
-    data = ob.data
-    if data is not None and data.users == 1 and hasattr(data, "name") and data.library is None:
-        data.name = input_line.shape_name(new)
-    return new
+    if is_bone(ob):
+        ob.name = naming.free_name(name, {b.name for b in ob.id_data.data.bones if b.name != ob.name})
+        return ob.name
+    old = ob.name
+    new = naming.rename_object(ob, name)
+    return new if new != old else None
 
 
 def _lead_name_get(_self):
@@ -359,6 +360,19 @@ def _lead_name_get(_self):
 def _lead_name_set(_self, value):
     ob = lead()
     if ob is not None and rename_lead(ob, value) is not None:
+        _redraw_all()
+
+
+def _ae_name_get(_self):
+    from .ae_nodes import ae_node
+    ob = ae_node(bpy.context)
+    return ob.name if ob is not None else ""
+
+
+def _ae_name_set(_self, value):
+    from .ae_nodes import ae_node
+    ob = ae_node(bpy.context)
+    if ob is not None and rename_lead(ob, value) is not None:      # the Channel Box's rename rule
         _redraw_all()
 
 
@@ -408,6 +422,10 @@ def _make_proxy_annotations():
                                                          "drag over the rows")
     ann["lead_name"] = StringProperty(name="Name", get=_lead_name_get, set=_lead_name_set,
                                       description="The lead's name: Enter renames it")
+    ann["ae_name"] = StringProperty(name="Name", get=_ae_name_get, set=_ae_name_set,
+                                    description="The name of the node the Attribute Editor shows: Enter renames it")
+    # the Attribute Editor's Visibility of a joint: the lead only (the channel's own field writes every picked node)
+    ann["lead_visible"] = BoolProperty(name="Visibility", get=_lead_visible_get, set=_lead_visible_set)
     ann["entry_text"] = StringProperty(name="Value", get=_entry_text_get, set=_entry_text_set,
                                        description="A value for every selected channel: Enter sets it")
     # the scroll bar's cells (cb_pane.draw_bar): read-only, a press on them is taken by the mouse watcher

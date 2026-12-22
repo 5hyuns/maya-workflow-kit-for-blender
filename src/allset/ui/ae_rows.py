@@ -56,7 +56,7 @@ def _maya_number_rows(layout, context, ob):
     """Translate / Rotate / Scale as Maya number fields (no unit, never cut to "62 c", #85): the Channel Box text
     proxies, when ``ob`` is the lead and the only selected node (the proxies type into every selected node, the AE
     edits one). False when that doesn't apply."""
-    if channel_box.is_bone(ob) or ob is not channel_box.lead(context) or len(channel_box.targets(context)) != 1:
+    if ob != channel_box.lead(context) or len(channel_box.targets(context)) != 1:   # a pose bone: equal, not the same
         return False
     if ob.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
         return False
@@ -76,18 +76,31 @@ def _maya_number_rows(layout, context, ob):
     return True
 
 
+def _channel_cells(layout, ob, attr, label, keys):
+    """A Translate / Rotate / Scale row on ``ob``'s own values: each field with its channel's lock and key colour.
+    ``keys``: the channel of each field, None = the first number of a quaternion / axis-angle rotation."""
+    split = layout.split(factor=0.3, align=True)
+    split.label(text=label)
+    row = split.row(align=True)
+    for i, key in enumerate(keys):
+        cell = row.row(align=True)
+        cell.alert = channel_box.state_alert(channel_box.channel_state(ob, key or "rx"))
+        cell.enabled = not (channel_box.is_locked(ob, key) if key is not None
+                            else all(channel_box.is_locked(ob, k) for k in keys if k is not None))
+        cell.prop(ob, attr, index=i, text="")
+
+
 def draw_transform_channels(layout, context, ob):
     if _maya_number_rows(layout, context, ob):
         return
     col = layout.column(align=True)
-    _vector_row(col, ob, "location", "Translate")
-    if ob.rotation_mode == 'QUATERNION':
-        _vector_row(col, ob, "rotation_quaternion", "Rotate")
-    elif ob.rotation_mode == 'AXIS_ANGLE':
-        _vector_row(col, ob, "rotation_axis_angle", "Rotate")
+    _channel_cells(col, ob, "location", "Translate", ("tx", "ty", "tz"))
+    turn = {'QUATERNION': "rotation_quaternion", 'AXIS_ANGLE': "rotation_axis_angle"}.get(ob.rotation_mode)
+    if turn is not None:
+        _channel_cells(col, ob, turn, "Rotate", (None, "rx", "ry", "rz"))
     else:
-        _vector_row(col, ob, "rotation_euler", "Rotate")
-    _vector_row(col, ob, "scale", "Scale")
+        _channel_cells(col, ob, "rotation_euler", "Rotate", ("rx", "ry", "rz"))
+    _channel_cells(col, ob, "scale", "Scale", ("sx", "sy", "sz"))
 
 
 def draw_world_pivot(layout, context, ob):
@@ -116,7 +129,10 @@ def draw_limit(layout, context, ob, kind):
 
 def draw_visibility(layout, context, ob):
     if channel_box.is_bone(ob):
-        layout.prop(ob.bone, "hide", text="Visibility", invert_checkbox=True)
+        if ob == channel_box.lead(context):     # the Channel Box Visibility, on this joint only
+            layout.prop(context.scene.allset_cb, "lead_visible", text="Visibility")
+        else:
+            layout.prop(ob, "hide", text="Visibility", invert_checkbox=True)
     else:
         layout.prop(ob, "hide_viewport", text="Visibility", invert_checkbox=True)
 
@@ -153,16 +169,19 @@ def draw_joint_stiffness(layout, context, pb):
 
 
 def draw_shading(layout, context, ob):
+    # the Mesh Display menu items' command (allset.soften_harden, one owner) on the AE's node
+    from .ae_operators import node_button
     row = layout.row(align=True)
-    row.operator("object.shade_smooth", text="Soften (Smooth)")
-    row.operator("object.shade_flat", text="Harden (Flat)")
-    layout.operator("object.shade_auto_smooth", text="Soften by Angle")
+    node_button(row, op="allset.soften_harden", text="Soften Edge", angle=180.0, method='ANGLE')
+    node_button(row, op="allset.soften_harden", text="Harden Edge", angle=0.0, method='ANGLE')
+    node_button(layout, op="allset.soften_harden", text="Soften/Harden Edges", angle=30.0, method='ANGLE')
 
 
 def draw_smooth_mesh(layout, context, ob):
+    from .ae_operators import node_button
     row = layout.row(align=True)
     for level, label in ((1, "1 Off"), (2, "2 Cage"), (3, "3 Smooth")):
-        row.operator("allset.smooth_preview", text=label).level = level
+        node_button(row, op="allset.smooth_preview", text=label, level=level)
     sub = display.preview_modifier(ob, create=False)
     if sub is not None:
         layout.prop(sub, "levels", text="Division Levels")
@@ -176,11 +195,12 @@ def draw_type_manipulator(layout, context, ob):
         return
     on = type_manip.handle_of(ob) is not None
     row = layout.row(align=True)
-    row.operator("allset.type_manipulator", text="Type Manipulator", depress=on)
+    from .ae_operators import node_button
+    node_button(row, op="allset.type_manipulator", text="Type Manipulator", depress=on)
     sub = row.row(align=True)
     sub.enabled = type_manip.modifier(ob) is not None
-    sub.operator("allset.type_reset", text="Reset Character").all = False
-    sub.operator("allset.type_reset", text="Reset All").all = True
+    node_button(sub, op="allset.type_reset", text="Reset Character", all=False)
+    node_button(sub, op="allset.type_reset", text="Reset All", all=True)
 
 
 def draw_image_name(layout, context, ob):
@@ -240,7 +260,17 @@ def draw_light_group(layout, context, ob):
     sub.operator("scene.view_layer_add_lightgroup", icon='ADD', text="").name = ob.lightgroup
 
 
-DRAWERS = {"transform_channels": draw_transform_channels, "world_pivot": draw_world_pivot,
+def draw_rotate_order(layout, context, ob):
+    """Maya's Rotate Order menu (xyz, yzx, zxy, xzy, yxz, zyx; cb_nodes.set_rotate_order keeps the values)."""
+    row = layout.row()
+    row.label(text="Rotate Order")
+    if ob.rotation_mode in channel_box.MAYA_ROTATE_ORDERS and ob == channel_box.lead(context):
+        row.operator_menu_enum("allset.cb_rotate_order", "order", text=ob.rotation_mode.lower())
+    else:
+        row.prop(ob, "rotation_mode", text="")      # a Quaternion / Axis Angle node: Blender's modes
+
+
+DRAWERS = {"transform_channels": draw_transform_channels, "rotate_order": draw_rotate_order, "world_pivot": draw_world_pivot,
            "visibility": draw_visibility, "shading": draw_shading, "smooth_mesh": draw_smooth_mesh,
            "joint_orient": draw_joint_orient, "joint_stiffness": draw_joint_stiffness,
            "type_manipulator": draw_type_manipulator, "image_name": draw_image_name,
@@ -409,6 +439,35 @@ def constraint_props(con):
             if p.identifier not in _CON_SKIP and not p.is_readonly and p.type != 'COLLECTION']
 
 
+_weights_due = set()
+
+
+def _own_weight_later(con):
+    """Give one-target constraint ``con`` its own weight on the next tick (a draw can't write): the AE then shows and
+    writes the same weight as the Channel Box (``constrain_multi.ensure_single_weight``, the one owner)."""
+    try:
+        key = (con.id_data.name, con.path_from_id())
+    except (ReferenceError, ValueError):
+        return
+    if key in _weights_due:
+        return
+    _weights_due.add(key)
+
+    def tick():
+        _weights_due.discard(key)
+        ob = bpy.data.objects.get(key[0])
+        try:
+            found = ob.path_resolve(key[1]) if ob is not None else None
+        except ValueError:
+            found = None
+        if found is not None:
+            from ..operators import constrain_multi
+            constrain_multi.ensure_single_weight(found)
+        return None
+
+    bpy.app.timers.register(tick, first_interval=0.0)
+
+
 def draw_constraint(layout, context, node, con):
     """A Maya constraint node tab: target weight (= influence), then the constraint's settings."""
     body = section(layout, f"allset_ae_constraint_{con.type}",
@@ -423,6 +482,8 @@ def draw_constraint(layout, context, node, con):
         if prop is not None:        # a one-target constraint's own weight (the influence follows it)
             col.prop(owner, f'["{bpy.utils.escape_identifier(prop)}"]', text=channel_box.weight_name(con))
         else:
+            if constrain_multi.single_applies(con, owner):
+                _own_weight_later(con)      # the Channel Box's weight (Maya's one-target rule), made once
             col.prop(con, "influence", text=channel_box.weight_name(con))
         for ident in constraint_props(con):
             col.prop(con, ident, text=attr_label(context, con.bl_rna.properties[ident].name, ident))

@@ -11,7 +11,7 @@ import bpy
 from bpy.props import EnumProperty
 
 from .. import i18n, results, undo_steps
-from . import deformers
+from . import deformers, history
 
 MSG_WRAP_SELECT = "Select at least one surface (or wrap node) and one influence object."
 MSG_WRAP_INFLUENCE = "Influence objects must be polygon meshes, NURBS curves or NURBS surfaces."
@@ -119,9 +119,11 @@ def remove_wrap_influence(context, ob, md, infl):
             weights[i] = weights.get(i, 0.0) + w
     if len(parts) == 1:                        # the last influence: the wrap node goes (Maya keeps an empty wrap1)
         group = md.vertex_group
+        gone = [m.name for m in (md, hit[1]) if m is not None]
         for m in (md, hit[1]):
             if m is not None:
                 ob.modifiers.remove(m)
+        history.drop_modifier_curves(ob, gone)
         vg = ob.vertex_groups.get(group)
         if vg is not None:
             ob.vertex_groups.remove(vg)
@@ -141,9 +143,11 @@ def remove_wrap_influence(context, ob, md, infl):
     else:
         parts = [p for p in parts if p[0] != sd]
     group = sd.vertex_group
+    gone = [m.name for m in (sd, hk) if m is not None]
     for m in (sd, hk):
         if m is not None:
             ob.modifiers.remove(m)
+    history.drop_modifier_curves(ob, gone)     # the removed modifiers' keys and drivers go with them
     vg = ob.vertex_groups.get(group)
     if vg is not None:
         ob.vertex_groups.remove(vg)

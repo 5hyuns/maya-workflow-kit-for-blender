@@ -128,16 +128,27 @@ def hover_notice(session):
     return (key, f"{item.label}: {n[1]}  (Blender: {n[0]})") if n else None
 
 
-def run_action(context, action, option=False, path=None):
+def run_action(context, action, option=False, path=None, label=None):
     """Run a menu action like the Maya menu item (or its option box). An action with an option window
     (``operators/option_windows``) opens it as the option box, and a plain run uses its saved values (a Maya
     menu item runs with its option values); ``path`` = the Maya menu path, for windows tied to a path. A finished
-    command is one undo step named after the item (``undo_steps.command``)."""
+    command is one undo step named after the item (``undo_steps.command``); ``label`` = the item's name where there is
+    no menu path (a marking menu item)."""
     from .. import undo_steps
     action = for_this_blender(action)
+    if path is None and not _is_item(action):
+        # an entry with the action of a Maya menu item (a marking menu, hotbox or shelf entry) runs that item: its mode
+        # rules, Maya warning, saved option values and name are the menu's
+        path = menu_item_of(action, getattr(getattr(context, "area", None), "type", None))
+        if path is not None and not option:
+            action = ("item", path)
     outer = undo_steps.depth() == 0
-    label = _label(action, path)
-    res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
+    label = label or _label(action, path)
+    if _ui_only(action):
+        with undo_steps.nested():     # a layout / panel type / UI element: no undo step (Maya's undo skips the UI)
+            res = _run_action(context, action, option, path)
+    else:
+        res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
     if outer and isinstance(res, set) and 'FINISHED' in res:
         from ..command_line import runner         # Script Editor History > Echo All Commands
         runner.echo_action(action)
@@ -145,6 +156,54 @@ def run_action(context, action, option=False, path=None):
         from ..operators import repeat_maya       # Maya G / Recent Commands
         repeat_maya.record(label, action, path, context)
     return res
+
+
+def _ui_only(action):
+    """True when ``action``'s command changes only the UI (its operator class sets ``ui_only``)."""
+    from ..operators import repeat_maya
+    target = repeat_maya._command(action)
+    if target is None or "." not in target:
+        return False
+    mod, name = target.split(".", 1)
+    return bool(getattr(getattr(bpy.types, f"{mod.upper()}_OT_{name}", None), "ui_only", False))
+
+
+# the editor whose own menus an entry in it means (a UV Editor marking menu's "Rotate" = UV Editor > Modify > Rotate)
+EDITOR_MENUS = {'IMAGE_EDITOR': "UV Editor", 'GRAPH_EDITOR': "Graph Editor", 'DOPESHEET_EDITOR': "Dope Sheet",
+                'NODE_EDITOR': "Hypershade"}
+_ITEMS = {}
+
+
+def _action_key(action):
+    try:
+        kind, target, props = menu_map.normalize(action)
+    except (TypeError, ValueError, IndexError, KeyError, AttributeError):
+        return None
+    if kind not in ("op", "v3d", "tool") or target == "allset.menu_item":
+        return None
+    return kind, target, tuple(sorted((k, repr(v)) for k, v in props.items()))
+
+
+def menu_item_of(action, area_type=None):
+    """The Maya menu item path whose action is ``action`` (the one owner of "which menu item is this"): the editor's
+    own menu where ``area_type`` has one (``EDITOR_MENUS``), else the main menu bar's; None when no menu item runs it."""
+    if not _ITEMS:
+        from ..ui import menu_tree
+        main = {m[0] for m in menu_tree.MENUS.values()}
+        _ITEMS["main"] = main
+        for p, a in menu_map.MAP.items():
+            k = _action_key(a)
+            if k is not None:
+                _ITEMS.setdefault(k, []).append(p)
+    paths = _ITEMS.get(_action_key(action))
+    if not paths:
+        return None
+    want = EDITOR_MENUS.get(area_type)
+    for p in paths:
+        if want and p.startswith(want + "/"):
+            return p
+    # a main menu's name can hold a slash ("Fields/Solvers", "Lighting/Shading")
+    return next((p for p in paths if any(p.startswith(m + "/") for m in _ITEMS["main"])), None)
 
 
 def for_this_blender(action):
@@ -167,9 +226,14 @@ def _label(action, path):
     if _is_item(action):
         return action[1].rsplit("/", 1)[-1]
     try:
-        return menu_map.normalize(action)[1]
+        target = menu_map.normalize(action)[1]
     except (TypeError, ValueError, IndexError):
         return "Maya Command"
+    try:                                # the command's name, not its id ("Cube", not "allset.create")
+        mod, name = target.split(".")
+        return getattr(getattr(bpy.ops, mod), name).get_rna_type().name or target
+    except (AttributeError, KeyError, ValueError, TypeError):
+        return target
 
 
 def _run_action(context, action, option, path):
@@ -178,18 +242,18 @@ def _run_action(context, action, option, path):
         # is the menu's (option window / dialog for that path). A plain run never opens the option box: the Shift /
         # Ctrl still held from opening a Shift+RMB / Ctrl+RMB marking menu is not a Shift / Ctrl+click (#742).
         if option and action[1] in menu_map.MAP:
-            return run_action(context, menu_map.MAP[action[1]], option=True, path=action[1])
+            # the same option box as the menu's and the shelf's (option window, generic window, whole-mesh option)
+            return bpy.ops.allset.menu_option_box(item=action[1])
         return bpy.ops.allset.menu_item(item=action[1], hotkey=True)
-    from ..operators import option_windows
-    window = option_windows.find_path(path) if path else option_windows.find(action)
-    if window is not None:
-        if option:
+    from ..operators import option_windows, saved_options
+    if option:
+        window = option_windows.find_path(path) if path else option_windows.find(action)
+        if window is not None:
             mod, name = window.idname.split(".")
             return getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT')
-        if window.click_saved and option_windows.saved(window.key) is not None:
-            res = option_windows.run_saved(window, context)
-            if isinstance(res, str):
-                raise RuntimeError(res)
+    else:
+        res = saved_options.run(context, action, path)
+        if res is not None:
             return res
     kind, target, props = menu_map.normalize(action)
     if kind == "prop":     # a Maya check / radio item
@@ -234,7 +298,12 @@ def _run_action(context, action, option, path):
 
 def _call(op, option, props):
     if option and "option_box" in op.get_rna_type().properties:
-        # the operator has its own Maya options window (invoke_props_dialog)
+        # the operator has its own Maya options: the same floating option window as the kit's (its dialog only
+        # where no window opens, operators/op_option_windows.py)
+        from ..operators import op_option_windows
+        res = op_option_windows.open_for(bpy.context, op.idname_py(), props)
+        if res is not None and 'CANCELLED' not in res:
+            return res
         return op('INVOKE_DEFAULT', option_box=True, **props)
     if option:
         # Maya's option box opens the command's settings: Blender's Adjust Last Operation, which needs the operator
@@ -347,7 +416,7 @@ class ALLSET_OT_mm_engine(bpy.types.Operator):
                     return {'FINISHED'}
                 bpy.ops.object.mode_set(mode='EDIT')
                 bpy.ops.mesh.select_all(action='SELECT')
-            run_action(context, item.action, option)
+            run_action(context, item.action, option, label=item.label or None)
         except RuntimeError as ex:
             from ..operators import maya_errors
             maya_errors.report_nested(self, ex)       # a Maya Error stays an Error (#152)
@@ -741,6 +810,7 @@ class ALLSET_OT_hb_view(bpy.types.Operator):
 class ALLSET_OT_hb_pane(bpy.types.Operator):
     """Turn the pane under the hotbox into another editor (Maya hotbox South zone)"""
     bl_idname = "allset.hb_pane"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Switch Panel Type"
     bl_options = {'INTERNAL'}
 
@@ -801,6 +871,7 @@ _PREF_ELEMENTS = {"HELP_LINE": "show_help_line", "STATUS_LINE": "show_status_lin
 class ALLSET_OT_hb_ui(bpy.types.Operator):
     """Show or hide a Maya UI element (Maya hotbox East zone)"""
     bl_idname = "allset.hb_ui"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Toggle UI Element"
     bl_options = {'INTERNAL'}
 

@@ -16,11 +16,18 @@ _sessions = {}
 _groups = {}
 
 
+def spec_of(key):
+    """The option window spec of ``key``: a kit option window, or a command operator's own options
+    (``operators/op_option_windows``)."""
+    from ..operators import op_option_windows
+    return option_windows._BY_KEY.get(key) or op_option_windows.window_for_key(key or "")
+
+
 def prepare(key):
     """Allocate a command's RNA fields when its options are first used."""
     if key in _groups:
         return
-    spec = option_windows._BY_KEY[key]
+    spec = spec_of(key)
     group = type('ALLSET_PG_options_'+key, (bpy.types.PropertyGroup,),
                  {'__annotations__': {field.name: field.prop() for field in spec.fields}})
     bpy.utils.register_class(group)
@@ -61,7 +68,7 @@ def origin(data):
 def remember(window, data):
     """Screen metadata survives saved UI without retaining Window or Area RNA references."""
     source, area, _region = origin(data)
-    spec = option_windows._BY_KEY[data['key']]
+    spec = spec_of(data['key'])
     payload = dict(key=spec.key, area_type=data['area_type'],
                    source_screen=source.screen.name if source is not None else '',
                    area_index=list(source.screen.areas).index(area) if area is not None else -1,
@@ -87,7 +94,7 @@ def restore_sessions(_dummy=None):
             continue
         try:
             data = json.loads(window.screen.get(SESSION_PROP, '{}'))
-            spec = option_windows._BY_KEY.get(data.get('key'))
+            spec = spec_of(data.get('key'))
             if spec is None:
                 continue
             prepare(spec.key)
@@ -129,10 +136,19 @@ class ALLSET_OT_option_editor_open(bpy.types.Operator):
     values: StringProperty(default='{}', options={'SKIP_SAVE'})
 
     def execute(self, context):
-        spec = option_windows._BY_KEY.get(self.key)
+        spec = spec_of(self.key)
         if spec is None or context.window is None or bpy.app.background:
             return {'CANCELLED'}
-        if find(context, self.key) is not None:
+        found = find(context, self.key)
+        if found is not None:
+            # Maya raises the command's open option window (with the values it shows)
+            data = _sessions.pop(found.as_pointer(), None)
+            from . import maya_dock_windows
+            new = maya_dock_windows.to_front(context, found, any_editor=True) or found
+            if data is not None:
+                _sessions[new.as_pointer()] = data
+                if new != found:
+                    remember(new, data)
             return {'FINISHED'}
         source = context.area
         if source is None or source.type not in {'VIEW_3D', 'IMAGE_EDITOR', 'GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR'}:
@@ -178,7 +194,7 @@ class ALLSET_OT_option_editor_action(bpy.types.Operator):
         data = session(context)
         if data is None:
             return {'CANCELLED'}
-        spec = option_windows._BY_KEY[data['key']]
+        spec = spec_of(data['key'])
         holder = owner(context.window_manager, spec.key)
         if self.action == 'CLOSE':
             _sessions.pop(context.window.as_pointer(), None)
@@ -186,7 +202,8 @@ class ALLSET_OT_option_editor_action(bpy.types.Operator):
             marked_window.close_later(context.window)
         elif self.action == 'RESET':
             for field in spec.fields:
-                setattr(holder, field.name, option_windows.shown(spec, field.name, field.default))
+                if field.default is not None:
+                    setattr(holder, field.name, option_windows.shown(spec, field.name, field.default))
             option_windows.store(spec.key, None)
         elif self.action == 'SAVE':
             option_windows.store(spec.key, option_windows.values_of(spec, holder))
@@ -198,7 +215,17 @@ class ALLSET_OT_option_editor_action(bpy.types.Operator):
             values = option_windows.values_of(spec, holder)
             with context.temp_override(window=window, area=area, region=region):
                 apply_run = getattr(spec, 'apply_run', None) if self.action == 'APPLY' else None
-                if apply_run is None:
+                if getattr(spec, 'op_window', False):
+                    # a command operator's own options: the operator with the window's values; nothing it works on
+                    # gives the same Maya warning as its menu item
+                    from .menu_item_ops import maya_warning
+                    try:
+                        result = undo_steps.command(spec.title, lambda: spec.run(bpy.context, values))
+                    except RuntimeError as ex:
+                        text = str(ex).strip()
+                        self.report({'WARNING'}, maya_warning('', spec.op_id, label=spec.cls.bl_label) if "poll()" in text else text)
+                        return {'CANCELLED'}
+                elif apply_run is None:
                     # a Python operator call pushes no undo step: one step named after the command
                     result = undo_steps.command(
                         spec.title, lambda: getattr(bpy.ops.allset, 'opt_'+spec.key)(
@@ -256,13 +283,17 @@ class ALLSET_PT_command_options(bpy.types.Panel):
             layout.label(text='Reopen command options from its menu.')
             layout.operator('allset.marked_window_close', text='Close')
             return
-        spec = option_windows._BY_KEY[data['key']]
+        spec = spec_of(data['key'])
         layout.label(text=spec.title)
         row = layout.row(align=True)
         row.operator('allset.option_editor_action', text='Save Settings').action = 'SAVE'
         row.operator('allset.option_editor_action', text='Reset Settings').action = 'RESET'
         layout.separator()
-        option_windows.draw_fields(spec, layout.column(), owner(context.window_manager, spec.key))
+        holder = owner(context.window_manager, spec.key)
+        if getattr(spec, 'op_window', False):
+            spec.draw(layout.column(), holder, context)         # the operator's own layout
+        else:
+            option_windows.draw_fields(spec, layout.column(), holder)
         layout.separator()
         row = layout.row(align=True)
         for action, text in (('RUN', spec.action), ('APPLY', spec.apply_text), ('CLOSE', 'Close')):

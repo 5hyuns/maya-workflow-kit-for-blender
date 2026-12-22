@@ -57,6 +57,26 @@ def _keep_hidden(context, obs, replace):
     _state["picks"] = (signature, names)
 
 
+def pick(context, obs, replace=True):
+    """Maya ``select`` of a list of objects (set or layer members): every one is picked, also those Blender can't
+    select (hidden, Template / Reference: kept the way the kit Outliner keeps them, ``_keep_hidden``); the last one
+    becomes the lead (the last selectable one when Blender can't make it active). ``obs`` = in member order. The
+    objects picked."""
+    vl = context.view_layer
+    if replace:
+        for ob in vl.objects:
+            if ob.select_get():
+                ob.select_set(False)
+    locked = [ob for ob in obs if unselectable(ob)]
+    last = None
+    for ob in obs:
+        if ob not in locked and _select(ob):
+            last = ob
+    vl.objects.active = last if last is not None else (locked[-1] if locked else (None if replace else vl.objects.active))
+    _keep_hidden(context, locked, replace=replace)
+    return [ob for ob in obs if ob in locked or ob.select_get()]
+
+
 def _drop_kept(obs):
     from ..operators import visibility
     visibility._clear(obs, visibility.KEPT)

@@ -68,6 +68,7 @@ def patch_mesh_components(kd):
     # Maya polyExtrudeFace: zero-length extrusion + manipulator / In-View Editor; edges and
     # vertices = polyExtrudeEdge / polyExtrudeVertex at once. Ctrl+B = polyBevel3 at once.
     _add(kd, "Mesh", "allset.extrude", make_event("E", ctrl=True))
+    _add(kd, "Object Mode", "allset.extrude", make_event("E", ctrl=True))    # Maya: every face of the selected meshes
     kd.remove("Mesh", "wm.tool_set_by_id", type="B", ctrl=True)            # bevel tool
     _add(kd, "Mesh", "allset.bevel", make_event("B", ctrl=True))
     _add(kd, "Object Mode", "allset.bevel", make_event("B", ctrl=True))      # Maya: every edge of the selected meshes
@@ -76,8 +77,11 @@ def patch_mesh_components(kd):
             _add(kd, km, more, event)
         for event in SHRINK_KEYS:
             _add(kd, km, less, event)
-    _add(kd, "Mesh", "mesh.select_next_item", make_event("PERIOD", shift=True, ctrl=True, repeat=True))
-    _add(kd, "Mesh", "mesh.select_prev_item", make_event("COMMA", shift=True, ctrl=True, repeat=True))
+    # Select > Grow / Shrink Along Loop; held, they keep going
+    _add(kd, "Mesh", "allset.select_convert", make_event("PERIOD", shift=True, ctrl=True, repeat=True),
+         {"kind": 'GROW_LOOP'})
+    _add(kd, "Mesh", "allset.select_convert", make_event("COMMA", shift=True, ctrl=True, repeat=True),
+         {"kind": 'SHRINK_LOOP'})
     for key, comp in CONVERT_KEYS:
         _add(kd, "Mesh", "allset.convert_selection", make_event(key, ctrl=True), {"type": comp})
     # Maya double-click = loop / shell, Shift+double-click = the run between two picks (issue #22,
@@ -142,6 +146,8 @@ def patch_component_pick_walk(kd):
 
 def patch_uv(kd):
     kd.remove(UV_KM, "wm.call_menu", type="RIGHTMOUSE")
+    kd.remove(UV_KM, "uv.copy", type="C", ctrl=True)
+    _add(kd, UV_KM, "allset.uv_copy_faces", make_event("C", ctrl=True))      # faces only, like Maya
     for trigger, mods in (("RMB", {}), ("SHIFT_RMB", {"shift": True}), ("CTRL_RMB", {"ctrl": True}),
                           ("TOOL_OPTIONS", {"ctrl": True, "shift": True})):
         _add(kd, UV_KM, "allset.marking_menu", make_event("RIGHTMOUSE", **mods), {"trigger": trigger},
@@ -298,8 +304,8 @@ def patch_key_batch_3(kd):
     _add(kd, "Sculpt", "paint.mask_flood_fill", make_event("I", ctrl=True, shift=True), {"mode": "INVERT"})
 
     # Graph Editor lock / unlock channel
-    _add(kd, "Graph Editor", "anim.channels_setting_enable", make_event("H"), {"type": "PROTECT"})
-    _add(kd, "Graph Editor", "anim.channels_setting_disable", make_event("J"), {"type": "PROTECT"})
+    _add(kd, "Graph Editor", "allset.lock_channel", make_event("H"), {"lock": True})
+    _add(kd, "Graph Editor", "allset.lock_channel", make_event("J"), {"lock": False})
 
     # Maya 2026 Dope Sheet keys (g / t / h / j, like the Graph Editor's); a / f are IC's
     # action.view_all / view_selected. allset.dope_sheet_key fails its poll in the Timeline, so the Time Slider keeps

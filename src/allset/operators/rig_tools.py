@@ -19,7 +19,7 @@ from mathutils import Vector
 
 from .. import results
 from ..ui import channel_box as cb
-from . import constrain_multi, maya_errors, scene_axes
+from . import constrain_multi, maya_errors, picked_nodes, scene_axes
 
 CONSTRAINT_TYPES = (
     ('CHILD_OF', "Parent", "Maya parentConstraint (Child Of; the offset is kept like Maya's Maintain Offset)"),
@@ -35,6 +35,25 @@ CONSTRAIN_HINT = "Select the control first, then the joint last (joints in pose 
 # (Parent, Point / Orient / Scale / Aim / Geometry).
 # Attach to Motion Path is another command.
 MAYA_TARGET_ERROR = {'CHILD_OF', 'COPY_LOCATION', 'COPY_ROTATION', 'COPY_SCALE', 'TRACK_TO', 'SHRINKWRAP'}
+
+
+def target_order(others):
+    """Maya target order = the order they were picked in; the joints of one skeleton, which have none, by name."""
+    obs = []
+    for ob, _name in others:
+        if ob not in obs:
+            obs.append(ob)
+    return sorted(others, key=lambda node: (obs.index(node[0]), node[1]))
+
+
+def _aim_at(con, target, sub):
+    """Blender's operator takes a skeleton object, or the first object it finds, as the target: the picked node is."""
+    if not hasattr(con, "subtarget") or (con.target == target and con.subtarget == sub):
+        return
+    con.target = target
+    con.subtarget = sub
+    if con.type == 'CHILD_OF':
+        con.set_inverse_pending = True
 
 
 class ALLSET_OT_constrain(bpy.types.Operator):
@@ -53,54 +72,40 @@ class ALLSET_OT_constrain(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.active_object is not None and context.mode in {'OBJECT', 'POSE'}
+        return context.active_object is not None and context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}
 
     def execute(self, context):
         label = next(t[1] for t in CONSTRAINT_TYPES if t[0] == self.type)
-        arm = cb.pose_armature(context)
+        lead, others = picked_nodes.lead_and_others(context)
+        if lead is not None and not others and self.type in MAYA_TARGET_ERROR:
+            self.report({'ERROR'}, maya_errors.NO_TARGETS)       # Maya: one node selected
+            return {'CANCELLED'}
+        if lead is None or not others:
+            self.report({'WARNING'}, CONSTRAIN_HINT)
+            return {'CANCELLED'}
+        picked_nodes.to_pose(context)                            # joints picked with the Move tool
+        targets = target_order(others)
+        node = picked_nodes.resolve(lead)
+        arm = lead[0] if lead[1] else None
+        if self.type in constrain_multi.TYPES and (len(targets) > 1 or any(
+                constrain_multi.needs_joint_axes(node, t, sub, self.type) for t, sub in targets)):
+            # a joint following an object's rotation also goes through the node builder (Maya axes)
+            return self._multi(context, node, targets, label)
+        owner, cons = node.name, node.constraints
+        before = len(cons)
         if arm is not None:
-            pb = context.active_pose_bone
-            others = [o for o in context.selected_objects if o is not arm]
-            bones = [b for b in context.selected_pose_bones or () if b != pb]
-            if pb is not None and not (others or bones) and self.type in MAYA_TARGET_ERROR:
-                self.report({'ERROR'}, maya_errors.NO_TARGETS)       # Maya: one joint selected
-                return {'CANCELLED'}
-            if pb is None or not (others or bones):
-                self.report({'WARNING'}, CONSTRAIN_HINT)
-                return {'CANCELLED'}
-            targets = ([(o, "") for o in sorted(others, key=lambda o: o.name)]
-                       + [(b.id_data, b.name) for b in sorted(bones, key=lambda b: b.name)])
-            if self.type in constrain_multi.TYPES and (len(targets) > 1 or any(
-                    constrain_multi.needs_joint_axes(pb, t, sub, self.type) for t, sub in targets)):
-                # a joint following an object's rotation also goes through the node builder (Maya axes)
-                return self._multi(context, pb, targets, label)
-            before = len(pb.constraints)
             bpy.ops.pose.constraint_add_with_targets(type=self.type)
-            owner, cons = pb.name, pb.constraints
+        elif bpy.ops.object.constraint_add_with_targets.poll():
+            bpy.ops.object.constraint_add_with_targets(type=self.type)
         else:
-            ob = context.active_object
-            others = [o for o in context.selected_objects if o is not ob]
-            if not others and self.type in MAYA_TARGET_ERROR:
-                # Maya with one object selected: an Error
-                self.report({'ERROR'}, maya_errors.NO_TARGETS)
-                return {'CANCELLED'}
-            if not others:
-                self.report({'WARNING'}, CONSTRAIN_HINT)
-                return {'CANCELLED'}
-            if len(others) > 1 and self.type in constrain_multi.TYPES:
-                # Maya target order: Blender keeps no selection order, targets go by name (modify_maya.selection_order)
-                return self._multi(context, ob, [(o, "") for o in sorted(others, key=lambda o: o.name)], label)
-            before = len(ob.constraints)
-            if bpy.ops.object.constraint_add_with_targets.poll():
-                bpy.ops.object.constraint_add_with_targets(type=self.type)
-            else:
-                # a hidden object: Maya constrains it like any other (Closest Point), Blender's
-                # operator refuses it ("Cannot edit hidden object") -> the same constraint through the data API, with
-                # the operator's target (the first other selected object)
-                con = ob.constraints.new(self.type)
-                if hasattr(con, "target"):
-                    con.target = others[0]
-            owner, cons = ob.name, ob.constraints
+            # a hidden object: Maya constrains it like any other (Closest Point), Blender's
+            # operator refuses it ("Cannot edit hidden object") -> the same constraint through the data API, with
+            # the operator's target (the first other selected object)
+            con = cons.new(self.type)
+            if hasattr(con, "target"):
+                con.target = targets[0][0]
+        if len(cons) > before:
+            _aim_at(cons[-1], *targets[0])
         if len(cons) == before:
             self.report({'WARNING'}, CONSTRAIN_HINT)
             return {'CANCELLED'}

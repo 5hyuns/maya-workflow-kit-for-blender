@@ -46,7 +46,9 @@ def _ctx():
     sp = _space()
     return types.SimpleNamespace(scene=bpy.context.scene, space_data=sp, area=None, region=None,
                                  view_layer=bpy.context.view_layer, preferences=bpy.context.preferences,
-                                 editable_fcurves=[], visible_fcurves=[], selected_editable_fcurves=[])
+                                 editable_fcurves=[], visible_fcurves=[], selected_editable_fcurves=[],
+                                 selected_objects=list(bpy.context.selected_objects),
+                                 active_object=bpy.context.view_layer.objects.active, mode=bpy.context.mode)
 
 
 def _sdk_key(drv, dattr, dv, tgt, attr, v):

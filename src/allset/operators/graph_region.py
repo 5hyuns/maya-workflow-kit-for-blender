@@ -13,21 +13,21 @@ or tangents, a click picks a key of those curves when one is within reach, even 
 a marquee that catches keys of those curves leaves the other curves' keys unselected. With no such curves, clicks
 and marquees work as usual.
 
-Both read the marquee after Blender's box select ends (``_finish_box``, the region in region pixels from the
+Both read the marquee after Blender's box select ends (``select_2d.watch_marquee``, the region in region pixels from the
 operator's properties). Pure rules: ``prefer_pick``, ``caught_keys``, ``prefer_drop``, ``region_moved``,
 ``region_scaled``.
 """
 
+from functools import partial
+
 import bpy
 from bpy.props import EnumProperty
 
-from . import graph_move
+from . import graph_move, key_nodes
 
 CLICK_PX = 10.0          # Blender's key pick distance (x pixel size)
-POLL = 0.02
 
 _REGIONS = {}            # area pointer -> {"view": (x0, y0, x1, y1) in frames / display values, "sig": ...}
-_PENDING = {}
 
 
 # --- pure rules -------------------------------------------------------------------------------------------------
@@ -247,7 +247,8 @@ class ALLSET_OT_graph_prefer_click(bpy.types.Operator):
             if self._can_move and max(abs(x - self._press[0]), abs(y - self._press[1])) >= self._drag_px:
                 # a drag from the picked key moves the selected keys, like a drag from a key
                 try:
-                    bpy.ops.transform.translate('INVOKE_DEFAULT')
+                    with key_nodes.locks_held('KEYS'):
+                        bpy.ops.transform.translate('INVOKE_DEFAULT')
                 except RuntimeError:
                     pass
                 return {'FINISHED'}
@@ -260,60 +261,24 @@ class ALLSET_OT_graph_prefer_click(bpy.types.Operator):
                     pass
                 graph_move._redraw(context)
             return {'FINISHED'}
-        if event.type in {'ESC', 'RIGHTMOUSE'}:
+        if graph_move.drag_cancelled(event):
             return {'FINISHED'}
         return {'RUNNING_MODAL'}
 
 
 # --- the marquee ----------------------------------------------------------------------------------------------------
 
-def _finish_box():
-    from .. import live_refs
-    from . import graph_handle_drag, select_2d
-    p = _PENDING.get("box")
-    if p is None:
-        return None
-    wm = bpy.context.window_manager
-    running = any(op.bl_idname == "GRAPH_OT_select_box" for w in wm.windows for op in live_refs.running_modals(w))
-    if not p["started"]:
-        last = wm.operators[-1].as_pointer() if len(wm.operators) else 0
-        p["started"] = running or last != p["last"]
-        p["ticks"] += 1
-        if not p["started"] and p["ticks"] < 40:
-            return POLL
-    if running:
-        return POLL
-    # the kit's own marquee rules first (Shift toggle, tangent ends): they rewrite the key selection
-    if (select_2d._PENDING.get("box") is not None or graph_handle_drag._PENDING.get("box") is not None) \
-            and p["ticks"] < 120:
-        p["ticks"] += 1
-        return POLL
-    _PENDING.pop("box", None)
-    last = wm.operators[-1] if len(wm.operators) else None
-    if last is None or last.as_pointer() == p["last"] or last.bl_idname != "GRAPH_OT_select_box":
-        return None                     # a key drag (tweak) or a cancelled marquee
-    win, area = live_refs.find_area(p["area"], p["window"])
-    if area is None:
-        return None
-    region = next((r for r in area.regions if r.type == 'WINDOW'), None)
-    if region is None:
-        return None
-    try:
-        props = last.properties
-        mode = props.mode
-        rect = (props.xmin, props.ymin, props.xmax, props.ymax)
-        with bpy.context.temp_override(window=win, area=area, region=region):
-            finish_marquee(bpy.context, p, mode, rect)
-        area.tag_redraw()
-    except (AttributeError, ReferenceError, RuntimeError, TypeError):
-        pass
-    return None
+def _finish_box(p, context, props):
+    n = finish_marquee(context, p, props.mode, (props.xmin, props.ymin, props.xmax, props.ymax))
+    context.area.tag_redraw()
+    return n
 
 
 def finish_marquee(context, p, mode, rect):
     """After a marquee: Prefer Selected Curves drops the other curves' caught keys; the Region Keys tool keeps the
-    marquee's region (``rect`` in region pixels)."""
+    marquee's region (``rect`` in region pixels). Returns the number of keys dropped."""
     from . import select_2d
+    n = 0
     if p.get("preferred"):
         items = select_2d.key_items()
         drop = prefer_drop(caught_keys(mode, p["before"], select_2d.key_state(items)), p["preferred"])
@@ -321,14 +286,16 @@ def finish_marquee(context, p, mode, rect):
             kp = items.get(k)
             if kp is not None:
                 kp.select_control_point = kp.select_left_handle = kp.select_right_handle = False
+                n += 1
     if p.get("region"):
         if mode == 'SUB':
             store(context, None)
-            return
+            return n
         v2d = context.region.view2d
         x0, y0 = v2d.region_to_view(rect[0], rect[1])
         x1, y1 = v2d.region_to_view(rect[2], rect[3])
         store(context, (x0, y0, x1, y1))
+    return n
 
 
 class ALLSET_OT_graph_marquee_watch(bpy.types.Operator):
@@ -345,13 +312,8 @@ class ALLSET_OT_graph_marquee_watch(bpy.types.Operator):
         if not (region_tool or preferred):
             return {'PASS_THROUGH'}
         from . import select_2d
-        wm = context.window_manager
-        _PENDING["box"] = {"region": region_tool, "preferred": preferred, "before": select_2d.key_state(),
-                           "last": wm.operators[-1].as_pointer() if len(wm.operators) else 0,
-                           "started": False, "ticks": 0, "window": context.window.as_pointer(),
-                           "area": context.area.as_pointer()}
-        if not bpy.app.timers.is_registered(_finish_box):
-            bpy.app.timers.register(_finish_box, first_interval=POLL)
+        p = {"region": region_tool, "preferred": preferred, "before": select_2d.key_state()}
+        select_2d.watch_marquee(context, event, "GRAPH_OT_select_box", 'CURVES', partial(_finish_box, p))
         return {'PASS_THROUGH'}
 
 
@@ -359,7 +321,4 @@ classes = (ALLSET_OT_graph_prefer_click, ALLSET_OT_graph_marquee_watch)
 
 
 def unregister_timers():
-    _PENDING.clear()
     _REGIONS.clear()
-    if bpy.app.timers.is_registered(_finish_box):
-        bpy.app.timers.unregister(_finish_box)

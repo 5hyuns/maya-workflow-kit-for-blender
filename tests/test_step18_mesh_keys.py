@@ -32,8 +32,9 @@ def test_mesh_bindings():
     assert _ids("Mesh", "B", ctrl=True) == ["allset.bevel"]
     assert _ids("Mesh", "PERIOD", shift=True) == ["allset.grow_selection"]
     assert _ids("Mesh", "COMMA", shift=True) == ["allset.shrink_selection"]
-    assert _ids("Mesh", "PERIOD", shift=True, ctrl=True) == ["mesh.select_next_item"]
-    assert _ids("Mesh", "COMMA", shift=True, ctrl=True) == ["mesh.select_prev_item"]
+    for key, kind in (("PERIOD", 'GROW_LOOP'), ("COMMA", 'SHRINK_LOOP')):      # Select > Grow / Shrink Along Loop
+        k = _kmis("Mesh", key, shift=True, ctrl=True)
+        assert [i.idname for i in k] == ["allset.select_convert"] and k[0].properties.kind == kind, key
     for key, comp in (("F9", "VERT"), ("F10", "EDGE"), ("F11", "FACE")):
         k = _kmis("Mesh", key, ctrl=True)
         assert [i.idname for i in k] == ["allset.convert_selection"], key

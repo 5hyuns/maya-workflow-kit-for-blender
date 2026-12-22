@@ -175,12 +175,18 @@ class ALLSET_OT_select_mode(bpy.types.Operator):
         return context.active_object is not None
 
     def execute(self, context):
-        target = 'OBJECT' if self.mode == "OBJECT" else 'EDIT'
-        if context.active_object.mode != target:
-            from ..operators import maya_errors
-            if target == 'EDIT' and maya_errors.refuse_hidden(self, context.active_object):     # #187
-                return {'CANCELLED'}
-            bpy.ops.object.mode_set(mode=target)
+        from ..operators import mode_selection, tool_keys
+        ob = context.active_object
+        components = context.mode.startswith('EDIT') or bool(mode_selection.left_in_edit(context))
+        if self.mode == "OBJECT" and not components and context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')          # out of Pose, Sculpt or a paint mode
+        elif ob.type == 'ARMATURE' and not mode_selection.left_in_edit(context):
+            if components != (self.mode == "COMPONENT"):       # F8 swaps Pose and Edit Mode; Object is Object Mode here
+                if self.mode == "COMPONENT" and mode_selection.refused(self, context, ob):
+                    return {'CANCELLED'}
+                bpy.ops.object.mode_set(mode='EDIT' if self.mode == "COMPONENT" else 'OBJECT')
+        elif components != (self.mode == "COMPONENT") and not tool_keys.toggle(self, context):
+            return {'CANCELLED'}
         return {'FINISHED'}
 
 
@@ -380,7 +386,9 @@ class ALLSET_OT_render_settings(bpy.types.Operator):
 
     def execute(self, context):
         from ..operators import menu_extras
-        from . import window_places
+        from . import maya_dock_windows, window_places
+        if maya_dock_windows.show_open(context, "render_settings") is not None:   # Maya: one window, to the front
+            return {'FINISHED'}
         window = context.window
         area = max(window.screen.areas, key=lambda a: a.width * a.height, default=None) if window else None
         if area is not None:

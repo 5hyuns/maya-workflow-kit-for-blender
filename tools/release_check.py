@@ -21,6 +21,8 @@ builds the zips and writes docs/screenshots/; the others' screenshots stay in th
    tools/release_shots.py: checks the extension and the Maya keymap are active,
    installs the Maya Workflow Kit layout, builds a small scene and writes docs/screenshots/.
    Only the Blender process started here is terminated on timeout.
+5. The one-rule table: every ``tests/test_*_one_rule.py`` passed on each Blender in the last full headless run
+   (``tests/run.py --blenders``) of this source; a failed, missing or stale result fails the check.
 """
 
 import argparse
@@ -248,6 +250,36 @@ def site_checks():
     return ok
 
 
+def one_rule_table(versions=None):
+    """The last full headless run (``tests/run.py --blenders``, sandboxes tmp/test_env_<version>) of every
+    ``tests/test_*_one_rule.py`` (the checks that each Maya behaviour has one owner every entry goes through), as a
+    table; False when a file failed, has no result on a Blender, or its result is older than the source or the test."""
+    versions = versions or list(build.SUPPORTED)
+    tests = sorted((ROOT / "tests").glob("test_*_one_rule.py"))
+    newest_src = max(p.stat().st_mtime for p in (ROOT / "src" / "allset").rglob("*.py"))
+    good = bool(tests)
+    print("\nOne-rule tests (last full headless run):")
+    print("  " + "file".ljust(36) + "".join(v.ljust(14) for v in versions))
+    for test in tests:
+        cells = []
+        for v in versions:
+            out = ROOT / "tmp" / f"test_env_{v}" / "results" / f"{test.stem}.json"
+            if not out.exists():
+                cell = "missing"
+            elif out.stat().st_mtime < max(newest_src, test.stat().st_mtime):
+                cell = "stale"
+            else:
+                rows = json.loads(out.read_text(encoding="utf-8"))
+                failed = sum(1 for r in rows if not r.get("ok"))
+                cell = f"FAIL {failed}" if failed else f"PASS {len(rows)}"
+            good = good and cell.startswith("PASS")
+            cells.append(cell)
+        print("  " + test.stem.ljust(36) + "".join(c.ljust(14) for c in cells))
+    if not good:
+        print("  -> run python tests/run.py --blenders " + ",".join(versions) + " on this source first")
+    return good
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--blenders", default=",".join(build.SUPPORTED),
@@ -271,12 +303,14 @@ def main(argv=None):
         shots = None if args.no_shots else \
             Path(args.shots).resolve() if i == 0 else Path(f"{SANDBOX}{suffix}") / "screenshots"
         results.append((name, check_blender(exe, zip_path, suffix, shots)))
+    one_rule = one_rule_table([n for n in names if n in build.SUPPORTED] or None)
     print()
     site = site_checks()
     print("\nRelease check per Blender:")
     for name, good in results:
         print(f"  {name}: {'PASS' if good else 'FAIL'}")
-    return 0 if site and all(good for _n, good in results) else 1
+    print(f"  one-rule tests: {'PASS' if one_rule else 'FAIL'}")
+    return 0 if site and one_rule and all(good for _n, good in results) else 1
 
 
 if __name__ == "__main__":

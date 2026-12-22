@@ -202,3 +202,34 @@ def test_separate_pieces_sit_in_the_groups_frame():
     _pick(grp)
     assert bpy.ops.allset.ungroup() == {'FINISHED'}
     assert sorted(sum((_sorted_world(p) for p in pieces), [])) == before
+
+
+def test_reset_transformations_resets_the_hierarchy():
+    """Modify > Reset Transformations on a group resets the transforms below it too, like Maya and maya.cmds
+    makeIdentity (freeze.reset_hierarchy)."""
+    from importlib import import_module
+    import kit
+    cmds = import_module(kit.MODULE + ".command_line.cmds_shim")
+    out = []
+    for entry in ("menu", "cmds"):
+        if bpy.context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        for ob in list(bpy.data.objects):
+            bpy.data.objects.remove(ob)
+        g = bpy.data.objects.new("group1", None)
+        bpy.context.scene.collection.objects.link(g)
+        c = bpy.data.objects.new("pCube1", bpy.data.meshes.new("pCubeShape1"))
+        bpy.context.scene.collection.objects.link(c)
+        c.parent = g
+        g.rotation_euler[0] = math.radians(30)
+        c.rotation_euler[1] = math.radians(45)
+        c.location.x = 2.0
+        for o in bpy.context.scene.objects:
+            o.select_set(o == g)
+        bpy.context.view_layer.objects.active = g
+        if entry == "menu":
+            assert bpy.ops.allset.reset_transform() == {'FINISHED'}
+        else:
+            cmds.makeIdentity("group1")
+        out.append((entry, tuple(round(v, 6) for v in (*g.rotation_euler, *c.rotation_euler, *c.location))))
+    assert all(v == (0.0,) * 9 for _e, v in out), out

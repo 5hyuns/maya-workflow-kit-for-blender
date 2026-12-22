@@ -395,6 +395,8 @@ def echo_action(action):
     if not option("se_echo_all"):
         return False
     from ..ui import menu_map
+    if isinstance(action, tuple) and len(action) == 2 and action[0] == "item" and action[1] in menu_map.MAP:
+        action = menu_map.MAP[action[1]]      # a menu item echoes the command it runs, from every entry
     try:
         spec = menu_map.normalize(action)
     except (TypeError, ValueError, IndexError):

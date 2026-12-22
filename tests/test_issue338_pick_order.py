@@ -328,7 +328,7 @@ def test_file_reload_starts_from_the_selection():
     cube, loc = _scene()
     _click(cube)
     _add(loc)
-    path = os.path.join(kit.ROOT, "tmp", "test_issue338_pick_order.blend")
+    path = os.path.join(kit.ROOT, "tmp", f"test_issue338_pick_order_{os.getpid()}.blend")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=path, check_existing=False)
     bpy.ops.wm.open_mainfile(filepath=path)

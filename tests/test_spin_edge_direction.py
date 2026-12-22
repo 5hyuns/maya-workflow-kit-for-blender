@@ -74,7 +74,8 @@ def test_keys_and_marking_menu_match_the_menu():
             if sub:
                 walk(sub)
             elif label in ("Spin Forward", "Spin Backward"):
-                found[label] = action[1]["use_ccw"]
+                spec = mm[action[1]] if action[0] == "item" else action      # the menu item itself
+                found[label] = spec[1]["use_ccw"]
     for m in menus.MENUS.values():
         walk(getattr(m, "radial", {}) or {})
     assert found == {"Spin Forward": fwd, "Spin Backward": back}, found

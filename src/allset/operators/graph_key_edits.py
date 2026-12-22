@@ -7,7 +7,7 @@ Curves (``clamp_keys``, ``offset_keys``). The operators that run them are in gra
 
 import bpy
 
-from . import time_keys
+from . import key_nodes, key_scope, time_keys
 
 MUTE_NAME = "Maya mute"
 EPS = 1e-4
@@ -50,6 +50,16 @@ def selected_keys(context):
     return out
 
 
+def edit_keys(context):
+    """``selected_keys`` without the curves a lock keeps from being edited (``key_nodes.may_edit``)."""
+    return [(fc, pts) for fc, pts in selected_keys(context) if key_nodes.may_edit(fc, 'KEYS')]
+
+
+def held_keys(context):
+    """True when a lock keeps some of the selected keys from being edited."""
+    return any(not key_nodes.may_edit(fc, 'KEYS') for fc, _pts in selected_keys(context))
+
+
 def has_selected_keys(context):
     return bool(selected_keys(context))
 
@@ -67,36 +77,69 @@ def _remove(fc, pts):
 
 
 def delete_selected(context):
-    """Delete Keys from a key editor: the selected keys. Count removed."""
+    """Delete Keys from a key editor: the selected keys, and a curve that lost its last key. Count removed."""
     from . import graph_driven_keys
     n = graph_driven_keys.delete_selected(context)     # driven-key curves first: a curve without keys goes
-    for fc, pts in selected_keys(context):
+    for fc, pts in edit_keys(context):
         n += len(pts)
         _remove(fc, pts)
+        if not key_scope.drop_empty(fc):
+            time_keys._maya_auto(fc)
     return n
 
 
-_clip = {"from": None}     # who filled the last clipboard: "editor" (Blender's key buffer) or "kit" (time_keys)
+def delete_dope(context):
+    """Delete Keys in a Dope Sheet: Blender's own delete, which takes the keys of folded rows too; a locked animation
+    layer's keys stay."""
+    with key_nodes.locks_held('KEYS', context):
+        try:
+            return bpy.ops.action.delete(confirm=False)
+        except RuntimeError:
+            return {'CANCELLED'}        # no key it may delete
+
+
+# Where the last copy was made: "editor" (a key editor: Blender's key buffer, and the kit's clipboard for a paste
+# outside the editor) or "kit" (the Time Slider, the Key menu: the kit's clipboard). Every paste gives the last copy.
+_clip = {"from": None}
+
+
+def _picked_curves(context):
+    """[(F-curve, selected keys)] of the editor's animation curves. A Dope Sheet's own copy takes the selected keys of
+    folded rows too, so there the selected nodes' curves are looked through as well."""
+    curves = {fc.as_pointer(): fc for fc in editor_curves(context)}
+    if _space(context).type == 'DOPESHEET_EDITOR':
+        for ref in key_scope.scope_curves(context, key_scope.KeyScope()):
+            curves.setdefault(ref.fc.as_pointer(), ref.fc)
+    picked = [(fc, [kp for kp in fc.keyframe_points if kp.select_control_point]) for fc in curves.values()]
+    return [(fc, pts) for fc, pts in picked if pts]
 
 
 def copy_selected(context):
-    """Copy Keys from a key editor = the editor's own key buffer (Edit > Paste in the editor reads it); in the Graph
-    Editor the selected driven keys go to the kit's clipboard (``graph_driven_keys``) along."""
+    """Copy Keys from a key editor: the selected keys to the editor's own key buffer and to the kit's clipboard; in
+    the Graph Editor the selected driven keys go to theirs (``graph_driven_keys``) along. Count of keys."""
     space = _space(context)
-    if space is None or not has_selected_keys(context):
+    if space is None:
         return 0
     from . import graph_driven_keys
-    native = any(kp.select_control_point for fc in editor_curves(context) for kp in fc.keyframe_points)
-    n = graph_driven_keys.copy_selected(context, native) if space.type == 'GRAPH_EDITOR' else 0
-    if native:
-        try:
-            (bpy.ops.graph.copy if space.type == 'GRAPH_EDITOR' else bpy.ops.action.copy)()
-        except RuntimeError:
-            native = False
-    if not (n or native):
+    graph = space.type == 'GRAPH_EDITOR'
+    picked = _picked_curves(context)
+    if not picked and not (graph and has_selected_keys(context)):
         return 0
+    if picked:
+        try:
+            (bpy.ops.graph.copy if graph else bpy.ops.action.copy)()
+        except RuntimeError:
+            picked = []
+    if graph:
+        n = graph_driven_keys.copy_selected(context, bool(picked))
+    else:
+        graph_driven_keys.clear_clip()
+        n = 0
+    if not (n or picked):
+        return 0
+    key_scope.copy_picked(context, picked)
     _clip["from"] = "editor"
-    return sum(len(p) for _f, p in selected_keys(context))
+    return n + sum(len(pts) for _fc, pts in picked)
 
 
 def cut_selected(context):
@@ -114,13 +157,22 @@ def editor_clipboard():
     return _clip["from"] == "editor"
 
 
+def kit_clipboard():
+    """The last copy was made outside the key editors (Time Slider, Key menu): a key editor pastes it too."""
+    return _clip["from"] == "kit" and bool(key_scope._CLIPBOARD["nodes"])
+
+
 def paste_editor(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
     """Paste Keys into a key editor from its buffer: Current = at the current time, Clipboard = at the copied
     times; Merge mixes, Replace replaces the pasted range, Insert pushes later keys right by the pasted length.
-    Time / value offsets move the pasted keys; Copies repeats them end to end."""
+    Time / value offsets move the pasted keys; Copies repeats them end to end. A newer copy made outside the key
+    editors is what gets pasted, onto the selected nodes."""
     space = _space(context)
     if space is None:
         return 0
+    if kit_clipboard():
+        return key_scope.paste_scope(context, time_range=time_range, time_offset=time_offset,
+                                     value_offset=value_offset, copies=copies, method=method, edit='CHANNEL')
     graph = space.type == 'GRAPH_EDITOR'
     from . import graph_driven_keys
     if graph and graph_driven_keys.has_clip():      # driven keys copied: the kit's clipboard (time keys along)
@@ -131,8 +183,19 @@ def paste_editor(context, time_range="Current", time_offset=0.0, value_offset=0.
     return paste_editor_native(context, time_range, time_offset, value_offset, copies, method)
 
 
-def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
-    """Paste Keys from the editor's own key buffer."""
+def _own_target(context):
+    """False when the one curve a lock leaves in the editor isn't one of the copied channels: Blender pastes a single
+    copied curve into a single target whatever its channel."""
+    free = [fc for fc in editor_curves(context) if not key_nodes.channel_locked(fc)]
+    copied = [key for node in key_scope._CLIPBOARD["nodes"] for key in node]
+    if len(free) != 1 or not copied:
+        return True
+    return any(free[0].data_path.endswith(rel) and free[0].array_index == index for _part, rel, index in copied)
+
+
+def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge",
+                        flipped=False):
+    """Paste Keys from the editor's own key buffer; ``flipped`` = the mirrored pose (left and right swapped)."""
     space = _space(context)
     graph = space.type == 'GRAPH_EDITOR'
     paste = bpy.ops.graph.paste if graph else bpy.ops.action.paste
@@ -143,11 +206,16 @@ def paste_editor_native(context, time_range="Current", time_offset=0.0, value_of
     for _i in range(max(1, int(copies))):
         before = {fc.as_pointer(): {kp.as_pointer() for kp in fc.keyframe_points} for fc in editor_curves(context)}
         try:
-            paste(offset=offset, merge=merge)
+            with key_nodes.locks_held('CHANNEL', context) as held:
+                if held and not _own_target(context):
+                    return n
+                paste(offset=offset, merge=merge, flipped=flipped)
         except RuntimeError:
             return n
         pasted = []
         for fc in editor_curves(context):
+            if fc in held:
+                continue
             old = before.get(fc.as_pointer(), set())
             pasted += [(fc, kp) for kp in fc.keyframe_points if kp.as_pointer() not in old or kp.select_control_point]
         if not pasted:
@@ -178,7 +246,7 @@ def scale_selected(context, method="Scale/Pivot", time_scale=1.0, time_pivot=0.0
                    new_start=1.0, new_end=10.0):
     """Scale Keys from a key editor: the selected keys (time about the pivot, values about the value pivot in Maya
     units; Start/End maps the selected keys' span onto New start / end)."""
-    sel = selected_keys(context)
+    sel = edit_keys(context)
     if not sel:
         return 0
     if method == "Start/End":
@@ -209,7 +277,7 @@ def scale_selected(context, method="Scale/Pivot", time_scale=1.0, time_pivot=0.0
 
 def snap_selected(context, snap="Times", time_multiple=1.0, value_multiple=1.0):
     n = 0
-    for fc, pts in selected_keys(context):
+    for fc, pts in edit_keys(context):
         u = time_keys.value_unit(fc)
         for kp in pts:
             hit = False
@@ -235,7 +303,7 @@ def inbetween(context, delta):
     a key moved onto another stays a separate key). Count moved."""
     frame = context.scene.frame_current + context.scene.frame_subframe
     n = 0
-    for fc in editor_curves(context):
+    for fc in key_nodes.editable(editor_curves(context), 'KEYS'):
         pts = [kp for kp in fc.keyframe_points if kp.co.x >= frame - EPS]
         if delta < 0:
             pts.sort(key=lambda kp: kp.co.x)
@@ -355,7 +423,7 @@ def remove_keys(context, mode):
     curves = picked or (editor_curves(context) if mode in {"UNSNAPPED", "BEFORE", "AFTER"} else [])
     frame = context.scene.frame_current + context.scene.frame_subframe
     n = 0
-    for fc in curves:
+    for fc in key_nodes.editable(curves, 'KEYS'):
         if mode == "UNSNAPPED":
             gone = [kp for kp in fc.keyframe_points if abs(kp.co.x - round(kp.co.x)) > EPS]
         elif mode == "BEFORE":
@@ -379,6 +447,7 @@ def remove_keys(context, mode):
             for kp in later:
                 time_keys._move(kp, a - b + (RIPPLE_GAP if abs(kp.co.x - b) < EPS else 0.0))
             fc.update()
+        key_scope.drop_empty(fc)
     return n
 
 
@@ -388,6 +457,7 @@ def _curve_keys(context, time_range='SELECTED', start=0.0, end=0.0):
     """(F-curve, keys) to act on, like Maya: the selected keys, else every key of the shown curves; a Playback or
     Custom range keeps only those of them inside it."""
     work = selected_keys(context) or [(fc, list(fc.keyframe_points)) for fc in editor_curves(context)]
+    work = [(fc, pts) for fc, pts in work if key_nodes.may_edit(fc, 'KEYS')]
     if time_range == 'SELECTED':
         return work
     if time_range == 'TIME_SLIDER':

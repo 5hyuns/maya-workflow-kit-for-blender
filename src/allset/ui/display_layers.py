@@ -146,6 +146,25 @@ def _override_display(ob, display_type, unselectable):
         ob.hide_select = unselectable
 
 
+def own_display(ob, key):
+    """The object's own ``display_type`` / ``hide_select`` (its Template, Maya's template attribute), also while a
+    Template / Reference layer overrides it: a layer never changes it, like Maya."""
+    own = ob.get(OWN)
+    return own.get(key, getattr(ob, key)) if own is not None else getattr(ob, key)
+
+
+def set_own_display(ob, **values):
+    """Write the object's own ``display_type`` / ``hide_select`` (the one owner, Display > Object Display and the
+    layers): while its layer overrides the display, the value waits for the layer to stop (it stays unselectable
+    in a Template layer, like Maya)."""
+    own = ob.get(OWN)
+    for key, value in values.items():
+        if own is not None:
+            own[key] = value
+        elif getattr(ob, key) != value:
+            setattr(ob, key, value)
+
+
 def _restore_display(ob):
     own = ob.get(OWN)
     if own is None:

@@ -513,8 +513,7 @@ class ALLSET_OT_uv_select_unmapped(bpy.types.Operator):
             return {'CANCELLED'}
         ts = context.scene.tool_settings
         # Maya: component mode, face mask
-        uv_tools.forget_mesh_selection()
-        uv_tools.set_component(context, 'FACE')
+        uv_tools.set_component(context, 'FACE', convert=True)
         found = 0
         for ob in obs:
             bm = bmesh.from_edit_mesh(ob.data)
@@ -550,7 +549,8 @@ class ALLSET_OT_uv_to_connected_faces(bpy.types.Operator):
             return {'CANCELLED'}
         synced = ts.use_uv_select_sync
         if synced:
-            ts.mesh_select_mode = (False, False, True)
+            if tuple(ts.mesh_select_mode) != (False, False, True):      # the type converted from keeps its selection
+                uv_tools.set_component(context, 'FACE', convert=True)
         elif not compat.uv_island_mode(ts):
             ts.uv_select_mode = 'FACE'        # the mode first: a UV select-mode change flushes the selection
         for ob, bm, uv, faces in out:

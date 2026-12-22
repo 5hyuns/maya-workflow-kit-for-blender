@@ -44,10 +44,13 @@ def test_visibility_keys():
         for (shift, ctrl, alt), action in want.items():
             got = _kmis(km, "H", shift=shift, ctrl=ctrl, alt=alt)
             assert [(k.idname, k.properties.action) for k in got] == [("allset.visibility", action)],                 (km, shift, ctrl, alt, [k.idname for k in got])
-    alt_h = _kmis("Mesh", "H", alt=True)
-    assert [k.idname for k in alt_h] == ["mesh.hide"] and alt_h[0].properties.unselected
-    for mods in ({"shift": True}, {"ctrl": True, "shift": True}, {"ctrl": True, "alt": True}):
-        assert [k.idname for k in _kmis("Mesh", "H", **mods)] == ["mesh.reveal"], mods
+    # components: the Display menu items' operator (component_visibility), like Maya
+    for mods, action in (({"ctrl": True}, 'HIDE'), ({"alt": True}, 'HIDE_UNSELECTED'),
+                         ({"shift": True}, 'SHOW_SELECTED'), ({"ctrl": True, "shift": True}, 'SHOW_LAST')):
+        got = _kmis("Mesh", "H", **mods)
+        assert [(k.idname, k.properties.action) for k in got] == [("allset.visibility", action)], mods
+    # Ctrl+Alt+H = Display > Show > All Components, the menu item's command
+    assert [k.idname for k in _kmis("Mesh", "H", ctrl=True, alt=True)] == ["allset.show_all_components"]
 
 
 def test_isolate_and_invert_keys():
@@ -176,7 +179,7 @@ def test_show_selected_uses_kept():
     _vis('TOGGLE')
     _select(c)
     _vis('SHOW_SELECTED')
-    assert not a.hide_viewport and not b.hide_viewport
+    assert a.hide_viewport and b.hide_viewport      # only what is selected shows
 
 
 def test_outliner_visibility_keys():

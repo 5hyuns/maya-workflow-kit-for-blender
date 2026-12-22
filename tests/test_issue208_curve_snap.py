@@ -136,12 +136,12 @@ def test_snap_to_order_and_misses():
     assert cs.snap_to(t, {cs.SURFACE}, mouse, pm, 800, 600, surface=lambda m: (1, 2, 3)) == Vector((1, 2, 3))
 
 
-def test_gather_reads_visible_curves_meshes_and_pivots():
+def test_gather_reads_visible_curves_and_meshes():
     _clear()
     ctx = bpy.context
     ep = curves_maya.make_ep_curve(ctx, [Vector((0, 0, 0)), Vector((2, 3, 0)), Vector((4, 1, 0))], 3)
     me = bpy.data.meshes.new("m")
-    me.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0)], [(0, 1), (1, 2)], [])
+    me.from_pydata([(0.5, 0, 0), (1, 0, 0), (1, 1, 0)], [(0, 1), (1, 2)], [])
     ob = bpy.data.objects.new("tri", me)
     ctx.scene.collection.objects.link(ob)
     ob.location = (10, 0, 0)
@@ -152,11 +152,12 @@ def test_gather_reads_visible_curves_meshes_and_pivots():
     ctx.view_layer.update()
     t = cs.gather(ctx)
     pts = {tuple(round(c, 6) for c in p) for p in t.points}
-    assert (10.0, 0.0, 0.0) in pts and (11.0, 1.0, 0.0) in pts, pts          # vertices in world space + pivot
+    assert (10.5, 0.0, 0.0) in pts and (11.0, 1.0, 0.0) in pts, pts          # vertices in world space
+    assert (10.0, 0.0, 0.0) not in pts                                       # not the object's pivot
     assert (50.0, 50.0, 50.0) not in pts                                     # hidden objects are no target
     sp = ep.data.splines[0]
     cv0 = tuple(round(c, 6) for c in (ep.matrix_world @ sp.points[0].co.xyz))
-    assert cv0 in pts                                                        # curve CVs
+    assert cv0 not in pts                                                    # CVs that aren't shown
     assert len(t.curves) == 1 and len(t.edge_a) == 2
     # the gathered EP curve passes through its edit points: a curve snap at an end = the old curve's end
     region, rv3d = _view((0, 0, 30), (2, 1, 0), persp=False, ortho_size=12)

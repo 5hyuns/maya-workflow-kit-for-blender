@@ -359,12 +359,38 @@ def patch_graph_driven_keys(kd):
                                                                        ctrl=ctrl),
              {"mode": mode}, first=True, shadows=("Graph Editor",))
     for key in ("DEL", "BACK_SPACE"):
-        _add(kd, "Graph Editor", "allset.graph_driven_delete", make_event(key), first=True, shadows=("Graph Editor",))
+        for km in ("Graph Editor", "Dopesheet"):
+            _add(kd, km, "allset.graph_driven_delete", make_event(key), first=True, shadows=(km,))
     # #645: Ctrl+C / Ctrl+V take the driven keys (the kit's clipboard); pass through to Blender's copy / paste else
-    _add(kd, "Graph Editor", "allset.graph_driven_copy", make_event("C", ctrl=True), first=True,
-         shadows=("Graph Editor",))
-    _add(kd, "Graph Editor", "allset.graph_driven_paste", make_event("V", ctrl=True), first=True,
-         shadows=("Graph Editor",))
+    # In the Dope Sheet too: the last keys copied are the ones pasted, wherever they were copied
+    for km in ("Graph Editor", "Dopesheet"):
+        _add(kd, km, "allset.graph_driven_copy", make_event("C", ctrl=True), first=True, shadows=(km,))
+        _add(kd, km, "allset.graph_driven_paste", make_event("V", ctrl=True), first=True, shadows=(km,))
+        # Ctrl+Shift+V = Blender's mirrored paste: kept, with the locks it doesn't know
+        _add(kd, km, "allset.graph_driven_paste", make_event("V", ctrl=True, shift=True), {"flipped": True},
+             first=True, shadows=(km,))
+
+
+# --- the key area's right-click menu ----------------------------------------------------------------------------------
+# Maya: a plain list of the editor's commands on the press (ui/key_editor_menu.py), in place of Blender's context menu;
+# it passes through outside the key area and in the editors' other modes.
+
+def patch_key_editor_menu(kd):
+    for km in ("Graph Editor", "Dopesheet"):
+        _add(kd, km, "allset.key_editor_menu", make_event("RIGHTMOUSE"), first=True, shadows=(km,))
+
+
+# --- Blender's own key drags and locked animation layers -----------------------------------------------------------
+# Blender's drag of the selected keys comes after its marquee in the keymap; the kit's item goes right before the drag
+# and takes it only while keys of a locked layer are selected (those stay).
+
+def patch_locked_key_drag(kd):
+    for km, op in (("Graph Editor", "transform.translate"), ("Dopesheet", "transform.transform")):
+        for native in kd.find(km, op):
+            ev = native[1]
+            kd.items(km).remove(native)
+            _add(kd, km, "allset.locked_key_drag", dict(ev), shadows=(km, "Screen", "View2D"))
+            kd.items(km).append(native)
 
 
 # --- Graph Editor Region Keys tool, Pre-Select Highlight, Prefer Selected Curves ----------------------------------

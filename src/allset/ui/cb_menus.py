@@ -10,7 +10,7 @@ from bpy.props import BoolProperty, EnumProperty, StringProperty
 from .. import i18n, results
 from . import chrome
 
-from .cb_nodes import lead, pose_armature, pose_objects, set_bone_selected, targets
+from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set_bone_selected, set_rotate_order, targets
 from .cb_keys import (HIDDEN_PROP, _flag_list, is_blend_key, is_input_key, is_keyable, is_locked,
                       set_channel_flags)
 from .cb_values import (channel_fcurves, curve_owner, driver, get_value, has_channel, keyframe, remove_channel_curves,
@@ -366,13 +366,12 @@ class ALLSET_OT_cb_make_lead(bpy.types.Operator):
 
 
 class ALLSET_OT_cb_rotate_order(bpy.types.Operator):
-    """Set the rotate order (Blender converts the rotation, the pose stays): Maya channels need Euler"""
+    """Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)"""
     bl_idname = "allset.cb_rotate_order"
     bl_label = "Rotate Order"
     bl_options = {'REGISTER', 'UNDO'}
 
-    order: EnumProperty(name="Rotate Order", items=[(m, m, "") for m in
-                                                    ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX')])
+    order: EnumProperty(name="Rotate Order", items=[(m, m.lower(), "") for m in MAYA_ROTATE_ORDERS])
 
     @classmethod
     def poll(cls, context):
@@ -380,7 +379,7 @@ class ALLSET_OT_cb_rotate_order(bpy.types.Operator):
 
     def execute(self, context):
         for node in targets(context):
-            node.rotation_mode = self.order
+            set_rotate_order(node, self.order)
         return {'FINISHED'}
 
 

@@ -165,7 +165,7 @@ def test_select_hierarchy():
     modal.run_action(bpy.context, _rmb("Select Hierarchy"))
     assert bpy.context.mode == 'OBJECT'
     assert root.select_get() and child.select_get() and not other.select_get()
-    assert bpy.context.view_layer.objects.active == root
+    assert bpy.context.view_layer.objects.active == child      # select -hi: the last node below is the lead
     bpy.context.window_manager.allset_mm_target = ""
 
 

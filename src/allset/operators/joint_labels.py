@@ -19,7 +19,7 @@ import bpy
 import gpu
 from bpy.props import BoolProperty, EnumProperty
 from bpy_extras import view3d_utils
-from .. import i18n
+from .. import compat, i18n
 
 SIDE, TYPE, OTHER, DRAW = "allset_side", "allset_type", "allset_other_type", "allset_draw_label"
 OTHER_DEFAULT = "jaw"          # a new joint's otherType
@@ -100,24 +100,15 @@ def label_text(bone):
 
 # --- which joints --------------------------------------------------------------------------------------------------
 
-def _cb():
-    from ..ui import channel_box
-    return channel_box
-
-
 def selected_joints(context):
     """[(armature object, bone name)] the user picked: pose bones / edit bones, else selected skeletons' roots."""
-    cb = _cb()
-    ob = context.active_object
-    if ob is not None and ob.type == 'ARMATURE' and ob.mode == 'EDIT':
-        objs = [o for o in getattr(context, "objects_in_mode", None) or [ob] if o.type == 'ARMATURE'] or [ob]
-        return [(o, eb.name) for o in objs for eb in o.data.edit_bones if eb.select and not eb.hide]
-    if cb.pose_armature(context) is not None:
-        return [(pb.id_data, pb.name) for pb in cb.selected_bones(context)]
+    from . import picked_nodes
     out = []
-    for o in context.selected_objects:
-        if o.type == 'ARMATURE':
-            out += [(o, b.name) for b in o.data.bones if b.parent is None]
+    for ob, name in picked_nodes.nodes(context):
+        if name:
+            out.append((ob, name))
+        elif ob.type == 'ARMATURE':
+            out += [(ob, b.name) for b in ob.data.bones if b.parent is None]
     return out
 
 
@@ -438,16 +429,15 @@ class ALLSET_OT_label_from_joint_names(bpy.types.Operator):
 # --- Enable / Disable Selected IK Handles --------------------------------------------------------------------------
 
 def selected_ik_constraints(context):
-    """IK / Spline IK constraints of the selected IK handles: handle empties (the kit's ``ikHandleN`` targets) and,
-    in pose mode, selected bones that carry a kit IK (a Spline IK handle has no object of its own)."""
+    """IK / Spline IK constraints of the selected IK handles: handle empties (the kit's ``ikHandleN`` targets) and
+    picked joints whose bones carry a kit IK (a Spline IK handle has no object of its own)."""
     from .skin import ik_constraints_on
     out = []
     for o in context.selected_objects:
         out += [con for _a, _pb, con in ik_constraints_on(o)]
-    cb = _cb()
-    if cb.pose_armature(context) is not None:
-        for pb in cb.selected_bones(context):
-            out += [c for c in pb.constraints if c.type in {'IK', 'SPLINE_IK'}]
+    from . import picked_nodes
+    for node in picked_nodes.joints(context):
+        out += [c for c in picked_nodes.resolve(node).constraints if c.type in {'IK', 'SPLINE_IK'}]
     seen, uniq = set(), []
     for con in out:
         if con.as_pointer() not in seen:
@@ -518,13 +508,13 @@ _labelled = {}      # skeleton pointer -> (key, [(pose bone name, text, side)], 
 
 
 def _names_hidden(ob):
-    """What a light update (``maya_joints_cache.light_stamp``) can change of ``ob``'s labels: its bone names and the
-    bones' own hide flags."""
+    """What a light update (``maya_joints_cache.light_stamp``) can change of ``ob``'s labels: its joint names and which
+    joints are hidden (``compat.bone_hidden``)."""
     import numpy as np
-    bones = ob.data.bones
+    bones = ob.pose.bones
     hide = np.zeros(len(bones), bool)
     bones.foreach_get("hide", hide)
-    return tuple(ob.pose.bones.keys()), hide.tobytes()
+    return tuple(bones.keys()), hide.tobytes()
 
 
 def _pose_labels(ob, playing=False):
@@ -547,7 +537,7 @@ def _pose_labels(ob, playing=False):
     from ..ui import layer_joints
     hidden = layer_joints.state(ob)        # hidden by a display layer or a hidden joint above: no label
     out = [(pb.name, label_text(pb.bone), get_label(pb.bone)[0]) for pb in ob.pose.bones
-           if pb.bone.get(DRAW) and not pb.bone.hide and hidden.get(pb.name) != layer_joints.HIDDEN]
+           if pb.bone.get(DRAW) and not compat.bone_hidden(pb) and hidden.get(pb.name) != layer_joints.HIDDEN]
     if len(_labelled) > 32:
         _labelled.clear()
     _labelled[ptr] = (key, out, light, _names_hidden(ob))

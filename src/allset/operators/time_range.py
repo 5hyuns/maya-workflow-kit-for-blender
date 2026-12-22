@@ -4,9 +4,14 @@
 
 The maths is bpy-free (``zone``, ``map_frame``, ``new_range``); ``Drag`` edits the F-curves of the range's keys from
 a snapshot of every key on each update, because sorting moves the points and a KeyframePoint reference would then
-point at another key. While dragging the points are only sorted (``keyframe_points.sort`` + ``handles_recalc``):
+point at another key. ``clashes`` is the one rule for which keys a moved key replaces (the Time Slider range, Nudge
+Keys and the Graph Editor drags). While dragging the points are only sorted (``keyframe_points.sort`` + ``handles_recalc``):
 ``FCurve.update()`` also merges keys on the same frame, which would eat a key the range passes over.
 """
+
+from bisect import bisect_left
+
+SAME = 1e-3               # moved keys closer than this (in frames) are on the same frame
 
 KEY_PROPS = ("co", "handle_left", "handle_right", "handle_left_type", "handle_right_type", "interpolation", "type",
              "easing", "back", "amplitude", "period", "select_control_point", "select_left_handle",
@@ -46,16 +51,19 @@ def map_frame(t, a, b, mode, f0, f):
     return float(round(pivot_new + (t - pivot_old) * s)), s
 
 
-def clashes(xs, moved):
-    """Indices to remove after a drag: other keys within half a frame of a moved key (Maya -option over), and of
-    moved keys landing on the same frame all but the last. ``xs`` = final key times, ``moved`` = moved indices."""
-    moved = sorted(moved)
-    dest = {}
-    for i in moved:
-        dest.setdefault(round(xs[i]), []).append(i)
-    drop = {i for idx in dest.values() for i in idx[:-1]}
+def clashes(xs, moved, step=1.0):
+    """Indices to remove after keys moved: other keys within half a frame of a moved key (it replaces them, like
+    Maya), and of moved keys landing on the same frame all but the last. ``xs`` = final key times, ``moved`` = moved
+    indices, ``step`` = one frame along the curve's axis (a driven-key curve's axis is its driver's value)."""
+    moved = set(moved)
+    order = sorted(moved, key=lambda i: (xs[i], i))
+    drop = {i for i, j in zip(order, order[1:]) if xs[j] - xs[i] < SAME * step}
+    places = [xs[i] for i in order]
     for i, x in enumerate(xs):
-        if i not in moved and any(abs(x - d) < 0.5 for d in dest):
+        if i in moved:
+            continue
+        k = bisect_left(places, x)
+        if any(abs(x - p) < 0.5 * step for p in places[max(k - 1, 0):k + 1]):
             drop.add(i)
     return sorted(drop, reverse=True)
 

@@ -64,6 +64,7 @@ def make_strip(space):
 class ALLSET_OT_shelf_strip_toggle(bpy.types.Operator):
     """Show or hide the Status Line + Shelf strip above the largest 3D View"""
     bl_idname = "allset.shelf_strip_toggle"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Shelf"
 
     def execute(self, context):

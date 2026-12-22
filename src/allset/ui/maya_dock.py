@@ -38,7 +38,7 @@ from .maya_dock_roles import (KINDS, LABELS, ROLE_FLAGS, WIDTH, _MARK_FLAGS, _fl
                               _pending, _torn_menus, area_role, current_tab, find_stack, floating_kinds,
                               is_floating, kind_visible, redraw, role, set_role, set_role_later, shown_kind,
                               stack_tabs, tab_kinds, visible_kinds)
-from .maya_dock_windows import (MIN_KEEP_PX, MIN_ROWS, PAD_ROWS, _main_view, close_area,  # noqa: F401
+from .maya_dock_windows import (left_floating, MIN_KEEP_PX, MIN_ROWS, PAD_ROWS, _main_view, close_area,  # noqa: F401
                                 close_floating, close_window_later, content_height, dock, dock_tool_settings,
                                 main_window,
                                 floating_window, open_floating, open_stack, show, sized_window, split_side,
@@ -97,6 +97,7 @@ def tear_off(context, area=None):
 
         def then(new):
             set_role_later(new.screen.areas[0], kind, new)
+            left_floating(kind, new)                # it opens floating at this window's place next time
             if rest:
                 bpy.context.window_manager.allset_dock = rest[0]
             else:                                   # an empty tab stack goes away, like Maya's
@@ -209,6 +210,7 @@ class ALLSET_OT_dock_tab(bpy.types.Operator):
 
     def execute(self, context):
         context.window_manager.allset_dock = self.kind
+        left_floating(self.kind, on=False)      # shown docked: it opens docked next time
         redraw()
         return {'FINISHED'}
 
@@ -229,9 +231,17 @@ class ALLSET_OT_panel_show(bpy.types.Operator):
             from . import tool_dock
             tool_dock.toggle(context, show_only=True)       # shown already: a floating window comes to the front
             return {'FINISHED'}
-        # Outliner: docked in this layout or already floating = shown; else a floating Maya Outliner
-        if any(a.type == 'OUTLINER' for w in wm.windows for a in w.screen.areas):
+        # Outliner, like Maya: docked in the layout = shown; a floating Outliner comes to the front; else a floating
+        # Maya Outliner (an Outliner-type window of another editor, File Path Editor or Sets, is not it)
+        from . import maya_dock_windows, window_places
+        main = main_window(wm)
+        if main is not None and any(a.type == 'OUTLINER' for a in main.screen.areas):
             return {'FINISHED'}
+        for w in wm.windows:
+            if w != main and len(w.screen.areas) == 1 and w.screen.areas[0].type == 'OUTLINER' \
+                    and window_places.kind_of(w) in (None, "editor:OUTLINER"):
+                maya_dock_windows.to_front(context, w, any_editor=True)
+                return {'FINISHED'}
         return bpy.ops.allset.open_editor(ui_type='OUTLINER')
 
 

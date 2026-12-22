@@ -42,7 +42,23 @@ def _check_unsaved(force):
 _window = {"ptr": 0}         # the window a script loaded a file from (see ``script_window``)
 
 
-def _load(path):
+def _new_scene():
+    """``file -new``: the new scene of File > New Scene (``first_start.load_new_scene``: the New Scene Options'
+    default scene and units, the startup cameras), read without the script's window layout."""
+    from .. import first_start
+    from ..operators import option_windows
+    options, full = first_start.new_scene_options()
+    old = bpy.context.scene
+    before = option_windows.scene_units(old) if old is not None else None
+    first_start.load_new_scene(_load_home, options, full, before)
+    first_start.new_scene_display()
+
+
+def _load_home(path):
+    _load(None, home=path)
+
+
+def _load(path, home=None):
     """A file read leaves the running script's context without window / screen (the next
     command had no ``selected_objects``; a ``temp_override`` around the load doesn't bring them back), so the window
     is remembered and every later cmds call runs in it (``cmds_shim._guarded``)."""
@@ -51,7 +67,7 @@ def _load(path):
     _window["ptr"] = win.as_pointer() if win is not None else 0
     if path is None:
         from .. import app_template
-        bpy.ops.wm.read_homefile(filepath=app_template.STARTUP, load_ui=False)
+        bpy.ops.wm.read_homefile(filepath=home or app_template.STARTUP, load_ui=False)
     else:
         bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
 
@@ -93,7 +109,7 @@ def file(*args, **kwargs):  # noqa: A001 - Maya's command name
         return _state["name"]
     if new:
         _check_unsaved(force)
-        _load(None)
+        _new_scene()
         return "untitled"
     if open_:
         if not args:

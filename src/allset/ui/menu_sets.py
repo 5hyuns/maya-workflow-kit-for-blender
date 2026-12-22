@@ -56,7 +56,12 @@ def menu_rows(items, prefix):
 
 
 def _draw_items(layout, items, prefix, submenus):
-    kids = menu_rows(items, prefix)
+    draw_rows(layout, menu_rows(items, prefix), submenus)
+
+
+def draw_rows(layout, kids, submenus):
+    """Draw (path, item) rows of Maya menu items (``menu_rows``; path None = a separator): submenus, option boxes,
+    items. Also used by menus that show some items of a menu bar (``key_editor_menu``)."""
     texts = item_texts([(path, it[0], path in OPTION_BOXES) for path, it in kids
                         if path is not None and not menu_map.is_submenu(path, sub_items(path, it))])
     for path, it in kids:

@@ -197,7 +197,6 @@ def _preview_bridge(ob, record, params, unit):
         bmesh.update_edit_mesh(ob.data, loop_triangles=True, destructive=False)
     else:
         ob.data.update()
-    record.params = dict(params)
     return True
 
 

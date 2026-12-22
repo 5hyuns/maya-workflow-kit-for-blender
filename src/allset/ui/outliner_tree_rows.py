@@ -277,15 +277,20 @@ def tail_rows(scene, opts):
     for coll in sets.all_sets():
         mem = sets.members(coll, scene)
         parts = sets.part_objects(coll, scene)
-        opened = bool(mem or parts) and (coll.allset_expanded or match is not None)
+        joints = sets.joint_members(coll, scene)
+        opened = bool(mem or parts or joints) and (coll.allset_expanded or match is not None)
         below = [Row('MEMBER', ob.name, coll.name, 1, False, False, ob.name, icon_kind(ob), None) for ob in mem
                  if match is None or match(ob.name)] if opened else []
         # component members: one row per Maya name (pCube1.vtx[0:3]); the row's object is the mesh
         below += [Row('MEMBER', ob.name, coll.name, 1, False, False, label, icon_kind(ob), None) for ob in parts
                   for label in sets.component_names(coll, ob) if match is None or match(label)] if opened else []
+        # joint members: one row per joint, the row's object is its skeleton
+        below += [Row('MEMBER', ob.name, coll.name, 1, False, False, name, 'JOINT', None) for ob, names in joints.items()
+                  for name in names if match is None or match(name)] if opened else []
         if match is not None and not match(coll.name) and not below:
             continue
-        rows.append(Row('SET', coll.name, "", 0, bool(mem or parts), opened, coll.name, 'SET', ('S', coll.name)))
+        rows.append(Row('SET', coll.name, "", 0, bool(mem or parts or joints), opened, coll.name, 'SET',
+                        ('S', coll.name)))
         rows += below
     return rows
 

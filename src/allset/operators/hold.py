@@ -42,8 +42,10 @@ class SnapGroup(HoldGroup):
         elements = set().union(*(self.ELEMENTS[n] for n in names))
         ts.snap_elements = elements
         ts.use_snap = True
-        # a held snap key snaps whatever transform runs (#139: an Affect flag left off ignored X / V)
-        ts.use_snap_translate = ts.use_snap_rotate = ts.use_snap_scale = True
+        # a held snap key snaps a move whatever the Affect flags say (#139). Like Maya, Rotate and Scale only take
+        # the steps of J: X / C / V change nothing there.
+        ts.use_snap_translate = True
+        ts.use_snap_rotate = ts.use_snap_scale = "step" in names
         # Maya snaps the manipulator centre (the pivot / the component bbox centre), not the
         # object's closest point.
         ts.snap_target = 'CENTER'

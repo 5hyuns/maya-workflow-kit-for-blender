@@ -13,6 +13,8 @@ P / Shift+P and freeing location-constrained joints, and re-exports the other mo
 """
 
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Matrix, Vector
 
@@ -166,7 +168,10 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
     """Maya Orient Joint: orient the joints from their positions (primary axis down the chain, secondary axis by the
     bend or a world direction)"""
     bl_idname = "allset.orient_joint"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Orient Joint Options"
+    option_action = i18n.mark("Orient")
+    option_width = 360
     bl_options = {'UNDO'}
 
     to_world: BoolProperty(name="Orient Joint to World", default=False)
@@ -192,7 +197,8 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
         # Maya: a plain menu click runs with the saved options, the option box opens the window (the
         # dialog on every click kept the keyboard until closed). Blender keeps the last values.
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=360, confirm_text="Orient")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         _load_options(self, "orient_joint", self.OPTIONS)
         return self.execute(context)
 
@@ -306,7 +312,10 @@ def copy_rotate(ob, pairs):
 class ALLSET_OT_mirror_joints(bpy.types.Operator):
     """Maya Mirror Joints: copy the selected joints and their children across a plane through the origin"""
     bl_idname = "allset.mirror_joints"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Mirror Joints Options"
+    option_action = i18n.mark("Mirror")
+    option_width = 360
     bl_options = {'UNDO'}
 
     # XZ: front and back trade places, the plane Maya mirrors across until another one is picked
@@ -327,7 +336,8 @@ class ALLSET_OT_mirror_joints(bpy.types.Operator):
         # Maya: a plain menu click runs with the saved options, the option box opens the window (the
         # dialog on every click kept the keyboard until closed). Blender keeps the last values.
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=360, confirm_text="Mirror")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         _load_options(self, "mirror_joints", ("plane", "function", "search", "replace"))
         return self.execute(context)
 
@@ -382,14 +392,8 @@ class ALLSET_OT_parent_joint(bpy.types.Operator):
         return _armature(context) is not None
 
     def execute(self, context):
-        ob = _armature(context)
-        active = active_joint_name(ob)
-        names = [n for n in selected_joint_names(ob) if n != active]
-        if active is None or not names:
-            self.report({'WARNING'}, "Select the child joints, then the parent joint last")
-            return {'CANCELLED'}
-        results.result(self, f"Parented {parent_joints(ob, names, active)} joint(s) to {active}")
-        return {'FINISHED'}
+        from . import parenting
+        return parenting.parent_picked(self, context)
 
 
 class ALLSET_OT_unparent_joint(bpy.types.Operator):

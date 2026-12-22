@@ -5296,7 +5296,6 @@
    "Blender has no partitions (sets whose members can't be in another set of the partition): use Create > Sets > Set.": "Blender has no partitions (sets whose members can't be in another set of the partition): use Create > Sets > Set.",
    "Blender has no projects: Maya Workflow Kit keeps this folder, opens file dialogs in its scenes folder and renders to its images folder.": "Blender has no projects: Maya Workflow Kit keeps this folder, opens file dialogs in its scenes folder and renders to its images folder.",
    "Blender has no projects: Maya Workflow Kit makes Maya's project folders and keeps the folder as your project.": "Blender has no projects: Maya Workflow Kit makes Maya's project folders and keeps the folder as your project.",
-   "Blender has no relationship editor layout: the Outliner and Properties sit beside the view in every workspace.": "Blender has no relationship editor layout: the Outliner and Properties sit beside the view in every workspace.",
    "Blender has no repeating stamp brush: Layer is the closest (also sculpt Ctrl+9).": "Blender has no repeating stamp brush: Layer is the closest (also sculpt Ctrl+9).",
    "Blender has no scene time warp: remap time per action with an NLA strip's Scale / Repeat or a Time Offset modifier.": "Blender has no scene time warp: remap time per action with an NLA strip's Scale / Repeat or a Time Offset modifier.",
    "Blender has no selection by this type or constraint: Select All by Type, Select Linked and Select Similar are the closest.": "Blender has no selection by this type or constraint: Select All by Type, Select Linked and Select Similar are the closest.",
@@ -5775,7 +5774,9 @@
   "Labels/operators/blend_shapes_227": {
    "<blendShape>/<target>\\t<target>... picked in the Shape Editor": "<blendShape>/<target>\\t<target>... picked in the Shape Editor",
    "Add Combination Target": "Add Combination Target",
+   "Add Combination Target Options": "Add Combination Target Options",
    "Add In-Between Target": "Add In-Between Target",
+   "Add In-Between Target Options": "Add In-Between Target Options",
    "Combination Method": "Combination Method",
    "Combination method": "Combination method",
    "Delete In-Between Target": "Delete In-Between Target",
@@ -6038,8 +6039,10 @@
    "Maya units (offsetCurve distance)": "Maya units (offsetCurve distance)",
    "Offset Curve": "Offset Curve",
    "Offset Distance": "Offset Distance",
+   "Open/Close": "Open/Close",
    "Pencil Curve Tool": "Pencil Curve Tool",
    "Planar": "Planar",
+   "Reverse Direction": "Reverse Direction",
    "Sweep Mesh": "Sweep Mesh"
   },
   "Labels/operators/curves_207": {
@@ -6101,6 +6104,7 @@
   },
   "Labels/operators/dag": {
    "Delete": "Delete",
+   "Hierarchy": "Hierarchy",
    "Isolate Select": "Isolate Select"
   },
   "Labels/operators/deform_edit": {
@@ -6178,6 +6182,12 @@
   "Labels/operators/dome_light": {
    "Dome Light": "Dome Light"
   },
+  "Labels/operators/drag_select": {
+   "Drag": "Drag",
+   "Drag Select": "Drag Select",
+   "Paint Select": "Paint Select",
+   "Paint Selection Tool": "Paint Selection Tool"
+  },
   "Labels/operators/driven_key": {
    "Close": "Close",
    "Driven": "Driven",
@@ -6214,6 +6224,7 @@
   "Labels/operators/duplicate_face": {
    "Copied faces that share a vertex stay joined": "Copied faces that share a vertex stay joined",
    "Duplicate": "Duplicate",
+   "Duplicate Face Options": "Duplicate Face Options",
    "Keep the faces the copies were made from (off: take them out, like Extract)": "Keep the faces the copies were made from (off: take them out, like Extract)",
    "Make each copied piece an object of its own": "Make each copied piece an object of its own",
    "Move the edges of each copy inward (negative: outward), in Maya units": "Move the edges of each copy inward (negative: outward), in Maya units",
@@ -6522,8 +6533,10 @@
    "Copy Keys": "Copy Keys",
    "Delete Keys": "Delete Keys",
    "Deselect": "Deselect",
+   "Flipped": "Flipped",
    "Marquee Driven Keys": "Marquee Driven Keys",
    "Paste Keys": "Paste Keys",
+   "Paste the mirrored pose": "Paste the mirrored pose",
    "Select Driven Keys": "Select Driven Keys",
    "Set": "Set",
    "Toggle": "Toggle"
@@ -6623,6 +6636,7 @@
    "Left": "Left",
    "Maya Time Snap": "Maya Time Snap",
    "Middle": "Middle",
+   "Move Keys": "Move Keys",
    "Move Keys (Axis Lock)": "Move Keys (Axis Lock)",
    "Shift Press on Keys": "Shift Press on Keys",
    "Tool": "Tool",
@@ -6801,9 +6815,11 @@
    "Auto orient secondary axis": "Auto orient secondary axis",
    "Behavior": "Behavior",
    "Maya 2025+: the secondary axis follows the bend of the chain, turned toward the world orientation": "Maya 2025+: the secondary axis follows the bend of the chain, turned toward the world orientation",
+   "Mirror": "Mirror",
    "Mirror Across": "Mirror Across",
    "Mirror Function": "Mirror Function",
    "Mirror Joints Options": "Mirror Joints Options",
+   "Orient": "Orient",
    "Orient Children of Joint": "Orient Children of Joint",
    "Orient Joint Options": "Orient Joint Options",
    "Orient Joint to World": "Orient Joint to World",
@@ -7006,6 +7022,7 @@
    "Mirror Axis": "Mirror Axis",
    "Mirror Axis Position": "Mirror Axis Position",
    "Mirror Direction": "Mirror Direction",
+   "Mirror Options": "Mirror Options",
    "Object": "Object",
    "Offset": "Offset",
    "Operation": "Operation",
@@ -7487,6 +7504,7 @@
    "Movie File": "Movie File",
    "Play the playblast when it is done": "Play the playblast when it is done",
    "Playblast": "Playblast",
+   "Playblast Options": "Playblast Options",
    "Quality": "Quality",
    "Save to File": "Save to File",
    "Scale": "Scale",
@@ -7738,7 +7756,9 @@
   "Labels/operators/pose_space_227": {
    "Add Pose": "Add Pose",
    "Add Shape": "Add Shape",
+   "Create": "Create",
    "Create Pose Interpolator": "Create Pose Interpolator",
+   "Create Pose Interpolator Options": "Create Pose Interpolator Options",
    "Create neutral poses": "Create neutral poses",
    "Delete": "Delete",
    "Driver twist axis": "Driver twist axis",
@@ -7909,7 +7929,9 @@
   "Labels/operators/sets": {
    "Add": "Add",
    "Add Selected Objects": "Add Selected Objects",
+   "Create": "Create",
    "Create Quick Select Set": "Create Quick Select Set",
+   "Create Set Options": "Create Set Options",
    "Delete Set": "Delete Set",
    "Edit Set": "Edit Set",
    "Enter Quick Select Set name": "Enter Quick Select Set name",
@@ -7958,6 +7980,7 @@
    "Use Depth Map Shadows, like Maya (kept by the kit; Blender's shadows are its own)": "Use Depth Map Shadows, like Maya (kept by the kit; Blender's shadows are its own)"
   },
   "Labels/operators/skeleton_menu": {
+   "Connect": "Connect",
    "Connect Joint Options": "Connect Joint Options",
    "Disconnect Joint": "Disconnect Joint",
    "Insert Joint Tool": "Insert Joint Tool",
@@ -7973,6 +7996,7 @@
   "Labels/operators/skin_basics": {
    "Go to Bind Pose": "Go to Bind Pose",
    "Max influences": "Max influences",
+   "Prune": "Prune",
    "Prune Weights Options": "Prune Weights Options",
    "Prune below": "Prune below",
    "Set Max Influences": "Set Max Influences"
@@ -8143,6 +8167,7 @@
    "Default 30: faces at a smaller angle shade smooth across the edge": "Default 30: faces at a smaller angle shade smooth across the edge",
    "Method": "Method",
    "Soften/Harden Edges": "Soften/Harden Edges",
+   "Soften/Harden Edges Options": "Soften/Harden Edges Options",
    "Texture Borders": "Texture Borders"
   },
   "Labels/operators/surfaces_maya": {
@@ -8282,7 +8307,9 @@
    "Sample space": "Sample space",
    "Search method": "Search method",
    "Topology": "Topology",
+   "Transfer": "Transfer",
    "Transfer Attributes": "Transfer Attributes",
+   "Transfer Attributes Options": "Transfer Attributes Options",
    "UV": "UV",
    "UV Sets": "UV Sets",
    "Vertex normal": "Vertex normal",
@@ -8547,6 +8574,7 @@
   },
   "Labels/operators/uv_shells": {
    "Center on closest tile": "Center on closest tile",
+   "Copy UVs": "Copy UVs",
    "Create UV Shell": "Create UV Shell",
    "Delete UVs": "Delete UVs",
    "Distribute Shells": "Distribute Shells",
@@ -8554,6 +8582,7 @@
    "First onto Second": "First onto Second",
    "Flip reversed UV shells": "Flip reversed UV shells",
    "Gather Shells": "Gather Shells",
+   "Invert": "Invert",
    "Limit shell size": "Limit shell size",
    "Merge UVs": "Merge UVs",
    "Move and Sew": "Move and Sew",
@@ -8561,6 +8590,8 @@
    "Number of faces": "Number of faces",
    "Orient Shells": "Orient Shells",
    "Orient Shells to Edges": "Orient Shells to Edges",
+   "Pin": "Pin",
+   "Pin Selection": "Pin Selection",
    "Preserve aspect ratio": "Preserve aspect ratio",
    "Second onto First": "Second onto First",
    "Shell Padding": "Shell Padding",
@@ -8571,6 +8602,7 @@
    "Stack and Orient": "Stack and Orient",
    "Threshold": "Threshold",
    "UV": "UV",
+   "Unpin": "Unpin",
    "Unstack Shells": "Unstack Shells"
   },
   "Labels/operators/uv_stitch": {
@@ -9208,6 +9240,7 @@
    "Add Limit": "Add Limit",
    "Apply": "Apply",
    "Attribute Editor / Channel Box": "Attribute Editor / Channel Box",
+   "Attribute Editor Button": "Attribute Editor Button",
    "Attribute Editor Tab": "Attribute Editor Tab",
    "Blender Modifiers": "Blender Modifiers",
    "Copy Tab": "Copy Tab",
@@ -9236,15 +9269,16 @@
    "Division Levels": "Division Levels",
    "Enabled (Node State)": "Enabled (Node State)",
    "Extra Attributes": "Extra Attributes",
-   "Harden (Flat)": "Harden (Flat)",
+   "Harden Edge": "Harden Edge",
    "Joint Orient": "Joint Orient",
    "Light Group": "Light Group",
    "Render Levels": "Render Levels",
    "Reset All": "Reset All",
    "Reset Character": "Reset Character",
+   "Rotate Order": "Rotate Order",
    "Shading Group Attributes": "Shading Group Attributes",
-   "Soften (Smooth)": "Soften (Smooth)",
-   "Soften by Angle": "Soften by Angle",
+   "Soften Edge": "Soften Edge",
+   "Soften/Harden Edges": "Soften/Harden Edges",
    "Stiffness": "Stiffness",
    "Surface Material": "Surface Material",
    "Type Manipulator": "Type Manipulator",
@@ -9264,6 +9298,7 @@
    "Auto Load Selected Attributes": "Auto Load Selected Attributes",
    "Blender Modifiers...": "Blender Modifiers...",
    "Dock": "Dock",
+   "Envelope": "Envelope",
    "Extrude Distance": "Extrude Distance",
    "Notes": "Notes",
    "Notes of the node shown (Maya's notes attribute; kept in the file)": "Notes of the node shown (Maya's notes attribute; kept in the file)",
@@ -9465,7 +9500,9 @@
    "Selected": "Selected",
    "Selected Channels": "Selected Channels",
    "The lead's name: Enter renames it": "The lead's name: Enter renames it",
-   "Value": "Value"
+   "The name of the node the Attribute Editor shows: Enter renames it": "The name of the node the Attribute Editor shows: Enter renames it",
+   "Value": "Value",
+   "Visibility": "Visibility"
   },
   "Labels/ui/component_editor": {
    "Auto Normalization:": "Auto Normalization:",
@@ -10017,6 +10054,13 @@
   "Labels/ui/interactive_tool": {
    "Drag in a view to place and size the polygon primitive picked from the Create menu or shelf, drag again for its height (Maya Interactive Creation)": "Drag in a view to place and size the polygon primitive picked from the Create menu or shelf, drag again for its height (Maya Interactive Creation)",
    "Interactive Creation": "Interactive Creation"
+  },
+  "Labels/ui/key_editor_menu": {
+   "Frame": "Frame",
+   "Insert Key": "Insert Key",
+   "Key Editor Menu": "Key Editor Menu",
+   "Snap Buffer": "Snap Buffer",
+   "Swap Buffer": "Swap Buffer"
   },
   "Labels/ui/layer_editor": {
    "Add Selected Objects": "Add Selected Objects",
@@ -10591,6 +10635,7 @@
    "Name": "Name",
    "No blendShape: select a mesh and Create Blend Shape": "No blendShape: select a mesh and Create Blend Shape",
    "Rebuild Target": "Rebuild Target",
+   "Remove Blend Shape Target": "Remove Blend Shape Target",
    "Reset": "Reset",
    "Search": "Search",
    "Select Shape": "Select Shape",
@@ -12986,7 +13031,7 @@
    "Windows > Relationship Editors > Character Sets: Maya's Relationship Editor in character mode\nlists the character sets, highlights the current one and edits its members from the selection — here a popup over\nthe kit character sets (= scene Keying Sets).": "Windows > Relationship Editors > Character Sets: Maya's Relationship Editor in character mode\nlists the character sets, highlights the current one and edits its members from the selection — here a popup over\nthe kit character sets (= scene Keying Sets)."
   },
   "Tooltips/operators/cluster_soft_mod": {
-   "Make a cluster of the selected components (or the whole object): a Hook modifier ``clusterN`` driven by the\nhandle ``clusterNHandle`` at their centre (Maya Deform > Cluster)": "Make a cluster of the selected components (or the whole object): a Hook modifier ``clusterN`` driven by the\nhandle ``clusterNHandle`` at their centre (Maya Deform > Cluster)",
+   "Make one cluster of the selected components, or of the whole selected objects: a Hook modifier ``clusterN`` on\neach object, driven by the one handle ``clusterNHandle`` at their centre (Maya Deform > Cluster)": "Make one cluster of the selected components, or of the whole selected objects: a Hook modifier ``clusterN`` on\neach object, driven by the one handle ``clusterNHandle`` at their centre (Maya Deform > Cluster)",
    "Soft modification at the selection: a Hook modifier ``softModN`` on the whole mesh with Maya's falloff\n(radius 5, smooth) driven by ``softModNHandle`` (Maya Deform > Soft Modification)": "Soft modification at the selection: a Hook modifier ``softModN`` on the whole mesh with Maya's falloff\n(radius 5, smooth) driven by ``softModNHandle`` (Maya Deform > Soft Modification)"
   },
   "Tooltips/operators/color_sets_maya": {
@@ -13057,11 +13102,13 @@
   },
   "Tooltips/operators/curve_tools": {
    "Add points at the end of the selected curve (Maya Curves > Add Points Tool: extrude the end point)": "Add points at the end of the selected curve (Maya Curves > Add Points Tool: extrude the end point)",
+   "Close the selected open curves and open the closed ones (Maya Curves > Open/Close)": "Close the selected open curves and open the closed ones (Maya Curves > Open/Close)",
    "Draw a new curve freehand (Maya Create > Curve Tools > Pencil Curve Tool: Blender's curve Draw tool)": "Draw a new curve freehand (Maya Create > Curve Tools > Pencil Curve Tool: Blender's curve Draw tool)",
    "Fill the selected closed curves with a flat surface (Maya Surfaces > Planar)": "Fill the selected closed curves with a flat surface (Maya Surfaces > Planar)",
    "Make a bevelled solid from the selected closed curves, the curves kept (Maya Surfaces > Bevel Plus)": "Make a bevelled solid from the selected closed curves, the curves kept (Maya Surfaces > Bevel Plus)",
    "Make a copy of the selected curves moved sideways in their plane (Maya Curves > Offset > Offset Curve)": "Make a copy of the selected curves moved sideways in their plane (Maya Curves > Offset > Offset Curve)",
-   "Make a tube mesh along the selected curves; its profile, size and steps stay editable and it follows the\ncurves (Maya Create > Sweep Mesh)": "Make a tube mesh along the selected curves; its profile, size and steps stay editable and it follows the\ncurves (Maya Create > Sweep Mesh)"
+   "Make a tube mesh along the selected curves; its profile, size and steps stay editable and it follows the\ncurves (Maya Create > Sweep Mesh)": "Make a tube mesh along the selected curves; its profile, size and steps stay editable and it follows the\ncurves (Maya Create > Sweep Mesh)",
+   "Reverse the direction of the selected curves (Maya Curves > Reverse Direction)": "Reverse the direction of the selected curves (Maya Curves > Reverse Direction)"
   },
   "Tooltips/operators/curves_207": {
    "A cubic curve through the CVs of each selected linear curve (Maya Curves > Fit B-spline)": "A cubic curve through the CVs of each selected linear curve (Maya Curves > Fit B-spline)",
@@ -13092,7 +13139,8 @@
   "Tooltips/operators/dag": {
    "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)": "Delete the picked joints and the joints below them (Maya Edit > Delete with joints selected)",
    "Delete the selected objects and everything below them (Maya Edit > Delete)": "Delete the selected objects and everything below them (Maya Edit > Delete)",
-   "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back": "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back"
+   "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back": "Isolate Select: show only the selected objects and everything below them, or only the faces of the selected\ncomponents (Maya Ctrl+1); again = back",
+   "Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)": "Select the selected objects and everything below them, keeping the selection (Maya Select > Hierarchy)"
   },
   "Tooltips/operators/deform_edit": {
    "A dropoff locator at the selected point of a wire curve: Percent scales the dropoff distance there\n(Maya Deform > Wire > Wire Dropoff Locator)": "A dropoff locator at the selected point of a wire curve: Percent scales the dropoff distance there\n(Maya Deform > Wire > Wire Dropoff Locator)",
@@ -13135,6 +13183,10 @@
   },
   "Tooltips/operators/dome_light": {
    "Dome light: an image (HDRI) around the scene lights it, Blender's World environment. Rotate the domeLight\nlocator to turn the image; its Intensity attribute is the brightness": "Dome light: an image (HDRI) around the scene lights it, Blender's World environment. Rotate the domeLight\nlocator to turn the image; its Intensity attribute is the brightness"
+  },
+  "Tooltips/operators/drag_select": {
+   "Pick the tool that selects the components you drag over": "Pick the tool that selects the components you drag over",
+   "Select the components you drag over": "Select the components you drag over"
   },
   "Tooltips/operators/driven_key": {
    "Close the Set Driven Key window (driven values posed but not keyed go back to the curve)": "Close the Set Driven Key window (driven values posed but not keyed go back to the curve)",
@@ -13259,7 +13311,7 @@
   },
   "Tooltips/operators/graph_driven_keys": {
    "Copy the selected keys in the Graph Editor, the keys of driven-key curves too": "Copy the selected keys in the Graph Editor, the keys of driven-key curves too",
-   "Delete the selected keys in the Graph Editor, the keys of driven-key curves too": "Delete the selected keys in the Graph Editor, the keys of driven-key curves too",
+   "Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet": "Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet",
    "Paste keys in the Graph Editor, the copied keys of driven-key curves too": "Paste keys in the Graph Editor, the copied keys of driven-key curves too",
    "Pick and drag the keys of a driven-key curve in the Graph Editor like any other key": "Pick and drag the keys of a driven-key curve in the Graph Editor like any other key",
    "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)": "The Graph Editor marquee also picks the keys of the driven-key curves the kit draws (passes through to the\nmarquee; with no key of Blender's own to pick, the kit runs the marquee)"
@@ -13290,6 +13342,7 @@
    "Center the Graph Editor on the current time, keeping the zoom (Maya t)": "Center the Graph Editor on the current time, keeping the zoom (Maya t)",
    "Edit keys: the selected keys in the Graph Editor, else the selection's keys at the current time\n(Maya Shift+S marking menu > Keys)": "Edit keys: the selected keys in the Graph Editor, else the selection's keys at the current time\n(Maya Shift+S marking menu > Keys)",
    "Insert Key tool while held: MMB click / drag in the Graph Editor inserts a key on the selected curves at that\nframe, keeping the curve shape (Maya i)": "Insert Key tool while held: MMB click / drag in the Graph Editor inserts a key on the selected curves at that\nframe, keeping the curve shape (Maya i)",
+   "Lock or unlock the selected channels in the Graph Editor or the Dope Sheet, also in folded rows": "Lock or unlock the selected channels in the Graph Editor or the Dope Sheet, also in folded rows",
    "Maya 2026 Dope Sheet keys: g frames the playback range, t centres the current time, h / j lock / unlock the\nselected channels (the same as the Graph Editor's keys in Maya 2026)": "Maya 2026 Dope Sheet keys: g frames the playback range, t centres the current time, h / j lock / unlock the\nselected channels (the same as the Graph Editor's keys in Maya 2026)",
    "Maya Curves > Pre / Post Infinity on the selected curves: Cycle / Cycle with Offset / Oscillate = a Cycles\nmodifier side, Linear / Constant = the curve's extrapolation (each side keeps its own)": "Maya Curves > Pre / Post Infinity on the selected curves: Cycle / Cycle with Offset / Oscillate = a Cycles\nmodifier side, Linear / Constant = the curve's extrapolation (each side keeps its own)",
    "Maya Edit > Change Curve Color (option box = the colour) / Remove Curve Color on the selected curves": "Maya Edit > Change Curve Color (option box = the colour) / Remove Curve Color on the selected curves",
@@ -13304,6 +13357,7 @@
    "Select the keys that aren't on whole frames (Maya Edit > Select Unsnapped)": "Select the keys that aren't on whole frames (Maya Edit > Select Unsnapped)"
   },
   "Tooltips/operators/graph_move": {
+   "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay": "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay",
    "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)": "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)",
    "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames": "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames",
    "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press": "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press",
@@ -13595,7 +13649,7 @@
    "Rotate the pivot axes live without rotating the object": "Rotate the pivot axes live without rotating the object"
   },
   "Tooltips/operators/pivot_translate": {
-   "Move the pivot only; hold J for discrete steps and release J to move freely": "Move the pivot only; hold J for discrete steps and release J to move freely"
+   "Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)": "Move the pivot only, snapping like a Move drag (V / C / X / J held, or the Status Line snap buttons)"
   },
   "Tooltips/operators/playback_maya": {
    "Playback looping: Continuous, Once, Oscillate (click for the next one)": "Playback looping: Continuous, Once, Oscillate (click for the next one)"
@@ -13745,6 +13799,7 @@
    "Select the components shaped like the selected ones (Maya Select Similar)": "Select the components shaped like the selected ones (Maya Select Similar)"
   },
   "Tooltips/operators/sets": {
+   "A set a joint is a member of.": "A set a joint is a member of.",
    "Edit a set: add / remove the selected objects, rename, delete, show its members": "Edit a set: add / remove the selected objects, rename, delete, show its members",
    "New set holding the selected objects": "New set holding the selected objects",
    "New set of the selected objects, also listed under Edit > Quick Select Sets": "New set of the selected objects, also listed under Edit > Quick Select Sets",
@@ -13962,6 +14017,7 @@
    "Maya UV Shell selection: the faces a box / lasso picks grow to their whole UV shells (passes the drag on)": "Maya UV Shell selection: the faces a box / lasso picks grow to their whole UV shells (passes the drag on)"
   },
   "Tooltips/operators/uv_shells": {
+   "Copy the UVs of the selected faces; vertices, edges and UVs are refused (Maya Copy)": "Copy the UVs of the selected faces; vertices, edges and UVs are refused (Maya Copy)",
    "Cut the UVs around the selected faces so they become their own shell (Maya Create UV Shell)": "Cut the UVs around the selected faces so they become their own shell (Maya Create UV Shell)",
    "Delete the UVs of every face that uses the selection (Maya Delete UVs: Blender keeps a UV per corner, so\nthey collapse to 0,0)": "Delete the UVs of every face that uses the selection (Maya Delete UVs: Blender keeps a UV per corner, so\nthey collapse to 0,0)",
    "Line the selected shells up to the right, widest first, touching (Maya Distribute Shells)": "Line the selected shells up to the right, widest first, touching (Maya Distribute Shells)",
@@ -13970,6 +14026,7 @@
    "Move the selected UV shells by whole tiles into the 0-1 tile, keeping their size (Maya Gather Shells)": "Move the selected UV shells by whole tiles into the 0-1 tile, keeping their size (Maya Gather Shells)",
    "Move the shells so their selected UVs meet at the centre of those UVs (Maya Snap and Stack)": "Move the shells so their selected UVs meet at the centre of those UVs (Maya Snap and Stack)",
    "Move the smaller shell onto the other along the selected edges and sew them (Maya Move and Sew)": "Move the smaller shell onto the other along the selected edges and sew them (Maya Move and Sew)",
+   "Pin, unpin or invert the pins of the selected UVs; an edge gives the UVs of its ends on the faces beside it\n(Maya Pin Selection)": "Pin, unpin or invert the pins of the selected UVs; an edge gives the UVs of its ends on the faces beside it\n(Maya Pin Selection)",
    "Scale the UVs of the faces the selection touches to fill the 0-1 tile under them, u and v separately (Maya\nNormalize); UVs shared with untouched faces split off": "Scale the UVs of the faces the selection touches to fill the 0-1 tile under them, u and v separately (Maya\nNormalize); UVs shared with untouched faces split off",
    "Spread the selected shells apart so none overlap, keeping their size and the group's centre\n(Maya Unstack Shells; Blender Pack Islands without scaling)": "Spread the selected shells apart so none overlap, keeping their size and the group's centre\n(Maya Unstack Shells; Blender Pack Islands without scaling)",
    "Stack the selected UV shells on the centre of their bounding box (Maya Stack Shells)": "Stack the selected UV shells on the centre of their bounding box (Maya Stack Shells)",
@@ -14089,6 +14146,7 @@
    "Hide nodes of this type in the attribute editor": "Hide nodes of this type in the attribute editor",
    "Load current selection into the Attribute Editor": "Load current selection into the Attribute Editor",
    "Open Blender's modifier stack of the selected object in a floating window: every modifier with its settings,\nthe order and Add Modifier. Like the Attribute Editor it follows the selection (#689); Copy Tab keeps one node.\nEach modifier is also a history node in Channel Box INPUTS and an Attribute Editor tab": "Open Blender's modifier stack of the selected object in a floating window: every modifier with its settings,\nthe order and Add Modifier. Like the Attribute Editor it follows the selection (#689); Copy Tab keeps one node.\nEach modifier is also a history node in Channel Box INPUTS and an Attribute Editor tab",
+   "Run this button on the node the Attribute Editor shows, not on the selection (like Maya)": "Run this button on the node the Attribute Editor shows, not on the selection (like Maya)",
    "Select only the node shown in the Attribute Editor": "Select only the node shown in the Attribute Editor",
    "Set Attribute Editor focus to this node (it stays on this node and tab; turn List > Pin Tab off to follow\nthe selection again)": "Set Attribute Editor focus to this node (it stays on this node and tab; turn List > Pin Tab off to follow\nthe selection again)",
    "Show all the related nodes in the attribute editor": "Show all the related nodes in the attribute editor",
@@ -14161,7 +14219,7 @@
    "Maya Channels > Freeze (makeIdentity -apply on the chosen channels)": "Maya Channels > Freeze (makeIdentity -apply on the chosen channels)",
    "Paste the copied attribute values onto every selected object that has those attributes (like Maya, the channels\nselected now don't matter)": "Paste the copied attribute values onto every selected object that has those attributes (like Maya, the channels\nselected now don't matter)",
    "Put the Channel Box settings (slider speed, Hyperbolic, manipulators) back to their start values": "Put the Channel Box settings (slider speed, Hyperbolic, manipulators) back to their start values",
-   "Set the rotate order (Blender converts the rotation, the pose stays): Maya channels need Euler": "Set the rotate order (Blender converts the rotation, the pose stays): Maya channels need Euler",
+   "Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)": "Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)",
    "Show every hidden channel again": "Show every hidden channel again"
   },
   "Tooltips/ui/cb_model_node": {
@@ -14338,6 +14396,10 @@
   },
   "Tooltips/ui/input_line": {
    "Toggle construction history on / off (Maya Status Line): off = new primitives, extrusions and bevels keep no\nhistory node": "Toggle construction history on / off (Maya Status Line): off = new primitives, extrusions and bevels keep no\nhistory node"
+  },
+  "Tooltips/ui/key_editor_menu": {
+   "Insert a key on the selected curves at the clicked frame, keeping the curve's shape": "Insert a key on the selected curves at the clicked frame, keeping the curve's shape",
+   "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)"
   },
   "Tooltips/ui/layer_editor": {
    "Add (or remove) the selected objects to the active display layer": "Add (or remove) the selected objects to the active display layer",
@@ -14559,6 +14621,7 @@
    "Maya's Shape Editor (a marked Properties Tool tab in its own window)": "Maya's Shape Editor (a marked Properties Tool tab in its own window)",
    "Mirror the selected targets: one side's deformation copied onto the other (Maya Shapes > Mirror Target)": "Mirror the selected targets: one side's deformation copied onto the other (Maya Shapes > Mirror Target)",
    "Open the Shape Editor: blendShape nodes (shape keys) with their targets' weights, Edit and Key\n(Maya Windows > Animation Editors > Shape Editor)": "Open the Shape Editor: blendShape nodes (shape keys) with their targets' weights, Edit and Key\n(Maya Windows > Animation Editors > Shape Editor)",
+   "Remove the selected target shapes from the base mesh selected last (Maya Deform > Blend Shape > Remove)": "Remove the selected target shapes from the base mesh selected last (Maya Deform > Blend Shape > Remove)",
    "Select this row in the Shape Editor": "Select this row in the Shape Editor",
    "Set a key on the selected targets' weights at the current time (Maya Shapes > Key)": "Set a key on the selected targets' weights at the current time (Maya Shapes > Key)",
    "Set the selected targets' weights to 0 (Maya Shapes > Reset)": "Set the selected targets' weights to 0 (Maya Shapes > Reset)",

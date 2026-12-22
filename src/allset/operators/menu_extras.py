@@ -161,6 +161,12 @@ class ALLSET_OT_open_editor(bpy.types.Operator):
             results.result(self, "Select a light: its light and shadow links are shown")
         return light
 
+    def window_name(self):
+        """The window's name: one per Maya editor (Render Setup and Rendering Flags are both Properties windows, each
+        with its own place), like Maya's one window per editor."""
+        parts = [self.ui_type, self.tab, self.search, self.display_mode, "light" if self.light else ""]
+        return "editor:" + ":".join(parts).rstrip(":")
+
     def execute(self, context):
         window = context.window
         if window is None:
@@ -175,12 +181,20 @@ class ALLSET_OT_open_editor(bpy.types.Operator):
                 # the second run (window at its remembered place) must not undo what the first run's caller
                 # set meanwhile, e.g. F12's UV mode (UV Sync Selection off)
                 uv_tools.prepare(context)
-            if uv_tools.find_uv_editor(context)[1] is not None:
+            uv_window, uv_area = uv_tools.find_uv_editor(context)
+            if uv_area is not None:
+                # one UV Editor, like Maya: a floating one comes to the front (one in the layout is already shown)
+                from ..ui import maya_dock_windows
+                maya_dock_windows.to_front(context, uv_window, any_editor=True)
                 return {'FINISHED'}
+        from ..ui import maya_dock_windows
+        kind = self.window_name()
+        if maya_dock_windows.show_open(context, kind) is not None:     # Maya: the open window comes to the front
+            return {'FINISHED'}
         area = max(window.screen.areas, key=lambda a: a.width * a.height, default=None)
         if area is None:
             return {'CANCELLED'}
-        new = open_window(context, area, f"editor:{self.ui_type}")
+        new = open_window(context, area, kind)
         if new is None:
             from ..ui import window_places
             if not window_places.deferred():     # opens on a later tick (#203)
@@ -229,8 +243,8 @@ class ALLSET_OT_increment_save(bpy.types.Operator):
 
     def invoke(self, context, event):
         if not bpy.data.filepath:
-            # Never saved: Maya opens Save As.
-            return bpy.ops.wm.save_as_mainfile('INVOKE_DEFAULT')
+            # Never saved: Maya opens Save As, in the project's scenes folder like Save Scene
+            return bpy.ops.allset.save_scene_as('INVOKE_DEFAULT')
         return self.execute(context)
 
     def execute(self, context):

@@ -1,5 +1,5 @@
-"""#333, real key events: Ctrl+G groups the selection and G repeats that grouping (Maya: G = Repeat Last,
-Ctrl+G = Group). Each G puts the newest group under the next one, and Edit > Repeat names the command."""
+"""#333, real key events: Ctrl+G groups the selection but is not what G repeats; Edit > Group from the menu is, and each
+G then puts the newest group under the next one (Maya: G = Repeat Last)."""
 import os
 import sys
 from importlib import import_module
@@ -54,6 +54,14 @@ def prepare():
 @step
 def after_ctrl_g():
     check('Ctrl+G groups the cube under group1', groups() == ['group1'] and parent_of('pCube1') == 'group1')
+    check('Ctrl+G is not what Edit > Repeat runs', rep.label(bpy.context) != 'Repeat "Group"')
+    with override():
+        bpy.ops.allset.menu_item(item='Edit/Group', clicked=True)
+
+
+@step
+def after_menu():
+    check('Edit > Group: group1 goes under group2', groups() == ['group1', 'group2'] and parent_of('group1') == 'group2')
     check('Edit > Repeat reads Repeat "Group"', rep.label(bpy.context) == 'Repeat "Group"')
     hover()
     tap('G')
@@ -61,17 +69,10 @@ def after_ctrl_g():
 
 @step
 def after_g():
-    check('G repeats the grouping: group1 goes under group2',
-          groups() == ['group1', 'group2'] and parent_of('group1') == 'group2' and parent_of('pCube1') == 'group1')
+    check('G repeats the menu command: group2 goes under group3',
+          groups() == ['group1', 'group2', 'group3'] and parent_of('group2') == 'group3')
     check('the new group is the selection', bpy.context.active_object is not None
-          and bpy.context.active_object.name == 'group2')
-    hover()
-    tap('G')
-
-
-@step
-def after_second_g():
-    check('G again: group2 under group3', groups() == ['group1', 'group2', 'group3'] and parent_of('group2') == 'group3')
+          and bpy.context.active_object.name == 'group3')
 
 
 run()

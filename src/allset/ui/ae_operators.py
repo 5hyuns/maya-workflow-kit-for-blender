@@ -65,11 +65,11 @@ class ALLSET_OT_ae_step(bpy.types.Operator):
         ob = ae_node(context)
         if ob is None:
             return {'CANCELLED'}
-        keys = [t[0] for t in tabs(ob) if _kind(t[0]) in ("H", "M", "CH")]
+        keys = [t[0] for t in tabs(ob) if _kind(t[0]) in ("H", "M", "BS", "CH")]
         cur = current_tab(context, ob)
         if cur not in keys:
             return {'CANCELLED'}
-        i = keys.index(cur) + (1 if self.forward else -1)
+        i = keys.index(cur) + (-1 if self.forward else 1)     # tabs newest first: output = the one before
         if 0 <= i < len(keys):
             set_tab(context, keys[i])
         _redraw(context)
@@ -87,27 +87,66 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT' and context.active_object is not None
+        return context.mode == 'OBJECT' and isinstance(ae_node(context), bpy.types.Object)
 
     def execute(self, context):
-        ob = context.active_object
+        ob = ae_node(context)                # the node the AE shows, like Maya's AE buttons
+        if not isinstance(ob, bpy.types.Object):
+            return {'CANCELLED'}
         md = ob.modifiers.get(self.modifier)
         if md is None:
             return {'CANCELLED'}
-        from ..operators import mesh_maya
+        from ..operators import history, mesh_maya
         inputs = mesh_maya.bool_inputs(ob) if md.type == 'BOOLEAN' else []
         inputs = [o for o in inputs if o is md.object]
         if self.action == 'REMOVE':
-            ob.modifiers.remove(md)
+            history.remove_nodes(context.scene, [(ob, md)])
             for o in inputs:              # a kit Boolean's hidden input comes back as an ordinary object
                 mesh_maya.release_bool_input(o)
             return {'FINISHED'}
-        with context.temp_override(object=ob, active_object=ob):
-            done = bpy.ops.object.modifier_apply(modifier=self.modifier)
+        done = history.apply_node(context, ob, md)
         for o in inputs:                  # Delete History: the input goes with the node, like Maya
             if 'FINISHED' in done and not mesh_maya.bool_users(o):
                 mesh_maya.delete_bool_input(o)
         return done
+
+
+class ALLSET_OT_ae_on_node(bpy.types.Operator):
+    """Run this button on the node the Attribute Editor shows, not on the selection (like Maya)"""
+    bl_idname = "allset.ae_on_node"
+    bl_label = "Attribute Editor Button"
+    bl_options = {'INTERNAL'}
+
+    op: StringProperty(options={'SKIP_SAVE'})
+    args: StringProperty(options={'SKIP_SAVE'})      # the command's properties as JSON
+
+    @classmethod
+    def poll(cls, context):
+        return ae_node(context) is not None
+
+    def execute(self, context):
+        import json
+        return run_on_node(context, self.op, json.loads(self.args) if self.args else {})
+
+
+def run_on_node(context, op, args=None):
+    """Run operator ``op`` (``mod.name``) with the AE's node as the selected, active object (one undo step)."""
+    node = ae_node(context)
+    if node is None:
+        return {'CANCELLED'}
+    ob = node.id_data if channel_box.is_bone(node) else node
+    mod, name = op.split(".", 1)
+    with context.temp_override(active_object=ob, object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
+        return getattr(getattr(bpy.ops, mod), name)('EXEC_DEFAULT', True, **(args or {}))
+
+
+def node_button(layout, text, op, depress=False, **args):
+    """An AE button that runs ``op`` on the AE's node (``ALLSET_OT_ae_on_node``)."""
+    import json
+    b = layout.operator("allset.ae_on_node", text=text, depress=depress)
+    b.op = op
+    b.args = json.dumps(args) if args else ""
+    return b
 
 
 class ALLSET_OT_ae_add_limit(bpy.types.Operator):
@@ -120,10 +159,10 @@ class ALLSET_OT_ae_add_limit(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return channel_box.lead(context) is not None
+        return ae_node(context) is not None
 
     def execute(self, context):
-        con = channel_box.lead(context).constraints.new(self.type)   # a joint: the pose bone
+        con = ae_node(context).constraints.new(self.type)   # the AE's node; a joint: the pose bone
         con.owner_space = 'LOCAL'   # Maya limits act on the channel values
         return {'FINISHED'}
 

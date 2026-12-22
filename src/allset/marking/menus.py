@@ -38,10 +38,6 @@ class MarkingMenu(Sub):
         self.source = source    # where the Maya menu comes from (not read at run time)
 
 
-def _mod(kind):
-    return ("object.modifier_add", {"type": kind})
-
-
 def _create(kind):
     # Maya name and size in Maya units (operators/create.py).
     return ("allset.create", {"kind": kind})
@@ -63,7 +59,7 @@ def _comp(kind):
 
 
 MULTI_CUT = ("tool", "allset.multi_cut_tool", True)
-MERGE_CENTER = ("mesh.merge", {"type": 'CENTER'})
+MERGE_CENTER = ("item", "Edit Mesh/Merge to Center")
 TARGET_WELD = ("tool", "allset.target_weld_tool", True)
 CREASE = ("tool", "allset.crease_tool", True)
 PRESERVE_UVS = ("wm.context_toggle", {"data_path": "scene.tool_settings.use_transform_correct_face_attributes"})
@@ -253,7 +249,7 @@ RMB_MESH = MarkingMenu(
                                 "S": ("UV Shell", ("allset.uv_component", {"mode": 'SHELL'}))})),
         "SW": ("Vertex Face", None),
         "SE": ("Multi", _comp('MULTI')),
-        "NE": ("Object Mode", ("object.mode_set", {"mode": 'OBJECT'})),
+        "NE": ("Object Mode", _comp('OBJECT')),
     },
     items=_object_items(),
     options=("Select Similar",))
@@ -267,7 +263,7 @@ RMB_CURVE = MarkingMenu(
         "W": ("Control Vertex", _comp('CV')),
         "S": ("Edit Point", None),
         "E": ("Hull", None),
-        "NE": ("Object Mode", ("object.mode_set", {"mode": 'OBJECT'})),
+        "NE": ("Object Mode", _comp('OBJECT')),
     },
     items=_object_items(mesh=False),
     options=("Select Similar",))
@@ -279,7 +275,7 @@ RMB_LATTICE = MarkingMenu(
     "RMB_LATTICE", "Lattice", "maya",
     radial={
         "N": ("Lattice Point", _comp('LATTICE')),
-        "NE": ("Object Mode", ("object.mode_set", {"mode": 'OBJECT'})),
+        "NE": ("Object Mode", _comp('OBJECT')),
     },
     items=_object_items(mesh=False),
     options=("Select Similar",))
@@ -544,7 +540,7 @@ SHIFT_OBJECT = MarkingMenu(
         "NE": ("Fill Holes", _item("Mesh/Fill Hole")),
         "N": ("Target Weld Tool", TARGET_WELD),
         "W": ("Multi-Cut", MULTI_CUT),
-        "NW": ("Sculpt Tool", ("object.mode_set", {"mode": 'SCULPT'})),
+        "NW": ("Sculpt Tool", _item("Mesh Tools/Sculpting Tools/Sculpt Tool")),
         "SE": ("Soften/Harden Edges", Sub(radial={  # object level: the Mesh Display items, like the edge menu
             "S": ("Toggle Soft Edge Display", SOFT_EDGE_DISPLAY),
             "SE": ("Harden Edge", _item("Mesh Display/Harden Edge")),
@@ -554,7 +550,7 @@ SHIFT_OBJECT = MarkingMenu(
     },
     items=[
         ("Offset Edge Loop Tool", _item("Mesh Tools/Offset Edge Loop")),
-        ("Smooth", _mod('SUBSURF')),
+        ("Smooth", _item("Mesh/Smooth")),
         ("Unsmooth", _item("Mesh/Unsmooth")),
         ("Subdiv Proxy", _item("Mesh/Smooth Proxy/Subdiv Proxy")),
         ("Crease Tool", CREASE),
@@ -562,19 +558,19 @@ SHIFT_OBJECT = MarkingMenu(
         ("Project Curve on mesh", None),
         ("Split mesh with projected curve", _item("Edit Mesh/Split Mesh with Projected Curve")),
         DIVIDER,
-        ("Mirror", "allset.mirror"),
+        ("Mirror", _item("Mesh/Mirror")),
         _mapping(),
         DIVIDER,
         ("Triangulate", _item("Mesh/Triangulate")),
         ("Quadrangulate", _item("Mesh/Quadrangulate")),
-        ("Reduce", _mod('DECIMATE')),
+        ("Reduce", _item("Mesh/Reduce")),
         ("Remesh", _item("Mesh/Remesh")),
         ("Retopologize", _item("Mesh/Retopologize")),
         DIVIDER,
         ("Transfer Vertex Order", None),
         DIVIDER,
-        ("Separate", "allset.separate"),
-        ("Combine", "allset.combine"),
+        ("Separate", _item("Mesh/Separate")),
+        ("Combine", _item("Mesh/Combine")),
         ("Booleans", Sub(items=[("Union", _item("Mesh/Booleans/Union")),
                                 ("Difference (A - B)", _item("Mesh/Booleans/Difference (A - B)")),
                                 ("Difference (B - A)", _item("Mesh/Booleans/Difference (B - A)")),
@@ -602,14 +598,14 @@ SHIFT_OBJECT = MarkingMenu(
 SHIFT_VERTEX = MarkingMenu(
     "SHIFT_VERTEX", "Vertex Tools", "maya",
     radial={
-        "S": ("Extrude Vertex", ("v3d", "mesh.extrude_vertices_move", {})),
+        "S": ("Extrude Vertex", _item("Edit Mesh/Extrude")),
         "E": ("Chamfer Vertex", _item("Edit Mesh/Chamfer Vertices")),
-        "SW": ("Delete Vertex", "mesh.dissolve_verts"),
+        "SW": ("Delete Vertex", _item("Edit Mesh/Delete Edge/Vertex")),
         "SE": ("Vertex Normals", Sub(radial={
             "S": ("Toggle Vertex Normal Display", ("allset.poly_normals_display", {"kind": 'VERTEX'})),
-            "NE": ("Average Normals", "mesh.average_normals"),
+            "NE": ("Average Normals", _item("Mesh Display/Average")),
             "E": ("Vertex Normal Edit Tool", _item("Mesh Display/Vertex Normal Edit Tool")),
-            "SE": ("Set Normals to Face", "mesh.set_normals_from_faces"),
+            "SE": ("Set Normals to Face", _item("Mesh Display/Set to Face")),
         }, options={"Average Normals", "Set Normals to Face"})),
         "N": ("Merge Vertices", Sub(radial={
             "NE": ("Merge Vertices", _item("Edit Mesh/Merge")),        # polyMergeVert
@@ -641,20 +637,20 @@ SHIFT_VERTEX = MarkingMenu(
 SHIFT_EDGE = MarkingMenu(
     "SHIFT_EDGE", "Edge Tools", "maya",
     radial={
-        "S": ("Extrude Edge", ("v3d", "mesh.extrude_edges_move", {})),
-        "SW": ("Delete Edge", "mesh.dissolve_edges"),
+        "S": ("Extrude Edge", _item("Edit Mesh/Extrude")),
+        "SW": ("Delete Edge", _item("Edit Mesh/Delete Edge/Vertex")),
         "E": ("Bevel Edge", _item("Edit Mesh/Bevel")),
         "SE": ("Soften/Harden Edges", SOFT_HARD),
         "N": ("Merge/Collapse Edges", Sub(radial={
-            "NE": ("Merge Border Edges", "mesh.remove_doubles"),
+            "NE": ("Merge Border Edges", _item("Edit Mesh/Merge")),
             "S": ("Target Weld Tool", TARGET_WELD),
             "E": ("Collapse Edge", "allset.collapse"),
             "N": ("Merge Edges To Center", MERGE_CENTER),
         }, options={"Merge Border Edges", "Target Weld Tool"})),
         "NE": ("Flip/Spin Edge", Sub(radial={
-            "N": ("Flip Triangle Edge", "mesh.edge_rotate"),
-            "E": ("Spin Forward", ("mesh.edge_rotate", {"use_ccw": True})),
-            "W": ("Spin Backward", ("mesh.edge_rotate", {"use_ccw": False})),
+            "N": ("Flip Triangle Edge", _item("Edit Mesh/Flip Triangle Edge")),
+            "E": ("Spin Forward", _item("Edit Mesh/Spin Edge Forward")),
+            "W": ("Spin Backward", _item("Edit Mesh/Spin Edge Backward")),
         })),
         "W": ("Multi-Cut", MULTI_CUT),
         "NW": ("Paint Select Edges", PAINT_SELECT),
@@ -668,12 +664,12 @@ SHIFT_EDGE = MarkingMenu(
         ("Edit Edge Flow", _item("Edit Mesh/Edit Edge Flow")),
         ("Smart Bevel", _item("Edit Mesh/Smart Bevel")),
         DIVIDER,
-        ("Add Divisions To Edge", "allset.subdivide"),
+        ("Add Divisions To Edge", _item("Edit Mesh/Add Divisions")),
         ("Bridge", _item("Edit Mesh/Bridge")),
         ("Fill Hole", _item("Mesh/Fill Hole")),
         DIVIDER,
         ("Connect Components", _item("Edit Mesh/Connect")),
-        ("Detach Components", "mesh.edge_split"),
+        ("Detach Components", _item("Edit Mesh/Detach")),
         ("Transform Component", TRANSFORM_COMPONENT),
         ("Connect Tool", CONNECT_TOOL),
         DIVIDER,
@@ -689,14 +685,14 @@ SHIFT_FACE = MarkingMenu(
     "SHIFT_FACE", "Face Tools", "maya",
     radial={
         "N": ("Merge Faces To Center", MERGE_CENTER),
-        "S": ("Extrude Face", ("v3d", "allset.extrude", {})),
+        "S": ("Extrude Face", _item("Edit Mesh/Extrude")),
         "SW": ("Wedge Face", _item("Edit Mesh/Wedge")),
-        "NE": ("Poke Face", "mesh.poke"),
+        "NE": ("Poke Face", _item("Edit Mesh/Poke")),
         "E": ("Bevel Face", _item("Edit Mesh/Bevel")),
         "SE": ("Face Normals", Sub(radial={
             "S": ("Toggle Face Normal Display", ("allset.poly_normals_display", {"kind": 'FACE'})),
             "NE": ("Reverse Propagate", _poly('REVERSE_PROPAGATE')),     # polyNormal -normalMode 4
-            "SE": ("Conform Normals", "mesh.normals_make_consistent"),
+            "SE": ("Conform Normals", _item("Mesh Display/Conform")),
             "E": ("Reverse Normals", _item("Mesh Display/Reverse")),
         }, options={"Reverse Normals"})),
         "W": ("Multi-Cut", MULTI_CUT),
@@ -706,9 +702,9 @@ SHIFT_FACE = MarkingMenu(
         DIVIDER,
         ("Smart Extrude", _item("Edit Mesh/Smart Extrude")),
         ("Smart Bevel", _item("Edit Mesh/Smart Bevel")),
-        ("Smooth Faces", ("mesh.subdivide", {"smoothness": 1.0})),
+        ("Smooth Faces", _item("Mesh/Smooth")),
         ("Assign Invisible Faces", None),
-        ("Add Divisions To Faces", "allset.subdivide"),
+        ("Add Divisions To Faces", _item("Edit Mesh/Add Divisions")),
         ("Circularize Components", CIRCULARIZE),
         ("Connect Components", _item("Edit Mesh/Connect")),
         ("Detach Components", _item("Edit Mesh/Detach")),
@@ -718,7 +714,7 @@ SHIFT_FACE = MarkingMenu(
         ("Remesh", _item("Mesh/Remesh")),
         ("Bridge Faces", _item("Edit Mesh/Bridge")),
         DIVIDER,
-        ("Mirror", "allset.mirror"),
+        ("Mirror", _item("Mesh/Mirror")),
         ("Extract Faces", _item("Edit Mesh/Extract")),
         ("Duplicate Face", ("item", "Edit Mesh/Duplicate")),
         ("Transform Component", TRANSFORM_COMPONENT),
@@ -1157,7 +1153,7 @@ SELECT_COMPONENT = MarkingMenu(
         })),
     },
     items=[("All Components on", _mask("ALL")), ("All Components off", None), DIVIDER,
-           ("Save to shelf", None), DIVIDER, ("Select Objects", ("object.mode_set", {"mode": 'OBJECT'}))])
+           ("Save to shelf", None), DIVIDER, ("Select Objects", _comp('OBJECT'))])
 
 
 def _component(kind):
@@ -1191,20 +1187,22 @@ def _view(view):
     return ("allset.hb_view", {"view": view})
 
 
-SHADING_WS = ("allset.hb_workspace", {"name": "Shading"})
-ANIMATION_WS = ("allset.hb_workspace", {"name": "Animation"})
+def _layout(name):
+    """Panels > Saved Layouts > ``name``."""
+    return (name, ("allset.saved_layout", {"name": name}))
+
 
 HB_NORTH = MarkingMenu(
     "HB_NORTH", "Panel Layouts", "maya",
     radial={
-        "N": ("Single Perspective", ("allset.hb_single", {})),          # Maya hotbox North zone
-        "NE": ("Hypershade/Render/Persp", SHADING_WS),
-        "SE": ("Hypershade/Outliner/Persp", SHADING_WS),
-        "E": ("Hypershade/Persp", SHADING_WS),
-        "S": ("Toggle Outliner", _item("Windows/Outliner")),
-        "SW": ("Persp/Graph/Outliner", ANIMATION_WS),
-        "W": ("Persp/Graph", ANIMATION_WS),
-        "NW": ("Persp/Relationship Editor", None),
+        "N": ("Single Perspective", ("allset.quick_layout", {"layout": 'SINGLE'})),     # Maya hotbox North zone
+        "NE": _layout("Hypershade/Render/Persp"),
+        "SE": _layout("Hypershade/Outliner/Persp"),
+        "E": _layout("Hypershade/Persp"),
+        "S": ("Toggle Outliner", "allset.toggle_outliner"),
+        "SW": _layout("Persp/Graph/Outliner"),
+        "W": _layout("Persp/Graph"),
+        "NW": _layout("Persp/Relationship Editor"),
     })
 
 HB_SOUTH = MarkingMenu(
@@ -1248,7 +1246,7 @@ HB_WEST = MarkingMenu(
         "S": ("Dynamics Mask", None),
         "SW": ("Polygons Mask", _mask('POLYGONS')),
         "W": ("Rendering Mask", _mask('RENDERING')),
-        "NW": ("Object/Components", "object.editmode_toggle"),
+        "NW": ("Object/Components", "allset.toggle_sel_mode"),
     })
 
 HB_CENTER = MarkingMenu(

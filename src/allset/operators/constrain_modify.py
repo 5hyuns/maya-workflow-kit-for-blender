@@ -11,6 +11,7 @@ from bpy.props import BoolProperty
 from mathutils import Matrix, Vector
 
 from .. import results
+from . import picked_nodes
 from .normal_tangent_helpers import KIND, _rescan, helper_of, surface_of
 
 # Maya's own messages
@@ -101,14 +102,15 @@ REMOVE_TYPES = ("point", "orient", "aim", "scale", "parent", "geometry", "normal
 
 def _owner_and_targets(context):
     """(constrained node, [(object, bone name)] targets) in Maya's selection order (constrained last)."""
-    if context.mode == 'POSE' and context.active_pose_bone is not None:
-        pb = context.active_pose_bone
-        arm = pb.id_data
-        targets = [(o, "") for o in context.selected_objects if o is not arm]
-        targets += [(arm, b.name) for b in context.selected_pose_bones or () if b != pb]
-        return pb, targets
-    ob = context.active_object
-    return ob, [(o, "") for o in context.selected_objects if o is not ob]
+    picked_nodes.to_pose(context)
+    lead, others = picked_nodes.lead_and_others(context)
+    return (picked_nodes.resolve(lead) if lead is not None else None), others
+
+
+def _picked(context):
+    """The picked objects and joints (Object / PoseBone)."""
+    picked_nodes.to_pose(context)
+    return [picked_nodes.resolve(node) for node in picked_nodes.nodes(context)]
 
 
 def remove_targets(context, owner, targets, types=REMOVE_TYPES):
@@ -173,7 +175,7 @@ class ALLSET_OT_remove_constraint_target(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode in {'OBJECT', 'POSE'} and context.active_object is not None
+        return context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'} and context.active_object is not None
 
     def execute(self, context):
         owner, targets = _owner_and_targets(context)
@@ -241,10 +243,10 @@ class ALLSET_OT_set_constraint_rest(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode in {'OBJECT', 'POSE'}
+        return context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}
 
     def execute(self, context):
-        nodes = list(context.selected_pose_bones or ()) if context.mode == 'POSE' else list(context.selected_objects)
+        nodes = _picked(context)
         done, kept, constrained = [], [], False
         for n in nodes:
             constrained |= any(maya_type(c) in REST_TYPES for c in getattr(n, "constraints", ()))
@@ -374,10 +376,10 @@ class ALLSET_OT_modify_constraint_axes(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode in {'OBJECT', 'POSE'}
+        return context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}
 
     def execute(self, context):
-        nodes = list(context.selected_pose_bones or ()) if context.mode == 'POSE' else list(context.selected_objects)
+        nodes = _picked(context)
         if not nodes:
             self.report({'ERROR'}, MSG_AXES_SELECT)
             return {'CANCELLED'}

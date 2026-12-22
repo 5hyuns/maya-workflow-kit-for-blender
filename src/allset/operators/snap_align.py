@@ -477,6 +477,9 @@ def step_snap_mode(ts, kind):
     if not (ts.use_snap and 'INCREMENT' in ts.snap_elements and getattr(ts, STEP_FLAGS[kind])):
         return 'OFF'
     own = _record(ts).get(kind)
+    from . import hold
+    if own == 'OFF' and hold.step_state(ts, kind)[0]:
+        own = None                  # J steps every tool while it is held, whatever the tool's own Step Snap says
     if own in ('OFF', 'RELATIVE', 'ABSOLUTE'):
         return own
     return 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'

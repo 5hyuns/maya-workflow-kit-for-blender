@@ -8,6 +8,7 @@ the chord buttons and the Invert Zoom reading come from view_nav.
 
 import bpy
 
+from .graph_move import drag_cancelled
 from .view_nav import CHORD_BUTTONS, DOLLY_PX_PER_DOUBLING, choose_axis, chord_held, drag_jump, invert_zoom, \
     locked_offset
 
@@ -74,7 +75,7 @@ class ALLSET_OT_dolly_2d(bpy.types.Operator):
             context.area.tag_redraw()
         elif event.type == self._button and event.value == 'RELEASE':
             return {'FINISHED'}
-        elif event.type == 'ESC' and event.value == 'PRESS':
+        elif drag_cancelled(event, ('ESC',)):
             zoom = context.space_data.zoom[0] or 1.0     # zoom limits may have kept some steps out
             bpy.ops.image.view_zoom('EXEC_DEFAULT', factor=self._zoom0[0] / zoom if self._zoom0[0] else 1.0)
             context.area.tag_redraw()
@@ -290,6 +291,6 @@ class ALLSET_OT_nav_2d(bpy.types.Operator):
                 elif self._mode == 'ZOOM':
                     self._zoom(context, dpx, dpy)
             return {'RUNNING_MODAL'}
-        if event.type == 'ESC' and event.value == 'PRESS':
+        if drag_cancelled(event, ('ESC',)):
             return self._end(context)
         return {'RUNNING_MODAL'}

@@ -97,7 +97,9 @@ def _run_normalize(context, v):
 
 
 def _run_rotate(context, v):
-    return bpy.ops.transform.rotate('EXEC_DEFAULT', value=-math.radians(v["angle"]))
+    from .uv_selection import ForTransform
+    with ForTransform(context):
+        return bpy.ops.transform.rotate('EXEC_DEFAULT', value=-math.radians(v["angle"]))
 
 
 def _run_snap_together(context, v):

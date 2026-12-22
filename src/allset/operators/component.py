@@ -12,6 +12,7 @@ import bpy
 from .. import compat
 from .. import results
 from .. import undo_steps
+from . import saved_options
 
 _MODES = {'VERT': (True, False, False), 'EDGE': (False, True, False), 'FACE': (False, False, True)}
 
@@ -103,6 +104,8 @@ class ALLSET_OT_bevel(_BevelProps, bpy.types.Operator):
     bl_label = "Bevel"
     bl_options = {'REGISTER', 'UNDO'}
 
+    use_saved: saved_options.flag()
+
     @classmethod
     def poll(cls, context):
         if context.mode == 'EDIT_MESH':
@@ -111,9 +114,12 @@ class ALLSET_OT_bevel(_BevelProps, bpy.types.Operator):
 
     def invoke(self, context, event):
         # Maya bevels at once (no drag; Esc / no mouse keeps it): #16,
-        return self.execute(context)
+        return saved_options.invoke(self, context, "Edit Mesh/Bevel")
 
     def execute(self, context):
+        res = saved_options.execute(self, context, "Edit Mesh/Bevel")
+        if res is not None:
+            return res
         from . import bevel_maya, extrude, units
         unit = units.maya_unit(context.scene)
         if context.mode == 'OBJECT':
@@ -267,8 +273,7 @@ class ALLSET_OT_convert_selection(bpy.types.Operator):
             bm = bmesh.from_edit_mesh(ob.data)
             found.append((ob, bm, touching(bm, mode, self.type)))
         from . import mode_selection
-        mode_selection.remember(context, mode)      # #750: the mode converted from keeps its selection, like Maya
-        ts.mesh_select_mode = _MODES[self.type]
+        mode_selection.switch(context, self.type, convert=True)     # the type converted from keeps its own (#750)
         for ob, bm, elements in found:
             select_only(bm, self.type, elements)
             bmesh.update_edit_mesh(ob.data)

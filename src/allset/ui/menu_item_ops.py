@@ -29,9 +29,10 @@ _WHAT = {"mesh": "mesh components (vertices, edges or faces)", "curve": "curve p
          "object": "objects", "anim": "objects to key", "paint": "a mesh", "sculpt": "a mesh"}
 
 
-def maya_warning(path, target):
-    """Maya-style warning for an item Blender can't run on this selection."""
-    label = path.rsplit("/", 1)[-1]
+def maya_warning(path, target, label=None):
+    """Maya-style warning for an item Blender can't run on this selection (``label``: the command's name when it is
+    not the path's last part)."""
+    label = label or path.rsplit("/", 1)[-1]
     what = _WHAT.get(target.split(".")[0], "what it works on")
     return f"{label}: select {what} first."
 
@@ -168,7 +169,8 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             return bpy.ops.allset.menu_option_box('INVOKE_DEFAULT', True, item=self.item)    # a click on ❒
         if context.mode == 'EDIT_MESH' and self.item in menu_map.EDIT_MODE:     # component mode
             try:
-                return bpy.ops.allset.component_command('EXEC_DEFAULT', True, item=self.item)
+                return undo_steps.command(       # one undo step named after the item, like every entry
+                    _step_name(self.item), lambda: bpy.ops.allset.component_command('EXEC_DEFAULT', item=self.item))
             except RuntimeError as ex:      # Blender's own refusal (Select > Similar with nothing selected ...)
                 from ..operators import maya_errors
                 maya_errors.report_nested(self, ex)
@@ -178,7 +180,8 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             self.report({'WARNING'}, rule)
             return {'CANCELLED'}
         if rule:
-            return bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', True, item=self.item)
+            return undo_steps.command(
+                _step_name(self.item), lambda: bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', item=self.item))
         s = menu_map.spec(self.item)
         if s[0] == "op" and not op_polls(s[1]):
             self.report({'WARNING'}, maya_warning(self.item, s[1]))
@@ -191,6 +194,12 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             maya_errors.report_nested(self, ex)       # a Maya Error stays an Error (#152)
             return {'CANCELLED'}
         return {'FINISHED'}
+
+
+def _step_name(path):
+    """The undo step's name of menu item ``path``: the item's name (as ``marking.modal.run_action`` names it)."""
+    from ..marking.modal import _label
+    return _label(("item", path), path)
 
 
 def _no_equivalent(path):
@@ -212,13 +221,13 @@ def _op_description(path):
     return i18n.tip(path.rsplit('/', 1)[-1])
 
 
-# Values for commands run on a whole object:
-# Bevel fraction 0.5, Chamfer Vertices 0.25 (Blender: percent of the adjacent edge).
-WHOLE_MESH_PROPS = {
-    "Edit Mesh/Chamfer Vertices": {"offset_type": 'PERCENT', "offset_pct": 25.0, "affect": 'VERTICES'},
-    # Circularize: allset.circularize's own defaults apply; the old LoopTools "value" key made every
-    # object-mode Circularize raise TypeError
-}
+# Values for commands run on a whole object (menu path -> properties) that differ from the command's own: none now, the
+# kit commands' defaults are Maya's (Chamfer Vertices Width 0.25).
+WHOLE_MESH_PROPS = {}
+
+
+# Commands that take an object selection themselves, so the menu item and the key end in the same mode
+TAKES_OBJECTS = frozenset({"allset.extrude"})
 
 
 class ALLSET_OT_menu_whole_mesh(bpy.types.Operator):
@@ -236,7 +245,8 @@ class ALLSET_OT_menu_whole_mesh(bpy.types.Operator):
 
 def run_whole_mesh(op_self, context, item, settings=None):
     """Run the component command of ``item`` on every component of the selected meshes and come back to object
-    mode; ``settings`` = the command's own values (its option box's Adjust Last Operation)."""
+    mode; ``settings`` = the command's own values (its option box's Adjust Last Operation), None = a plain run (with the
+    values saved in the item's option window)."""
     rule = menu_map.OBJECT_MODE.get(item)
     s = menu_map.spec(item)
     meshes = [ob for ob in context.selected_objects if ob.type == 'MESH']
@@ -250,7 +260,24 @@ def run_whole_mesh(op_self, context, item, settings=None):
         view_layer.objects.active = meshes[0]
     mod, name = s[1].split(".")
     props = {**s[2], **WHOLE_MESH_PROPS.get(item, {}), **(settings or {})}
+    from ..operators import saved_options
     from ..operators.uv_projection import whole_mesh
+    if s[1] in TAKES_OBJECTS:
+        props["use_saved"] = settings is None and saved_options.window_for(context, path=item) is not None
+        try:
+            return getattr(getattr(bpy.ops, mod), name)('EXEC_DEFAULT', **props)
+        except RuntimeError as ex:
+            op_self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+            return {'CANCELLED'}
+    if settings is None:
+        try:
+            with whole_mesh():
+                res = saved_options.run(context, path=item)      # the window's command takes an object selection itself
+        except RuntimeError as ex:
+            op_self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+            return {'CANCELLED'}
+        if res is not None:
+            return res
     bpy.ops.object.mode_set(mode='EDIT')
     try:
         with whole_mesh():          # the kit's UV component mode does not narrow an object selection
@@ -626,9 +653,12 @@ class ALLSET_OT_menu_tool(ClickModifiers, bpy.types.Operator):
             if target_space == 'VIEW_3D' and context.mode != 'OBJECT':
                 tool = COMPONENT_TWIN.get(tool, tool)
             if target_space == 'VIEW_3D':
-                from ..operators import joint_selection
-                joint_selection.tool_picked(context, tool, again=True)    # ends Move Skinned Joints
-            result = bpy.ops.wm.tool_set_by_id(name=tool, space_type=target_space)
+                from ..operators import drag_select, tool_keys
+                result = tool_keys.pick(context, tool)
+                if tool == drag_select.CIRCLE:
+                    drag_select.set_style('PAINT')
+            else:
+                result = bpy.ops.wm.tool_set_by_id(name=tool, space_type=target_space)
         except RuntimeError as ex:
             self.report({'WARNING'}, str(ex).strip())
             return {'CANCELLED'}

@@ -5,6 +5,8 @@ selection), shell centre / bounds / area, ``_edit_meshes`` and ``_with_faces`` /
 operator on exactly some faces). Shared by every uv_* operator module; ``uv_tools`` re-exports all of it.
 """
 
+from contextlib import contextmanager
+
 import bmesh
 from mathutils import Vector
 
@@ -16,8 +18,8 @@ NUDGE = 2e-4         # how far Cut moves the smaller side (0.2 px on a 1024 map)
 
 # --- selection and islands (bmesh) ------------------------------------------------------------------
 
-def _same(a, b):
-    return abs(a.x - b.x) <= EPS and abs(a.y - b.y) <= EPS
+def _same(a, b, eps=EPS):
+    return abs(a.x - b.x) <= eps and abs(a.y - b.y) <= eps
 
 
 def _uv_at(face, vert, uv):
@@ -27,13 +29,20 @@ def _uv_at(face, vert, uv):
     return None
 
 
-def same_edge_uvs(la, lb, uv):
-    """The faces of loops ``la`` / ``lb`` (on one edge) have the same UVs at both of its ends: each loop starts at
-    one end of the edge and its next loop at the other."""
+def same_edge_uvs(la, lb, uv, eps=EPS):
+    """The faces of loops ``la`` / ``lb`` (on one edge) have the same UVs (within ``eps``) at both of its ends: each
+    loop starts at one end of the edge and its next loop at the other."""
     na, nb = la.link_loop_next, lb.link_loop_next
     if lb.vert is la.vert:
-        return _same(la[uv].uv, lb[uv].uv) and _same(na[uv].uv, nb[uv].uv)
-    return _same(la[uv].uv, nb[uv].uv) and _same(na[uv].uv, lb[uv].uv)
+        return _same(la[uv].uv, lb[uv].uv, eps) and _same(na[uv].uv, nb[uv].uv, eps)
+    return _same(la[uv].uv, nb[uv].uv, eps) and _same(na[uv].uv, lb[uv].uv, eps)
+
+
+def edge_joined(e, uv, eps=EPS):
+    """The two shown faces on edge ``e`` share their UVs there (within ``eps``): no cut between them, whatever
+    its seam says."""
+    ls = [l for l in e.link_loops if not l.face.hide]
+    return len(ls) == 2 and same_edge_uvs(ls[0], ls[1], uv, eps)
 
 
 def islands(bm, uv, faces=None, seams=False, cuts=None):
@@ -66,8 +75,22 @@ def islands(bm, uv, faces=None, seams=False, cuts=None):
     return list(groups.values())
 
 
+_from_mesh = []      # not empty: a command runs on the 3D View selection (``mesh_selection``)
+
+
 def sync(context):
-    return context.scene.tool_settings.use_uv_select_sync
+    """The commands read the mesh selection (UV Sync Selection), else the UVs picked apart from it."""
+    return bool(_from_mesh) or context.scene.tool_settings.use_uv_select_sync
+
+
+@contextmanager
+def mesh_selection():
+    """Meanwhile the UV commands read the 3D View selection, whatever UV Sync Selection is."""
+    _from_mesh.append(True)
+    try:
+        yield
+    finally:
+        _from_mesh.pop()
 
 
 def selected_faces(bm, uv, synced):

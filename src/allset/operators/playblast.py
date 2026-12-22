@@ -16,6 +16,8 @@ import sys
 import time
 
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from .. import results
@@ -247,14 +249,20 @@ class ALLSET_OT_playblast(bpy.types.Operator):
                                description="Write the movie to the file below instead of the temporary folder")
     filepath: StringProperty(name="Movie File", subtype='FILE_PATH',
                              description="The movie file (the frame range and the extension are added)")
+    option_title, option_action, option_width = i18n.mark("Playblast Options"), i18n.mark("Playblast"), 360
+
+    @classmethod
+    def option_values(cls, context):
+        """The option window's Time Range starts at the playback range."""
+        a, b = playback_range(context.scene)
+        return {"start": a, "end": b}
+
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
         if self.option_box:
-            a, b = playback_range(context.scene)
-            self.start, self.end = a, b
-            return context.window_manager.invoke_props_dialog(self, width=360, title="Playblast Options",
-                                                              confirm_text="Playblast")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def folder(self):

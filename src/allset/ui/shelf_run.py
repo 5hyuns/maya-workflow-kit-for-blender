@@ -83,11 +83,8 @@ def _infer_shelf_requirements(kind, target="", menu_path=""):
             return "NODE_EDITOR", "ANY", "ANY"
         if top in ("dope sheet", "timeline"):
             return "DOPESHEET_EDITOR", "ANY", "ANY"
-        if any(token in menu_path for token in ("edit mesh", "mesh tools", "vertex", "edge", "face")):
-            # any mode: the menu item enters component mode itself (Maya: Insert Edge Loop on a selected object)
-            return "VIEW_3D", "ANY", "MESH"
-        # Create menu items (primitives, lights, cameras, ...) run from any mode, like the main menu: in component
-        # mode they leave it for object mode and make the object (#583)
+        # a main-menu item: its own mode and object rules and warnings decide (``allset.menu_item``, the one owner),
+        # as from the menu; Create items run from any mode (#583), Insert Edge Loop enters component mode itself
         return "VIEW_3D", "ANY", "ANY"
 
     if kind in {"operator", "ui_operator"}:
@@ -279,9 +276,18 @@ def button_tooltip(shelf, label, mapped):
 
 def run_script(context, label, script):
     """Run a user shelf button's Python script with Blender's Run Script (``runner.run``: a temporary Text named after
-    the button, the Command Line's names, its variables not kept); returns (ok, message)."""
+    the button, the Command Line's names, its variables not kept) as one undo step named after it: the one owner of
+    every Python shelf button and marking menu Python item; returns (ok, message)."""
+    from .. import undo_steps
     from ..command_line import runner
-    res = runner.run(script, name=f".allset_shelf {label}", persist=False, remember=False)
+    box = {}
+
+    def run():
+        box["res"] = runner.run(script, name=f".allset_shelf {label}", persist=False, remember=False)
+        return {'CANCELLED'} if box["res"].error else {'FINISHED'}
+
+    undo_steps.command(label, run)   # one undo step named after the button / item, like Maya's shelf scripts
+    res = box["res"]
     if res.error:                       # a user script: report, don't break the UI
         return False, f"{label}: {res.text.removeprefix('# Error: ')}"
     return True, ""
@@ -384,7 +390,14 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
                 try:
                     if self.option:
                         return option_box(context, self.shelf, label, action, self.double)
-                    run_action(context, action, False)
+                    # a button for a Maya menu item runs that item: its mode rules, Maya warning and name (undo,
+                    # Repeat Last, Recent Commands) are the menu's
+                    from . import menu_map
+                    path = shelf_map.menu_path(self.shelf, label)
+                    if path in menu_map.MAP:
+                        run_action(context, ("item", path))
+                    else:               # run_action finds the menu item with the same action (``menu_item_of``)
+                        run_action(context, action, False)
                 except RuntimeError as ex:
                     from ..operators import maya_errors
                     maya_errors.report_nested(self, ex)
@@ -413,6 +426,8 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
             if kind == "operator":
                 if "." not in target:
                     raise RuntimeError(f"Invalid Operator ID: {target}")
+                if self.double and _option_reruns(target, action.get("properties", {})):
+                    take_back_run(None)      # the option box runs it again with its settings: one result, like Maya
                 return _run_in_editor_space(
                     context,
                     editor_space,
@@ -512,8 +527,6 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
         return {'FINISHED'}
 
 
-_by_action = {}
-
 
 def menu_path_of(shelf, label, action):
     """The Maya main-menu item a factory button runs: ``shelf_map.MENU``, else the first main menu item mapped to the
@@ -521,13 +534,22 @@ def menu_path_of(shelf, label, action):
     path = shelf_map.menu_path(shelf, label)
     if path:
         return path
-    if not _by_action:
-        from . import menu_map, menu_tree
-        main = {m[0] for m in menu_tree.MENUS.values()}
-        for p, a in menu_map.MAP.items():
-            if p.split("/", 1)[0] in main:
-                _by_action.setdefault(repr(a), p)
-    return _by_action.get(repr(action))
+    from ..marking.modal import menu_item_of
+    return menu_item_of(action)
+
+
+def _option_reruns(target, properties):
+    """True when the option box of operator ``target`` runs it again (run + Adjust Last Operation), not a window or
+    dialog of its own (``marking.modal.run_action``'s option box)."""
+    from ..operators import op_option_windows, option_windows
+    if option_windows.find((target, properties or {})) is not None or op_option_windows.window_for(target) is not None:
+        return False
+    try:
+        mod, name = target.split(".")
+        rna = getattr(getattr(bpy.ops, mod), name).get_rna_type()
+    except (AttributeError, KeyError, ValueError):
+        return False
+    return "option_box" not in rna.properties
 
 
 def take_back_run(path):
