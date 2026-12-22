@@ -9274,6 +9274,7 @@
    "Render Levels": "Render Levels",
    "Reset All": "Reset All",
    "Reset Character": "Reset Character",
+   "Rotate Order": "Rotate Order",
    "Shading Group Attributes": "Shading Group Attributes",
    "Soften (Smooth)": "Soften (Smooth)",
    "Soften by Angle": "Soften by Angle",
@@ -14216,7 +14217,7 @@
    "Maya Channels > Freeze (makeIdentity -apply on the chosen channels)": "Maya Channels > Freeze (makeIdentity -apply on the chosen channels)",
    "Paste the copied attribute values onto every selected object that has those attributes (like Maya, the channels\nselected now don't matter)": "Paste the copied attribute values onto every selected object that has those attributes (like Maya, the channels\nselected now don't matter)",
    "Put the Channel Box settings (slider speed, Hyperbolic, manipulators) back to their start values": "Put the Channel Box settings (slider speed, Hyperbolic, manipulators) back to their start values",
-   "Set the rotate order (Blender converts the rotation, the pose stays): Maya channels need Euler": "Set the rotate order (Blender converts the rotation, the pose stays): Maya channels need Euler",
+   "Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)": "Set the rotate order: the rotate values stay (a Quaternion / Axis Angle node becomes Euler keeping its pose)",
    "Show every hidden channel again": "Show every hidden channel again"
   },
   "Tooltips/ui/cb_model_node": {

@@ -57,6 +57,11 @@ class FakeLayout:
         assert hasattr(bpy.types, idname), idname
         self.log.append(("menu", idname, text))
 
+    def operator_menu_enum(self, idname, prop, text="", **kw):
+        mod, name = idname.split(".")
+        assert prop in getattr(getattr(bpy.ops, mod), name).get_rna_type().properties, (idname, prop)
+        self.log.append(("menu", idname, text))
+
     def separator(self, *a, **kw):
         pass
 

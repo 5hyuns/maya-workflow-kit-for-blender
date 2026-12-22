@@ -259,7 +259,17 @@ def draw_light_group(layout, context, ob):
     sub.operator("scene.view_layer_add_lightgroup", icon='ADD', text="").name = ob.lightgroup
 
 
-DRAWERS = {"transform_channels": draw_transform_channels, "world_pivot": draw_world_pivot,
+def draw_rotate_order(layout, context, ob):
+    """Maya's Rotate Order menu (xyz, yzx, zxy, xzy, yxz, zyx; cb_nodes.set_rotate_order keeps the values)."""
+    row = layout.row()
+    row.label(text="Rotate Order")
+    if ob.rotation_mode in channel_box.MAYA_ROTATE_ORDERS and ob == channel_box.lead(context):
+        row.operator_menu_enum("allset.cb_rotate_order", "order", text=ob.rotation_mode.lower())
+    else:
+        row.prop(ob, "rotation_mode", text="")      # a Quaternion / Axis Angle node: Blender's modes
+
+
+DRAWERS = {"transform_channels": draw_transform_channels, "rotate_order": draw_rotate_order, "world_pivot": draw_world_pivot,
            "visibility": draw_visibility, "shading": draw_shading, "smooth_mesh": draw_smooth_mesh,
            "joint_orient": draw_joint_orient, "joint_stiffness": draw_joint_stiffness,
            "type_manipulator": draw_type_manipulator, "image_name": draw_image_name,

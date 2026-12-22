@@ -65,6 +65,21 @@ def set_joint_translate(pb, t):
     pb.location = b.matrix_local.to_3x3().normalized().transposed() @ offset
 
 
+MAYA_ROTATE_ORDERS = ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX')    # Maya's Rotate Order menu (rotateOrder 0 - 5)
+
+
+def set_rotate_order(node, order):
+    """Maya Rotate Order (one rule: the Attribute Editor menu, the Channel Box, setAttr .rotateOrder): the rotate
+    values stay and the orientation changes, like Maya. A Quaternion / Axis Angle node becomes Euler keeping its
+    orientation (Blender's conversion)."""
+    if node.rotation_mode in MAYA_ROTATE_ORDERS:
+        values = tuple(node.rotation_euler)
+        node.rotation_mode = order
+        node.rotation_euler = values
+    else:
+        node.rotation_mode = order
+
+
 def bone_selected(pb):
     return pb.select                    # 5.x: the selection is on the pose bone (Bone.select is gone)
 

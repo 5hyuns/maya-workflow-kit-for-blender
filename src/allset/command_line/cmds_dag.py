@@ -249,7 +249,6 @@ def group(*args, **kwargs):
     """``group`` = Ctrl+G: a new transform at the origin of the common parent (``-w`` world, ``-p`` under a given
     node), the objects under it keeping their world positions; ``-em`` = an empty group ``nullN``. The group is
     selected; returns its name."""
-    from ..operators import parenting
     from ..operators.group import common_parent
     f = _Flags("group", kwargs)
     empty = f.get("empty", "em", False)
@@ -262,24 +261,12 @@ def group(*args, **kwargs):
     context = bpy.context
     obs = [] if empty else ([_object(n) for n in _flatten(args)] or _selection())
     target = _object(under) if under else None if world else (common_parent(obs) if obs else None)
-    grp = _empty(context, 'EMPTY_GROUP', None)
-    from ..operators import naming
+    from ..operators import group as group_ops, naming
+    grp = group_ops.make_group(context, obs, under=target)      # Edit > Group's rule (group.make_group)
     if name:
         set_name(grp, name, shape=False)
-    elif not empty:
-        grp.name = f"group{naming.next_number('group', {o.name for o in bpy.data.objects if o is not grp})}"
-    if obs and obs[0].users_collection and grp.users_collection != obs[0].users_collection:
-        for c in list(grp.users_collection):
-            c.objects.unlink(grp)
-        obs[0].users_collection[0].objects.link(grp)
-    if target is not None:
-        from ..operators.freeze import frame_inverse
-        grp.parent = target
-        grp.matrix_parent_inverse = frame_inverse(target)     # in a frozen parent's frame, like Edit > Group
-    grp.matrix_basis = Matrix.Identity(4)
-    _view_layer()
-    for ob in obs:
-        parenting.set_parent_maya(ob, grp)
+    elif empty:
+        grp.name = f"null{naming.next_number('null', {o.name for o in bpy.data.objects if o is not grp})}"
     _view_layer()
     _select_only([grp])
     return grp.name

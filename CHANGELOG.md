@@ -15,6 +15,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **maya.cmds select picks a hidden object, like Maya and the Outliner**: ls -sl lists it and Delete deletes it.
+- **Rotate Order is one rule**: the Attribute Editor and Channel Box menus show Maya's six orders in Maya's order
+  (xyz, yzx, zxy, xzy, yxz, zyx) and, like setAttr .rotateOrder, keep the rotate values.
+- **maya.cmds group makes the group Edit > Group makes** (its collection, a skeleton's skin following it).
+- **The panel's Isolate Select button with nothing selected shows an empty view**, like Ctrl+1 and Maya.
 - **Every rename follows one rule, like Maya**: the Channel Box and Attribute Editor name fields, the Status Line
   rename and maya.cmds rename give the same names. A taken name or a startup camera's name gets the next number;
   the shape follows (box01: boxShape1; ctrl / ctrlMesh -> ctrl2Mesh); maya.cmds rename turns characters a name

@@ -31,6 +31,7 @@ from ..operators import auto_key
 from . import cb_entry
 
 from .cb_nodes import (is_bone, is_root_joint, root_translate, set_root_translate, bone_selected, set_bone_selected,
+                       MAYA_ROTATE_ORDERS, set_rotate_order,
                        active_object, pose_armature, placing_joints, _generation, _skeletons, layer_armatures,
                        pose_objects, _picked, selected_bones, _drawing_lead, _field_lead, _field_texts, _in_draw,
                        field_lead, _end_field_reads, region_drawn, lead, targets, target_count, full_path,

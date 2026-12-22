@@ -192,9 +192,10 @@ def _view_layer():
 
 
 def _selection():
-    """Selected objects in Maya order: the active (lead) object last."""
+    """Picked objects in Maya order (``dag.picked``: hidden ones too, like Maya), the active (lead) object last."""
     vl = _view_layer()
-    sel = [o for o in vl.objects if o is not None and o.select_get()]
+    from ..operators import dag
+    sel = [o for o in dag.picked(bpy.context) if o is not None]
     active = vl.objects.active
     if active in sel:
         sel.remove(active)
@@ -205,15 +206,8 @@ def _selection():
 def _select_only(obs):
     """Maya commands that make nodes select them (Maya: polyCube, group, duplicate, parent, spaceLocator)."""
     vl = _view_layer()
-    for o in vl.objects:
-        if o is not None and o.select_get():
-            o.select_set(False)
-    for o in obs:
-        try:
-            o.select_set(True)
-        except RuntimeError:     # not in this view layer
-            continue
-        vl.objects.active = o
+    from ..operators import dag
+    dag.set_picked(bpy.context, [o for o in obs if o.name in vl.objects])
 
 
 # Maya's startup cameras: the kit draws them as Outliner rows, Maya's names are taken (Maya: group -n top
@@ -318,22 +312,23 @@ def select(*args, **kwargs):
     toggle = f.get("toggle", "tgl", False)
     f.get("replace", "r", False)
     f.done()
-    vl = _view_layer()
-    obs = [o for n in _flatten(args) for _k, o in _match(n)]
+    _view_layer()
+    from ..operators import dag
+    obs = list(dict.fromkeys(o for n in _flatten(args) for _k, o in _match(n)))
     if clear or not obs:  # select with nothing given clears the selection
-        for o in vl.objects:
-            if o is not None:
-                o.select_set(False)
+        dag.set_picked(bpy.context, [])
         return None
-    if not (add or deselect or toggle):
-        for o in vl.objects:
-            if o is not None:
-                o.select_set(False)
-    for o in obs:
-        state = not o.select_get() if toggle else not deselect
-        o.select_set(state)
-        if state:
-            vl.objects.active = o
+    # the picking rule of the viewport and the Outliner (dag.set_picked): a hidden node is picked too, like Maya
+    now = _selection()
+    if toggle:
+        picked = [o for o in now if o not in obs] + [o for o in obs if o not in now]
+    elif deselect:
+        picked = [o for o in now if o not in obs]
+    elif add:
+        picked = [o for o in now if o not in obs] + obs
+    else:
+        picked = obs
+    dag.set_picked(bpy.context, picked)
     return None
 
 
@@ -724,9 +719,7 @@ def setAttr(attr, *values, **kwargs):
     if name in ("rotateOrder", "ro"):
         v = list(_flatten(values))
         if v:
-            euler = tuple(ob.rotation_euler)
-            ob.rotation_mode = ROTATE_ORDERS[int(v[0])]
-            ob.rotation_euler = euler       # Maya keeps the rotate values (Blender would convert them)
+            _cb().set_rotate_order(ob, ROTATE_ORDERS[int(v[0])])     # the Rotate Order rule of every entry
         return None
     if keys is None and (lock is not None or keyable is not None or in_cb is not None):
         raise ValueError(f"No attribute '{name}' on {ob.name}")

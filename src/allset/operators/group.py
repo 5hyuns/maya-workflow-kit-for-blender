@@ -119,13 +119,19 @@ def group_collection(context, objects):
     return active if active in usable_set else context.scene.collection
 
 
-def make_group(context, objects):
-    """Create a Maya-style group over ``objects``. Returns the new Empty."""
+_COMMON = object()
+
+
+def make_group(context, objects, under=_COMMON, center=False, name=None):
+    """Create a Maya-style group over ``objects`` (one rule: Edit > Group / Ctrl+G and maya.cmds group): under their
+    common parent (``under``: a given node, or None for the world), its pivot at that parent's origin, or with
+    ``center`` at the centre of the group's bounding box (maya.cmds group, like Maya); the objects keep their world
+    positions and a skeleton's skin follows. Returns the new Empty."""
     objects = list(objects)
-    parent = common_parent(objects) if objects else None
+    parent = (common_parent(objects) if objects else None) if under is _COMMON else under
     collection = group_collection(context, objects)
 
-    grp = bpy.data.objects.new(next_group_name(o.name for o in bpy.data.objects), None)
+    grp = bpy.data.objects.new(name or next_group_name(o.name for o in bpy.data.objects), None)
     grp.empty_display_type = 'PLAIN_AXES'
     # 1 Maya unit, like a Create locator
     grp.empty_display_size = units.maya_unit(context.scene)
@@ -144,6 +150,9 @@ def make_group(context, objects):
         if ob.type == 'ARMATURE':
             skin_follow.ensure(ob)      # its skin moves with the group (meshes bound before the kit's follow)
         set_parent_keep_world(ob, grp)
+    if center and objects:
+        from .freeze import center_pivot
+        center_pivot(context, [grp])
     return grp
 
 

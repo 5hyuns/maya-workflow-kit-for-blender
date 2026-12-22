@@ -53,7 +53,7 @@ _DRAWING_OVERRIDES = (
 TRANSFORM = [
     S("Transform Attributes", True,                                          # collapse=0
       ("draw", "transform_channels"),
-      ("prop", "ob", "rotation_mode", "Rotate Order")),
+      ("draw", "rotate_order")),
     S("Pivots", False, subs=[
         S("Local Space", False, ("prop", "ob", "delta_location", "Pivot Offset")),
         S("World Space", True, ("draw", "world_pivot")),                    # collapse=0
@@ -279,7 +279,7 @@ MAYA_ATTR = {socket: attr for attr, socket in STANDARD_SURFACE_ATTRS if socket}
 JOINT = [
     S("Transform Attributes", True,                                          # collapse=0
       ("draw", "transform_channels"),
-      ("prop", "ob", "rotation_mode", "Rotate Order")),
+      ("draw", "rotate_order")),
     S("Joint", True,                                                         # collapse=0
       ("prop", "arm", "display_type", "Draw Style"),
       ("draw", "joint_stiffness"),
