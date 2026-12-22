@@ -138,6 +138,9 @@ def create(context, kind, maya_naming=True, overrides=None):
     in Maya units (lengths are scaled like the defaults), e.g. from the primitive's option window."""
     _label, base, op, props, rot = KINDS[kind]
     props = {**props, **(overrides or {})}
+    if kind == 'EMPTY_GROUP':          # the empty group's own rule (the script command group -em uses it too)
+        from . import group
+        return group.empty_group(context, name=None if maya_naming else "Empty")
     if context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     if kind in prim_history.KIND_NODES:

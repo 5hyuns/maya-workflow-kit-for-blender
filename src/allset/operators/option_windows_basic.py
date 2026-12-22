@@ -20,17 +20,8 @@ from .option_windows_spec import AXIS, UVS, F, Window, _components, _constraint,
 # --- run functions ----------------------------------------------------------------------------------
 
 def _run_group(context, v):
-    res = bpy.ops.allset.group('EXEC_DEFAULT')
-    grp = context.view_layer.objects.active
-    if res == {'FINISHED'} and grp is not None:
-        if v["group_under"] == "World" and grp.parent is not None:
-            world = grp.matrix_world.copy()
-            grp.parent = None
-            grp.matrix_world = world
-        if v["pivot"] == "Center":
-            from .freeze import center_pivot
-            center_pivot(context, [grp])
-    return res
+    # the group's one rule (group.make_group): under the world, or the pivot at the bounding box's centre
+    return bpy.ops.allset.group('EXEC_DEFAULT', world=v["group_under"] == "World", center=v["pivot"] == "Center")
 
 
 def _run_combine(context, v):

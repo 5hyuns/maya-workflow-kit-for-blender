@@ -166,9 +166,6 @@ class ALLSET_OT_mm_joint(bpy.types.Operator):
         return {'FINISHED'}
 
 
-BBOX_OWN = "allset_bbox_own"
-
-
 class ALLSET_OT_mm_bounding_box(bpy.types.Operator):
     """Toggle bounding-box display of the object (Maya: Actions > Bounding Box)"""
     bl_idname = "allset.mm_bounding_box"
@@ -183,13 +180,8 @@ class ALLSET_OT_mm_bounding_box(bpy.types.Operator):
         ob = target(context)
         if ob is None:
             return {'CANCELLED'}
-        if ob.display_type == 'BOUNDS':
-            ob.display_type = ob.get(BBOX_OWN) or 'TEXTURED'
-            if BBOX_OWN in ob:
-                del ob[BBOX_OWN]
-        else:
-            ob[BBOX_OWN] = ob.display_type
-            ob.display_type = 'BOUNDS'
+        from ..ui import display_layers
+        display_layers.set_bounding_box(ob, display_layers.own_display(ob, "display_type") != 'BOUNDS')
         return {'FINISHED'}
 
 

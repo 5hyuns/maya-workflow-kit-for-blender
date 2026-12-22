@@ -1105,9 +1105,8 @@ OBJECT_MODE = {
     "Mesh/Fill Hole": ('ALL', 'EDGE'),
     "Mesh/Quadrangulate": ('ALL', 'FACE'),
     # Maya's UV projections convert an object selection to all its faces
-    # (Maya 2026); Automatic / Contour Stretch / Planar do that in their own operator.
-    "UV/Cylindrical": ('ALL', 'FACE'),
-    "UV/Spherical": ('ALL', 'FACE'),
+    # (Maya 2026); Automatic / Contour Stretch / Planar / Cylindrical / Spherical do that in their own operator
+    # (the UV Editor's Create menu runs the same one).
     "UV/Camera-based": ('ALL', 'FACE'),                  # #392: mapped from the 3D View
     "UV Editor/Create/Camera-based": ('ALL', 'FACE'),
 }

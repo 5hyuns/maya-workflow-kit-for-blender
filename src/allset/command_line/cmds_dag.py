@@ -48,7 +48,7 @@ def delete(*args, **kwargs):
     obs = _objects(names)
     if ch:
         from ..operators import history
-        history.delete_history(context, obs, share=True)      # an instance's shared mesh, for all of them
+        history.delete_history_command(context, obs)          # Edit > Delete by Type > History's rule
         return None
     from ..operators import dag
     dag.delete_objects(_Errors(), context, obs)     # the Delete command's owner: a startup camera stays, like Maya
@@ -78,6 +78,10 @@ def rename(*args, **kwargs):
             raise RuntimeError("rename: Nothing selected")
         ob, new = sel[-1], names[0]
     elif len(names) == 2:
+        from ..operators import sets
+        found = sets.get(str(names[0])) if bpy.data.objects.get(str(names[0])) is None else None
+        if found is not None:           # a set: the set's rename rule (Outliner, its right-click Rename...)
+            return sets.rename(found, str(names[1])) or found.name
         ob, new = _object(names[0]), names[1]
     else:
         raise ValueError("rename: expected [object] newName")
@@ -279,13 +283,14 @@ def group(*args, **kwargs):
     context = bpy.context
     obs = [] if empty else ([_object(n) for n in _flatten(args)] or _selection())
     target = _object(under) if under else None if world else (common_parent(obs) if obs else None)
-    from ..operators import group as group_ops, naming
-    # Edit > Group's rule (group.make_group); the command centres the pivot on the group's bounding box, like Maya
-    grp = group_ops.make_group(context, obs, under=target, center=True)
+    from ..operators import group as group_ops
+    if empty:                   # Create > Empty Group's rule
+        grp = group_ops.empty_group(context, under=target)
+    else:
+        # Edit > Group's rule (group.make_group); the command centres the pivot on the group's bounding box, like Maya
+        grp = group_ops.make_group(context, obs, under=target, center=True)
     if name:
         set_name(grp, name, shape=False)
-    elif empty:
-        grp.name = f"null{naming.next_number('null', {o.name for o in bpy.data.objects if o is not grp})}"
     _view_layer()
     _select_only([grp])
     return grp.name

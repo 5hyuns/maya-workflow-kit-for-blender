@@ -1050,6 +1050,99 @@ def test_deformer_attribute_and_lattice_rows():
     ])
 
 
+# --- Bounding Box, set edits, empty group, Group Options, component P, Freeze / Delete History, UV projections ------
+
+def _rows_display_group_freeze():
+    import test_set_members_one_rule as sm
+    import test_issue748_proj_node as pn
+    tree_edit = _mod("ui.outliner_tree_edit")
+    sets = _mod("operators.sets")
+    ow = _mod("operators.option_windows")
+
+    def rmb_cube():
+        ob = _picked_cube()
+        bpy.context.window_manager.allset_mm_target = ob.name
+        return ob
+
+    def cubes_and_set():
+        obs = sm._cubes()
+        coll = sets.create("set1", [obs[3]])
+        dag.set_picked(bpy.context, obs[:2])
+        return coll
+
+    def faces_and_object():
+        ob = _faces_picked()
+        bpy.context.window_manager.allset_mm_target = ""
+        return ob
+
+    def group_window(_s):
+        res = ow.run(ow.find_path("Edit/Group"), bpy.context, {"group_under": "World", "pivot": "Center"})
+        _ok(res)
+
+    return [
+        ("Bounding Box", "ui.display_layers.set_bounding_box", rmb_cube, {
+            "Display > Object Display > Bounding Box": _menu("Display/Object Display/Bounding Box"),
+            "Display > Object Display > No Bounding Box": _menu("Display/Object Display/No Bounding Box"),
+            "right-click Actions > Bounding Box": lambda _s: _ok(bpy.ops.allset.mm_bounding_box()),
+        }),
+        ("Set: add / remove the selection", "operators.sets.edit_selection", cubes_and_set, {
+            "set right-click Add Selected Objects": lambda c: _ok(bpy.ops.allset.set_edit(name=c.name, action='ADD')),
+            "set right-click Remove Selected Objects":
+                lambda c: _ok(bpy.ops.allset.set_edit(name=c.name, action='REMOVE')),
+            "script sets -add": lambda c: cmds.sets(add=c.name),
+            "script sets -remove": lambda c: cmds.sets(rm=c.name),
+        }),
+        ("Rename a set", "operators.sets.rename", cubes_and_set, {
+            "Outliner name field": lambda c: tree_edit.rename(('SET', c.name, ""), "my set"),
+            "set right-click Rename...":
+                lambda c: _ok(bpy.ops.allset.set_edit(name=c.name, action='RENAME', new_name="my set")),
+            "script rename": lambda c: cmds.rename(c.name, "my set"),
+        }),
+        ("Empty Group", "operators.group.empty_group", _picked_cube, {
+            "Create > Empty Group": _menu("Create/Empty Group"),
+            "script group -em": lambda _s: cmds.group(em=True),
+        }),
+        ("Empty Group (component mode)", "operators.group.empty_group", faces_and_object, {
+            "Create > Empty Group": _menu("Create/Empty Group"),
+            "Edit > Group": _menu("Edit/Group"),
+            "Ctrl+G": _component_key('G', ctrl=True),
+        }),
+        ("Group under World / pivot Center", "operators.group.make_group", _two_cubes, {
+            "Group Options (World, Center)": group_window,
+            "script group -world": lambda _s: cmds.group("pCube1", "pCube2", w=True),
+        }),
+        ("Parent / Unparent (component mode)", "ui.menu_item_ops.ALLSET_OT_component_command.execute",
+         _faces_picked, {
+             "Edit > Parent": _component_command("Edit/Parent"),
+             "Edit > Unparent": _component_command("Edit/Unparent"),
+             "P": _component_key('P'),
+             "Shift+P": _component_key('P', shift=True),
+         }),
+        ("Freeze Transformations", "operators.freeze.freeze_command", _picked_cube, {
+            "Modify > Freeze Transformations": _menu("Modify/Freeze Transformations"),
+            "Channel Box Freeze > All": lambda _s: _ok(bpy.ops.allset.freeze_transform()),
+            "script makeIdentity -apply": lambda _s: cmds.makeIdentity("pCube1", apply=True),
+        }),
+        ("Delete History", "operators.history.delete_history_command", _picked_cube, {
+            "Edit > Delete by Type > History": _menu("Edit/Delete by Type/History"),
+            "Alt+Shift+D": _key("Object Mode", 'D', shift=True, alt=True),
+            "Edit > Delete All by Type > History":
+                lambda _s: _ok(bpy.ops.allset.delete_by_type(type='HISTORY', all=True)),
+            "script delete -ch": lambda _s: cmds.delete("pCube1", ch=True),
+        }),
+        ("UV Cylindrical / Spherical from object mode", "operators.uv_projection.note_object_state", pn._box, {
+            "UV > Cylindrical": _menu("UV/Cylindrical"),
+            "UV Editor > Create > Cylindrical": _menu("UV Editor/Create/Cylindrical"),
+            "UV > Spherical": _menu("UV/Spherical"),
+            "UV Editor > Create > Spherical": _menu("UV Editor/Create/Spherical"),
+        }),
+    ]
+
+
+def test_display_set_group_freeze_and_projection_rows():
+    run_rows(_rows_display_group_freeze())
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

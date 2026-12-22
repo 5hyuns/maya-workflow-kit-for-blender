@@ -103,9 +103,13 @@ def patch_concepts(kd):
     for km in ("Object Mode", "Outliner"):
         _add(kd, km, "allset.parent", make_event("P"), shadows=("Screen",))
         _add(kd, km, "allset.unparent", make_event("P", shift=True), shadows=("Screen",))
+    # Component mode: P / Shift+P run Edit > Parent / Unparent there (the menu item's component-mode rule: a warning)
+    _add(kd, "Mesh", "allset.component_command", make_event("P"), {"item": "Edit/Parent"}, shadows=("Screen",))
+    _add(kd, "Mesh", "allset.component_command", make_event("P", shift=True), {"item": "Edit/Unparent"},
+         shadows=("Screen",))
     # ... and like Ctrl+G with the mouse anywhere else, where no editor binds P / Shift+P itself (#681)
-    _add(kd, "Screen", "allset.parent", make_event("P"), shadows=GLOBAL_GROUP_SHADOWS)
-    _add(kd, "Screen", "allset.unparent", make_event("P", shift=True), shadows=GLOBAL_GROUP_SHADOWS)
+    _add(kd, "Screen", "allset.parent", make_event("P"), shadows=GLOBAL_GROUP_SHADOWS + ("Mesh",))
+    _add(kd, "Screen", "allset.unparent", make_event("P", shift=True), shadows=GLOBAL_GROUP_SHADOWS + ("Mesh",))
     # Ctrl+D: Maya Duplicate = in place, subtree, Maya names; IC
     # duplicate_move would name the copy pCube1.001 and start a move.
     kd.remove("Object Mode", "object.duplicate_move", type="D", ctrl=True)

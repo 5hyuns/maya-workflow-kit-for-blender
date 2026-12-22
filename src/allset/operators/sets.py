@@ -469,6 +469,39 @@ def remove(coll, objects, parts=None):
         remove_components(coll, ob, comp)
 
 
+def edit_selection(context, coll, adding=True):
+    """Add the selection to the set or remove it (the one rule: the set's right-click Add / Remove, the Outliner's
+    Sets menu and the script command sets -add / -remove without items): what ``gather`` and ``gather_joints`` take,
+    objects, components and picked joints, like Maya's selection."""
+    whole, parts = gather(context)
+    joints = gather_joints(context)
+    if adding:
+        add(coll, whole, parts)
+        add_joints(coll, joints)
+    else:
+        remove(coll, whole, parts)
+        remove_joints(coll, joints)
+
+
+def rename(coll, text):
+    """Rename the set the Maya way (the one rule: the Outliner name field, the set's right-click Rename... and the
+    script command rename): characters a name can't hold become "_" ("my set" -> my_set), a name another node has
+    gets its base's next number (pCube1 -> pCube2). Returns the new name, None when nothing changed."""
+    from ..ui import input_line
+    from . import naming
+    name = input_line.clean_name(text)
+    if name is None:
+        input_line._say(input_line.BAD_NAME.format(text.strip()))
+        return None
+    taken = ({o.name for o in bpy.data.objects} | {c.name for c in bpy.data.collections if c != coll}
+             | set(naming.STARTUP_NAMES))
+    name = naming.free_name(input_line.number_hash(name, taken), taken)
+    if name == coll.name:
+        return None
+    coll.name = name
+    return coll.name
+
+
 def delete(coll):
     """Delete the set; its objects stay, the component attributes it put on their meshes go."""
     child = _parts(coll)
@@ -584,12 +617,8 @@ class ALLSET_OT_set_edit(bpy.types.Operator):
         coll = get(self.name or context.window_manager.allset_set_target)
         if coll is None:
             return {'CANCELLED'}
-        if self.action == 'ADD':
-            add(coll, *gather(context))
-            add_joints(coll, gather_joints(context))
-        elif self.action == 'REMOVE':
-            remove(coll, *gather(context))
-            remove_joints(coll, gather_joints(context))
+        if self.action in ('ADD', 'REMOVE'):
+            edit_selection(context, coll, self.action == 'ADD')
         elif self.action == 'REMOVE_MEMBER':
             ob = bpy.data.objects.get(self.member or context.window_manager.allset_set_member)
             if ob is not None:
@@ -599,7 +628,7 @@ class ALLSET_OT_set_edit(bpy.types.Operator):
             delete(coll)
         elif self.action == 'RENAME':
             if self.new_name.strip():
-                coll.name = self.new_name.strip()
+                rename(coll, self.new_name)
         elif self.action == 'EXPAND':
             coll.allset_expanded = not coll.allset_expanded
         _refresh(context)

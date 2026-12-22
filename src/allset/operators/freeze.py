@@ -373,6 +373,23 @@ class _SelectedObjectsOp:
         return obs
 
 
+def freeze_command(context, obs, translate=True, rotate=True, scale=True):
+    """Freeze Transformations' one rule (Modify > Freeze Transformations, its option window, shelf and marking menu,
+    the Channel Box's Freeze items and the script command makeIdentity -apply): like Maya an instance and what is
+    below it is not frozen; with the Unshare Instances preference an instance first gets its own data and freezes.
+    Returns (frozen count, shared data blocks made single user, the refused instances)."""
+    from .. import preferences
+    from .duplicate import unshare
+    refuse = ()
+    if preferences.get(context).unshare_instances:     # an instance becomes a plain object, then freezes
+        copies = unshare(obs)
+    else:                                               # like Maya: an instance is not frozen (a warning)
+        copies = 0
+        refuse = {ob for ob in hierarchy(obs) if instanced(ob)}
+    count, baked, refused = freeze(obs, translate, rotate, scale, refuse)
+    return count, copies + baked, refused
+
+
 class ALLSET_OT_freeze_transform(_SelectedObjectsOp, bpy.types.Operator):
     """Bake translate/rotate/scale into the geometry: the channels read 0/0/1 and the
     pivot stays in place (Maya Modify > Freeze Transformations)"""
@@ -384,21 +401,12 @@ class ALLSET_OT_freeze_transform(_SelectedObjectsOp, bpy.types.Operator):
     scale: BoolProperty(name="Scale", default=True)
 
     def execute(self, context):
-        from .duplicate import unshare
         from .group import selected_objects
         obs = selected_objects(context)       # with groups a 3D View hides by its Locators filter
         if not obs:
             self.report({'WARNING'}, "Nothing selected")
             return {'CANCELLED'}
-        from .. import preferences
-        refuse = ()
-        if preferences.get(context).unshare_instances:     # an instance becomes a plain object, then freezes
-            copies = unshare(obs)
-        else:                                               # like Maya: an instance is not frozen (a warning)
-            copies = 0
-            refuse = {ob for ob in hierarchy(obs) if instanced(ob)}
-        count, baked, refused = freeze(obs, self.translate, self.rotate, self.scale, refuse)
-        copies += baked
+        count, copies, refused = freeze_command(context, obs, self.translate, self.rotate, self.scale)
         if refused:
             self.report({'WARNING'}, i18n.compose("Not frozen, an instance shares its geometry: {names}",
                                                   names=", ".join(ob.name for ob in refused)))
