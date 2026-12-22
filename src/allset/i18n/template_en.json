@@ -9585,7 +9585,9 @@
    "Playback": "Playback",
    "Show the layer's objects (Maya V)": "Show the layer's objects (Maya V)",
    "Show the layer's objects during playback (Maya P)": "Show the layer's objects during playback (Maya P)",
-   "Visible": "Visible"
+   "Template": "Template",
+   "Visible": "Visible",
+   "Wireframe and unselectable in the viewport (Maya's template attribute)": "Wireframe and unselectable in the viewport (Maya's template attribute)"
   },
   "Labels/ui/edge_display": {
    "Display Edges": "Display Edges",

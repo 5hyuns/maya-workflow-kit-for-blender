@@ -467,6 +467,8 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.Collection.allset_layer = PointerProperty(type=ALLSET_PG_layer)
+    from . import display_layers
+    setattr(bpy.types.Object, display_layers.TEMPLATE_RNA, display_layers.template_property())
     layer_joints.register()
     bpy.types.Scene.allset_layer_index = IntProperty(options={'HIDDEN'})
     bpy.types.WindowManager.allset_le_tab = EnumProperty(name="Layer Editor Tab", items=TABS,
@@ -484,5 +486,7 @@ def unregister():
     del bpy.types.Scene.allset_layer_index
     layer_joints.unregister()
     del bpy.types.Collection.allset_layer
+    from . import display_layers
+    delattr(bpy.types.Object, display_layers.TEMPLATE_RNA)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

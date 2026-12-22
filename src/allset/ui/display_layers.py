@@ -165,6 +165,47 @@ def set_own_display(ob, **values):
             setattr(ob, key, value)
 
 
+# Maya's template attribute of a node (Display > Object Display > Template, the Attribute Editor's Template check):
+# the object's display type before it was templated, kept while it is templated.
+TEMPLATE_PROP = "allset_template"
+
+
+def is_template(ob):
+    """The object's own template attribute (a Template display layer leaves it off, like Maya)."""
+    return TEMPLATE_PROP in ob
+
+
+def set_template(ob, on):
+    """Template / untemplate the object: wireframe and unselectable, or its display back (the one writer: the menu,
+    the right-click item and the Attribute Editor). A Template / Reference layer keeps overriding the display until
+    it stops."""
+    if on:
+        if TEMPLATE_PROP not in ob:
+            ob[TEMPLATE_PROP] = own_display(ob, "display_type")
+        ob.select_set(False)
+        set_own_display(ob, display_type='WIRE', hide_select=True)
+    elif TEMPLATE_PROP in ob:
+        set_own_display(ob, hide_select=False, display_type=ob.get(TEMPLATE_PROP) or 'TEXTURED')
+        del ob[TEMPLATE_PROP]
+
+
+def _get_template(ob):
+    return is_template(ob)
+
+
+def _set_template(ob, value):
+    if bool(value) != is_template(ob):
+        set_template(ob, bool(value))
+
+
+TEMPLATE_RNA = "allset_templated"     # Object property: the Attribute Editor's Template check
+
+
+def template_property():
+    return BoolProperty(name="Template", get=_get_template, set=_set_template,
+                        description="Wireframe and unselectable in the viewport (Maya's template attribute)")
+
+
 def _restore_display(ob):
     own = ob.get(OWN)
     if own is None:

@@ -5927,6 +5927,7 @@ STRINGS = {
     "Maya Skin > Move Weights to Influences: on the selected vertices the target joints get the source joint's\nweight and the source gets none (select the vertices, the source joint, then the targets)": 'Maya スキン > ウェイトをインフルエンスに移動: 選択頂点でターゲットジョイントがソースジョイントの\nウェイトを受け取り、ソースは 0 になります (頂点、ソースジョイント、ターゲットの順に選択)',
     'Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights': 'Maya スキン > ウェイトを正規化 > 無効 / 有効 / ポストを有効: 選択スキンのウェイトの保ち方',
     "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1": 'Maya スキン > ウェイトを正規化: 選択スキン (または選択頂点) の各頂点のジョイント ウェイトの合計を 1 にします',
+    "Wireframe and unselectable in the viewport (Maya's template attribute)": 'ビューポートでワイヤフレーム表示・選択不可 (Maya のテンプレート アトリビュート)',
     "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)": 'Maya スキン > ジオメトリを置換: 選択したスキン済みメッシュがもう一方の選択メッシュのジオメトリを受け取り、\nスキンを保持 (ウェイトは最も近いポイントで引き継ぎ)',
     'Maya Skin Paint Mode: Paint weights, Select vertices, or Paint Select vertices with a brush': 'Maya スキンペイントモード: ブラシでウェイトをペイント、頂点を選択、または頂点をペイント選択',
     'Maya Step Snap of the Move / Rotate / Scale tool: off, relative to the start, or to\nabsolute steps (Discrete Move / Rotate / Snap Scale)': '移動 / 回転 / スケールツールの Maya ステップスナップ: オフ、開始位置からの相対、または\n絶対ステップ (ステップ移動 / 回転 / スナップスケール)',

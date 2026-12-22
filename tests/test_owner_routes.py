@@ -671,6 +671,10 @@ def _rows_rig_display():
             "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", k=True),
             "script addAttr <joint>": lambda _s: cmds.addAttr("joint2", ln="foo", at="double", k=True),
         }),
+        ("Template", "ui.display_layers.set_template", _picked_cube, {
+            "Display > Object Display > Template": _menu("Display/Object Display/Template"),
+            "Attribute Editor Template": lambda ob: setattr(ob, "allset_templated", True),
+        }),
     ]
 
 
