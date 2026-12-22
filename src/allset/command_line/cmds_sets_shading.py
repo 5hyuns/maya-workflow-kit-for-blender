@@ -90,9 +90,12 @@ def sets(*args, **kwargs):
                 return found.name
             if found.kind != 'SET':
                 raise RuntimeError(f"sets: the kit can't edit the members of {target}")
-            obs = [_shim._object(n) for n in names] if names else _shim._selection()
+            if not names:       # the selection: objects, components and picked joints (Create Set's rule)
+                _shim._view_layer()
+                kit_sets.edit_selection(bpy.context, found.data, op is kit_sets.add)
+                return found.name
             # Maya: -add (c, a) lists a before c (members go in last given first)
-            op(found.data, list(reversed(obs)))
+            op(found.data, list(reversed([_shim._object(n) for n in names])))
             return found.name
     if clear is not None:
         found = _set_node(clear)

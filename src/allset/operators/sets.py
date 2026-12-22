@@ -469,6 +469,20 @@ def remove(coll, objects, parts=None):
         remove_components(coll, ob, comp)
 
 
+def edit_selection(context, coll, adding=True):
+    """Add the selection to the set or remove it (the one rule: the set's right-click Add / Remove, the Outliner's
+    Sets menu and the script command sets -add / -remove without items): what ``gather`` and ``gather_joints`` take,
+    objects, components and picked joints, like Maya's selection."""
+    whole, parts = gather(context)
+    joints = gather_joints(context)
+    if adding:
+        add(coll, whole, parts)
+        add_joints(coll, joints)
+    else:
+        remove(coll, whole, parts)
+        remove_joints(coll, joints)
+
+
 def delete(coll):
     """Delete the set; its objects stay, the component attributes it put on their meshes go."""
     child = _parts(coll)
@@ -584,12 +598,8 @@ class ALLSET_OT_set_edit(bpy.types.Operator):
         coll = get(self.name or context.window_manager.allset_set_target)
         if coll is None:
             return {'CANCELLED'}
-        if self.action == 'ADD':
-            add(coll, *gather(context))
-            add_joints(coll, gather_joints(context))
-        elif self.action == 'REMOVE':
-            remove(coll, *gather(context))
-            remove_joints(coll, gather_joints(context))
+        if self.action in ('ADD', 'REMOVE'):
+            edit_selection(context, coll, self.action == 'ADD')
         elif self.action == 'REMOVE_MEMBER':
             ob = bpy.data.objects.get(self.member or context.window_manager.allset_set_member)
             if ob is not None:
