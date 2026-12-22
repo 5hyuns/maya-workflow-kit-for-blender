@@ -176,6 +176,15 @@ def parent(*args, **kwargs):
     names = list(_flatten(args))
     if shape:
         return _parent_shape(names, relative)
+    from . import cmds_rig_common
+    hit = cmds_rig_common.find_joint(names[-1]) if len(names) > 1 and not world else None
+    if hit is not None and bpy.data.objects.get(str(names[-1])) is None:
+        # under a joint: the Parent command's owner (parenting.parent_under_joint), like P with the joint last
+        arm, bone = hit
+        _view_layer()
+        done = parenting.parent_under_joint(bpy.context, [_object(n) for n in names[:-1]], arm, bone.name,
+                                            preserve=not relative)
+        return [o.name for o in done]
     obs = [_object(n) for n in names] if names else _selection()
     if world:
         if not obs:
@@ -193,7 +202,7 @@ def parent(*args, **kwargs):
                                f"above '{target.name}'.")
         children = done
     _view_layer()
-    _select_only(children)
+    parenting.select_children(bpy.context, children)     # the Parent command's rule: the children are the selection
     return [o.name for o in children]
 
 

@@ -192,12 +192,32 @@ def parent_picked(op, context, preserve=True):
         op.report({'WARNING'}, "Joints can only move under a joint of their own skeleton" if joint else
                   "A joint inside a skeleton can't go under an object: drop its root joint to move the skeleton")
     if not joint:
-        return _under_object(op, context, objects, parent, preserve) if objects else {'CANCELLED'}
+        res = _under_object(op, context, objects, parent, preserve) if objects else {'CANCELLED'}
+        if res == {'FINISHED'} and _mode(context) != 'BLENDER':
+            select_children(context, [ob for ob in objects if ob.parent == parent])
+        return res
     if same:
         from .joints import parent_joints
         results.result(op, f"Parented {parent_joints(parent, same, joint)} joint(s) to {joint}")
     done = _objects_under_joint(context, objects, parent, joint, preserve) if objects else []
+    if done and not same:
+        select_children(context, done)
     return {'FINISHED'} if same or done else {'CANCELLED'}
+
+
+def select_children(context, children):
+    """After Parent the children are the selection, like Maya (P, Edit > Parent and maya.cmds parent alike)."""
+    from . import dag
+    if children:
+        dag.set_picked(context, list(children))
+
+
+def parent_under_joint(context, objects, arm, joint, preserve=True):
+    """Objects under a joint (P with the joint picked last, or the script command parent): returns the parented ones,
+    which become the selection."""
+    done = _objects_under_joint(context, objects, arm, joint, preserve)
+    select_children(context, done)
+    return done
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
