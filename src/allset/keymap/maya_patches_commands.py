@@ -211,13 +211,15 @@ def patch_undo_visibility(kd):
     kd.remove("Outliner", "outliner.unhide_all", type="H", alt=True)
     for key, mods, action in VISIBILITY_KEYS:
         _add(kd, "Outliner", "allset.visibility", make_event(key, **mods), {"action": action})
-    # Mesh components: hidden components can't be selected in Blender, so the "show"
-    # keys reveal everything (and select it). IC Shift+H / Alt+H = hide unselected / reveal.
+    # Mesh components: the Display menu items' operator (component_visibility, one owner): Ctrl+H hides the picks,
+    # Alt+H the rest, Shift+H shows the picked hidden ones, Ctrl+Shift+H the last hidden batch, like Maya.
+    # IC Shift+H / Alt+H = hide unselected / reveal.
     kd.remove("Mesh", "mesh.hide", type="H", shift=True)
     kd.remove("Mesh", "mesh.reveal", type="H", alt=True)
-    _add(kd, "Mesh", "mesh.hide", make_event("H", alt=True), {"unselected": True})
-    for mods in ({"shift": True}, {"ctrl": True, "shift": True}):
-        _add(kd, "Mesh", "mesh.reveal", make_event("H", **mods))
+    kd.remove("Mesh", "mesh.hide", type="H", ctrl=True)
+    for key, mods, action in VISIBILITY_KEYS:
+        if action != 'TOGGLE':
+            _add(kd, "Mesh", "allset.visibility", make_event(key, **mods), {"action": action})
     # Ctrl+Alt+H = Display > Show > All Components: the menu item's command (every mesh, nothing selected)
     _add(kd, "Mesh", "allset.show_all_components", make_event("H", ctrl=True, alt=True))
 

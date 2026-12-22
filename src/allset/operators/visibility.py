@@ -367,11 +367,15 @@ class ALLSET_OT_visibility(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.view_layer is not None and (context.mode == 'OBJECT' or
+        return context.view_layer is not None and (context.mode in ('OBJECT', 'EDIT_MESH') or
                                                    context.mode in joint_visibility.JOINT_MODES)
 
     def execute(self, context):
         vl = context.view_layer
+        if context.mode == 'EDIT_MESH':      # components: one owner for the keys and the Display menu items
+            from . import component_visibility
+            component_visibility.apply(context, self.action)
+            return {'FINISHED'}
         if context.mode in joint_visibility.JOINT_MODES:
             had_selection = joint_visibility.selection_count(context) > 0
         else:
@@ -433,8 +437,10 @@ class ALLSET_OT_show_all_components(bpy.types.Operator):
 
     def execute(self, context):
         editing = {ob.data for ob in context.objects_in_mode_unique_data} if context.mode == 'EDIT_MESH' else set()
+        from . import component_visibility
         if editing:
-            bpy.ops.mesh.reveal(select=False)         # the meshes in Edit Mode keep their data in the edit mesh
+            component_visibility.show_all(context)    # the meshes in Edit Mode keep their data in the edit mesh
+        component_visibility.forget(ob for ob in context.view_layer.objects if ob.type == 'MESH')
         others = {ob.data for ob in context.view_layer.objects if ob.type == 'MESH'} - editing
         reveal_components(m for m in others if not m.library)
         return {'FINISHED'}

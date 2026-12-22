@@ -15,6 +15,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Hiding and showing components follows one rule from the keys and the Display menu**, like Maya: Ctrl+H hides the
+  picked faces, Shift+H shows the picked hidden ones, Ctrl+Shift+H only the last hidden batch, Alt+H hides the rest;
+  Display > Hide / Show work in component mode.
+- **Select > Hierarchy, the marking menu and maya.cmds select -hi follow one rule**, like Maya: the nodes below come
+  too, hidden ones included; the menu keeps the other picks, select -hi replaces them.
 - **Modify > Prefix Hierarchy Names and Search and Replace Names number a taken name like any rename** (box1 taken:
   pCube1 -> box2), not box1.001; with Selected the shapes follow their transforms, like Maya.
 - **maya.cmds select picks a hidden object, like Maya and the Outliner**: ls -sl lists it and Delete deletes it.
