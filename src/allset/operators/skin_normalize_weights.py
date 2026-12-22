@@ -141,6 +141,14 @@ def set_normalize_mode(context, mesh, mode, always=True):
         ensure_sum_modifier(mesh)
 
 
+def apply_mode(context, meshes, mode):
+    """Maya ``setAttr <skin>.normalizeWeights``: the Skin menu's Normalize Weights items and the Channel Box INPUTS
+    row. Blender's Auto Normalize for weight painting follows it (on for Interactive only)."""
+    for mesh in meshes:
+        set_normalize_mode(context, mesh, mode)
+    context.tool_settings.use_auto_normalize = mode == "INTERACTIVE"
+
+
 def normalize_state(context):
     """The normalize mode of the active skin (None without one): the menu's radio state."""
     meshes = skinned_meshes(context)
@@ -168,9 +176,7 @@ class ALLSET_OT_skin_normalize_mode(bpy.types.Operator):
         if not meshes:
             self.report({'ERROR'}, "Select a skinned object or its components")     # Maya's error text
             return {'CANCELLED'}
-        for mesh in meshes:
-            set_normalize_mode(context, mesh, self.mode)
-        context.tool_settings.use_auto_normalize = self.mode == "INTERACTIVE"
+        apply_mode(context, meshes, self.mode)
         names = [m.name for m in meshes]
         results.result(self, f"setAttr {', '.join(names)} normalizeWeights {MAYA_VALUE[self.mode]}")
         return {'FINISHED'}

@@ -3,7 +3,7 @@
 
 Entering the tool connects the selected components with the tool's Slide / Segments / Pinch: one edge alone gets
 edge loops through its ring, edges of one ring are joined between them, two points of one face get a chord (an edge
-is cut at its Slide point). Then it waits for clicks: click a vertex or an edge, then another one on the same face,
+is cut at its Slide point), selected faces get one line across them through their shared edges. Then it waits for clicks: click a vertex or an edge, then another one on the same face,
 and they are joined; every further click continues the path from the last point. Ctrl+click an edge connects its
 whole edge ring. A middle-drag (Ctrl or not) changes the value the Tool Settings radio picks (Segments by default;
 Slide, Pinch) and re-does the last connection with it while the mesh is still as that connection left it; the HUD
@@ -412,13 +412,16 @@ class ALLSET_OT_connect_tool_enter(bpy.types.Operator):
                 return {'CANCELLED'}
             bpy.ops.object.mode_set(mode='EDIT')
         else:                                # Maya: the components selected before the tool are connected
+            from .poly_connect import tool_face_edges
             v, e, _f = context.tool_settings.mesh_select_mode
-            if v or e:
-                for ob in context.objects_in_mode:
-                    bm = bmesh.from_edit_mesh(ob.data)
+            for ob in context.objects_in_mode:
+                bm = bmesh.from_edit_mesh(ob.data)
+                if v or e:
                     items = [x for x in (bm.verts if v else bm.edges) if x.select]
-                    if items and _connect(ob.name, bm, items, values(s), ring=True)["made"]:
-                        bmesh.update_edit_mesh(ob.data)
+                else:                        # faces: one line across them, through their shared edges
+                    items = tool_face_edges({f for f in bm.faces if f.select})
+                if items and _connect(ob.name, bm, items, values(s), ring=True)["made"]:
+                    bmesh.update_edit_mesh(ob.data)
         try:
             bpy.ops.wm.tool_set_by_id(name=TOOL, space_type='VIEW_3D')
         except (RuntimeError, TypeError):

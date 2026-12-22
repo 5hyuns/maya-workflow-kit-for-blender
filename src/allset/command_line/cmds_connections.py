@@ -7,7 +7,7 @@ cmds_rig.py."""
 import bpy
 
 from .cmds_shim import _Flags, _flatten, _object, _selection, _view_layer
-from .cmds_rig_common import _LONG, _KEY, _cb, _foreign_keys
+from .cmds_rig_common import _LONG, _KEY, _cb
 
 
 def _ce():
@@ -66,7 +66,8 @@ def _leaf_key(ob, leaf):
 
 def connectAttr(*args, **kwargs):
     """``connectAttr src.attr dst.attr``: ``dst`` follows ``src`` (a compound child by child, Maya's unit
-    conversion). A connected or constrained destination is an error unless ``-f`` (which replaces the connection).
+    conversion). A destination with an incoming connection (a connection, keys, a constraint) is an error unless
+    ``-f``, which replaces it (connection_editor.connect).
     Returns Maya's message "Connected a.translate.translateX to b.translate.translateY."."""
     f = _Flags("connectAttr", kwargs)
     force = f.get("force", "f", False)
@@ -87,13 +88,8 @@ def connectAttr(*args, **kwargs):
     if len(s_leaves) != len(d_leaves):
         raise RuntimeError(f"connectAttr: The attribute '{_plug_text(src, s_attr)}' cannot be connected to "
                            f"'{_plug_text(dst, d_attr)}'.")
-    busy = _foreign_keys(dst)
-    for d in d_leaves:
-        key = _leaf_key(dst, d)
-        if (key in busy or _cb().driver(dst, key) is not None) and not force:
-            raise RuntimeError(f"connectAttr: The destination attribute '{dst.name}.{d}' is already connected.")
     try:
-        ce.connect(bpy.context.scene, src, s_attr, dst, d_attr)
+        ce.connect(bpy.context.scene, src, s_attr, dst, d_attr, force=force)
     except ValueError as ex:
         raise RuntimeError(f"connectAttr: {ex}") from None
     _view_layer()

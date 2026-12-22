@@ -16,6 +16,7 @@ from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
 from .cb_inputs import (SHAPE_PROPS, _row_kind, _row_read, _row_write, _virtual, blend_target, input_label, row_owner,
+                        row_choices,
                         shape_label)
 
 
@@ -720,6 +721,13 @@ def auto_keys(ob, key, context=None):
 # --- text entry ------------------------------------------------------------------
 
 _KIND_ENTRY = {"LOC": "LENGTH", "ROT": "ROTATION", "SCALE": "NONE", "VIS": "BOOL"}
+
+
+def entry_choices(ob, key):
+    """The choice names of an enum channel (an INPUTS row of entry kind ENUM), else ()."""
+    if is_input_key(key):
+        return row_choices(input_owner(ob, key), input_parts(key)[2])
+    return ()
 
 
 def entry_kind(ob, key):

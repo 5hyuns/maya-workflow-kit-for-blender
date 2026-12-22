@@ -107,6 +107,30 @@ def _orient(jobs, split):
     return start
 
 
+def face_points(sel, tool=False):
+    """(edges shared by two faces of ``sel``, {face: the edges its line goes through}). A strip end (one shared edge)
+    continues to its opposite edge when its neighbour has two or more shared edges (Edit Mesh > Connect) or always
+    (Mesh Tools > Connect: two faces get one line across both)."""
+    inner = {e for f in sel for e in f.edges if len(e.link_faces) == 2 and all(x in sel for x in e.link_faces)}
+    count = {f: sum(e in inner for e in f.edges) for f in sel}
+    per_face = {}
+    for f in sel:
+        pts = [e for e in f.edges if e in inner]
+        if len(pts) == 1:
+            other = next(x for x in pts[0].link_faces if x is not f)
+            if tool or count[other] >= 2:
+                pts.append(_opposite_edge(f, pts[0]))
+        per_face[f] = pts
+    return inner, per_face
+
+
+def tool_face_edges(sel):
+    """The edges Mesh Tools > Connect joins for the selected faces ``sel`` (``face_points`` with ``tool``), in index
+    order: run through ``connect_items`` they give one line across the faces."""
+    _inner, per_face = face_points(sel, tool=True)
+    return sorted({e for pts in per_face.values() for e in pts}, key=lambda e: e.index)
+
+
 def connect(bm, mode, edge_flow=0.0, segments=1, slide=0.5, pinch=0.0):
     """Maya Connect on the selection (``mode`` 'VERT' / 'EDGE' / 'FACE'). Returns the number of new edges (0 = nothing
     to connect); the new edges end up selected. Options: ``edge_flow`` = Adjust Edge Flow with Insert with
@@ -114,16 +138,7 @@ def connect(bm, mode, edge_flow=0.0, segments=1, slide=0.5, pinch=0.0):
     centred on Slide, pulled together by Pinch)."""
     if mode == 'FACE':
         sel = {f for f in bm.faces if f.select}
-        inner = {e for f in sel for e in f.edges if len(e.link_faces) == 2 and all(x in sel for x in e.link_faces)}
-        count = {f: sum(e in inner for e in f.edges) for f in sel}
-        per_face = {}      # face -> points (BMEdge)
-        for f in sel:
-            pts = [e for e in f.edges if e in inner]
-            if len(pts) == 1:
-                other = next(x for x in pts[0].link_faces if x is not f)
-                if count[other] >= 2:
-                    pts.append(_opposite_edge(f, pts[0]))
-            per_face[f] = pts
+        inner, per_face = face_points(sel)
         jobs = [(f, a, b) for f, pts in per_face.items() for a, b in _chords(f, pts)]
         split = set(inner) | {p for _f, a, b in jobs for p in (a, b)}    # inner (and opposite) edges, midpoints
         out = _connect(bm, jobs, split, edge_flow, 1, 0.5, 0.0)

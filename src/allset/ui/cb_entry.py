@@ -5,7 +5,8 @@ Maya shows plain numbers in the current units (cm, degrees) and accepts relative
 ``+=5``, ``-=2``, ``*=2``, ``/=2`` (Maya's Channel Box entry). Values are
 shown in the scene's display length unit without the unit name; entry goes through
 ``bpy.utils.units.to_value`` so ``5`` means 5 display units and ``5 m`` / ``2*3`` work too.
-Kinds: ``LENGTH``, ``ROTATION``, ``NONE`` (plain float), ``INT``, ``BOOL``.
+Kinds: ``LENGTH``, ``ROTATION``, ``NONE`` (plain float), ``INT``, ``BOOL``, ``ENUM`` (an index shown by its name in
+``choices``; Maya takes the name, the start of a name or the index).
 """
 
 import math
@@ -65,7 +66,10 @@ def fmt_number(x):
     return "0" if s in ("-0", "") else s
 
 
-def format_value(value, kind, scene):
+def format_value(value, kind, scene, choices=()):
+    if kind == "ENUM" and choices:
+        i = int(value)
+        return choices[i] if 0 <= i < len(choices) else str(i)
     if kind == "BOOL":
         return "on" if value else "off"
     if kind == "INT":
@@ -84,11 +88,20 @@ def _number(text, kind, scene):
     return units.to_value('NONE', 'NONE', text)
 
 
-def parse_entry(text, old, kind, scene):
+def parse_entry(text, old, kind, scene, choices=()):
     """New Blender value for ``text`` typed over ``old``; ValueError when it can't be read."""
     text = text.strip()
     if not text:
         raise ValueError("empty")
+    if kind == "ENUM" and choices:
+        low = text.lower()
+        for i, name in enumerate(choices):
+            if name.lower().startswith(low):
+                return i
+        i = int(round(units.to_value('NONE', 'NONE', text)))
+        if not 0 <= i < len(choices):
+            raise ValueError("no such choice")
+        return i
     if kind == "BOOL":
         low = text.lower()
         if low in _TRUE:

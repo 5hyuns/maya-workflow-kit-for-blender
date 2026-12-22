@@ -50,7 +50,7 @@ from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, shown_
                         shape_label, _open, lead_key, open_nodes, is_open, set_open, pick_node, picked_node, mod_node,
                         history_node, con_node, reset_open, MAYA_CONSTRAINT, _AIM, constraints, constraint_enabled,
                         _nth_constraint, maya_constraint_type, constraint_node_name, weight_name, _axes,
-                        constrained_keys, _nth_of_type, row_owner, _row_kind, _row_read, _row_write, _modifier_props,
+                        constrained_keys, _nth_of_type, row_owner, _row_kind, _row_read, _row_write, _modifier_props, row_choices,
                         SHAPE_PROPS, wanted_rows, _drawing_sigs, rows_signature, _rows_signature, _rows_state,
                         rebuild_rows, row_for, blend_shape_key, blend_shape_node, blend_shape_targets)
 from .cb_values import (model_node, shape_owner, shape_paths, input_owner, input_paths, constraint_weight, _own_weight,
@@ -59,7 +59,7 @@ from .cb_values import (model_node, shape_owner, shape_paths, input_owner, input
                         write_channel, insert_key, field_channel, keyframe,
                         _fcurves, shape_fcurves, input_fcurves, blend_fcurves, fcurve, channel_fcurves,
                         remove_channel_curves, driver, channel_state, keyed_at, _held_states, _holding, _UNSET,
-                        _holds_states, row_state, auto_keys, _KIND_ENTRY, entry_kind)
+                        _holds_states, row_state, auto_keys, _KIND_ENTRY, entry_kind, entry_choices)
 from .cb_selection import (selected_channels, set_selected_channels, _slider, _view3d_tool, arm_slider, disarm_slider,
                            slider_armed, select_channel, drawn_keys, shown_weight_keys, shown_deformer_keys,
                            history_keys, channel_range, select_range, cell_key, sel_toggle, entry_keys,
@@ -200,7 +200,7 @@ def apply_entry(key, text, context=None, nodes=None):
                         histories[pair[0]] = node, dict(node.params)
                     histories[pair[0]][1][field] = value
                 else:
-                    value = cb_entry.parse_entry(text, get_value(ob, k), kind, scene)
+                    value = cb_entry.parse_entry(text, get_value(ob, k), kind, scene, entry_choices(ob, k))
             except (ValueError, TypeError, SyntaxError):
                 return 0
             entries.append((ob, k, value))
@@ -237,7 +237,8 @@ def _text_get(key):
         if ob is None or not has_channel(ob, key):
             text = ""
         else:
-            text = cb_entry.format_value(get_value(ob, key), entry_kind(ob, key), bpy.context.scene)
+            text = cb_entry.format_value(get_value(ob, key), entry_kind(ob, key), bpy.context.scene,
+                                         entry_choices(ob, key))
         if drawing:
             _field_texts[key] = text
         return text
@@ -258,7 +259,8 @@ def _row_get(self):
     if owner is None:
         return ""
     entry = _row_kind(owner, self.kind, self.name)
-    return cb_entry.format_value(_row_value(ob, owner, self), entry, bpy.context.scene)
+    return cb_entry.format_value(_row_value(ob, owner, self), entry, bpy.context.scene,
+                                 row_choices(owner, self.name))
 
 
 def _row_value(ob, owner, row):
@@ -282,7 +284,8 @@ def apply_row_entry(row, text, context=None):
             continue
         entry = _row_kind(owner, row.kind, row.name)
         try:
-            value = cb_entry.parse_entry(text, _row_value(ob, owner, row), entry, context.scene)
+            value = cb_entry.parse_entry(text, _row_value(ob, owner, row), entry, context.scene,
+                                         row_choices(owner, row.name))
         except (ValueError, TypeError, SyntaxError):
             return count
         try:

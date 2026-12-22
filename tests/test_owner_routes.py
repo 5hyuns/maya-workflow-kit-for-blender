@@ -1303,6 +1303,60 @@ def test_mute_value_character_and_save_rows():
     assert '"allset.save_scene"' in inspect.getsource(status_line), "Status Line Save icon"
 
 
+def test_skin_attribute_rows():
+    """skinCluster Skinning Method and Normalize Weights: Channel Box INPUTS rows, Attribute Editor, Skin menu."""
+    import test_skin_attrs_one_rule as sa
+
+    def cb_row(name, text):
+        return lambda s: sa._type(s[1], name, text)
+
+    def ae_method(s):
+        s[0].allset_skinning_method = "DUAL_QUATERNION"
+
+    run_rows([
+        ("Skinning Method", "operators.skin_method.set_method", sa._scene, {
+            "Attribute Editor skinCluster Skinning Method": ae_method,
+            "Channel Box INPUTS Skinning Method": cb_row("maya:skinningMethod", "Dual Quaternion"),
+        }),
+        ("Normalize Weights mode", "operators.skin_normalize_weights.apply_mode", sa._scene, {
+            "Skin > Normalize Weights > Enable Weight Post Normalization":
+                _menu("Skin/Normalize Weights/Enable Weight Post Normalization"),
+            "Channel Box INPUTS Normalize Weights": cb_row("maya:normalizeWeights", "Post"),
+        }),
+    ])
+
+
+def test_connect_attr_rows():
+    """Connecting onto a keyed / connected attribute: Connection Editor Auto Connect and Make, script connectAttr."""
+    import test_connect_attr_one_rule as ca
+
+    run_rows([
+        ("Connect attributes", "ui.connection_editor.connect", ca._scene, {
+            "Connection Editor Auto Connect pick": lambda _c: ca._pick("translateX"),
+            "Connection Editor Make": ca._make,
+            "script connectAttr -f": lambda _c: cmds.connectAttr("locator1.translateX", "pCube1.translateX", f=True),
+            "script connectAttr (refused)": lambda _c: _refused(
+                lambda: cmds.connectAttr("locator1.translateX", "pCube1.translateX")),
+        }),
+    ])
+
+
+def test_connect_components_rows():
+    """Edit Mesh > Connect and Mesh Tools > Connect on picked faces: menu and Shift+right-click marking menu."""
+    import test_connect_components_one_rule as cc
+
+    def entry(run):
+        return lambda _ob: run()
+
+    edit, tool = cc._entries('FACE')
+    run_rows([
+        ("Edit Mesh > Connect (faces)", "operators.poly_connect.connect", lambda: cc._cube('FACE'),
+         {name: entry(run) for name, run in edit.items()}),
+        ("Mesh Tools > Connect (faces)", "operators.poly_connect.tool_face_edges", lambda: cc._cube('FACE'),
+         {name: entry(run) for name, run in tool.items()}),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
