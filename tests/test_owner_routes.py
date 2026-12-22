@@ -34,8 +34,6 @@ ALLOW = {
         "(a locked channel gets a key; animation layers are not keyed the kit's way)",
     ("Delete keys", "Key > Delete Keys (plain click)"):
         "KNOWN GAP: runs Blender's anim.keyframe_clear_v3d, not key_scope's removal rule",
-    ("Delete keys", "Graph Editor Edit > Delete"):
-        "KNOWN GAP: graph_key_edits.delete_selected uses drop_empty + time_keys._maya_auto, not after_removal",
 }
 
 

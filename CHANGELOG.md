@@ -15,6 +15,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Deleting keys follows one rule from every entry**, like Maya: the Time Slider, Key > Delete, the Graph Editor and
+  Dope Sheet Delete keys and Edit > Delete / Cut, and the script command cutKey remove the same keys and give the
+  neighbouring keys the same tangents right away; cutKey on a Quaternion rotation removes the key from all four curves.
+- **The script command duplicate copies joints like Edit > Duplicate**: by name or with joints picked, it copies the
+  joints and the joints below them in the same skeleton and returns the new names.
 - **Constraints follow one rule from the Constrain menu and the script commands**, like Maya: the same node name
   (pCube1_parentConstraint1), weights (AW0 / BW1) and queries whichever entry made it; Parent with one target leaves
   scale alone, Maintain Offset keeps the object in place, a copy's constraint gets its own name, Remove Target and
