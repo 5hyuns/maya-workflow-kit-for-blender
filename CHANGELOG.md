@@ -15,6 +15,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Modify > Prefix Hierarchy Names and Search and Replace Names number a taken name like any rename** (box1 taken:
+  pCube1 -> box2), not box1.001; with Selected the shapes follow their transforms, like Maya.
 - **maya.cmds select picks a hidden object, like Maya and the Outliner**: ls -sl lists it and Delete deletes it.
 - **Rotate Order is one rule**: the Attribute Editor and Channel Box menus show Maya's six orders in Maya's order
   (xyz, yzx, zxy, xzy, yxz, zyx) and, like setAttr .rotateOrder, keep the rotate values.

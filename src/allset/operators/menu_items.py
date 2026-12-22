@@ -46,11 +46,14 @@ def _hierarchy(objects):
     return out
 
 
-def _rename(ob, fn):
-    """Rename the object and (like Maya renames the shape with its transform) its single-user data."""
-    ob.name = fn(ob.name)
+def _rename(ob, fn, shapes=True):
+    """Rename the transform with the rename rule (``naming.rename_object``: a taken name gets the next number, like
+    Maya). ``shapes``: its single-user shape is a node of the operation too and gets ``fn`` of its own name
+    (pCubeShape1 -> boxShape1); else the shape follows the transform like any rename (pCube1 -> box2: boxShape2)."""
+    from . import naming
+    naming.rename_object(ob, fn(ob.name), shape=not shapes)
     data = ob.data
-    if data is not None and data.users == 1 and data.library is None:
+    if shapes and data is not None and data.users == 1 and data.library is None:
         data.name = fn(data.name)
 
 
@@ -123,7 +126,9 @@ class ALLSET_OT_search_replace_names(bpy.types.Operator):
         n = 0
         for ob in obs:
             if replace_name(ob.name, self.search, self.replace) != ob.name:
-                _rename(ob, lambda name: replace_name(name, self.search, self.replace))
+                # Hierarchy / All take the shapes as nodes of their own; Selected renames the transforms (like Maya)
+                _rename(ob, lambda name: replace_name(name, self.search, self.replace),
+                        shapes=self.scope != 'SELECTED')
                 n += 1
         results.result(self, f"Renamed {n} object(s)")
         return {'FINISHED'}

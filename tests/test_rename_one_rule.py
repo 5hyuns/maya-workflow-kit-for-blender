@@ -78,3 +78,28 @@ def test_duplicate_names_the_shape_like_a_rename():
             else:
                 new = bpy.data.objects[cmds.duplicate(ob.name)[0]]
             assert (new.name, new.data.name) == want, (entry, shape, new.name, new.data.name)
+
+
+def test_search_and_replace_numbers_like_a_rename():
+    """Modify > Search and Replace Names: a taken name gets the next number (box1 exists: pCube1 -> box2), like
+    Maya; Hierarchy / All rename the shapes as their own nodes, Selected lets them follow the transforms."""
+    for scope, want in (('ALL', {"box2": "boxShape1", "box3": "boxShape2", "box4": "boxShape3"}),
+                        ('SELECTED', {"box2": "boxShape2", "box3": "boxShape3"})):
+        _clean()
+        _cube("box1", "box1Shape")
+        cubes = [_cube(f"pCube{i}") for i in (1, 2, 3)]
+        for o in bpy.context.scene.objects:
+            o.select_set(o in cubes[:2])
+        bpy.context.view_layer.objects.active = cubes[0]
+        assert bpy.ops.allset.search_replace_names(search="pCube", replace="box", scope=scope) == {'FINISHED'}
+        got = {o.name: o.data.name for o in cubes if o.name.startswith("box")}
+        assert got == want, (scope, got)
+
+
+def test_prefix_numbers_like_a_rename():
+    _clean()
+    a = _cube("pCube1")
+    _cube("L_pCube1", "L_pCubeShape9")
+    _pick(a)
+    assert bpy.ops.allset.prefix_hierarchy(prefix="L_") == {'FINISHED'}
+    assert (a.name, a.data.name) == ("L_pCube2", "L_pCubeShape1"), (a.name, a.data.name)
