@@ -901,6 +901,35 @@ def test_component_uv_and_deformer_rows():
     run_rows(_rows_components_uv_deformers())
 
 
+# --- Inbetween, locked Break Connections, Blend Shape, Unfold Along, Copy Skin Weights, addAttr defaults ----------
+
+def _rows_key_rig_uv():
+    import test_inbetween_one_rule as ib
+
+    def keyed():
+        return ib._scene()
+
+    marking_add = menus.KEY_TANGENT.radial["W"][1].radial["SE"][1]
+    return [
+        ("Add / Remove Inbetween", "operators.graph_key_edits.inbetween_curves", keyed, {
+            "Time Slider Keys > Add Inbetween": lambda _s: _ok(bpy.ops.allset.time_keys(action='ADD_INBETWEEN')),
+            "Time Slider Keys > Remove Inbetween":
+                lambda _s: _ok(bpy.ops.allset.time_keys(action='REMOVE_INBETWEEN')),
+            "Key marking menu Add Inbetween": lambda _s: _ok(modal.run_action(bpy.context, marking_add)),
+            "Graph Editor Keys > Add Inbetween":
+                lambda _s: ib._in('FCURVES', lambda: _ok(bpy.ops.allset.graph_inbetween(delta="ADD")))(),
+            "Dope Sheet Keys > Remove Inbetween":
+                lambda _s: ib._in('DOPESHEET', lambda: _ok(bpy.ops.allset.graph_inbetween(delta="REMOVE")))(),
+            "Graph Editor marking menu Add Inbetween":
+                lambda _s: ib._in('FCURVES', lambda: _ok(modal.run_action(bpy.context, marking_add)))(),
+        }),
+    ]
+
+
+def test_key_rig_uv_rows():
+    run_rows(_rows_key_rig_uv())
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

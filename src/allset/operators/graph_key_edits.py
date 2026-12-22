@@ -288,12 +288,13 @@ def snap_selected(context, snap="Times", time_multiple=1.0, value_multiple=1.0):
 
 # --- Add / Remove Inbetween ---------------------------------------------------------------------------------
 
-def inbetween(context, delta):
-    """Keys at or after the current frame on the editor's curves move by ``delta`` frames (Maya ``-option over``:
-    a key moved onto another stays a separate key). Count moved."""
-    frame = context.scene.frame_current + context.scene.frame_subframe
+def inbetween_curves(curves, frame, delta):
+    """Add (+1) / Remove (-1) Inbetween on ``curves``: every key at or after ``frame`` (the key on it included)
+    moves by ``delta`` frames, the key selection not looked at. A key moved onto another stays a separate key (Maya
+    ``-option over``). Every entry (Time Slider, Graph Editor / Dope Sheet Keys menu, marking menu) runs this.
+    Count moved."""
     n = 0
-    for fc in key_nodes.editable(editor_curves(context), 'KEYS'):
+    for fc in curves:
         pts = [kp for kp in fc.keyframe_points if kp.co.x >= frame - EPS]
         if delta < 0:
             pts.sort(key=lambda kp: kp.co.x)
@@ -302,9 +303,17 @@ def inbetween(context, delta):
         for kp in pts:
             time_keys._move(kp, delta)
         if pts:
-            fc.update()
+            # sort without merging keys on the same time (FCurve.update would merge them)
+            fc.keyframe_points.sort()
+            fc.keyframe_points.handles_recalc()
             n += len(pts)
     return n
+
+
+def inbetween(context, delta):
+    """Add / Remove Inbetween on the curves the Graph Editor / Dope Sheet shows (``inbetween_curves``)."""
+    frame = context.scene.frame_current + context.scene.frame_subframe
+    return inbetween_curves(key_nodes.editable(editor_curves(context), 'KEYS'), frame, delta)
 
 
 # --- Mute / Unmute Key --------------------------------------------------------------------------------------
