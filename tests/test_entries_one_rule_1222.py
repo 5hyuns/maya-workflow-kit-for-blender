@@ -1,5 +1,5 @@
 """One rule per Maya command across its entries, like Maya: picking (maya.cmds select picks a hidden node, like
-the Outliner), Group (Ctrl+G and maya.cmds group share group.make_group), Rotate
+the Outliner), Group (Ctrl+G and maya.cmds group share group.make_group; the command centres the pivot), Rotate
 Order (the Channel Box / Attribute Editor menu and setAttr keep the values)."""
 from importlib import import_module
 import math
@@ -78,8 +78,9 @@ def test_group_menu_and_command_share_the_rule():
         assert g.parent == p, (entry, g.parent)
         assert all((ob.matrix_world.translation - w).length < 1e-6 for ob, w in zip((a, b), before)), entry
         out[entry] = g.matrix_world.translation.copy()
-    for entry in ("menu", "cmds"):
-        assert (out[entry] - bpy.data.objects["group0"].matrix_world.translation).length < 1e-6, (entry, out[entry])
+    assert (out["menu"] - bpy.data.objects["group0"].matrix_world.translation).length < 1e-6, out["menu"]
+    # the command: the pivot at the bounding box's centre, like Maya (x from -1 to 2.5; the cubes at height 0)
+    assert abs(out["cmds"].x - 0.75) < 1e-6 and abs(out["cmds"].z) < 1e-6, out["cmds"]
 
 
 def test_rotate_order_keeps_the_values_everywhere():
@@ -96,3 +97,15 @@ def test_rotate_order_keeps_the_values_everywhere():
         assert [round(math.degrees(v), 4) for v in ob.rotation_euler] == [30.0, 40.0, 50.0], entry
     items = [i.identifier for i in bpy.ops.allset.cb_rotate_order.get_rna_type().properties["order"].enum_items]
     assert items == ['XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX'], items      # Maya's menu order
+
+
+def test_cmds_move_absolute_sets_the_translate():
+    """maya.cmds move -a puts a transform's translate at the point, also when its pivot is centred (like Maya)."""
+    _clean()
+    _cube(), _cube("pCube2")
+    bpy.data.objects["pCube2"].location.z = 2.0
+    bpy.context.view_layer.update()
+    g = cmds.group("pCube1", "pCube2", n="rig")
+    cmds.move(5, 0, 0, g)
+    assert [round(v, 6) for v in cmds.getAttr("rig.translate")[0]] == [5.0, 0.0, 0.0], cmds.getAttr("rig.translate")
+    assert abs(bpy.data.objects["pCube2"].matrix_world.translation.z - 2.0) < 1e-6

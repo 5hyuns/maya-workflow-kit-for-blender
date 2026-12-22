@@ -262,7 +262,8 @@ def group(*args, **kwargs):
     obs = [] if empty else ([_object(n) for n in _flatten(args)] or _selection())
     target = _object(under) if under else None if world else (common_parent(obs) if obs else None)
     from ..operators import group as group_ops, naming
-    grp = group_ops.make_group(context, obs, under=target)      # Edit > Group's rule (group.make_group)
+    # Edit > Group's rule (group.make_group); the command centres the pivot on the group's bounding box, like Maya
+    grp = group_ops.make_group(context, obs, under=target, center=True)
     if name:
         set_name(grp, name, shape=False)
     elif empty:

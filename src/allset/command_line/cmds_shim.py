@@ -359,9 +359,14 @@ def move(*args, **kwargs):
         if os_ and relative:      # along the object's own axes (its rotate), in its parent's units
             ob.location = ob.location + ob.rotation_euler.to_matrix() @ v
             continue
-        # Maya ``move -a`` puts the rotate pivot at the point: the kit's pivot is the origin
+        # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the kit's
+        # pivot offset (delta_location) stays on top of it
         mw = ob.matrix_world.copy()
-        mw.translation = mw.translation + v if relative else v
+        if relative:
+            mw.translation = mw.translation + v
+        else:
+            parent = ob.matrix_world @ ob.matrix_basis.inverted_safe()
+            mw.translation = v + parent.to_3x3() @ Vector(ob.delta_location)
         ob.matrix_world = mw
     return None
 
