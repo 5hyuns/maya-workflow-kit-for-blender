@@ -116,3 +116,36 @@ def test_outliner_delete_keys():
                and not (k.shift or k.ctrl or k.alt or k.oskey)]
         assert got[:1] == ["allset.outliner_delete"] or "allset.outliner_delete" in got, (key, got)
         assert "outliner.delete" not in got, (key, got)
+
+
+class _OutlinerContext:
+    """bpy.context with the Outliner's selected rows (a Blender-row Outliner)."""
+
+    def __init__(self, ids):
+        self.selected_ids = ids
+
+    def __getattr__(self, name):
+        return getattr(bpy.context, name)
+
+
+class _Op:
+    def __init__(self):
+        self.reports = []
+
+    def report(self, kind, text):
+        self.reports.append(text)
+
+
+def test_blender_row_outliner_delete_is_the_delete_command():
+    """Delete in a Blender-row Outliner uses the Delete command's rules: the startup camera stays (with Maya's
+    warning) and a Boolean result's hidden inputs go with it."""
+    a, b, c = _boolean_of_three()
+    startup = import_module(kit.MODULE + ".operators.startup_cameras")
+    startup.ensure(bpy.context.scene, bpy.context.view_layer)
+    persp = bpy.data.objects["persp"]
+    op = _Op()
+    cls = import_module(kit.MODULE + ".operators.dag").ALLSET_OT_outliner_delete
+    assert cls.execute(op, _OutlinerContext([persp, a])) == {'FINISHED'}
+    assert "persp" in bpy.data.objects, "the startup camera is not deleted"
+    assert any("persp" in r for r in op.reports), op.reports
+    assert _meshes() == [], _meshes()

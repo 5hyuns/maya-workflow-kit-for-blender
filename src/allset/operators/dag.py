@@ -635,13 +635,14 @@ class ALLSET_OT_outliner_delete(bpy.types.Operator):
         return context.space_data is not None and context.space_data.type == 'OUTLINER'
 
     def execute(self, context):
-        picked = [i for i in getattr(context, "selected_ids", ()) or () if isinstance(i, bpy.types.Object)]
-        inputs = bool_inputs_of(hierarchy(picked))
-        result = bpy.ops.outliner.delete(hierarchy=True)
-        if 'FINISHED' not in result:
-            return result
-        drop_bool_inputs(inputs)
-        return {'FINISHED'}
+        ids = list(getattr(context, "selected_ids", ()) or ())
+        picked = [i for i in ids if isinstance(i, bpy.types.Object)]
+        if picked:      # objects: the Delete command's own rules (startup cameras, helpers, Boolean inputs, ...)
+            delete_objects(self, context, picked)
+        if any(not isinstance(i, bpy.types.Object) for i in ids):   # collections and other rows: Blender's delete
+            if 'FINISHED' in bpy.ops.outliner.delete(hierarchy=True):
+                return {'FINISHED'}
+        return {'FINISHED'} if picked else {'CANCELLED'}
 
 
 classes = (ALLSET_OT_delete, ALLSET_OT_delete_joints, ALLSET_OT_outliner_delete, ALLSET_OT_isolate)
