@@ -136,17 +136,9 @@ def plane_offset(rv3d, center, normal, inp):
 
 
 def snap_kinds(ts, ctrl=False):
-    """The snapping a Move drag does now, a set of "point" / "curve" / "grid" / "step": the scene snapping (held
-    X / C / V / J, the Status Line snap buttons), inverted while Ctrl is held as in Blender's move (with snapping
-    off for moves, Ctrl gives step snapping). None when a snap kind or option that only Blender's move has is on."""
-    if not ts.use_snap_translate:
-        return {"step"} if ctrl else set()
-    if bool(ts.use_snap) == bool(ctrl):
-        return set()
-    elements = set(ts.snap_elements)
-    if not elements <= set(SNAP_KINDS) or ts.use_snap_align_rotation:
-        return None
-    return {SNAP_KINDS[e] for e in elements}
+    """The snapping a Move drag does now (``snap_align.tool_snap_kinds``)."""
+    from . import snap_align
+    return snap_align.tool_snap_kinds(ts, 'TRANSLATE', ctrl)
 
 
 def snap_geometry(context, edges=False, drag=True):

@@ -53,7 +53,8 @@ def test_snap_kinds():
     # snapping off for rotations: J / the Status Line don't step it, Ctrl does
     assert mr.snap_kinds(_ts(True, rotate=False)) == set()
     assert mr.snap_kinds(_ts(False, rotate=False), ctrl=True) == {"step"}
-    # a point snap turns Blender's rotate towards the point: the drag leaves it to Blender's rotate
-    assert mr.snap_kinds(_ts(True, ('VERTEX',))) == {"point"}
-    assert mr.snap_kinds(_ts(True, ('FACE_PROJECT',))) is None
-    assert mr.snap_kinds(_ts(True, align=True)) is None
+    # like Maya, the grid / point / curve / live snaps don't turn a rotation: only the step is left
+    assert mr.snap_kinds(_ts(True, ('VERTEX',))) == set()
+    assert mr.snap_kinds(_ts(True, ('VERTEX', 'INCREMENT'))) == {"step"}
+    assert mr.snap_kinds(_ts(True, ('FACE_PROJECT',))) == set()
+    assert mr.snap_kinds(_ts(True, align=True)) == {"step"}

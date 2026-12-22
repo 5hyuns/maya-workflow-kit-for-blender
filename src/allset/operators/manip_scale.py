@@ -174,11 +174,6 @@ def edit_kwargs(context):
     return kw
 
 
-def _other_snap(ts):
-    from . import snap_align
-    return ts.use_snap and getattr(ts, "use_snap_scale", True) and snap_align.other_snaps_on(ts)
-
-
 def lead_object(context):
     active = context.view_layer.objects.active
     sel = group.selected_objects(context)
@@ -572,7 +567,8 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
     def _invoke(self, context, event):
         from ..ui import manipulator
         region, rv3d = context.region, context.region_data
-        if region is None or rv3d is None or not supported(context) or _other_snap(context.scene.tool_settings):
+        # like Maya, the grid / curve / point snaps don't scale (snap_align.tool_snap_kinds): the drag stays the kit's
+        if region is None or rv3d is None or not supported(context):
             return self._fallback(context)
         center, frame, otype = manipulator.pivot_frame(context, 'RESIZE')
         if center is None:

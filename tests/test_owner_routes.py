@@ -1226,6 +1226,20 @@ def test_snap_scale_convert_and_range_rows():
     run_rows(_rows_snap_scale_convert_range())
 
 
+def test_snap_for_tool_rows():
+    """Which snap a Move / Rotate / Scale drag takes (grid / curve / point snap Move only, like Maya)."""
+    manip_move = _mod("operators.manip_move")
+    manip_rotate = _mod("operators.manip_rotate")
+    rows = [
+        ("Snap for the drag's tool", "operators.snap_align.tool_snap_kinds",
+         lambda: bpy.context.scene.tool_settings, {
+             "Move manipulator drag": lambda ts: manip_move.snap_kinds(ts),
+             "Rotate manipulator drag": lambda ts: manip_rotate.snap_kinds(ts),
+         }),
+    ]
+    run_rows(rows)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
