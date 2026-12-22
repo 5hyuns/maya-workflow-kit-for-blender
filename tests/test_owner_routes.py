@@ -650,6 +650,9 @@ def _rows_rig_display():
         dag.set_picked(bpy.context, obs[:3])
         return obs
 
+    def set_scene():
+        return sm._set_scene()
+
     def tool_chain():
         return jo._tool_chain().pose.bones["joint2"]
 
@@ -684,6 +687,12 @@ def _rows_rig_display():
         ("Create Set", "operators.sets.gather", picked_cubes, {
             "Create > Sets > Set": _menu("Create/Sets/Set"),
             "script sets": lambda _s: cmds.sets(),
+        }),
+        ("Select set members", "operators.sets.select_members", set_scene, {
+            "Outliner / Quick Select Sets Select Set Members":
+                lambda c: _ok(bpy.ops.allset.select_set_members(name=c.name)),
+            "script select <set>": lambda c: cmds.select(c.name),
+            "script select <set> -toggle": lambda c: cmds.select(c.name, tgl=True),
         }),
     ]
 

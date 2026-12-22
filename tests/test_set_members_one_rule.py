@@ -1,5 +1,7 @@
 """Sets are one rule, like Maya: Create > Sets > Set and the script command sets take the same members from the
-selection (joints as joints, the same member order)."""
+selection (joints as joints, the same member order), and selecting a set's members (the Outliner's Select Set
+Members, Quick Select Sets, the script command select on the set) picks the same objects, hidden and Template
+ones too, with add and toggle alike."""
 from importlib import import_module
 
 import bpy
@@ -69,3 +71,46 @@ def test_create_set_takes_the_same_members():
     assert got["menu"] == got["script"], got
     assert sorted(got["menu"][0][0]) == ["pCube1", "pCube2", "pCube3"], got
     assert got["menu"][1] == ([], {got["menu"][2]: ["joint2", "joint3"]}), got
+
+
+def _set_scene():
+    obs = _cubes()
+    coll = sets.create("set1", obs[:3])
+    obs[1].hide_set(True)            # hidden
+    obs[2].hide_select = True        # unselectable (a Template's look)
+    dag.set_picked(bpy.context, [obs[3]])
+    return coll
+
+
+def _picks():
+    return sorted(o.name for o in dag.picked(bpy.context))
+
+
+SELECT = {
+    "REPLACE": {"Select Set Members": lambda c: bpy.ops.allset.select_set_members(name=c.name, mode='REPLACE'),
+                "script select": lambda c: cmds.select(c.name)},
+    "ADD": {"Select Set Members": lambda c: bpy.ops.allset.select_set_members(name=c.name, mode='ADD'),
+            "script select -add": lambda c: cmds.select(c.name, add=True)},
+    "TOGGLE": {"Select Set Members": lambda c: bpy.ops.allset.select_set_members(name=c.name, mode='TOGGLE'),
+               "script select -toggle": lambda c: cmds.select(c.name, tgl=True)},
+}
+WANT = {"REPLACE": ["pCube1", "pCube2", "pCube3"], "ADD": ["pCube1", "pCube2", "pCube3", "pCube4"],
+        "TOGGLE": ["pCube1", "pCube2", "pCube3", "pCube4"]}
+
+
+def test_select_set_members_alike():
+    for mode, entries in SELECT.items():
+        got = {}
+        for name, entry in entries.items():
+            coll = _set_scene()
+            entry(coll)
+            got[name] = _picks()
+        assert all(v == WANT[mode] for v in got.values()), (mode, got)
+
+
+def test_toggle_twice_drops_the_hidden_members_too():
+    for name, entry in SELECT["TOGGLE"].items():
+        coll = _set_scene()
+        entry(coll)
+        entry(coll)
+        assert _picks() == ["pCube4"], (name, _picks())

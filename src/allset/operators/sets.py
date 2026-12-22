@@ -356,9 +356,10 @@ def _selectable(ob):
 
 
 def select_members(context, coll, mode='REPLACE', only=None):
-    """Maya ``cmds.select(set, replace / add / toggle=True)``: the members in the view layer; the last one becomes the
-    lead. Component members are picked in Edit Mode (``only``: just that object's components)."""
-    vl = context.view_layer
+    """Maya ``select <set>`` (replace / add / toggle / deselect: ``mode`` REPLACE, ADD, TOGGLE, DESELECT): the members
+    in the view layer, hidden and Template ones too; the last one becomes the lead. Component members are picked in
+    Edit Mode (``only``: just that object's components). The one rule of the menu, the Outliner and the script command
+    select on a set."""
     obs = [ob for ob in members(coll, context.scene) if _selectable(ob)] if only is None else []
     parts = [(ob, comp) for ob in part_objects(coll, context.scene)
              if (only is None or ob == only) and ob.type == 'MESH' and _selectable(ob) and ob.visible_get()
@@ -379,11 +380,15 @@ def select_members(context, coll, mode='REPLACE', only=None):
         from ..ui import outliner_tree_select
         outliner_tree_select.pick(context, obs, replace=(mode == 'REPLACE'))
         return obs
-    for ob in obs:
-        ob.select_set(not ob.select_get() if mode == 'TOGGLE' else True)
-    picked = [ob for ob in obs if ob.select_get()]
-    if picked:
-        vl.objects.active = picked[-1]
+    # Toggle / Deselect: from every picked object, hidden and Template ones too (the same picks as Replace / Add)
+    from . import dag
+    current = dag.picked(context)
+    if mode == 'TOGGLE':
+        dag.set_picked(context, [ob for ob in current if ob not in obs] + [ob for ob in obs if ob not in current])
+    elif mode == 'DESELECT':
+        dag.set_picked(context, [ob for ob in current if ob not in obs])
+    else:
+        dag.set_picked(context, [ob for ob in current if ob not in obs] + obs)
     return obs
 
 
