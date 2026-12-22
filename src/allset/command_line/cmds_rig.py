@@ -68,9 +68,8 @@ def makeIdentity(*args, **kwargs):
         t = r = s = True
     _view_layer()
     if apply:
-        # like Maya, an instance and what is below it is not frozen
-        freeze.freeze(obs, translate=bool(t), rotate=bool(r), scale=bool(s),
-                      refuse={o for o in freeze.hierarchy(obs) if freeze.instanced(o)})
+        # Modify > Freeze Transformations' rule (like Maya, an instance and what is below it is not frozen)
+        freeze.freeze_command(bpy.context, obs, translate=bool(t), rotate=bool(r), scale=bool(s))
     else:
         freeze.reset_hierarchy(obs, translate=bool(t), rotate=bool(r), scale=bool(s))
     _view_layer()

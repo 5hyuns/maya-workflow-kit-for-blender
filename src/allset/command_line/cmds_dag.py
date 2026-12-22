@@ -48,7 +48,7 @@ def delete(*args, **kwargs):
     obs = _objects(names)
     if ch:
         from ..operators import history
-        history.delete_history(context, obs, share=True)      # an instance's shared mesh, for all of them
+        history.delete_history_command(context, obs)          # Edit > Delete by Type > History's rule
         return None
     from ..operators import dag
     dag.delete_objects(_Errors(), context, obs)     # the Delete command's owner: a startup camera stays, like Maya

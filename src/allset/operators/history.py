@@ -483,12 +483,25 @@ _DELETE_OBJECTS = {'JOINTS': lambda o: o.type == 'ARMATURE', 'LATTICES': lambda 
                    'IMAGE_PLANES': lambda o: o.type == 'EMPTY' and o.empty_display_type == 'IMAGE'}
 
 
+def delete_history_command(context, objects, non_deformer=False, before_only=False):
+    """Delete History's one rule (Edit > Delete by Type, its key, shelf and marking menu, the Channel Box's Edit menu,
+    Delete All by Type and the script command delete -ch): like Maya an instance's shared mesh loses its history for
+    every object that shares it; with the Unshare Instances preference an instance first gets its own data, so the
+    original keeps its history. Returns (baked, notes, instances made plain objects)."""
+    from .. import preferences
+    from .duplicate import unshare
+    unshare_first = preferences.get(context).unshare_instances
+    copies = unshare(objects) if unshare_first else 0
+    baked, notes = delete_history(context, objects, non_deformer, before_only, share=not unshare_first)
+    return baked, notes, copies
+
+
 def delete_by_type(context, kind, objects):
     """Delete ``kind`` from ``objects``. Returns (count, notes)."""
     objects = list(objects)
     if kind in ('HISTORY', 'NON_DEFORMER_HISTORY'):
-        # an instance's shared mesh loses its history for every object that shares it, like Maya
-        return delete_history(context, objects, kind == 'NON_DEFORMER_HISTORY', share=True)
+        baked, notes, _copies = delete_history_command(context, objects, kind == 'NON_DEFORMER_HISTORY')
+        return baked, notes
     n = 0
     if kind in ('CLUSTERS', 'IK_HANDLES'):     # the kit's cluster / IK handle nodes with their handles
         from . import by_type
@@ -571,15 +584,9 @@ class ALLSET_OT_delete_history(bpy.types.Operator):
         return context.mode == 'OBJECT'
 
     def execute(self, context):
-        from .duplicate import unshare
         from .group import selected_objects
         objects = selected_objects(context)   # with groups a 3D View hides by its Locators filter
-        # preference: an instance becomes a plain object first, so the original keeps its history (off: like Maya,
-        # the shared mesh loses its history, on every object that shares it)
-        from .. import preferences
-        unshare_first = preferences.get(context).unshare_instances
-        copies = unshare(objects) if unshare_first else 0
-        baked, notes = delete_history(context, objects, self.non_deformer, self.before_only, share=not unshare_first)
+        baked, notes, copies = delete_history_command(context, objects, self.non_deformer, self.before_only)
         for note in notes:
             self.report({'WARNING'}, note)
         msg = f"Deleted history on {baked} object(s)"
