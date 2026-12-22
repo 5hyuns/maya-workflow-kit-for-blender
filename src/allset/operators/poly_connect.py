@@ -133,8 +133,8 @@ def tool_face_edges(sel):
 
 def connect(bm, mode, edge_flow=0.0, segments=1, slide=0.5, pinch=0.0):
     """Maya Connect on the selection (``mode`` 'VERT' / 'EDGE' / 'FACE'). Returns the number of new edges (0 = nothing
-    to connect); the new edges end up selected. Options: ``edge_flow`` = Adjust Edge Flow with Insert with
-    edge flow on (0 = off); Connect tool ``segments`` / ``slide`` / ``pinch`` (selected edges: n points per edge,
+    to connect); the new edges end up selected (faces: nothing). Options: ``edge_flow`` = Adjust Edge Flow with
+    Insert with edge flow on (0 = off); Connect tool ``segments`` / ``slide`` / ``pinch`` (selected edges: n points per edge,
     centred on Slide, pulled together by Pinch)."""
     if mode == 'FACE':
         sel = {f for f in bm.faces if f.select}
@@ -146,7 +146,8 @@ def connect(bm, mode, edge_flow=0.0, segments=1, slide=0.5, pinch=0.0):
         items = [v for v in bm.verts if v.select] if mode == 'VERT' else [e for e in bm.edges if e.select]
         out = connect_items(bm, items, edge_flow, segments if mode == 'EDGE' else 1, slide, pinch, select=False)
     if out["made"]:
-        _select_new(bm, out["edges"])
+        # like Maya, connected faces leave nothing picked; vertices and edges leave the new edges picked
+        _select_new(bm, () if mode == 'FACE' else out["edges"])
     return out["made"]
 
 

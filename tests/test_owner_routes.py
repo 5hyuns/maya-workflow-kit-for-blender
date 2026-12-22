@@ -1500,6 +1500,20 @@ def test_step_snap_with_held_keys_rows():
         hold.end_all(bpy.context.scene.tool_settings)
 
 
+def test_connect_face_block_rows():
+    """Edit Mesh > Connect and Mesh Tools > Connect on a 2 x 2 face block: menu and Shift+right-click marking menu."""
+    import test_connect_faces_one_rule as cf
+
+    def entry(run):
+        return lambda _ob: run()
+    run_rows([
+        ("Edit Mesh > Connect (face block)", "operators.poly_connect.connect", lambda: cf._cube(True),
+         {name: entry(run) for name, run in cf.EDIT.items()}),
+        ("Mesh Tools > Connect (face block)", "operators.poly_connect.tool_face_edges", lambda: cf._cube(True),
+         {name: entry(run) for name, run in cf.TOOL.items()}),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
