@@ -265,10 +265,12 @@ def keyframe(*args, **kwargs):
     f.done()
     a, b = _range(t)
     cb = _cb()
+    from ..operators import key_nodes
     groups = []
     for ob, keys in _targets(args, at, "animated"):
         for key in keys:
-            fc = cb.fcurve(ob, key)
+            # an edit takes the curve Maya's plug edit takes (a locked selected layer: BaseAnimation)
+            fc = cb.fcurve(ob, key) if query else key_nodes.plug_curve(ob, key)
             if fc is None:
                 continue
             pts = [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]
@@ -289,7 +291,7 @@ def keyframe(*args, **kwargs):
         return out or None
     if not (edit or tc is not None or vc is not None):
         raise TypeError("keyframe: use -query or -edit with -timeChange / -valueChange")
-    from ..operators import key_insert, key_nodes
+    from ..operators import key_insert
     groups = [g for g in groups if g[3]
               and key_nodes.may_edit(g[2], 'PLUG', key_nodes.channel_box_locked(g[0]))]  # locked: kept, like Maya
     moves = []

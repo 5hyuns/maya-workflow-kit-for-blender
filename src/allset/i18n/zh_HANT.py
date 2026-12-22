@@ -6202,7 +6202,7 @@ STRINGS = {
     'Set a key on every keyable channel of the selection (Maya S); the active keying set if there is one': '在所選對象的所有可設置關鍵格的通道上設置關鍵格 (Maya S)；若有活動鍵控集則使用它',
     "Set a key on the selected targets' weights at the current time (Maya Shapes > Key)": '在目前時間為選定目標的權重設置關鍵格 (Maya 形狀 > 關鍵格)',
     "Set an identity key on the selected layer's attributes at the current time (Maya Zero Key Layer)": '在目前時間為選定層的屬性設置單位關鍵格 (Maya 零關鍵格層)',
-    'Set keys on the blend shape target weights of the selected objects (Maya Key > Set Blend Shape Target Weight\nKeys; Blender: the shape key Values)': '為選定對象的融合變形目標權重設置關鍵格 (Maya 關鍵格 > 設置融合變形目標權重\n關鍵格；Blender：形態鍵的值)',
+    'Sets no key, like Maya (to key a blend shape weight, use Key Selected on its Channel Box row)': '與 Maya 一樣不設置關鍵格 (要為融合變形權重設置關鍵格，請在通道盒中該行使用「為選定項設置關鍵格」)',
     'Set keys on the colours of the selected vertices / faces (or meshes) in the current colour set (Maya Mesh\nDisplay > Set Keyframe for Vertex Color)': '為目前顏色集中選定頂點 / 面 (或網格) 的顏色設置關鍵格 (Maya 網格\n顯示 > 為頂點顏色設置關鍵格)',
     "Set the Move tool's Transform Constraint (Off / Edge Slide / Surface Slide / Along Normals)": '設置移動工具的變換約束 (關閉 / 邊滑動 / 表面滑動 / 沿法線)',
     "Set the cloth's rest shape (Maya nCloth > Rest Shape: Blender's cloth Shape > Rest Shape Key; no key = the\ninput mesh)": '設置布料的靜止形狀 (Maya nCloth > 靜止形狀：Blender 布料的 形狀 > 靜止形狀鍵；沒有該鍵=\n輸入網格)',

@@ -3,7 +3,7 @@
 
 Maya arrow keys: Up = parent, Down = child,
 Left/Right = sibling (Maya-style hotkeys); Ctrl+Page Up / Page Down = walk in / out, which on objects has nothing
-to walk to: the selection clears. Siblings are in Maya's
+to walk to: the selection clears (with nothing selected it selects the first top-level node). Siblings are in Maya's
 creation order (a re-parented node last; the kit's ``outliner_order.ORDER`` numbers) and wrap around —
 locators made b, a, c walk b -> a -> c -> b, Down = the first made.
 Edit mode:
@@ -43,7 +43,14 @@ IN_OUT = ("IN", "OUT")
 
 def walk(view_layer, ob, direction):
     """Object reached from ``ob`` (``ob`` itself when there is nowhere to go; None for walk in / out, which has no
-    target on an object or a joint, like Maya: the selection clears)."""
+    target on an object or a joint, like Maya: the selection clears). With nothing selected (``ob`` None) walk in /
+    out selects the first top-level node, like Maya (pressed again it clears, again it selects it); the other
+    directions, or an empty scene: None."""
+    if ob is None:
+        if direction not in IN_OUT:
+            return None
+        return next((o for o in _in_layer(view_layer, (o for o in view_layer.objects if o.parent is None))
+                     if o.visible_get()), None)
     if direction in IN_OUT:
         return None
     if direction == "UP":
@@ -74,12 +81,7 @@ class ALLSET_OT_pick_walk(bpy.types.Operator):
     def execute(self, context):
         vl = context.view_layer
         if not context.selected_objects:
-            if self.direction not in IN_OUT:
-                return {'CANCELLED'}
-            # walk in / out with nothing selected goes to the top joint, like Maya: the first skeleton (armature)
-            # at the top of the hierarchy
-            top = next((o for o in _in_layer(vl, (o for o in vl.objects if o.parent is None))
-                        if o.type == 'ARMATURE' and o.visible_get()), None)
+            top = walk(vl, None, self.direction)
             if top is None:
                 return {'CANCELLED'}
             top.select_set(True)

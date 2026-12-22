@@ -21,6 +21,7 @@ preferences = import_module(kit.MODULE + ".preferences")
 smaya = import_module(kit.MODULE + ".operators.surfaces_maya")
 wire = import_module(kit.MODULE + ".operators.wire_deformer")
 cb_values = import_module(kit.MODULE + ".ui.cb_values")
+channel_box = import_module(kit.MODULE + ".ui.channel_box")
 
 
 def _clear():
@@ -398,7 +399,8 @@ def test_blend_shape_weight_keys_take_the_default_tangents():
     try:
         for tangents in (('AUTO', 'AUTO'), ('LINEAR', 'LINEAR'), ('FLAT', 'STEPPED')):
             prefs.default_in_tangent, prefs.default_out_tangent = tangents
-            menu = _keyed(lambda _ob, _kb: bpy.ops.allset.key_blend_shape_weights())
+            menu = _keyed(lambda _ob, _kb: (channel_box.set_selected_channels(["bw:smile"]),
+                                            bpy.ops.allset.cb_key_selected()))
             assert len(menu) == 3, menu
             assert menu == _keyed(lambda _ob, kb: cb_values.insert_key(kb, "value", -1)), tangents
             if tangents[1] == 'STEPPED':

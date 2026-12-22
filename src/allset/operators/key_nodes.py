@@ -15,7 +15,7 @@ Who may edit a key (``may_edit``, ``editable``), like Maya:
 CHANNEL = edits that name a node's channels: the Time Slider's drag / Delete / Cut / Snap / Inbetween and the Key menu.
 KEYS = moving, adding or deleting picked keys: the Graph Editor (drag, Stats fields), Nudge Keys. PLUG = the script
 command ``keyframe -edit`` on a node's attribute (``pCube1.tx``): the Channel Box lock keeps it out, a layer lock does
-not. TANGENT = tangent and key types.
+not (it edits the BaseAnimation curve then: ``plug_curve``). TANGENT = tangent and key types.
 Paste: in a key editor CHANNEL, from the Time Slider and the Key menu KEYS.
 Blender's own key commands know only Lock Channel: ``locks_held`` puts the other locks on the curves while one runs.
 Used by key_scope and time_keys (which re-exports these names for key_insert, graph_key_menu and ui/time_slider).
@@ -123,6 +123,26 @@ def may_edit(fc, edit, held=()):
         return True
     from .anim_layer_keys import layer_locked
     return not layer_locked(fc)
+
+
+def plug_curve(node, key):
+    """The curve a script command naming the node's attribute (``keyframe -edit pCube1.tx``) edits, like Maya: the
+    channel's curve on the selected animation layer when the attribute is in that layer and the layer isn't locked,
+    else its BaseAnimation curve (None when that has none); without layers the channel's curve."""
+    fc = _cb().fcurve(node, key)
+    if fc is None:
+        return None
+    from .anim_layer_keys import layer_locked
+    if not layer_locked(fc):
+        return fc
+    from . import anim_layers
+    act = fc.id_data
+    for owner in (node, getattr(node, "id_data", None), anim_layers.blend_node(node)):
+        if owner is None or not hasattr(owner, "animation_data"):
+            continue
+        if any(tr.strips[0].action == act for tr in anim_layers.tracks(owner).values()):
+            return anim_layers.base_curve(owner, fc.data_path, fc.array_index)
+    return fc
 
 
 def _held_curves(edit, context=None):

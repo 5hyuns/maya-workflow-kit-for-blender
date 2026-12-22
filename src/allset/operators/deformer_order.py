@@ -92,53 +92,32 @@ class ALLSET_OT_reorder_deformers(bpy.types.Operator):
 
 # --- Key > Set Blend Shape Target Weight Keys ------------------------------------------------------------------
 
-def blend_shape_keys(ob):
-    """The target shape keys (not the basis) of ``ob``."""
-    key = getattr(getattr(ob, "data", None), "shape_keys", None)
-    if key is None:
-        return []
-    from . import blend_shapes_227   # in-between helper keys are driven, not Maya targets
-    return blend_shapes_227.target_blocks(key)
-
-
-def key_target_weights(context, objects):
-    """Key every blend shape target weight (shape key Value) of ``objects`` at the current frame the way the Channel
-    Box keys a weight row (cb_values.key_blend_weight: the selected animation layer when the blendShape node is in
-    layers, else the default tangents); returns the count.
-    Maya 2026 keys nothing here,
-    so the kit does what the menu name says."""
-    from ..ui import cb_values
-    n = 0
-    for ob in objects:
-        for kb in blend_shape_keys(ob):
-            if cb_values.key_blend_weight(kb):
-                n += 1
-    return n
-
-
 # object types with a Maya shape node (mesh, NURBS curve / surface, lattice)
 SHAPE_TYPES = {'MESH', 'CURVE', 'SURFACE', 'LATTICE'}
 
 
+def set_target_weight_keys(objects):
+    """Key > Set Blend Shape Target Weight Keys on ``objects``: Maya 2026's menu item sets no key, whatever is
+    selected; with no shape selected it reports "No shape was selected." Returns that message, or None. (The
+    Channel Box's Key Selected on a weight row keys the weight: cb_values.key_blend_weight.)"""
+    if not any(ob.type in SHAPE_TYPES for ob in objects):
+        from .maya_errors import NO_SHAPE
+        return NO_SHAPE
+    return None
+
+
 @undo_steps.no_redo_panel
 class ALLSET_OT_key_blend_shape_weights(bpy.types.Operator):
-    """Set keys on the blend shape target weights of the selected objects (Maya Key > Set Blend Shape Target Weight
-    Keys; Blender: the shape key Values)"""
+    """Sets no key, like Maya (to key a blend shape weight, use Key Selected on its Channel Box row)"""
     bl_idname = "allset.key_blend_shape_weights"
     bl_label = "Set Blend Shape Target Weight Keys"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        objects = list(context.selected_objects)
-        if not any(ob.type in SHAPE_TYPES for ob in objects):
-            # Maya 2026's message for nothing / a plain skeleton
-            self.report({'ERROR'}, "No shape was selected.")
+        msg = set_target_weight_keys(list(context.selected_objects))
+        if msg:
+            self.report({'ERROR'}, msg)
             return {'CANCELLED'}
-        n = key_target_weights(context, objects)
-        if not n:
-            self.report({'WARNING'}, "No blend shape targets on the selected objects.")
-            return {'CANCELLED'}
-        results.result(self, f"Set {n} blend shape target weight key{'s' if n != 1 else ''}")
         return {'FINISHED'}
 
 

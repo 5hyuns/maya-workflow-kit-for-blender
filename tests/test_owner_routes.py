@@ -1537,7 +1537,8 @@ def test_connect_face_block_rows():
 
 
 def test_blend_weight_keys_rows():
-    """Set Blend Shape Target Weight Keys: the Key menu and Channel Box Key Selected on a weight row."""
+    """Set Blend Shape Target Weight Keys (the Key menu sets no key, like Maya 2026) and Channel Box Key Selected on
+    a weight row (keys the weight)."""
     def blend_cube():
         ob = _picked_cube()
         ob.shape_key_add(name="Basis")
@@ -1545,8 +1546,12 @@ def test_blend_weight_keys_rows():
         cb.set_selected_channels(["bw:smile"])
         return ob
     run_rows([
-        ("Set Blend Shape Target Weight Keys", "ui.cb_values.key_blend_weight", blend_cube, {
+        ("Set Blend Shape Target Weight Keys (sets no key)", "operators.deformer_order.set_target_weight_keys",
+         blend_cube, {
             "Key > Set Blend Shape Target Weight Keys": _menu("Key/Set Blend Shape Target Weight Keys"),
+            "operator allset.key_blend_shape_weights": lambda _s: _ok(bpy.ops.allset.key_blend_shape_weights()),
+        }),
+        ("Key a blend shape target weight", "ui.cb_values.key_blend_weight", blend_cube, {
             "Channel Box Key Selected (weight row)": lambda _s: _ok(bpy.ops.allset.cb_key_selected()),
         }),
     ])
@@ -1613,6 +1618,65 @@ def test_connect_mixed_pick_rows():
         ("Connect on an edge and a face", "operators.poly_connect.pick_kind",
          lambda: cp._scene([cp.FRONT_TR], True), {name: entry(run) for name, run in {**cf.EDIT, **cf.TOOL}.items()}),
     ])
+
+
+def test_pick_walk_nothing_selected_rows():
+    """Walk in / out with nothing selected (selects the first top-level node): both keys through pickwalk.walk."""
+    def nothing_picked():
+        _clean()
+        grp = bpy.data.objects.new("group1", None)
+        bpy.context.scene.collection.objects.link(grp)
+        cube = _cube()
+        cube.parent = grp
+        for ob in bpy.context.view_layer.objects:
+            ob.select_set(False)
+        return grp
+    run_rows([
+        ("Pick walk in / out, nothing selected", "operators.pickwalk.walk", nothing_picked, {
+            "Ctrl+Page Up (walk in)": _key("Object Mode", 'PAGE_UP', ctrl=True),
+            "Ctrl+Page Down (walk out)": _key("Object Mode", 'PAGE_DOWN', ctrl=True),
+        }),
+    ])
+    _clean()
+
+
+def test_scale_step_rows():
+    """Scale tool Step Snap: the Scale manipulator drag and the component Scale drag step through
+    manip_scale.step_factor."""
+    from types import SimpleNamespace
+    ms = _mod("operators.manip_scale")
+
+    def drag(_state):
+        op = SimpleNamespace(_press=(0.0, 0.0), _mode='AXIS', _dir=(1.0, 0.0), _len=100.0, _depth0=1.0,
+                             _depth_tip=1.0, _snap='ABSOLUTE', _starts=(1.0, 1.0, 1.0), _channels=(True, False, False),
+                             _clamp=False)
+        ms.drag_factors(op, 40.0, 0.0)
+    run_rows([
+        ("Scale step snap", "operators.manip_scale.step_factor", _picked_cube, {
+            "Scale manipulator drag": drag,
+            "component Scale drag (middle mouse)": Static(
+                _mod("operators.component_scale").ALLSET_OT_component_scale._update),
+        }),
+    ])
+    _clean()
+
+
+def test_layer_plug_edit_rows():
+    """The curve a script keyframe -edit on pCube1.tx edits (animation layers: the selected unlocked layer, else
+    BaseAnimation): key_nodes.plug_curve."""
+    def tx_keyed():
+        ob = _picked_cube()
+        for t, v in ((1, 0.0), (10, 10.0)):
+            ob.location[0] = v
+            ob.keyframe_insert("location", index=0, frame=t)
+        return ob
+    run_rows([
+        ("Curve a script keyframe -edit on an attribute edits", "operators.key_nodes.plug_curve", tx_keyed, {
+            "script keyframe -e -vc": lambda _s: cmds.keyframe("pCube1.tx", e=True, t=(10, 10), vc=5),
+            "script keyframe -e -tc": lambda _s: cmds.keyframe("pCube1.tx", e=True, t=(10, 10), r=True, tc=2),
+        }),
+    ])
+    _clean()
 
 
 def _then_timer(entry, timer):

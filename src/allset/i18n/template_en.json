@@ -13170,7 +13170,7 @@
   },
   "Tooltips/operators/deformer_order": {
    "Change the order in which two deformers affect the object (Maya reorderDeformers: the first runs right after\nthe second)": "Change the order in which two deformers affect the object (Maya reorderDeformers: the first runs right after\nthe second)",
-   "Set keys on the blend shape target weights of the selected objects (Maya Key > Set Blend Shape Target Weight\nKeys; Blender: the shape key Values)": "Set keys on the blend shape target weights of the selected objects (Maya Key > Set Blend Shape Target Weight\nKeys; Blender: the shape key Values)"
+   "Sets no key, like Maya (to key a blend shape weight, use Key Selected on its Channel Box row)": "Sets no key, like Maya (to key a blend shape weight, use Key Selected on its Channel Box row)"
   },
   "Tooltips/operators/deformer_weights": {
    "Maya Export Weights: write the selected object's deformer weights to an XML file Maya can import": "Maya Export Weights: write the selected object's deformer weights to an XML file Maya can import",
