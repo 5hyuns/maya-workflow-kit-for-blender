@@ -515,10 +515,13 @@ def delete_scope(context, scope, method="Keys", adjustment="None", connect=False
     return n
 
 
-def scale_points(fc, pts, tmap, value_pivot=0.0, value_scale=1.0, update=True):
+def scale_points(fc, pts, tmap, value_pivot=0.0, value_scale=1.0, update=True, method="Scale/Pivot"):
     """Maya scaleKey on the keys ``pts`` of ``fc``: times through ``tmap``, values about ``value_pivot`` (Maya
-    units) by ``value_scale``, handles with them. Every Scale Keys entry (Key menu window, Graph Editor / Dope Sheet
+    units) by ``value_scale``, handles with them. Method Start/End only moves times (Maya: the values stay, the
+    option window greys the value fields). Every Scale Keys entry (Key menu window, Graph Editor / Dope Sheet
     Edit > Scale) runs this. Returns the number of keys."""
+    if method == "Start/End":
+        value_scale = 1.0
     vp = value_pivot * value_unit(fc)
     for kp in pts:
         x, y = kp.co.x, kp.co.y
@@ -566,7 +569,7 @@ def scale_scope(context, scope, method="Scale/Pivot", only_specified=True, time_
         first = min(inside, key=lambda p: p.co.x)
         last = max(inside, key=lambda p: p.co.x)
         d_first, d_last = tmap(first.co.x) - first.co.x, tmap(last.co.x) - last.co.x
-        n += scale_points(fc, inside, tmap, value_pivot, value_scale, update=False)
+        n += scale_points(fc, inside, tmap, value_pivot, value_scale, update=False, method=method)
         if not only_specified and rng is not None:
             for kp in fc.keyframe_points:
                 if kp.as_pointer() in ids:

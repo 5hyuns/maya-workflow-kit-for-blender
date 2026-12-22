@@ -249,8 +249,7 @@ def scale_selected(context, method="Scale/Pivot", time_scale=1.0, time_pivot=0.0
     else:
         def tmap(x):
             return time_pivot + (x - time_pivot) * time_scale
-    vs = value_scale if method != "Start/End" else 1.0
-    return sum(key_scope.scale_points(fc, pts, tmap, value_pivot, vs) for fc, pts in sel)
+    return sum(key_scope.scale_points(fc, pts, tmap, value_pivot, value_scale, method=method) for fc, pts in sel)
 
 
 def snap_selected(context, snap="Times", time_multiple=1.0, value_multiple=1.0):

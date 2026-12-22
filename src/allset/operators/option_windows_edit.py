@@ -169,7 +169,9 @@ KEY_WINDOWS = [
         F("value_pivot", "Value pivot:", "float", 0.0, lo=-1e6, hi=1e6),
         F("new_start", "New start time:", "float", 1.0, lo=-1e6, hi=1e6),
         F("new_end", "New end time:", "float", 10.0, lo=-1e6, hi=1e6)], _run_scale,
-        paths=_paths("Scale Keys", "Scale"), missing=(_CONTROL_POINTS,)),
+        paths=_paths("Scale Keys", "Scale"), missing=(_CONTROL_POINTS,),
+        # Start/End keeps the values: their fields are greyed (Maya)
+        enabled=lambda v, name: name not in ("value_scale", "value_pivot") or v["method"] != "Start/End"),
     Window("snap_keys", "Snap Keys Options", "Snap Keys", None, _scope_fields() + [
         F("snap", "Snap:", "enum", "Times", items=("Times", "Values", "Both")),
         F("time_multiple", "Snap times to multiple of:", "float", 1.0, lo=0.0, hi=1000.0),
