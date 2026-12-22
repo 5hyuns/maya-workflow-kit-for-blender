@@ -691,7 +691,16 @@ def _cut_entry(name):
     return run
 
 
+def _lattice_cube():
+    _clean()
+    ob = _cube()
+    _pick(ob)
+    _ok(bpy.ops.allset.deformer(kind='LATTICE'))
+    return ob
+
+
 def _rows_components_uv_deformers():
+    ae_nodes = _mod("ui.ae_nodes")
     ow = _mod("operators.option_windows")
     return [
         ("Duplicate with Transform (component mode)", "ui.menu_item_ops._run_on_owners", _faces_picked, {
@@ -720,7 +729,16 @@ def _rows_components_uv_deformers():
             "Cut brush release": _cut_entry("Cut brush"),
             "3D Cut and Sew tool": _cut_entry("3D tool"),
         }),
+        ("Deformer node list", "ui.cb_inputs.shown_inputs", _lattice_cube, {
+            "Channel Box INPUTS": lambda ob: _mod("ui.cb_inputs").wanted_rows(ob),
+            "Attribute Editor tabs": lambda ob: ae_nodes.tabs(ob),
+            "script listHistory": lambda ob: cmds.listHistory(ob.name),
+        }),
     ]
+
+
+ALLOW[("Deformer node list", "script listHistory")] = (
+    "KNOWN GAP: listHistory returns the shape and the creation / extrusion nodes only, no deformer node")
 
 
 def test_component_uv_and_deformer_rows():
