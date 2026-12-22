@@ -1226,6 +1226,83 @@ def test_snap_scale_convert_and_range_rows():
     run_rows(_rows_snap_scale_convert_range())
 
 
+def test_mute_value_character_and_save_rows():
+    """Mute Channel, a key's value (Stats field, drag, script keyframe -e), Set Key / Set Breakdown Key with a
+    current character set, File > Save Scene: every entry reaches one owner."""
+    import os
+    import tempfile
+    import test_keys_one_rule as kr
+    icon_row = _mod("ui.editor_icon_row")
+    move = _mod("operators.graph_move")
+    status_line = _mod("ui.status_line")
+
+    def in_editor(ui_type, run):
+        def entry(state):
+            with kr.Editor(ui_type):
+                run(state)
+        return entry
+
+    def key_10_picked():
+        ob = _three_keys()
+        kr._pick(ob, (10,))
+        return ob
+
+    def stats_value(_ob):
+        icon_row._stats_set("value")(bpy.context.scene, "5")
+
+    def drag(_ob):
+        keys = move.KeySet(bpy.context)
+        assert keys
+        keys.apply(0.0, 1.0, True)
+        keys.finish()
+
+    def character():
+        _clean()
+        a, b = _cube("pCube1"), _cube("pCube2", 3.0)
+        _pick(a)
+        cb.set_selected_channels(["tx"])
+        assert bpy.ops.allset.character_create(attributes='CHANNEL_BOX') == {'FINISHED'}
+        cb.set_selected_channels([])
+        _pick(b)
+        return b
+
+    def saved_scene():
+        _clean()
+        path = os.path.join(tempfile.mkdtemp(prefix="allset_routes_"), "scene1.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+
+    def s_key(state):
+        k = _kmi("Object Mode", 'S')
+        assert k.idname == "allset.set_key", k.idname
+        _key("Object Mode", 'S')(state)
+
+    rows = [
+        ("Mute Channel", "operators.graph_keys.mute_channels", key_10_picked, {
+            "Graph Editor Curves > Mute Channel": in_editor('FCURVES', _menu("Graph Editor/Curves/Mute Channel")),
+            "Graph Editor Curves > Unmute Channel": in_editor('FCURVES', _menu(
+                "Graph Editor/Curves/Unmute Channel")),
+            "Dope Sheet Channels > Mute Channel": in_editor('DOPESHEET', _menu("Dope Sheet/Channels/Mute Channel")),
+        }),
+        ("Change a key's value", "operators.key_nodes.may_edit", key_10_picked, {
+            "Graph Editor Stats value field": in_editor('FCURVES', stats_value),
+            "Graph Editor drag": in_editor('FCURVES', drag),
+            "script keyframe -e -vc": lambda _s: cmds.keyframe("pCube1.tx", e=True, t=(10, 10), vc=5),
+        }),
+        ("Set Key with a current character set", "operators.character_sets.key_current", character, {
+            "Key > Set Key": _menu("Key/Set Key"),
+            "Key > Set Breakdown Key": _menu("Key/Set Breakdown Key"),
+            "S": s_key,
+        }),
+        ("Save Scene", "operators.project.ALLSET_OT_save_scene.execute", saved_scene, {
+            "File > Save Scene": _menu("File/Save Scene"),
+            "Ctrl+S": _key("Window", 'S', ctrl=True),
+        }),
+    ]
+    run_rows(rows)
+    import inspect          # the Status Line's Save icon is File > Save Scene's operator
+    assert '"allset.save_scene"' in inspect.getsource(status_line), "Status Line Save icon"
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
