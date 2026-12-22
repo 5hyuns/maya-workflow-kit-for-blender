@@ -1570,6 +1570,32 @@ def test_modify_selection_rows():
     _clean()
 
 
+def test_skin_weight_held_and_heat_map_rows():
+    """A skin weight with every other influence held, and on a Heat Map skin: Component Editor cell and script
+    skinPercent -tv reach skin_set_weight.share (the rule) and Bind Skin stores the bind method it reads."""
+    import test_skin_hold_bind_one_rule as sh
+    import test_skin_weight_one_rule as sk
+
+    def held():
+        ob = sk._scene(start=(0.5, 0.5, 0.0))
+        for n in ("joint2", "joint3"):
+            ob.vertex_groups[n].lock_weight = True
+        return ob
+
+    def entry(fn):
+        return lambda ob: fn(ob, 0, "joint1", 0.3)
+    run_rows([
+        ("Skin weight, other influences held", "operators.skin_set_weight.share", held, {
+            "Component Editor Smooth Skins cell": entry(sk.component_editor),
+            "script skinPercent -tv": entry(sk.script),
+        }),
+        ("Skin weight, Heat Map skin", "operators.skin_set_weight._end_shares", sh._heat_map, {
+            "Component Editor Smooth Skins cell": entry(sk.component_editor),
+            "script skinPercent -tv": entry(sk.script),
+        }),
+    ])
+
+
 def test_connect_mixed_pick_rows():
     """Edit Mesh > Connect and Mesh Tools > Connect with an edge and a face picked: menus and marking menu items ask
     poly_connect.pick_kind what is picked."""

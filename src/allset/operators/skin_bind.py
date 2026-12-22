@@ -158,7 +158,7 @@ def bind_skin(context, arm, meshes, max_influences=5, only_bones=None, normalize
               remove_unused=True, colorize_skeleton=True, method="CLOSEST_DISTANCE", dropoff=DROPOFF,
               skinning="CLASSIC_LINEAR", maintain_max=True):
     """Smooth bind (Maya skinCluster): the meshes stay where they are in the hierarchy. Also stores Maya's bind pose
-    (Go to Bind Pose), maxInfluences / maintainMaxInfluences / dropoffRate on the mesh."""
+    (Go to Bind Pose), maxInfluences / maintainMaxInfluences / dropoffRate / bindMethod on the mesh."""
     for mesh in meshes:
         mesh.pop(PAINT_SEEN, None)          # a new skin: Paint Skin Weights starts on its first influence
     if context.active_object is not None and context.active_object.mode != 'OBJECT':
@@ -195,6 +195,8 @@ def bind_skin(context, arm, meshes, max_influences=5, only_bones=None, normalize
         from . import rig_maya, skin_basics
         mesh[rig_maya.MAX_INFLUENCES_PROP] = int(max_influences)
         mesh[skin_basics.MAINTAIN_MAX] = bool(maintain_max)
+        from .skin_cluster import BIND_METHOD_PROP
+        mesh[BIND_METHOD_PROP] = method              # read by skin_set_weight.share (where the rest goes)
         if float(dropoff) != DROPOFF:
             mesh[rig_maya.DROPOFF_PROP] = {vg.name: float(dropoff) for vg in influences(mesh)}
         from . import skin_method

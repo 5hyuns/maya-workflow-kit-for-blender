@@ -85,3 +85,4 @@ def influences(mesh, mod=None):
 
 
 PAINT_SEEN = "allset_paint_seen"      # the mesh's skin was painted once (Maya: keep the picked influence)
+BIND_METHOD_PROP = "allset_bind_method"    # mesh ID prop: the Bind Skin method (Maya skinCluster.bindMethod)

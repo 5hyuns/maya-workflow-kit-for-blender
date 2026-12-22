@@ -177,13 +177,16 @@ def skinPercent(*args, **kwargs):
     if isinstance(pairs[0], str):
         pairs = [pairs]
     verts = _vertices(mesh, names[1:])
-    held = []
+    held, modified = [], []
     for joint, value in pairs:
         vg = mesh.vertex_groups.get(str(joint))
         if vg is None or vg.name not in _influences(mesh):
             raise RuntimeError(f"skinPercent: '{joint}' is not an influence of {names[0]}")
-        skin_set_weight.set_weights(mesh, vg.index, {vi: float(value) for vi in verts}, held=held)
+        skin_set_weight.set_weights(mesh, vg.index, {vi: float(value) for vi in verts}, held=held, warn=False,
+                                    modified=modified)
         held.append(vg.index)
+    if modified:
+        skin_set_weight.warn_modified()      # once per command
     return None
 
 

@@ -6,11 +6,15 @@ skinPercent -tv all come to ``set_weights``; ``share`` is the rule for one verte
 Normalize Weights Interactive (the skin's normalizeWeights 1):
 - held influences (Hold = the vertex group's lock) keep their weight; the new weight is clamped to what they leave;
 - the rest goes to the other unheld influences in proportion to their current weights;
-- when those all weigh 0, it goes to them in proportion to 1 / distance from the vertex to each influence's bone (the
-  segment from the joint to each child joint, an end joint is a point), both where they were at bind (the mesh's own
-  points, the skeleton's rest pose); with Maintain max influences on, only as many of the nearest ones as the skin's
-  max influences leave room for take it (with max 2: all of it to the nearest bone);
-- when no unheld influence can take the rest, the weight cannot drop (the vertex stays normalized).
+- when those all weigh 0, a skin bound with Closest distance or Closest in hierarchy gives it to them in proportion to
+  1 / distance from the vertex to each influence's bone (the segment from the joint to each child joint, an end joint
+  is a point), both where they were at bind (the mesh's own points, the skeleton's rest pose); with Maintain max
+  influences on, only as many of the nearest ones as the skin's max influences leave room for take it (with max 2: all
+  of it to the nearest bone). A skin bound with Heat Map gives all of it to the end joints of the chain (joints with
+  no child joint) among them, or, when none of them is one, to all of them equally;
+- when every other influence is held (or the skin has one influence), the weight does not change; skinPercent and
+  the Component Editor then warn "Specified weights required modification for normalization." (also when the new
+  weight had to be lowered to what the held influences leave).
 Post and None: only the influence's weight changes.
 """
 
@@ -19,6 +23,7 @@ import bmesh
 from . import skin_cluster
 
 ON_BONE = 1e-4          # a vertex this close to a bone: the bones it sits on share the rest equally
+MODIFIED = "Specified weights required modification for normalization."     # Maya's warning
 
 
 def share(row, target, value, held=(), inv_dist=None, max_influences=0):
@@ -34,6 +39,8 @@ def share(row, target, value, held=(), inv_dist=None, max_influences=0):
     old = row.get(target, 0.0)
     value = min(max(float(value), 0.0), room)
     rest = room - value
+    if not others:
+        return out              # nothing can take the rest or give room: the weight stays
     cur = sum(row[k] for k in others)
     if cur > 1e-12:
         for k in others:
@@ -92,6 +99,21 @@ def _inverse_distances(point, bones):
     return {k: 1.0 / d for k, d in dist.items()}
 
 
+def _end_shares(mesh, groups):
+    """Heat Map binds: {group index: 1 for an end joint (a bone with no child bone), 0 otherwise}; ``share`` gives the
+    rest to the end joints among the other unheld influences, or equally when there is none."""
+    md = skin_cluster.armature_modifier(mesh)
+    arm = md.object if md is not None else None
+    bones = arm.data.bones if arm is not None else {}
+    ends = {g.index: (1.0 if (b := bones.get(g.name)) is not None and not b.children else 0.0) for g in groups}
+
+    def shares(others):
+        if any(ends.get(k, 0.0) > 0.0 for k in others):
+            return ends
+        return dict.fromkeys(ends, 1.0)
+    return shares
+
+
 class _Rows:
     """Reads and writes vertex group weights in object, paint and edit mode (zero weights leave the group)."""
 
@@ -129,10 +151,19 @@ class _Rows:
         self.mesh.data.update()
 
 
-def set_weights(mesh, group, values, mode=None, held=()):
+def warn_modified():
+    """Maya's warning when a weight could not be set as given (Interactive normalization)."""
+    from ..command_line import runner
+    from ..ui import notices
+    runner.message("WARNING", MODIFIED)
+    notices.show(MODIFIED)
+
+
+def set_weights(mesh, group, values, mode=None, held=(), warn=True, modified=None):
     """Give vertex group ``group`` (index) the weight ``values[vi]`` on each vertex ``vi`` of the skinned ``mesh``.
     ``mode``: 'INTERACTIVE', 'POST' or 'NONE' (default: the skin's Normalize Weights); ``held``: group indices kept
-    like held ones (besides the locked groups). Returns the number of vertices changed."""
+    like held ones (besides the locked groups). A weight that normalization had to change gives Maya's warning
+    (``warn``) and is added to the list ``modified`` (vertex indices). Returns the number of vertices changed."""
     from .skin_basics import MAINTAIN_MAX
     from .skin_influences import MAX_INFLUENCES, MAX_INFLUENCES_PROP
     mode = mode or skin_cluster.normalize_mode(mesh)
@@ -143,6 +174,9 @@ def set_weights(mesh, group, values, mode=None, held=()):
     max_inf = int(mesh.get(MAX_INFLUENCES_PROP, MAX_INFLUENCES)) if mesh.get(MAINTAIN_MAX, False) else 0
     world = mesh.matrix_world
     bones = None
+    heat = mesh.get(skin_cluster.BIND_METHOD_PROP) == "HEAT_MAP"
+    ends = _end_shares(mesh, groups) if heat and interactive else None
+    changed_target = []
     rows = _Rows(mesh)
     changed = 0
     for vi, value in values.items():
@@ -152,10 +186,14 @@ def set_weights(mesh, group, values, mode=None, held=()):
 
             def inv(vi=vi):
                 nonlocal bones
+                if ends is not None:
+                    return ends([k for k in keys if k != group and k not in locked])
                 if bones is None:
                     bones = _bones(mesh, groups)
                 return _inverse_distances(world @ rows.co(vi), bones)
             new = share(row, group, value, locked, inv, max_inf)
+            if abs(new[group] - min(1.0, max(0.0, float(value)))) > 1e-6:
+                changed_target.append(vi)
         else:
             new = {group: min(1.0, max(0.0, float(value)))}
         moved = False
@@ -165,4 +203,8 @@ def set_weights(mesh, group, values, mode=None, held=()):
                 moved = True
         changed += moved
     rows.flush()
+    if modified is not None:
+        modified.extend(changed_target)
+    if warn and changed_target:
+        warn_modified()
     return changed

@@ -115,7 +115,7 @@ def flood(context, operation='BRUSH'):
         avg = (own[i] + sum(own[j] for j in nb[i])) / (1 + len(nb[i])) if op == 'SMOOTH' else None
         new = maya_target(op, w, value, opacity, avg)
         values[i] = min(lo_hi[1], max(lo_hi[0], new))     # Maya Min / Max value
-    skin_set_weight.set_weights(mesh, t, values, mode)
+    skin_set_weight.set_weights(mesh, t, values, mode, warn=False)
     data.update()
     state(context).status = 'Flood complete'
     return {'FINISHED'}
