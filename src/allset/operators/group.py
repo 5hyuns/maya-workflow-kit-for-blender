@@ -292,6 +292,9 @@ class ALLSET_OT_group(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     use_saved: saved_options.flag()
+    # Group Options (Group under World, Group pivot Center): the window runs the group with them
+    world: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    center: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -315,7 +318,7 @@ class ALLSET_OT_group(bpy.types.Operator):
             bpy.ops.object.mode_set(mode='OBJECT')      # Maya selects the new group (an object)
         from . import dag
         objects = skeletons + [ob for ob in dag.picked(context) if ob not in in_mode]
-        grp = make_group(context, objects)
+        grp = make_group(context, objects, under=None if self.world else _COMMON, center=self.center)
         dag.set_picked(context, [grp])
         results.result(self, f"Result: {grp.name}")       # Maya: "// Result: group1 //" (the group command's return)
         from ..ui import view_message
