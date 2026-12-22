@@ -121,3 +121,40 @@ def test_object_template_and_layer_template_are_separate():
     assert ob.hide_select and ob.display_type == 'WIRE', "a Normal layer gives back the object's own Template"
     bpy.ops.allset.object_display(kind='UNTEMPLATE')
     assert not ob.hide_select and ob.display_type != 'WIRE', "and then Untemplate makes it selectable"
+
+
+def _skeleton():
+    arm = bpy.data.armatures.new("skel")
+    ob = bpy.data.objects.new("joint1", arm)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
+    prev = None
+    for i in range(3):
+        eb = arm.edit_bones.new(f"joint{i + 1}")
+        eb.head, eb.tail = (0, 0, i), (0, 0, i + 1)
+        if prev is not None:
+            eb.parent, eb.use_connect = prev, True
+        prev = eb
+    bpy.ops.object.mode_set(mode='POSE')
+    return ob
+
+
+def test_a_set_of_picked_joints_holds_those_joints():
+    cb = mod("ui.channel_box")
+    clear()
+    ob = _skeleton()
+    for pb in ob.pose.bones:
+        cb.set_bone_selected(pb, pb.name in ("joint2", "joint3"))
+    assert bpy.ops.allset.create_set(name="jset") == {'FINISHED'}
+    coll = sets.get("jset")
+    assert sets.joint_members(coll, bpy.context.scene) == {ob: ["joint2", "joint3"]}, \
+        sets.joint_members(coll, bpy.context.scene)
+    cmds = mod("command_line.cmds_shim")
+    assert cmds.sets("jset", q=True) == ["joint2", "joint3"], cmds.sets("jset", q=True)
+    for pb in ob.pose.bones:
+        cb.set_bone_selected(pb, False)
+    assert bpy.ops.allset.select_set_members(name="jset") == {'FINISHED'}
+    picked = sorted(pb.name for pb in ob.pose.bones if cb.bone_selected(pb))
+    assert picked == ["joint2", "joint3"], picked

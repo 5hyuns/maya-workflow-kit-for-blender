@@ -18,7 +18,7 @@ collection of the set (``allset_set_parts``): the set's own objects stay its who
 
 import bmesh
 import bpy
-from bpy.props import BoolProperty, EnumProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, PointerProperty, StringProperty
 
 from .. import results
 from . import naming
@@ -56,8 +56,9 @@ def next_name(base="set"):
     return f"{base}{naming.next_number(base, {c.name for c in bpy.data.collections})}"
 
 
-def create(name="", objects=(), text="", parts=None):
-    """New set of ``objects`` and the components ``parts`` ({mesh object: {domain: [indices]}})."""
+def create(name="", objects=(), text="", parts=None, joints=None):
+    """New set of ``objects``, the components ``parts`` ({mesh object: {domain: [indices]}}) and the joints
+    ``joints`` ({skeleton: [joint names]})."""
     order = max((c.get(PROP) for c in bpy.data.collections if is_set(c)), default=0) + 1
     coll = bpy.data.collections.new(name or next_name())
     coll.use_fake_user = True      # not in any scene: the fake user keeps it in the file
@@ -69,7 +70,47 @@ def create(name="", objects=(), text="", parts=None):
             coll.objects.link(ob)
     for ob, comp in (parts or {}).items():
         add_components(coll, ob, comp)
+    add_joints(coll, joints or {})
     return coll
+
+
+# --- joint members (Maya: a joint picked in a view is a node of its own; a set of picked joints holds them) ----------
+# Kept on the joint (``PoseBone.allset_sets``: links to the sets it is in), so a renamed joint or set keeps it, a
+# joint is in any number of sets, and a deleted set leaves an empty link.
+
+JOINTS = "allset_sets"
+
+
+def joint_members(coll, scene=None):
+    """{skeleton: [joint names]} of set ``coll`` (in ``scene``), in bone order."""
+    out = {}
+    if not hasattr(bpy.types.PoseBone, JOINTS):
+        return out
+    for ob in (scene.objects if scene is not None else bpy.data.objects):
+        if ob.type != 'ARMATURE' or ob.pose is None:
+            continue
+        names = [pb.name for pb in ob.pose.bones if any(link.set == coll for link in getattr(pb, JOINTS))]
+        if names:
+            out[ob] = names
+    return out
+
+
+def add_joints(coll, joints):
+    for ob, names in joints.items():
+        for name in names:
+            pb = ob.pose.bones.get(name)
+            if pb is not None and not any(link.set == coll for link in getattr(pb, JOINTS)):
+                getattr(pb, JOINTS).add().set = coll
+
+
+def remove_joints(coll, joints):
+    for ob, names in joints.items():
+        for name in names:
+            pb = ob.pose.bones.get(name)
+            links = getattr(pb, JOINTS, None) if pb is not None else None
+            for i in reversed(range(len(links or ()))):
+                if links[i].set == coll:
+                    links.remove(i)
 
 
 def members(coll, scene=None):
@@ -269,13 +310,26 @@ def selected_components(ob, select_mode):
     return out
 
 
+def gather_nodes(context):
+    """(objects, {}, {skeleton: [joint names]}) of the selection as Maya nodes: picked joints are members of their
+    own, a kit skeleton picked whole stands for its root joints (``display_layers.selected_nodes``, the one owner)."""
+    from ..ui import display_layers
+    if context.mode not in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}:
+        return [], {}, {}
+    objects, joints, _whole = display_layers.selected_nodes(context)
+    return objects, {}, joints
+
+
+def gather_joints(context):
+    """{skeleton: [joint names]} a set takes from the selection (picked joints; none in a mesh's Edit Mode)."""
+    return gather_nodes(context)[2] if context.mode != 'EDIT_MESH' else {}
+
+
 def gather(context):
     """(whole objects, {mesh: components}) a new set takes from the selection: in Edit Mode the selected components
-    of the meshes being edited and the other selected objects, else the selected objects."""
-    if context.mode == 'OBJECT':
-        return list(context.selected_objects), {}
+    of the meshes being edited and the other selected objects, else the selected objects (joints: ``gather_nodes``)."""
     if context.mode != 'EDIT_MESH':
-        return [], {}
+        return gather_nodes(context)[:2]
     editing = [ob for ob in context.objects_in_mode if ob.type == 'MESH']
     parts = {}
     select_mode = tuple(context.scene.tool_settings.mesh_select_mode)
@@ -305,6 +359,12 @@ def select_members(context, coll, mode='REPLACE', only=None):
     if parts:
         _select_components(context, obs, parts, mode)
         return obs + [ob for ob, _comp in parts]
+    joints = joint_members(coll, context.scene) if only is None else {}
+    if joints and mode == 'REPLACE':
+        # objects and joints together, the Display Layer Editor's Select Objects (one owner)
+        from ..ui import layer_editor
+        layer_editor.select_members(context, coll, joints)
+        return obs
     if context.mode != 'OBJECT' and context.active_object is not None:
         bpy.ops.object.mode_set(mode='OBJECT')
     if mode in {'REPLACE', 'ADD'}:
@@ -433,7 +493,7 @@ class ALLSET_OT_create_set(bpy.types.Operator):
 
     def execute(self, context):
         whole, parts = gather(context)
-        coll = create(self.name, whole, parts=parts)
+        coll = create(self.name, whole, parts=parts, joints=gather_joints(context))
         results.result(self, f"Result: {coll.name}")
         _refresh(context)
         return {'FINISHED'}
@@ -452,7 +512,7 @@ class ALLSET_OT_create_quick_select_set(bpy.types.Operator):
 
     def execute(self, context):
         whole, parts = gather(context)
-        coll = create(self.name.strip() or "Set", whole, text=QUICK, parts=parts)
+        coll = create(self.name.strip() or "Set", whole, text=QUICK, parts=parts, joints=gather_joints(context))
         results.result(self, f"Created Quick Select Set {coll.name}")
         _refresh(context)
         return {'FINISHED'}
@@ -514,8 +574,10 @@ class ALLSET_OT_set_edit(bpy.types.Operator):
             return {'CANCELLED'}
         if self.action == 'ADD':
             add(coll, *gather(context))
+            add_joints(coll, gather_joints(context))
         elif self.action == 'REMOVE':
             remove(coll, *gather(context))
+            remove_joints(coll, gather_joints(context))
         elif self.action == 'REMOVE_MEMBER':
             ob = bpy.data.objects.get(self.member or context.window_manager.allset_set_member)
             if ob is not None:
@@ -561,7 +623,14 @@ classes = (ALLSET_OT_create_set, ALLSET_OT_create_quick_select_set, ALLSET_OT_se
            ALLSET_OT_set_edit, ALLSET_MT_quick_select_sets)
 
 
+class ALLSET_PG_set_link(bpy.types.PropertyGroup):
+    """A set a joint is a member of."""
+    set: PointerProperty(type=bpy.types.Collection)
+
+
 def register_props():
+    bpy.utils.register_class(ALLSET_PG_set_link)
+    setattr(bpy.types.PoseBone, JOINTS, CollectionProperty(type=ALLSET_PG_set_link, options={'HIDDEN'}))
     bpy.types.Collection.allset_expanded = BoolProperty(
         name="Expanded", description="Set expanded in the Maya Outliner (Show Set Members)", options={'HIDDEN'})
     wm = bpy.types.WindowManager
@@ -573,3 +642,5 @@ def unregister_props():
     del bpy.types.WindowManager.allset_set_member
     del bpy.types.WindowManager.allset_set_target
     del bpy.types.Collection.allset_expanded
+    delattr(bpy.types.PoseBone, JOINTS)
+    bpy.utils.unregister_class(ALLSET_PG_set_link)
