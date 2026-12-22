@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """UV Editor Rotate (Modify > Rotate, the Shift+RMB Rotate Clockwise / Counterclockwise items): the selected UVs turn
-by 90 degrees at once, about the UV Editor's pivot, and nothing stays interactive (#784)."""
-
-import math
+by 90 degrees at once, about the UV pivot, and nothing stays interactive (#784). The turn itself is the UV Toolkit's
+(``uv_transform.rotate_selected``)."""
 
 import bpy
 from bpy.props import BoolProperty
 
-QUARTER_TURN = math.pi / 2       # transform.rotate in the UV Editor: a positive angle turns clockwise
+QUARTER_TURN = 90.0
 
 
 def _uv_area(context):
@@ -37,10 +36,11 @@ class ALLSET_OT_uv_rotate(bpy.types.Operator):
         if area is None:
             self.report({'WARNING'}, "Open the UV Editor to rotate UVs")
             return {'CANCELLED'}
-        value = QUARTER_TURN if self.clockwise else -QUARTER_TURN
-        from .uv_selection import ForTransform
-        with context.temp_override(area=area, region=region), ForTransform(context):
-            bpy.ops.transform.rotate('EXEC_DEFAULT', value=value)
+        from .uv_transform import rotate_selected
+        with context.temp_override(area=area, region=region):
+            if not rotate_selected(context, -QUARTER_TURN if self.clockwise else QUARTER_TURN):
+                self.report({'WARNING'}, "Select UVs to rotate")
+                return {'CANCELLED'}
         return {'FINISHED'}
 
 

@@ -131,17 +131,11 @@ def tabs(ob):
                 out.append(('H' if index == 0 else 'H:'+node.history_id, node.name, node.spec.node_type))
         else:
             out.append(('H', rec.name, rec.spec.node_type))
-    from ..operators import skin_tools_199
-    for md in reversed(ob.modifiers):   # Maya's history order, newest first, like cb_inputs.shown_inputs
-        if display.is_preview(md):   # shape display attribute, drawn in "Smooth Mesh"
-            continue
-        if skin_tools_199.is_part(md):   # the skin's weight-sum helper belongs to the skinCluster
-            continue
-        from ..operators import skin_method
-        if skin_method.is_part(md):      # Weight Blended's DQ half belongs to the skinCluster too
-            continue
-        from ..operators import type_manip
-        if type_manip.is_part(md):       # the type node's own per-character transforms
+    from .cb_inputs import shown_inputs
+    # the object's own history nodes, newest first: the Channel Box INPUTS list (a lattice's ffd1Base, the skin's
+    # helpers, a shape display attribute are parts of another node, not nodes of their own)
+    for md in shown_inputs(ob):
+        if md.id_data != ob:
             continue
         name, mtype = modifier_node(ob, md)
         out.append((f"M:{md.name}", name, mtype))

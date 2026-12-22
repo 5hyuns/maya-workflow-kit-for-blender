@@ -13,8 +13,6 @@ Flip horizontally around the UV pivot, cutting the flipped faces free, Layout Al
 with reversed shells flipped back.
 """
 
-import math
-
 import bpy
 
 from . import uv_flip, uv_stitch
@@ -97,9 +95,9 @@ def _run_normalize(context, v):
 
 
 def _run_rotate(context, v):
-    from .uv_selection import ForTransform
-    with ForTransform(context):
-        return bpy.ops.transform.rotate('EXEC_DEFAULT', value=-math.radians(v["angle"]))
+    from .uv_transform import rotate_selected
+    rotate_selected(context, v["angle"])        # counterclockwise, like Modify > Rotate
+    return {'FINISHED'}
 
 
 def _run_snap_together(context, v):

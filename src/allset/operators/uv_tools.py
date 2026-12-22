@@ -74,11 +74,10 @@ def unregister_props():
 
 # --- Cut / Sew ---------------------------------------------------------------------------------------
 
-def cut(bm, uv, edges):
-    """Maya Cut UVs: seams on ``edges`` and the UVs at them split (uv_206.map_cut), also where the shell still holds
-    together; where the cut splits a shell the smaller side moves off it. Returns the number of edges that now separate
-    two shells."""
-    from .uv_206 import map_cut
+def cut_line(bm, uv, edges):
+    """Maya's cut line for ``edges`` (the one rule of Cut UVs and the Cut brush): seams on them, plus the rest of the
+    line between the parts of a shell they now separate (cut before, as a seam, but with its UVs still on each other).
+    Returns (every edge to split, the number of edges that now separate two shells, face -> size of its part)."""
     shown = [f for f in bm.faces if not f.hide]
     # faces already in different shells before the cut are left where they are (nothing to split there)
     was = {f: i for i, isl in enumerate(islands(bm, uv, shown)) for f in isl}
@@ -99,8 +98,17 @@ def cut(bm, uv, edges):
     if parts:       # the rest of the line between those parts, cut before but with its UVs still on each other
         found = set(parts)
         every.update(e for e in bm.edges if e.seam and sides(e) in found)
-    map_cut(bm, uv, every, size=lambda f: len(groups[owner[f]]))
-    return len(parts)
+    return every, len(parts), lambda f: len(groups[owner[f]])
+
+
+def cut(bm, uv, edges):
+    """Maya Cut UVs: seams on ``edges`` and the UVs at them split (uv_206.map_cut), also where the shell still holds
+    together; where the cut splits a shell the smaller side moves off it. Returns the number of edges that now separate
+    two shells."""
+    from .uv_206 import map_cut
+    every, parts, size = cut_line(bm, uv, edges)
+    map_cut(bm, uv, every, size=size)
+    return parts
 
 
 def keep_cut(bm, uv, edges):

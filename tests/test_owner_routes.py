@@ -712,6 +712,117 @@ def test_scene_and_mode_rows():
     run_rows(_rows_scene())
 
 
+# --- component-mode Edit keys, UV rotate, the Cut brush, deformer node lists ---------------------------------------
+
+def _component_command(path):
+    """A component-mode Edit item that may refuse (Maya warns): run, the result not checked."""
+    def run(_state):
+        bpy.ops.allset.menu_item(item=path)
+    return run
+
+
+def _component_key(key, **mods):
+    def run(_state):
+        k = _kmi("Mesh", key, **mods)
+        _op(k.idname, 'EXEC_DEFAULT', **_props(k))
+    return run
+
+
+def _uv_scene():
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    _clean()
+    bpy.ops.mesh.primitive_plane_add(size=2)
+    ob = bpy.context.active_object
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.mesh.select_all(action='SELECT')
+    return ob
+
+
+def _in_uv_editor(fn):
+    def run(state):
+        win = bpy.context.window_manager.windows[0]
+        area = next(a for a in win.screen.areas if a.type in ('VIEW_3D', 'IMAGE_EDITOR'))
+        area.ui_type = 'UV'
+        region = next(r for r in area.regions if r.type == 'WINDOW')
+        with bpy.context.temp_override(window=win, area=area, region=region, space_data=area.spaces.active):
+            res = fn(state)
+        area.ui_type = 'VIEW_3D'
+        return res
+    return run
+
+
+def _grid_with_seam():
+    import test_uv_cut_one_rule as cr
+    ob, = cr._grids()
+    for e in cr._line(ob, -1.0, 0.0):
+        e.seam = True
+    return ob
+
+
+def _cut_entry(name):
+    import test_uv_cut_one_rule as cr
+
+    def run(ob):
+        cr.CUTS[name](ob, cr._line(ob, 0.0, 1.0))
+    return run
+
+
+def _lattice_cube():
+    _clean()
+    ob = _cube()
+    _pick(ob)
+    _ok(bpy.ops.allset.deformer(kind='LATTICE'))
+    return ob
+
+
+def _rows_components_uv_deformers():
+    ae_nodes = _mod("ui.ae_nodes")
+    ow = _mod("operators.option_windows")
+    return [
+        ("Duplicate with Transform (component mode)", "ui.menu_item_ops._run_on_owners", _faces_picked, {
+            "Edit > Duplicate with Transform": _menu("Edit/Duplicate with Transform"),
+            "Shift+D": _component_key('D', shift=True),
+        }),
+        ("Duplicate Special (component mode)", "ui.menu_item_ops.ALLSET_OT_component_command.execute",
+         _faces_picked, {
+             "Edit > Duplicate Special": _component_command("Edit/Duplicate Special"),
+             "Ctrl+Shift+D": _component_key('D', shift=True, ctrl=True),
+         }),
+        ("Group (component mode)", "operators.create.create", _faces_picked, {
+            "Edit > Group": _menu("Edit/Group"),
+            "Ctrl+G": _component_key('G', ctrl=True),
+        }),
+        ("UV Rotate", "operators.uv_transform.rotate_selected", _uv_scene, {
+            "UV Editor > Modify > Rotate": _in_uv_editor(lambda _s: _ok(bpy.ops.allset.uv_rotate())),
+            "Modify > Rotate option box": _in_uv_editor(
+                lambda _s: ow.run(ow.find_path("UV Editor/Modify/Rotate"), bpy.context, {"angle": 45.0})),
+            "Shift+RMB Rotate Clockwise": _in_uv_editor(
+                lambda _s: _ok(modal.run_action(bpy.context, menus.SHIFT_UV.radial["S"][1].radial["E"][1]))),
+            "UV Toolkit Rotate": _in_uv_editor(lambda _s: _ok(bpy.ops.allset.uv_rotate_step())),
+        }),
+        ("UV cut line", "operators.uv_tools.cut_line", _grid_with_seam, {
+            "UV Editor > Cut/Sew > Cut": _cut_entry("Cut"),
+            "Cut brush release": _cut_entry("Cut brush"),
+            "3D Cut and Sew tool": _cut_entry("3D tool"),
+        }),
+        ("Deformer node list", "ui.cb_inputs.shown_inputs", _lattice_cube, {
+            "Channel Box INPUTS": lambda ob: _mod("ui.cb_inputs").wanted_rows(ob),
+            "Attribute Editor tabs": lambda ob: ae_nodes.tabs(ob),
+            "script listHistory": lambda ob: cmds.listHistory(ob.name),
+        }),
+    ]
+
+
+ALLOW[("Deformer node list", "script listHistory")] = (
+    "KNOWN GAP: listHistory returns the shape and the creation / extrusion nodes only, no deformer node")
+
+
+def test_component_uv_and_deformer_rows():
+    run_rows(_rows_components_uv_deformers())
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
