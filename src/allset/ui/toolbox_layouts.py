@@ -16,6 +16,7 @@ from .toolbox_column import GAP_PX, OUTLINER_PX, _enabled, is_toolbox
 class ALLSET_OT_quick_layout(bpy.types.Operator):
     """Maya Tool Box quick layout button"""
     bl_idname = "allset.quick_layout"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Quick Layout"
     bl_options = {'INTERNAL'}
 
@@ -66,6 +67,7 @@ class ALLSET_OT_quick_layout(bpy.types.Operator):
 class ALLSET_OT_saved_layout(bpy.types.Operator):
     """Maya Panels > Saved Layouts: a named layout of panels"""
     bl_idname = "allset.saved_layout"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Saved Layout"
     bl_options = {'INTERNAL'}
 
@@ -175,6 +177,7 @@ def _close_windows_later(pointers):
 class ALLSET_OT_toggle_outliner(bpy.types.Operator):
     """Open or close the Outliner panel"""
     bl_idname = "allset.toggle_outliner"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Outliner"
     bl_options = {'INTERNAL'}
 

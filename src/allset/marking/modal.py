@@ -144,7 +144,11 @@ def run_action(context, action, option=False, path=None, label=None):
             action = ("item", path)
     outer = undo_steps.depth() == 0
     label = label or _label(action, path)
-    res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
+    if _ui_only(action):
+        with undo_steps.nested():     # a layout / panel type / UI element: no undo step (Maya's undo skips the UI)
+            res = _run_action(context, action, option, path)
+    else:
+        res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
     if outer and isinstance(res, set) and 'FINISHED' in res:
         from ..command_line import runner         # Script Editor History > Echo All Commands
         runner.echo_action(action)
@@ -152,6 +156,16 @@ def run_action(context, action, option=False, path=None, label=None):
         from ..operators import repeat_maya       # Maya G / Recent Commands
         repeat_maya.record(label, action, path, context)
     return res
+
+
+def _ui_only(action):
+    """True when ``action``'s command changes only the UI (its operator class sets ``ui_only``)."""
+    from ..operators import repeat_maya
+    target = repeat_maya._command(action)
+    if target is None or "." not in target:
+        return False
+    mod, name = target.split(".", 1)
+    return bool(getattr(getattr(bpy.types, f"{mod.upper()}_OT_{name}", None), "ui_only", False))
 
 
 # the editor whose own menus an entry in it means (a UV Editor marking menu's "Rotate" = UV Editor > Modify > Rotate)
@@ -796,6 +810,7 @@ class ALLSET_OT_hb_view(bpy.types.Operator):
 class ALLSET_OT_hb_pane(bpy.types.Operator):
     """Turn the pane under the hotbox into another editor (Maya hotbox South zone)"""
     bl_idname = "allset.hb_pane"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Switch Panel Type"
     bl_options = {'INTERNAL'}
 
@@ -856,6 +871,7 @@ _PREF_ELEMENTS = {"HELP_LINE": "show_help_line", "STATUS_LINE": "show_status_lin
 class ALLSET_OT_hb_ui(bpy.types.Operator):
     """Show or hide a Maya UI element (Maya hotbox East zone)"""
     bl_idname = "allset.hb_ui"
+    ui_only = True      # changes only the UI: no undo step, like Maya (marking.modal.run_action)
     bl_label = "Toggle UI Element"
     bl_options = {'INTERNAL'}
 

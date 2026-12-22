@@ -33,7 +33,7 @@ NO_RECORD = {"Edit/Repeat", "Edit/Recent Commands List", "Edit/Undo", "Edit/Redo
 # the native operators excluded above. They are UI state, not another modeling command.
 NON_COMMANDS = frozenset({
     "OBJECT_OT_mode_set", "OBJECT_OT_editmode_toggle",
-    "ALLSET_OT_component_mode", "ALLSET_OT_component_mask", "ALLSET_OT_toggle_sel_mode",
+    "ALLSET_OT_component_mode", "ALLSET_OT_component_mask", "ALLSET_OT_hb_mask", "ALLSET_OT_toggle_sel_mode",
     "ALLSET_OT_convert_selection", "ALLSET_OT_select_convert", "ALLSET_OT_uv_component",
     "ALLSET_OT_display_mode", "ALLSET_OT_smooth_preview", "ALLSET_OT_smooth_level",
     "ALLSET_OT_frame", "ALLSET_OT_frame_all_views", "ALLSET_OT_view_history", "ALLSET_OT_view_home",
