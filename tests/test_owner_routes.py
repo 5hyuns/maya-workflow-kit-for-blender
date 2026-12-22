@@ -1595,6 +1595,27 @@ def test_pick_walk_nothing_selected_rows():
     _clean()
 
 
+def test_scale_step_rows():
+    """Scale tool Step Snap: the Scale manipulator drag and the component Scale drag step through
+    manip_scale.step_factor."""
+    from types import SimpleNamespace
+    ms = _mod("operators.manip_scale")
+
+    def drag(_state):
+        op = SimpleNamespace(_press=(0.0, 0.0), _mode='AXIS', _dir=(1.0, 0.0), _len=100.0, _depth0=1.0,
+                             _depth_tip=1.0, _snap='ABSOLUTE', _starts=(1.0, 1.0, 1.0), _channels=(True, False, False),
+                             _clamp=False)
+        ms.drag_factors(op, 40.0, 0.0)
+    run_rows([
+        ("Scale step snap", "operators.manip_scale.step_factor", _picked_cube, {
+            "Scale manipulator drag": drag,
+            "component Scale drag (middle mouse)": Static(
+                _mod("operators.component_scale").ALLSET_OT_component_scale._update),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

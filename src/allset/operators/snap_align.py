@@ -490,6 +490,12 @@ def step_snap_mode(ts, kind):
     held = hold.held_step(ts, kind)
     if held is False or (held is None and not own_step_on(ts, kind)):
         return 'OFF'
+    return step_kind(ts, kind)
+
+
+def step_kind(ts, kind):
+    """'RELATIVE' / 'ABSOLUTE': how the tool ``kind`` steps when it steps (its Step Snap mode, else Blender's
+    Absolute Grid Snap flag)."""
     own = _record(ts).get(kind)
     if own in ('RELATIVE', 'ABSOLUTE'):
         return own

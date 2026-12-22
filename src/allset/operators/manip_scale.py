@@ -29,7 +29,8 @@ after putting back the state saved at the press (no undo, not registered), and o
 ``undo=True`` — one undo step, and the registered resize keeps what the active handle and the Smart
 Duplicate / Extrude watcher read. So Blender's pivot point, orientation, proportional editing and
 mesh symmetry apply exactly as in its own resize. J (step snapping, or the key the Hotkey Editor gave it) pressed or
-let go during the drag rounds the factor to tenths or stops at once, like the Move and Rotate drags.
+let go during the drag steps the scale or stops at once, like the Move and Rotate drags; the step rule is
+``step_scale`` (Maya: Absolute adds the stepped factor to the start value, Relative multiplies by it).
 """
 
 import math
@@ -105,6 +106,24 @@ def axis_length_px(ui_scale, gizmo_size, size=1.0):
 
 def quantise(f, step=STEP):
     return round(f / step) * step
+
+
+def step_scale(start, f, mode, step=STEP):
+    """The value a scale of ``start`` takes for the free drag factor ``f`` under the Scale tool's Step Snap ``mode``,
+    like Maya: 'OFF' = start × f; 'ABSOLUTE' (snap relative off) = start + round(f / step) × step, the stepped factor
+    added to the start value; 'RELATIVE' = start × round(f / step) × step. Components start at 1."""
+    if mode == 'ABSOLUTE':
+        return start + quantise(f, step)
+    if mode == 'RELATIVE':
+        return start * quantise(f, step)
+    return start * f
+
+
+def step_factor(f, mode, start=1.0, step=STEP):
+    """``step_scale`` as the factor that takes ``start`` there (a start of 0 stays: factor 1)."""
+    if abs(start) < TINY:
+        return 1.0 if mode == 'ABSOLUTE' else step_scale(1.0, f, mode, step)
+    return step_scale(start, f, mode, step) / start
 
 
 def depth_axis_factor(d, length, depth0, depth_tip):
@@ -477,10 +496,12 @@ def fix_zero(zeros, mask):
                 ob.scale[i] = ZERO_SCALE
 
 
-def apply(context, f, mask=(True, True, True), orient_type='GLOBAL', final=False):
+def apply(context, f, mask=(True, True, True), orient_type='GLOBAL', final=False, values=None):
     """Scale the selection by ``f`` on the channels of ``mask`` with Blender's resize (from the state as it is
-    now). ``final`` = the one call with an undo step that gets registered."""
-    kwargs = {"value": value_of(mask, f), "constraint_axis": constraint_of(mask), "snap": False}
+    now); ``values`` = one factor per channel instead. ``final`` = the one call with an undo step that gets
+    registered."""
+    value = value_of(mask, f) if values is None else tuple(v if m else 1.0 for m, v in zip(mask, values))
+    kwargs = {"value": value, "constraint_axis": constraint_of(mask), "snap": False}
     if orient_type:
         kwargs["orient_type"] = orient_type
     # soft select and mesh symmetry, so the points around the selection follow the scale like Move and Rotate (#548)
@@ -498,18 +519,41 @@ def apply(context, f, mask=(True, True, True), orient_type='GLOBAL', final=False
         return bpy.ops.transform.resize('EXEC_DEFAULT', **kwargs)
 
 
-def drag_factor(op, mx, my):
-    """Factor for the mouse at region (mx, my) during the drag of ``op``'s settings."""
+def drag_factors(op, mx, my):
+    """Factor per channel (X, Y, Z) for the mouse at region (mx, my) during the drag of ``op``'s settings: the free
+    drag factor stepped from each channel's start value (``step_scale``, the Scale tool's Step Snap mode)."""
     dx, dy = mx - op._press[0], my - op._press[1]
+    if dx == 0 and dy == 0:
+        return (1.0, 1.0, 1.0)      # no drag yet: nothing changes
     if op._mode in ('AXIS', 'PLANE'):
         f = depth_axis_factor(along((dx, dy), op._dir), op._len, op._depth0, op._depth_tip)
     else:
         f = uniform_factor(dx, op._wpp, op._radius)
-    if op._snap:
-        f = quantise(f)
-    if getattr(op, "_clamp", False) and f < 0.0:
-        f = 0.0                     # Prevent Negative Scale: a component scale stops flat at zero
-    return f
+    mode = op._snap if op._snap in ('RELATIVE', 'ABSOLUTE') else 'OFF'
+    starts = getattr(op, "_starts", (1.0, 1.0, 1.0))
+    out = []
+    for start in starts:
+        g = step_factor(f, mode, start)
+        if getattr(op, "_clamp", False) and g < 0.0:
+            g = 0.0                 # Prevent Negative Scale: a component scale stops flat at zero
+        out.append(g)
+    return tuple(out)
+
+
+def drag_factor(op, mx, my):
+    """The factor of the first channel the drag scales (``drag_factors``)."""
+    fs = drag_factors(op, mx, my)
+    mask = getattr(op, "_channels", (True, True, True))
+    return next((g for g, m in zip(fs, mask) if m), fs[0])
+
+
+def start_scales(context):
+    """The scale each channel steps from: the lead object's Scale in Object Mode, 1 for components."""
+    if context.mode == 'OBJECT':
+        lead = lead_object(context)
+        if lead is not None:
+            return tuple(lead.scale)
+    return (1.0, 1.0, 1.0)
 
 
 class ALLSET_OT_manip_scale(bpy.types.Operator):
@@ -601,7 +645,8 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
             if self.button == 'MIDDLEMOUSE':
                 self._len *= MMB_SLOWER
         from . import snap_align
-        self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE') != 'OFF'
+        self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE')
+        self._starts = start_scales(context)
         from . import manip_move
         self._holds = manip_move.hold_items(context)     # J (or its Hotkey Editor key) steps the drag at any time
         from . import component_scale
@@ -620,6 +665,7 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
             self._edge = edge_constraint.prepare(context)    # the mesh as it is before the drag
         self._zeros = zero_channels(context)
         self._f = 1.0
+        self._fs = (1.0, 1.0, 1.0)
         self._region_xy = (region.x, region.y)
         LAST.clear()
         LAST.update(press=self._press, wpp=self._wpp, radius=self._radius, length=self._len, dir=self._dir,
@@ -633,14 +679,17 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
         from . import snap_align
         # step snapping as it is now: J pressed or let go during the drag counts at once (a J hold that ends above
         # this drag takes its release, so it is read again on every move)
-        self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE') != 'OFF'
-        f = drag_factor(self, event.mouse_x - self._region_xy[0], event.mouse_y - self._region_xy[1])
-        if (f == self._f and not force) or (skip_factor(f) and not (self._clamp and f == 0.0)):
+        self._snap = snap_align.step_snap_mode(context.scene.tool_settings, 'RESIZE')
+        mx, my = event.mouse_x - self._region_xy[0], event.mouse_y - self._region_xy[1]
+        fs = drag_factors(self, mx, my)
+        f = drag_factor(self, mx, my)
+        if (fs == self._fs and not force) or (skip_factor(f) and not (self._clamp and f == 0.0)):
             return
         self._f = LAST["factor"] = f
+        self._fs = fs
         restore(self._state)
         try:
-            apply(context, f, self._channels, self.orient_type)
+            apply(context, f, self._channels, self.orient_type, values=fs)
             fix_zero(self._zeros, self._channels)
             if self._edge:
                 from . import edge_constraint
@@ -673,12 +722,12 @@ class ALLSET_OT_manip_scale(bpy.types.Operator):
                 if self._edge:
                     # the edge slide changes the points after the resize: one undo step for both
                     from . import edge_constraint
-                    apply(context, self._f, self._channels, self.orient_type)
+                    apply(context, self._f, self._channels, self.orient_type, values=self._fs)
                     fix_zero(self._zeros, self._channels)
                     edge_constraint.apply(self._edge)
                     bpy.ops.ed.undo_push(message="Scale")
                 else:
-                    apply(context, self._f, self._channels, self.orient_type, final=True)
+                    apply(context, self._f, self._channels, self.orient_type, final=True, values=self._fs)
                     fix_zero(self._zeros, self._channels)
             except RuntimeError as ex:
                 print("allset: scale failed", ex)
