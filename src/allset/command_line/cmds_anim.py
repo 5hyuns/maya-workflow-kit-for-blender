@@ -368,7 +368,7 @@ def playbackOptions(*args, **kwargs):
         scene.frame_end = max(e, s)
     if lo is not None or hi is not None:
         from ..ui import range_bar
-        range_bar.set_playback(scene, lo, hi, widen=False)
+        range_bar.set_playback(scene, lo, hi)
     if by is not None:
         scene.frame_step = max(1, int(round(by)))
     return None
