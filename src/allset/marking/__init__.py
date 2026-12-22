@@ -50,7 +50,11 @@ def _entry_spec(action):
             return None
         name, is_pie = found
         return ("pie" if is_pie else "menu", name, {})
-    return menu_map.normalize(action)
+    # an entry with a Maya menu item's action runs that item, like the engine (modal.run_action: one owner)
+    from .modal import menu_item_of
+    area = getattr(bpy.context, "area", None)
+    path = menu_item_of(action, area.type if area is not None else None)
+    return menu_map.normalize(("item", path) if path is not None else action)
 
 
 def live_label(label, action):

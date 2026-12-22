@@ -63,6 +63,24 @@ def test_marking_entries_with_a_menu_action_run_the_menu_item():
     assert not missing, missing
 
 
+def test_blender_pies_style_draws_the_same_menu_item():
+    """The "Blender Pies" marking menu style draws an entry as the menu item the engine runs."""
+    marking = import_module(kit.MODULE + ".marking")
+    checked, bad = 0, []
+    for name, path, action in _raw_entries():
+        if _area_of(name) != 'VIEW_3D':
+            continue                       # drawn in the 3D View here: the editors' own menus are checked above
+        item = modal.menu_item_of(action, 'VIEW_3D')
+        if item is None:
+            continue
+        spec = marking._entry_spec(action)
+        checked += 1
+        if spec != ("op", "allset.menu_item", {"item": item}):
+            bad.append((path, spec))
+    assert checked >= 40, checked
+    assert not bad, bad[:10]
+
+
 def test_marking_editor_entries_pick_their_editor_menu():
     rotate = next(a for n, p, a in _raw_entries() if p == "SHIFT_UV/Rotate UVs/Rotate Counterclockwise")
     assert modal.menu_item_of(rotate, 'IMAGE_EDITOR') == "UV Editor/Modify/Rotate"
