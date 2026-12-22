@@ -35,23 +35,30 @@ class SnapGroup(HoldGroup):
     ELEMENTS = {"grid": {'GRID'}, "curve": {'EDGE'}, "point": {'VERTEX'}, "step": {'INCREMENT'}}
 
     def capture(self, ts):
+        from .snap_align import STEP_FLAGS, own_step_on
+        # the last item: each tool's own Step Snap before the keys were pressed (held_step)
         return (ts.use_snap, set(ts.snap_elements), ts.snap_target, ts.use_snap_translate, ts.use_snap_rotate,
-                ts.use_snap_scale)
+                ts.use_snap_scale, {kind: own_step_on(ts, kind) for kind in STEP_FLAGS})
 
     def apply(self, ts, names):
-        elements = set().union(*(self.ELEMENTS[n] for n in names))
+        steps = {kind: bool(held_step(ts, kind)) for kind in ('TRANSLATE', 'ROTATE', 'RESIZE')}
+        held = set(names) - {"step"}
+        elements = set().union(*(self.ELEMENTS[n] for n in held))
+        if any(steps.values()) or not elements:
+            elements.add('INCREMENT')
         ts.snap_elements = elements
         ts.use_snap = True
-        # a held snap key snaps a move whatever the Affect flags say (#139). Like Maya, Rotate and Scale only take
-        # the steps of J: X / C / V change nothing there.
-        ts.use_snap_translate = True
-        ts.use_snap_rotate = ts.use_snap_scale = "step" in names
+        # a held snap key snaps a move whatever the Affect flags say (#139). Like Maya, X / C / V change nothing
+        # for Rotate and Scale: each keeps its own Step Snap, which J flips while held (held_step).
+        ts.use_snap_translate = bool(held) or steps['TRANSLATE']
+        ts.use_snap_rotate = steps['ROTATE']
+        ts.use_snap_scale = steps['RESIZE']
         # Maya snaps the manipulator centre (the pivot / the component bbox centre), not the
         # object's closest point.
         ts.snap_target = 'CENTER'
 
     def restore(self, ts, state):
-        use_snap, elements, target, *affect = state
+        use_snap, elements, target, *affect = state[:6]
         ts.snap_elements = elements
         ts.use_snap = use_snap
         ts.snap_target = target
@@ -544,13 +551,26 @@ def active_holds():
 
 
 def step_state(ts, kind):
-    """J state and the persistent increment setting from before a temporary hold."""
+    """(J held, the tool's own Step Snap from before the snap keys were pressed); ``snap_align.stepping`` turns
+    them into the step snapping of a drag."""
+    from .snap_align import own_step_on
     state = _state.get('snap')
     held = state is not None and 'step' in state['active']
-    saved = state['saved'] if held else GROUPS['snap'].capture(ts)
-    affect = {'TRANSLATE': 3, 'ROTATE': 4, 'RESIZE': 5}[kind]
-    baseline = bool(saved[0] and 'INCREMENT' in saved[1] and saved[affect])
-    return held or keystate.is_down('J') is True, baseline
+    own = state['saved'][6][kind] if state is not None else own_step_on(ts, kind)
+    return held or keystate.is_down('J') is True, own
+
+
+def held_step(ts, kind):
+    """Step snapping of the tool ``kind`` while snap keys are held, else None. Like Maya, J flips the tool's own Step
+    Snap and X / C / V leave Rotate and Scale as they are; a Move with X / C / V held steps only with J too."""
+    from .snap_align import own_step_on, stepping
+    state = _state.get('snap')
+    if state is None:
+        return stepping(own_step_on(ts, kind), True) if keystate.is_down('J') is True else None
+    j = 'step' in state['active']
+    if kind == 'TRANSLATE' and set(state['active']) - {'step'}:
+        return j
+    return stepping(state['saved'][6][kind], j)
 
 
 def begin(ts, name):

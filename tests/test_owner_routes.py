@@ -1475,6 +1475,31 @@ def test_joint_pick_walk_in_out_rows():
     _clean()
 
 
+def test_step_snap_with_held_keys_rows():
+    """J held: every Move / Rotate / Scale drag takes its step snapping from snap_align.stepping."""
+    hold = _mod("operators.hold")
+    snap_align = _mod("operators.snap_align")
+    manip_rotate = _mod("operators.manip_rotate")
+
+    def j_held():
+        ts = bpy.context.scene.tool_settings
+        hold.end_all(ts)
+        hold.begin(ts, "step")
+        return ts
+    try:
+        run_rows([
+            ("Step snap with J held", "operators.snap_align.stepping", j_held, {
+                "Rotate manipulator drag": lambda ts: manip_rotate.snap_kinds(ts),
+                "Scale manipulator drag": lambda ts: snap_align.step_snap_mode(ts, 'RESIZE'),
+                "component Scale drag (middle mouse)": Static(
+                    _mod("operators.component_scale").ALLSET_OT_component_scale._update),
+                "live-surface Move drag": Static(_mod("operators.live_translate").ALLSET_OT_live_translate._update),
+            }),
+        ])
+    finally:
+        hold.end_all(bpy.context.scene.tool_settings)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

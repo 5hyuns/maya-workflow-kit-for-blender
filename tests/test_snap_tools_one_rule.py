@@ -70,8 +70,8 @@ def _check(rotate_step):
         try:
             entry(ts)
             got = {k: snap.tool_snap_kinds(ts, k) for k in snap.STEP_FLAGS}
-            # a held snap key leaves Rotate no snap at all
-            want_rotate = {"step"} if rotate_step and not name.startswith("held") else set()
+            # like Maya, a held X / C / V leaves Rotate its own Step Snap as it is
+            want_rotate = {"step"} if rotate_step else set()
             if kind not in (got['TRANSLATE'] or ()):
                 bad.append((name, "Move doesn't snap", got))
             if got['ROTATE'] != want_rotate or got['RESIZE'] != set():

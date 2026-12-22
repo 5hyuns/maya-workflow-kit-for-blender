@@ -472,15 +472,26 @@ def _store(ts, rec):
         ts.id_data[STEP_PROP] = rec
 
 
+def own_step_on(ts, kind):
+    """The tool ``kind``'s own Step Snap is on (the tool setting, whatever snap key is held)."""
+    return (bool(ts.use_snap and 'INCREMENT' in ts.snap_elements and getattr(ts, STEP_FLAGS[kind]))
+            and _record(ts).get(kind) != 'OFF')
+
+
+def stepping(own, j_held, ctrl=False):
+    """The one rule for step snapping a Move / Rotate / Scale drag: like Maya, J held flips the tool's own Step Snap
+    (off -> on, on -> off); Ctrl inverts the result as in Blender's transforms."""
+    return (bool(own) != bool(j_held)) != bool(ctrl)
+
+
 def step_snap_mode(ts, kind):
-    """'OFF' / 'RELATIVE' / 'ABSOLUTE' for the tool ``kind`` (Maya Step Snap)."""
-    if not (ts.use_snap and 'INCREMENT' in ts.snap_elements and getattr(ts, STEP_FLAGS[kind])):
+    """'OFF' / 'RELATIVE' / 'ABSOLUTE' for the tool ``kind`` (Maya Step Snap) now, with the held snap keys."""
+    from . import hold
+    held = hold.held_step(ts, kind)
+    if held is False or (held is None and not own_step_on(ts, kind)):
         return 'OFF'
     own = _record(ts).get(kind)
-    from . import hold
-    if own == 'OFF' and hold.step_state(ts, kind)[0]:
-        own = None                  # J steps every tool while it is held, whatever the tool's own Step Snap says
-    if own in ('OFF', 'RELATIVE', 'ABSOLUTE'):
+    if own in ('RELATIVE', 'ABSOLUTE'):
         return own
     return 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'
 
@@ -579,10 +590,14 @@ def tool_snap_kinds(ts, kind, ctrl=False):
     """The snapping a Move / Rotate / Scale drag (``kind`` 'TRANSLATE' / 'ROTATE' / 'RESIZE') does now, a set of
     "point" / "curve" / "grid" / "step", for every entry that turns snapping on: held X / C / V / J, the Status Line
     snap buttons, the marking menu snap items. Like Maya, grid / curve / point snapping snaps only the Move tool;
-    Rotate and Scale take only their own step. Ctrl inverts the snapping as in Blender's transforms (with snapping
-    off for that transform, Ctrl gives step snapping). None when a snap kind or option that only Blender's move has
-    is on."""
+    Rotate and Scale take only their own step (held X / C / V leave it as it is, held J flips it: ``stepping``).
+    Ctrl inverts the snapping as in Blender's transforms (with snapping off for that transform, Ctrl gives step
+    snapping). None when a snap kind or option that only Blender's move has is on."""
     from .manip_move import SNAP_KINDS
+    from . import hold
+    held = hold.held_step(ts, kind)
+    if kind != 'TRANSLATE' and held is not None:
+        return {"step"} if held != bool(ctrl) else set()
     if not getattr(ts, STEP_FLAGS[kind]):
         return {"step"} if ctrl else set()
     if bool(ts.use_snap) == bool(ctrl):
@@ -592,7 +607,10 @@ def tool_snap_kinds(ts, kind, ctrl=False):
         return {"step"} if 'INCREMENT' in elements else set()
     if not elements <= set(SNAP_KINDS) or ts.use_snap_align_rotation:
         return None
-    return {SNAP_KINDS[e] for e in elements}
+    kinds = {SNAP_KINDS[e] for e in elements}
+    if held is False:
+        kinds.discard("step")       # the increment is there for Rotate / Scale only
+    return kinds
 
 
 def _affect_kept(ts, kind):

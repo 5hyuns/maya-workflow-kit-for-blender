@@ -186,7 +186,8 @@ class ALLSET_OT_component_scale(bpy.types.Operator):
 
     def _update(self, context, event):
         factor = self._factor
-        if self._step_held or (self._baseline_step != event.ctrl):
+        from .snap_align import stepping
+        if stepping(self._baseline_step, self._step_held, event.ctrl):     # J flips the Scale tool's Step Snap
             factor = round(factor/STEP)*STEP
         if self._text:
             try:
