@@ -5,6 +5,21 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Changed
+- **Marking menu submenus in one stroke**: a press-drag-release that crosses the ring into a radial item's box
+  enters its submenu at once, so a fast stroke runs a submenu button without resting. An open radial submenu is
+  centred in the item's direction (new spacing, default 170 px) instead of where the pointer stopped, so a fast
+  drag always lands it in the same place.
+- **Fast strokes don't flash menus**: while the pointer moves faster than a new speed threshold (default 2,200 px/s,
+  0 = always draw) the menus aren't drawn; the stroke keeps picking and the release runs the item it ends on, and
+  slowing down shows the menu again. Dragging out before the menu could appear (the hold before it is drawn is now
+  0.25 s instead of 0.15 s) shows only the stroke, never the menus. On a child menu, a fast stroke toward it shows
+  the parent until the pointer reaches the submenu.
+- **The submenu link node** (with Submenu Return Ring on) is drawn smaller and bolder, and the parent's buttons
+  appear once the pointer enters the node itself (its trigger is now 24 px instead of 33 px).
+- **Ring Split** keeps only the new loop edges selected afterwards, like Maya, and takes a vertex or face selection
+  as a ring first as before.
+
 ## [0.34.0] — 2026-12-21
 
 ### Added

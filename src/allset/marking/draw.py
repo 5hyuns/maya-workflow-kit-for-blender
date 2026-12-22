@@ -10,6 +10,7 @@ windows / no menu: a single dictionary lookup.
 Drawing: ``draw_handler_add`` + ``gpu`` + ``blf``.
 """
 
+import math
 import time
 import traceback
 
@@ -202,11 +203,11 @@ def _icon(it, n, cx, cy):
     gpu.matrix.pop()
 
 
-def _circle(cx, cy, r, color, segments=24):
+def _circle(cx, cy, r, color, segments=24, width=3):
     import math
     pts = [(cx + r * math.cos(2 * math.pi * i / segments), cy + r * math.sin(2 * math.pi * i / segments))
            for i in range(segments + 1)]
-    _line(pts, color, 1.5)
+    _line(pts, color, width)
 
 
 def _arc(cx, cy, r, progress, color, segments=48):
@@ -297,8 +298,8 @@ def _draw_route(s):
     for i, ((px, py), name) in enumerate(merged):
         last = i == len(merged) - 1
         colour = ROUTE_LIVE if last else ROUTE_DIM
-        _circle(px, py, (7.0 if last else 3.5) * k, colour, segments=20)
-        _circle(px, py, 1.5 * k, colour, segments=12)
+        _circle(px, py, (4 if last else 3) * k, colour, segments=20)
+        _circle(px, py, 3 * k, colour, segments=12)
         if not name:
             continue
         pad_x, pad_y = max(5.0, fs * 0.45), max(3.0, fs * 0.24)
@@ -316,14 +317,14 @@ def _draw_anchors(s, now):
     there. Resting on that centre goes back to its menu (``engine.Session._dwell_back``): the ring turns blue and
     an arc fills clockwise until it does."""
     resting = s.dwell_progress(now)
-    r = s.params.dead * 1.75
+    r = s.params.dead * 1.25          # small and bold: the ring is the way-back target, ``anchor_r`` its trigger
     for (px, py), (qx, qy) in s.anchors():
         _line([(px, py), (qx, qy)], ANCHOR, 1.5)
         if resting is not None and resting[0] == (px, py):
-            _circle(px, py, r, RETURN, segments=32)
+            _circle(px, py, r, RETURN, segments=32, width=3.0)
             _arc(px, py, r + s.params.dead * 0.25, resting[1], RETURN)
         else:
-            _circle(px, py, r, LINE, segments=32)
+            _circle(px, py, r, LINE, segments=32, width=3.0)
 
 
 def _near_centre(s, cx, cy):
@@ -341,6 +342,7 @@ def _near_centre(s, cx, cy):
 
 def draw_session(s, now, shown=None):
     """``shown``: draw the menu (True) or a hidden mark's stroke / route (False) whatever ``s.visible`` says."""
+    fast = s.mode == "PRESS" and s.fast(now)
     if _BOUNDS[0] is None and not _QUAD and any(it.icon is not None for lay, _c, _h in s.layers() for it in lay.items):
         _quad()
     if not (s.visible(now) if shown is None else shown):
@@ -350,8 +352,24 @@ def draw_session(s, now, shown=None):
             _line(s.trail, LINE, 2.0)  # a quick mark: only the stroke
         return
     layers = s.layers()   # a list row's open cascade is drawn over the menu it hangs from
-    _lay, (cx, cy), _hover = layers[0]
     guides = s.params.submenu_guides
+    if len(s.stack) > 1 and guides and s.openers[-1] is None:
+        # Submenu Return Ring: on a child menu the link node circle is the way back. Its parent's buttons appear
+        # only once the pointer enters that node (trigger ``anchor_r``, a few px over the drawn ring; the rest
+        # pops for real, ``engine.Session._dwell_back``) - no half-plane flashing, at any speed.
+        px, py = s.stack[-2][1]
+        if math.dist(s.pos, (px, py)) <= s.params.anchor_r:
+            layers = [(s.stack[-2][0], (px, py), (None, False))] + layers
+    elif fast and len(s.stack) > 1:
+        # Mid fast stroke toward the open submenu: parent and stroke only, while the pointer is still closer to
+        # the parent centre. Once it reaches the submenu it shows at any speed (a brisk sweep inside it must not
+        # flash back to the parent); the drill and hit-testing never stopped.
+        scat = layers[-1][1]
+        pat = layers[-2][1] if len(layers) > 1 else s.stack[-2][1]
+        if math.dist(s.pos, pat) < math.dist(s.pos, scat):
+            _root, _at = s.stack[0]
+            layers = [(_root, _at, (None, False))]
+    _lay, (cx, cy), _hover = layers[0]
     if guides:
         _draw_anchors(s, now)
     _circle(cx, cy, s.params.dead, LINE)

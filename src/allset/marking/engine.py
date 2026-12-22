@@ -78,6 +78,8 @@ class Session:
         # when the menu was first drawn (a rest before that counts from then)
         self._shown_at = None if self.params.quick_gestures else t0 + self.params.show_delay
         self.time = t0                # of the last pointer event
+        self.speed = 0.0              # pointer px/s, faded (draw.py hides the menus while it's high)
+        self._stroke_only = False     # pressed then dragged before the menu appeared: stroke, never menus
         # Quick Gestures option: the last pointer move, whether the menu was drawn (stays), whether a hidden mark
         # entered a radial submenu (it stays hidden till the release), the route's menus [(centre, name)] and the
         # heading of the stroke on the top level
@@ -102,7 +104,13 @@ class Session:
         pointer keeps moving - a pause of ``show_delay`` shows it for the rest of the interaction - and not after a
         hidden mark entered a submenu."""
         if not self.params.quick_gestures:
-            return self.mode == "CLICK" or len(self.stack) > 1 or t - self.t0 >= self.params.show_delay
+            if self.mode == "CLICK":
+                return True
+            if not self._stroke_only and t - self.t0 < self.params.show_delay and self.max_dist > self.params.dead:
+                self._stroke_only = True   # dragged out before the menu could appear: a stroke, only the stroke shows
+            if self._stroke_only:
+                return False
+            return len(self.stack) > 1 or t - self.t0 >= self.params.show_delay
         if self.mode == "CLICK":
             return True
         if self._fast_marking:
@@ -111,6 +119,12 @@ class Session:
             self._shown = True
             self._shown_at = self._last_move + self.params.show_delay
         return self._shown
+
+    def fast(self, t):
+        """The pointer faster than ``fast_draw`` px/s within the last ~0.1 s? draw.py skips the menus then (a fast
+        stroke outruns the redraws and they'd flash); hit-testing and the release keep running, so the stroke
+        still runs the item it ends on, and slowing down shows the menu."""
+        return self.params.fast_draw > 0.0 and t - self.time < 0.1 and self.speed > self.params.fast_draw
 
     def _rel(self, x, y):
         return x - self.center[0], y - self.center[1]
@@ -234,9 +248,18 @@ class Session:
               or math.hypot(x - self._rest[2][0], y - self._rest[2][1]) > self.params.rest_slop):
             self._rest = (item, t, (x, y))
 
+    def _sub_center(self, item):
+        """Centre of a radial submenu opened from ``item``: ``sub_dist`` px from the menu centre in the item's
+        sector direction, so every open lands the submenu at the same place however fast the drag is."""
+        cx, cy = self.center
+        ux, uy = _UNIT[item.key]
+        d = self.params.sub_dist
+        return (cx + ux * d, cy + uy * d)
+
     def _open_rested(self, t):
         """Open the submenu of the radial item the pointer has rested on for ``open_dwell`` s while the menu is drawn
-        (a rest that began before the menu was drawn counts from then), centred where the pointer is, like Maya."""
+        (a rest that began before the menu was drawn counts from then), centred ``sub_dist`` px from the menu centre
+        in the item's direction, so a fast drag always opens it at the same place."""
         if self._rest is None or self.result is not None:
             return False
         item, since, _at = self._rest
@@ -245,7 +268,7 @@ class Session:
         start = max(since, self._shown_at if self._shown_at is not None else t)
         if t - start < self.params.open_dwell:
             return False
-        self._push(item, self.pos)
+        self._push(item, self._sub_center(item))
         return True
 
     def _hit_stack(self, x, y):
@@ -293,6 +316,9 @@ class Session:
 
     # -- input ----------------------------------------------------------------
     def move(self, x, y, t):
+        dt = max(t - self.time, 1e-4)
+        v = math.hypot(x - self.pos[0], y - self.pos[1]) / dt
+        self.speed = max(v, self.speed * math.exp(-dt / 0.05))   # a fast burst fades within ~0.1 s of slow moves
         self.pos = (x, y)
         self.time = t
         self.trail.append((x, y))
@@ -337,7 +363,13 @@ class Session:
                 if math.hypot(dx, dy) >= self.params.radius and heading == item.key:
                     self._push(item, (x, y))
                 return
-            # Maya: a rest on it opens it (tick), a stroke that keeps moving goes over it
+            # one-stroke drill: crossing the ring into the item's box line enters its submenu at once (centred
+            # ``sub_dist`` out), so a fast press-drag-release runs a submenu button without waiting for a rest.
+            # A stroke that only passes beside the box (toward the list under the ring, or the far side) doesn't.
+            if math.hypot(dx, dy) >= self.params.radius and self._may_open(item, dx, dy):
+                self._push(item, self._sub_center(item))
+                return
+            # Maya: a rest on it opens it (tick), for rests that start before the stroke reaches the ring
             self._keep_rest(item if self._may_open(item, dx, dy) else None, x, y, t)
             return
         self._rest = None

@@ -370,8 +370,29 @@ class ALLSET_OT_mm_poly(bpy.types.Operator):
             bpy.ops.allset.offset_edge_loop('EXEC_DEFAULT')
             return {'FINISHED'}
         if kind == 'RING_SPLIT':
-            _loops(True)
-            bpy.ops.mesh.subdivide(number_cuts=1)
+            from ..operators import edge_loops      # here, not at import: keeps the load order free of cycles
+            ob = context.edit_object
+            bm = bmesh.from_edit_mesh(ob.data)
+            sel = [e for e in bm.edges if e.select]
+            if not sel:                             # vertex / face selection: convert to the ring first, as before
+                _loops(True)
+                bm = bmesh.from_edit_mesh(ob.data)
+                sel = [e for e in bm.edges if e.select]
+            new = []
+            bm.verts.index_update()      # vertex indexes survive the insert (verts are only added)
+            paths = []                   # all paths first: dedup must compare un-cut geometry
+            for e in sel:
+                paths.append((e, {(min(v1.index, v2.index), max(v1.index, v2.index))
+                                  for x, _side in edge_loops.ring(e, e.verts[0])[0] for v1, v2 in (x.verts,)}))
+            crossed = set()
+            for e, path in paths:
+                if crossed & path:                  # same inserted loop already cut through here
+                    continue
+                crossed |= path
+                new += edge_loops.insert_loops(bm, e, 0.5)
+            if new:
+                edge_loops._select_only(bm, new)    # Maya: only the new loop edges stay selected
+            bmesh.update_edit_mesh(ob.data)
             return {'FINISHED'}
         if kind == 'RING_COLLAPSE':
             _loops(True)
