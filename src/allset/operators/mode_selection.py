@@ -349,6 +349,10 @@ def switch(context, kind, convert=False):
         for ob in _edit_meshes(context):
             if kind != "MULTI":
                 _show(ob, kind)
+                if kind == "FACE" and ob.data.total_face_sel:
+                    # #880: face mode came back with its own picks, which are not faces added after the edge: like
+                    # a new face pick, they end the edge pick (no edge drawn, no Wedge hinge from it)
+                    wedge_hinge.clear(ob)
             else:
                 if before != was and was in KINDS:
                     _show(ob, was, flush=False)
