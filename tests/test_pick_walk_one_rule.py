@@ -1,6 +1,7 @@
 """Pick walk keys in Object Mode, like Maya: the arrow keys walk up / down / left / right (Down = the first made
 child, Left / Right wrap around the siblings), and Ctrl+Page Up / Ctrl+Page Down walk in / out, which on objects has
-nothing to walk to: the selection clears. Every key goes through ``pickwalk.walk``."""
+nothing to walk to: the selection clears; with nothing selected they select the first top-level node (pressed
+again it clears, again it selects it), in an empty scene nothing. Every key goes through ``pickwalk.walk``."""
 
 import bpy
 
@@ -68,3 +69,40 @@ def test_pick_walk_keys():
         if got != want:
             bad.append((start, key, ctrl, got, want))
     assert not bad, bad
+
+
+def _none_picked():
+    for ob in bpy.context.view_layer.objects:
+        ob.select_set(False)
+    bpy.context.view_layer.objects.active = None
+
+
+def _selected():
+    return sorted(o.name for o in bpy.context.selected_objects)
+
+
+def test_walk_in_out_with_nothing_selected():
+    """group1 > pCube1 ... and a later top-level pTorus1: walk in / out selects group1, then clears, then group1."""
+    bad = []
+    for key in ('PAGE_UP', 'PAGE_DOWN'):
+        _scene()
+        top = bpy.data.objects.new("pTorus1", None)
+        bpy.context.scene.collection.objects.link(top)
+        _none_picked()
+        got = []
+        for _press in range(3):
+            _key(key, ctrl=True)
+            got.append(_selected())
+        if got != [["group1"], [], ["group1"]]:
+            bad.append((key, got))
+        if bpy.context.view_layer.objects.active is None or bpy.context.view_layer.objects.active.name != "group1":
+            bad.append((key, "active", bpy.context.view_layer.objects.active))
+    assert not bad, bad
+
+
+def test_walk_in_out_in_an_empty_scene_selects_nothing():
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    for key in ('PAGE_UP', 'PAGE_DOWN'):
+        _key(key, ctrl=True)
+        assert _selected() == [], key

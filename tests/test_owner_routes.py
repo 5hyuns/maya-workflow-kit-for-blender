@@ -1575,6 +1575,26 @@ def test_modify_selection_rows():
     _clean()
 
 
+def test_pick_walk_nothing_selected_rows():
+    """Walk in / out with nothing selected (selects the first top-level node): both keys through pickwalk.walk."""
+    def nothing_picked():
+        _clean()
+        grp = bpy.data.objects.new("group1", None)
+        bpy.context.scene.collection.objects.link(grp)
+        cube = _cube()
+        cube.parent = grp
+        for ob in bpy.context.view_layer.objects:
+            ob.select_set(False)
+        return grp
+    run_rows([
+        ("Pick walk in / out, nothing selected", "operators.pickwalk.walk", nothing_picked, {
+            "Ctrl+Page Up (walk in)": _key("Object Mode", 'PAGE_UP', ctrl=True),
+            "Ctrl+Page Down (walk out)": _key("Object Mode", 'PAGE_DOWN', ctrl=True),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
