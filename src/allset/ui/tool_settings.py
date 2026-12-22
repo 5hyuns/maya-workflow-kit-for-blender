@@ -287,13 +287,13 @@ TS_NOTICES.update({f"{TS}/{k}": v for k, v in {
 
 
 def in_dock(context):
-    """A Properties Tool tab that isn't a Maya panel's dock area (ui/maya_dock.py)."""
+    """A Properties Tool tab that is no other kit editor (``tool_dock.other_pane``)."""
     space = getattr(context, "space_data", None)
     if space is None or space.type != 'PROPERTIES':
         return False
-    from . import hypershade, marked_window, maya_dock, reference_editor
-    return (maya_dock.area_role(context) is None and hypershade.context_pane(context) is None
-            and not reference_editor.context_pane(context) and marked_window.context_kind(context) is None)
+    from . import tool_dock
+    area = getattr(context, "area", None)
+    return area is None or not tool_dock.other_pane(area)
 
 
 def tool_kind(context):

@@ -37,14 +37,28 @@ _pending = {}        # area pointer -> True while a new dock / window waits for 
 _where = {"docked": False}      # where the Tool Settings opens next: Maya's floating window, or the dock once docked
 
 
+def other_pane(area):
+    """True when the Properties ``area`` is another kit editor drawn on a Tool tab: a Maya panel's dock area (role
+    flag), a marked editor window (Preferences, Hotkey Editor, option windows ...), a Hypershade or Reference Editor
+    pane. Every "is this the Tool Settings" check goes through here (the dock, its panels' polls)."""
+    from . import hypershade_window, marked_window, reference_editor
+    from .maya_dock import ROLE_FLAGS
+    space = area.spaces.active
+    if any(getattr(space, flag, False) for flag in ROLE_FLAGS.values()):
+        return True
+    # the editor windows and panes are all marked on the Tool tab
+    return getattr(space, "show_properties_tool", False) and (
+        marked_window.kind_of(area) is not None or hypershade_window.pane(area) is not None
+        or reference_editor.is_pane(area))
+
+
 def is_dock(area):
     if area is None or area.type != 'PROPERTIES':
         return False
     space = area.spaces.active
     if space.show_region_header or space.context != 'TOOL':
         return False
-    from .maya_dock import ROLE_FLAGS     # a Maya panel's dock area is a Tool tab too: role flag set
-    return not any(getattr(space, flag, False) for flag in ROLE_FLAGS.values())
+    return not other_pane(area)
 
 
 def find(screen):
