@@ -347,6 +347,84 @@ def test_key_move_and_auto_key_rows():
     run_rows(_rows_key_moves() + _rows_auto_key())
 
 
+def _rows_insert_clipboard_tangents():
+    import test_keys_one_rule as kr
+    graph_keys = _mod("operators.graph_keys")
+    key_scope = _mod("operators.key_scope")
+
+    def at5():
+        ob = _three_keys()
+        for fc in kit.fcurves(ob):
+            fc.select = True
+        bpy.context.scene.frame_set(5)
+        return ob
+
+    def in_editor(ui_type, run):
+        def entry(state):
+            with kr.Editor(ui_type):
+                run(state)
+        return entry
+
+    def tool_insert(_ob):
+        graph_keys.insert_on(graph_keys.insert_curves(list(bpy.context.visible_fcurves)), 5)
+
+    def key_10_picked():
+        ob = _three_keys()
+        kr._pick(ob, (10,))
+        return ob
+
+    def copied_outside():
+        ob = _three_keys()
+        key_scope.copy_scope(bpy.context, key_scope.KeyScope())
+        bpy.context.scene.frame_set(40)
+        return ob
+
+    def editor_tangent(ui_type):
+        return in_editor(ui_type, lambda _s: _ok(bpy.ops.allset.set_tangent(kind="FLAT")))
+
+    return [
+        ("Insert Key keeps the curve shape", "operators.key_insert.insert_keep_shape", at5, {
+            "Key > Insert Key": _menu("Key/Insert Key"),
+            "Dope Sheet Edit > Transformation Tools > Insert Keys": in_editor('DOPESHEET', _menu(
+                "Dope Sheet/Edit/Transformation Tools/Insert Keys")),
+            "Graph Editor right-click Insert Key": in_editor('FCURVES', lambda _s: _ok(
+                bpy.ops.allset.graph_insert_key_at(frame=5))),
+            "Graph Editor Insert Key Tool (its insert)": in_editor('FCURVES', tool_insert),
+        }),
+        ("Animation clipboard: copy", "operators.key_scope._fill_clipboard", key_10_picked, {
+            "Key > Copy Keys": _menu("Key/Copy Keys"),
+            "Time Slider Copy": lambda _s: _ok(bpy.ops.allset.time_keys(action='COPY')),
+            "Graph Editor Copy": in_editor('FCURVES', lambda _s: _ok(bpy.ops.allset.key_edit(action="COPY"))),
+            "Dope Sheet Copy": in_editor('DOPESHEET', lambda _s: _ok(bpy.ops.allset.key_edit(action="COPY"))),
+            "Channel Box Copy Selected": lambda _s: _ok(bpy.ops.allset.cb_clipboard(action="COPY")),
+            "Channel Box Cut Selected": lambda _s: _ok(bpy.ops.allset.cb_clipboard(action="CUT")),
+            "script cutKey": lambda _s: cmds.cutKey("pCube1", t=(10, 10), at="tx"),
+        }),
+        ("Animation clipboard: paste", "operators.key_scope.clipboard_nodes", copied_outside, {
+            "Key > Paste Keys": _menu("Key/Paste Keys"),
+            "Time Slider Paste": lambda _s: _ok(bpy.ops.allset.time_keys(action='PASTE')),
+            "Graph Editor Paste": in_editor('FCURVES', lambda _s: _ok(bpy.ops.allset.key_edit(action="PASTE"))),
+            "Channel Box Paste Selected": lambda _s: _ok(bpy.ops.allset.cb_clipboard(action="PASTE")),
+        }),
+        ("Cut keys of channels (Channel Box locks kept)", "operators.key_scope.cut_channels", _three_keys, {
+            "Channel Box Delete Selected": lambda _s: _ok(bpy.ops.allset.cb_delete_keys()),
+            "Channel Box Cut Selected": lambda _s: _ok(bpy.ops.allset.cb_clipboard(action="CUT")),
+            "script cutKey": lambda _s: cmds.cutKey("pCube1", at="tx"),
+            "script cutKey -clear": lambda _s: cmds.cutKey("pCube1", at="tx", clear=True),
+        }),
+        ("Tangents", "operators.time_keys.apply_tangent", key_10_picked, {
+            "Graph Editor Tangents > Flat": editor_tangent('FCURVES'),
+            "Dope Sheet Tangents > Flat": editor_tangent('DOPESHEET'),
+            "Time Slider Tangents > Flat": lambda _s: _ok(bpy.ops.allset.time_keys(action='TANGENT', tangent='FLAT')),
+            "Shift+S Tangents > Flat outside the key editors": lambda _s: _ok(bpy.ops.allset.set_tangent(kind="FLAT")),
+        }),
+    ]
+
+
+def test_insert_clipboard_and_tangent_rows():
+    run_rows(_rows_insert_clipboard_tangents())
+
+
 # --- Channel Box, Attribute Editor, values -------------------------------------------------------------------------
 
 def _rows_channels():
