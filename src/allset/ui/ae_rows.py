@@ -169,11 +169,12 @@ def draw_joint_stiffness(layout, context, pb):
 
 
 def draw_shading(layout, context, ob):
-    from .ae_operators import node_button      # buttons act on the AE's node, like Maya
+    # the Mesh Display menu items' command (allset.soften_harden, one owner) on the AE's node
+    from .ae_operators import node_button
     row = layout.row(align=True)
-    node_button(row, op="object.shade_smooth", text="Soften (Smooth)")
-    node_button(row, op="object.shade_flat", text="Harden (Flat)")
-    node_button(layout, op="object.shade_auto_smooth", text="Soften by Angle")
+    node_button(row, op="allset.soften_harden", text="Soften Edge", angle=180.0, method='ANGLE')
+    node_button(row, op="allset.soften_harden", text="Harden Edge", angle=0.0, method='ANGLE')
+    node_button(layout, op="allset.soften_harden", text="Soften/Harden Edges", angle=30.0, method='ANGLE')
 
 
 def draw_smooth_mesh(layout, context, ob):

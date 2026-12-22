@@ -15,6 +15,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **The Attribute Editor's Soften / Harden buttons run the Mesh Display command**, so they give the menu's edges
+  (Soften Edge, Harden Edge, Soften/Harden Edges) and leave no Smooth by Angle modifier.
+- **After Parent the children are the selection, from P, Edit > Parent and maya.cmds parent alike**, like Maya;
+  maya.cmds parent can put an object under a joint.
+- **Setting and deleting keys follow one rule from S, the menus and maya.cmds**, like Maya: setKeyframe with no
+  attribute keys what S keys (the picked joint, a quaternion node's rotation); Time Slider Delete, Edit Keys > Delete
+  and cutKey leave the keys next to the removed one with the same tangents; cutKey leaves a locked channel's keys.
 - **Hiding and showing components follows one rule from the keys and the Display menu**, like Maya: Ctrl+H hides the
   picked faces, Shift+H shows the picked hidden ones, Ctrl+Shift+H only the last hidden batch, Alt+H hides the rest;
   Display > Hide / Show work in component mode.
