@@ -1,6 +1,7 @@
-"""Key > Set Key on Animated and Key > Hold Current Keys give one result from every entry, like
-Maya: the menu item, the shelf button and the script command. A channel locked in the Channel Box gets no key; a
-channel with no animation gets none; the keys next to a new key take the same tangents whichever entry ran."""
+"""Key > Set Key on Animated, Key > Hold Current Keys and Key > Delete Keys give one result from every entry, like
+Maya: the menu item, the shelf button, the option box and the script command. A channel locked in the Channel Box
+gets no key and keeps its keys; a channel with no animation gets none; the keys next to a new or removed key take
+the same tangents whichever entry ran."""
 
 from importlib import import_module
 
@@ -204,3 +205,42 @@ def test_hold_current_keys_inserts_on_animated_unlocked_channels():
     ob = _moved_scene()
     _menu("Key/Insert Key")()
     assert got == [k for p, i, k in _state(ob) if (p, i) == ("location", 0)]
+
+
+# --- Delete Keys ---------------------------------------------------------------------------------------------------
+
+DELETE_KEYS = {
+    "Key > Delete Keys": _menu("Key/Delete Keys"),
+    "Edit > Keys > Delete Keys": _menu("Edit/Keys/Delete Keys"),
+    "Delete Keys Options button": lambda: bpy.ops.allset.opt_delete_keys('EXEC_DEFAULT'),
+    "script cutKey -clear": lambda: cmds.cutKey(clear=True),
+}
+
+
+def test_delete_keys_keeps_locked_channels():
+    got = _same(_results(_scene, DELETE_KEYS))
+    curves = {(p, i): keys for p, i, keys in got}
+    assert ("location", 0) not in curves, ("every key of the channel goes", curves)
+    assert [k[0] for k in curves[("location", 1)]] == [1, 10, 20], "a locked channel keeps its keys"
+
+
+def _saved_one_frame():
+    ob = _scene()
+    option_windows.store("delete_keys", {**option_windows.current("delete_keys"),
+                                         "time_range": "Start/End", "start": 10.0, "end": 10.0})
+    return ob
+
+
+def test_delete_keys_click_runs_the_saved_options():
+    entries = {
+        "Key > Delete Keys": _menu("Key/Delete Keys"),
+        "Edit > Keys > Delete Keys": _menu("Edit/Keys/Delete Keys"),
+        "Delete Keys Options button": lambda: bpy.ops.allset.opt_delete_keys(
+            'EXEC_DEFAULT', time_range="Start/End", start=10.0, end=10.0),
+        "script cutKey -time 10 -clear": lambda: cmds.cutKey(t=(10, 10), clear=True),
+    }
+    got = _same(_results(_saved_one_frame, entries))
+    option_windows.store("delete_keys", None)
+    curves = {(p, i): keys for p, i, keys in got}
+    assert [k[0] for k in curves[("location", 0)]] == [1, 20], curves
+    assert [k[0] for k in curves[("location", 1)]] == [1, 10, 20], "a locked channel keeps its keys"

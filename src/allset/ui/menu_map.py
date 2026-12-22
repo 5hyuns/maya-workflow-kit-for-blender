@@ -168,9 +168,10 @@ MAP = {
     "Edit/Copy": ("v3d", "view3d.copybuffer", {}),
     "Edit/Paste": ("v3d", "allset.paste", {}),
     # Maya Delete Keys = every key of the selection (Time Slider RMB Delete = this frame / range); the
-    # Key menu Cut / Copy / Snap run with the default options like Maya (Time range All); option boxes and
-    # saved settings: operators/option_windows_edit.py
-    "Edit/Keys/Delete Keys": ("v3d", "anim.keyframe_clear_v3d", {"confirm": False}),
+    # Key menu Delete / Cut / Copy / Snap run with the default options like Maya (Time range All), the same removal
+    # rule as the option box (a channel locked in the Channel Box keeps its keys); option boxes and saved settings:
+    # operators/option_windows_edit.py
+    "Edit/Keys/Delete Keys": ("allset.time_keys", {"action": "DELETE", "time_range": 'ALL'}),
     "Edit/Keys/Cut Keys": ("allset.time_keys", {"action": "CUT", "time_range": 'ALL'}),
     "Edit/Keys/Copy Keys": ("allset.time_keys", {"action": "COPY", "time_range": 'ALL'}),
     "Edit/Keys/Paste Keys": ("allset.time_keys", {"action": "PASTE"}),
@@ -530,7 +531,7 @@ MAP = {
     "Key/Set Key on Translate": ("allset.set_key", {"channels": "TRANSLATE"}),   # default tangents
     "Key/Set Key on Rotate": ("allset.set_key", {"channels": "ROTATE"}),   # default tangents
     "Key/Set Key on Scale": ("allset.set_key", {"channels": "SCALE"}),   # default tangents
-    "Key/Delete Keys": ("v3d", "anim.keyframe_clear_v3d", {"confirm": False}),
+    "Key/Delete Keys": ("allset.time_keys", {"action": "DELETE", "time_range": 'ALL'}),
     "Key/Bake Simulation": "allset.bake_simulation",
     # Ik Blend = the handle property driving the IK constraint's Influence (operators/ik_fk.py)
     "Key/IK/FK Keys/Set IK/FK Key": "allset.ik_fk_key",

@@ -207,7 +207,8 @@ def test_set_range_to():
 
 def test_key_menu_mapping():
     m = menu_map.MAP
-    assert m["Key/Delete Keys"] == ("v3d", "anim.keyframe_clear_v3d", {"confirm": False}), "Maya: all keys"
+    # Maya: all keys, with the Delete Keys Options removal rule (default Time range All)
+    assert m["Key/Delete Keys"] == ("allset.time_keys", {"action": "DELETE", "time_range": 'ALL'})
     assert m["Edit/Keys/Delete Keys"] == m["Key/Delete Keys"]
     assert m["Key/Set Key"] == "allset.set_key"
     assert m["Key/Set Breakdown Key"] == ("allset.set_key", {"breakdown": True})

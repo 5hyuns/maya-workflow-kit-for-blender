@@ -28,10 +28,7 @@ menus = _mod("marking.menus")
 modal = _mod("marking.modal")
 
 # (action, entry) -> reason. "KNOWN GAP: ..." = the entry decides the result itself today; route it, then drop the line.
-ALLOW = {
-    ("Delete keys", "Key > Delete Keys (plain click)"):
-        "KNOWN GAP: runs Blender's anim.keyframe_clear_v3d, not key_scope's removal rule",
-}
+ALLOW = {}
 
 
 # --- the counter ---------------------------------------------------------------------------------------------------
@@ -284,6 +281,7 @@ def _rows_keys():
             "Delete Keys Options Apply": lambda _s: key_scope.delete_scope(
                 bpy.context, key_scope.KeyScope(time_range="Start/End", start=10, end=10)),
             "Key > Delete Keys (plain click)": _menu("Key/Delete Keys", view3d=True),
+            "Edit > Keys > Delete Keys (plain click)": _menu("Edit/Keys/Delete Keys", view3d=True),
             "script cutKey": lambda _s: cmds.cutKey("pCube1", t=(10, 10), at="tx"),
             "Graph Editor Edit > Delete": graph_delete,
         }),
