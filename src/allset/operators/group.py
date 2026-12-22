@@ -156,6 +156,21 @@ def make_group(context, objects, under=_COMMON, center=False, name=None):
     return grp
 
 
+def empty_group(context, under=None, name=None):
+    """Maya's empty group (the one rule: Create > Empty Group, Edit > Group in component mode, the script command
+    group -em): a new transform ``nullN`` with nothing under it at the origin of ``under`` (None: the world), made the
+    selection; from component mode the selection becomes this object, so Object Mode. Returns it."""
+    if context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    from . import dag, naming
+    if name is None:
+        name = f"null{naming.next_number('null', {o.name for o in bpy.data.objects})}"
+    grp = make_group(context, [], under=under, name=name)
+    dag.set_picked(context, [grp])
+    context.view_layer.objects.active = grp
+    return grp
+
+
 def frame_inverse(ob):
     from .freeze import frame_inverse as frame
     return frame(ob)
