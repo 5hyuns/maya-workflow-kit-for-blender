@@ -915,6 +915,7 @@ def _rows_key_rig_uv():
     import test_inbetween_one_rule as ib
     import test_break_locked_one_rule as bl
     import test_break_connections_one_rule as bc
+    import test_unfold_along_one_rule as ua
     ce = _mod("ui.connection_editor")
 
     def keyed():
@@ -945,6 +946,12 @@ def _rows_key_rig_uv():
             "Connection Editor Break": lambda b: _refused(lambda: ce.disconnect(b, "translateX")),
             "script disconnectAttr": lambda _b: _refused(
                 lambda: cmds.disconnectAttr("A.translateX", "B.translateX")),
+        }),
+        ("Unfold Along U / V", "operators.uv_toolkit_ops.unfold_along", lambda: ua._plane(), {
+            "UV Toolkit Unfold Along": lambda _s: _ok(bpy.ops.allset.uv_unfold_along(axis='U')),
+            "UV marking menu Unfold Along U": lambda _s: _ok(modal.run_action(
+                bpy.context, menus._UNFOLD.radial["NW"][1])),
+            "hotkey UVToolkitUnfoldAlongV": lambda _s: _ok(ua._hotkey("UVToolkitUnfoldAlongV")()),
         }),
     ]
 
