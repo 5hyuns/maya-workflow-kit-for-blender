@@ -269,8 +269,8 @@ def _empty(context, kind, name):
 
 def group(*args, **kwargs):
     """``group`` = Ctrl+G: a new transform at the origin of the common parent (``-w`` world, ``-p`` under a given
-    node), the objects under it keeping their world positions; ``-em`` = an empty group ``nullN``. The group is
-    selected; returns its name."""
+    node), the objects under it keeping their world positions; ``-em`` = an empty group ``nullN``; nothing given or
+    selected is an error. The group is selected; returns its name."""
     from ..operators.group import common_parent
     f = _Flags("group", kwargs)
     empty = f.get("empty", "em", False)
@@ -282,6 +282,8 @@ def group(*args, **kwargs):
     f.done()
     context = bpy.context
     obs = [] if empty else ([_object(n) for n in _flatten(args)] or _selection())
+    if not empty and not obs:
+        raise RuntimeError("group: Not enough objects or values.")      # like Maya; Ctrl+G makes an empty nullN
     target = _object(under) if under else None if world else (common_parent(obs) if obs else None)
     from ..operators import group as group_ops
     if empty:                   # Create > Empty Group's rule

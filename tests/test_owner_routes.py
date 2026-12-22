@@ -1240,6 +1240,23 @@ def test_snap_for_tool_rows():
     run_rows(rows)
 
 
+def test_group_nothing_selected_rows():
+    """Group with nothing selected in Object Mode: the empty group nullN from every entry."""
+    def nothing():
+        _clean()
+        _cube()
+        _pick()
+    rows = [
+        ("Group with nothing selected", "operators.group.empty_group", nothing, {
+            "Edit > Group": _menu("Edit/Group"),
+            "Ctrl+G": _key("Object Mode", 'G', ctrl=True),
+            "Create > Empty Group": _menu("Create/Empty Group"),
+            "script group -em": lambda _s: cmds.group(em=True),
+        }),
+    ]
+    run_rows(rows)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
