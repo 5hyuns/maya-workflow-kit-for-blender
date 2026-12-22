@@ -191,9 +191,19 @@ def drop_empty(fc):
     return False
 
 
+def after_removal(fc):
+    """After keys left ``fc`` (every Delete entry: Time Slider, Edit Keys, Graph Editor, maya.cmds cutKey): the curve
+    goes when it has no key left, else the keys left take Maya's tangent shapes again (an auto key next to the removed
+    one stays auto, like Maya)."""
+    if drop_empty(fc) or not len(fc.keyframe_points):
+        return
+    fc.update()
+    from . import maya_tangents
+    maya_tangents.apply(fc)
+
+
 def _drop_empty(ref):
-    if not drop_empty(ref.fc) and len(ref.fc.keyframe_points):
-        ref.fc.update()
+    after_removal(ref.fc)
 
 
 def _offset_value(kp, dv):

@@ -137,9 +137,8 @@ def delete_keys(context, a, b):
             for kp in sorted(pts, key=lambda p: -p.co.x):
                 fc.keyframe_points.remove(kp, fast=True)
                 n += 1
-            if not drop_empty(fc):
-                fc.update()
-                _maya_auto(fc)
+            from .key_scope import after_removal
+            after_removal(fc)
     return n
 
 
