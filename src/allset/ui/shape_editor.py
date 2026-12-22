@@ -15,7 +15,7 @@ The window = ``marked_window`` kind SHAPE_EDITOR; menus from ``editor_menu_data`
 import contextlib
 
 import bpy
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import kdtree
 
 from . import marked_window
@@ -311,24 +311,19 @@ class ALLSET_OT_shape_create(bpy.types.Operator):
     bl_options = {'UNDO'}
 
     def execute(self, context):
-        from ..operators import naming
         meshes = [o for o in context.selected_objects if o.type == 'MESH']
         if not meshes and context.active_object is not None and context.active_object.type == 'MESH':
             meshes = [context.active_object]
         if not meshes:
             self.report({'WARNING'}, "Select a mesh to create a blendShape on")
             return {'CANCELLED'}
+        from ..operators import blend_targets
         made, had = [], []
         for ob in meshes:
             if ob.data.shape_keys is not None:
                 had.append(ob)      # Blender has one Key per mesh
                 continue
-            with _object_mode(ob):
-                ob.shape_key_add(name="Basis", from_mix=False)
-            key = ob.data.shape_keys
-            taken = {k.name for k in bpy.data.shape_keys if k != key}
-            key.name = f"blendShape{naming.next_number('blendShape', taken)}"   # SE4: one past the highest
-            made.append(key)
+            made.append(blend_targets.node(ob))     # blendShapeN, one past the highest
         if had:
             self.report({'WARNING'}, f"{', '.join(o.name for o in had)} already has a blendShape "
                                      f"({', '.join(o.data.shape_keys.name for o in had)}): Blender keeps one per mesh")
@@ -364,34 +359,38 @@ class ALLSET_OT_shape_add_target(bpy.types.Operator):
 
 
 class ALLSET_OT_shape_add_selection(bpy.types.Operator):
-    """Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)"""
+    """Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add
+    Selection as Target)"""
     bl_idname = "allset.shape_add_selection"
     bl_label = "Add Selection as Target"
     bl_options = {'UNDO'}
+
+    check_topology: BoolProperty(name="Check topology", default=True, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
         return _key_of(context) is not None
 
     def execute(self, context):
+        from ..operators import blend_targets
         key = _key_of(context)
         ob = owner(key)
-        n = len(key.reference_key.data)
         picked = [o for o in context.selected_objects if o.type == 'MESH' and o != ob]
-        good = [o for o in picked if len(o.data.vertices) == n]
-        bad = [o for o in picked if o not in good]
-        if not good:
-            self.report({'ERROR'}, "No target mesh selected" if not bad else
-                        f"{', '.join(o.name for o in bad)}: a different vertex count than {ob.name}")
+        if not picked:
+            self.report({'ERROR'}, "No target mesh selected")
             return {'CANCELLED'}
-        with _object_mode(ob):
-            for o in good:
-                kb = ob.shape_key_add(name=unique_target_name(key, o.name), from_mix=False)
-                _write(kb.data, _coords(o.data.vertices))
+        added, refused = 0, []
+        for o in picked:
+            try:
                 # Maya Add Target from the selection: no Edit, weight reset to 0
-                kb.value = 0.0
-        if bad:
-            self.report({'WARNING'}, f"Skipped (different vertex count): {', '.join(o.name for o in bad)}")
+                blend_targets.add_target(ob, o, blend_targets.shape_name(o), topology=self.check_topology)
+                added += 1
+            except blend_targets.TopologyMismatch as ex:
+                refused.append(ex.shown())
+        for text in refused:
+            self.report({'WARNING'} if added else {'ERROR'}, text)
+        if not added:
+            return {'CANCELLED'}
         redraw(context)
         return {'FINISHED'}
 

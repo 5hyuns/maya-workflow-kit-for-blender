@@ -417,7 +417,7 @@ def test_blend_shape_options():
     co = key.key_blocks["target"].data[0].co
     assert key.name == "faceShapes" and abs(co.x - (5 - 0.5)) < 1e-6 and abs(co.z - 1.0) < 1e-6, tuple(co)
     assert "target" not in bpy.data.objects
-    # Check topology: same vertex count, other faces -> refused; off -> taken
+    # Check topology compares the point count only: same count, other faces -> taken with it on and off
     _clear()
     target = _mesh("target")
     import bmesh
@@ -429,7 +429,10 @@ def test_blend_shape_options():
     base = _mesh("base")
     _select(target, base)
     res = ow.run(_w("blend_shape"), bpy.context, {})
-    assert base.data.shape_keys is None, res
+    assert base.data.shape_keys is not None and len(base.data.shape_keys.key_blocks) == 2, res
+    _clear()
+    target, base = _mesh("target"), _mesh("base")
+    _select(target, base)
     _run("blend_shape", check_topology=False)
     assert base.data.shape_keys is not None
 

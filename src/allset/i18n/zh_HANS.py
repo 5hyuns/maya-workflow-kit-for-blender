@@ -5458,7 +5458,7 @@ STRINGS = {
     'Add the attributes of the selected channels to the curve colour rules (magenta)': '将选定通道的属性添加到曲线颜色规则 (洋红色)',
     "Add the driver joint's current pose to the pose interpolator (Maya Pose Editor > Add Pose)": '将驱动关节的当前姿势添加到姿势插值器 (Maya 姿势编辑器 > 添加姿势)',
     'Add the last command-line command as a button (Maya: drag a script to the shelf)': '将命令行中的最后一条命令添加为按钮 (Maya：将脚本拖到工具架)',
-    'Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)': '将其他选定网格添加为选定 blendShape 的目标 (Maya 将选择添加为目标)',
+    'Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add\nSelection as Target)': '将其他选定网格添加为选定 blendShape 的目标，以其形状命名 (Maya 将选择添加为目标)',
     'Add the selected joints to the selected skinned mesh; the weights are recomputed by distance (Maya Skin >\nEdit Influences > Add Influence)': '将选定关节添加到选定的蒙皮网格；按距离重新计算权重 (Maya 蒙皮 >\n编辑影响物 > 添加影响物)',
     'Add the selected objects to the selected layer, or remove them (Maya Add / Remove Selected Objects)': '将选定对象添加到选定层，或从中移除 (Maya 添加 / 移除选定对象)',
     "Add this Maya node type to the current material's graph (Maya Hypershade Create: a texture / utility node\nis made on its own; the Blender node is left unconnected)": '将此 Maya 节点类型添加到当前材质的节点图 (Maya Hypershade 创建：纹理 / 工具节点\n单独创建；Blender 节点保持未连接)',
@@ -5811,7 +5811,7 @@ STRINGS = {
     'Maya Bake Simulation: key every transform channel of the selection on each sampled frame; constraints stop\ndriving the baked channels (muted, kept)': 'Maya 烘焙模拟：在每个采样帧为所选项的每个变换通道设置关键帧；约束不再\n驱动已烘焙的通道 (静音并保留)',
     'Maya Bind Skin Options question for a mesh that already has a skin': '针对已有蒙皮的网格的 Maya 绑定蒙皮选项询问',
     'Maya Bind Skin: the selected skeleton and meshes, in any order (closest distance weights, no parenting)': 'Maya 绑定蒙皮：选定的骨架和网格，顺序不限 (最近距离权重，不设父级)',
-    'Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)': 'Maya 融合变形：先选择目标形状，最后选择基础网格 (形态键位于基础网格上)',
+    'Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone\ngets an empty blendShape node': 'Maya 融合变形：先选择目标形状，最后选择基础网格 (形态键位于基础网格上)；只选基础网格时创建空的 blendShape 节点',
     'Maya Booleans: select the first object, then the others; the first meets all the others together': 'Maya 布尔：先选择第一个对象，再选择其余对象；第一个对象与其余对象的合并体运算',
     'Maya CV Curve Tool: click to place CVs (drag to move the new one), Enter to finish, Backspace removes the last': 'Maya CV 曲线工具：单击放置 CV (拖动可移动新 CV)，Enter 完成，Backspace 移除最后一个',
     'Maya Channel Box Channels menu (RMB anywhere in the Channel Box)': 'Maya 通道盒通道菜单 (在通道盒中任意位置 RMB)',
@@ -8329,6 +8329,8 @@ STRINGS = {
     'Soften/Harden Edges Options': '软化/硬化边选项',
     'Transfer Attributes Options': '传递属性选项',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "跳过 '{plug}'。无法断开与锁定属性的连接。",
+    'No deformable objects selected.': '未选择可变形对象。',
+    'Target {target} does not match with base {base}.': '目标 {target} 与基础 {base} 不匹配。',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

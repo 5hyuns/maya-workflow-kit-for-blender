@@ -5458,7 +5458,7 @@ STRINGS = {
     'Add the attributes of the selected channels to the curve colour rules (magenta)': '選択チャンネルのアトリビュートをカーブの色ルールに追加 (マゼンタ)',
     "Add the driver joint's current pose to the pose interpolator (Maya Pose Editor > Add Pose)": 'ドライバジョイントの現在のポーズをポーズインターポレータに追加 (Maya の ポーズエディタ > ポーズの追加)',
     'Add the last command-line command as a button (Maya: drag a script to the shelf)': 'コマンドラインの最後のコマンドをボタンとして追加 (Maya: スクリプトをシェルフにドラッグ)',
-    'Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)': '選択した他のメッシュを、選択した blendShape のターゲットとして追加 (Maya 選択をターゲットとして追加)',
+    'Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add\nSelection as Target)': '選択した他のメッシュを、選択した blendShape のターゲットとして追加し、シェイプ名を付ける (Maya 選択をターゲットとして追加)',
     'Add the selected joints to the selected skinned mesh; the weights are recomputed by distance (Maya Skin >\nEdit Influences > Add Influence)': '選択ジョイントを選択スキンメッシュに追加。ウェイトは距離で再計算 (Maya の スキン >\nインフルエンスの編集 > インフルエンスの追加)',
     'Add the selected objects to the selected layer, or remove them (Maya Add / Remove Selected Objects)': '選択オブジェクトを選択レイヤに追加、または除去 (Maya 選択オブジェクトの追加 / 除去)',
     "Add this Maya node type to the current material's graph (Maya Hypershade Create: a texture / utility node\nis made on its own; the Blender node is left unconnected)": 'この Maya ノードタイプを現在のマテリアルのグラフに追加 (Maya Hypershade の作成: テクスチャ / ユーティリティノード\nは単独で作られ、Blender ノードは未接続のまま)',
@@ -5811,7 +5811,7 @@ STRINGS = {
     'Maya Bake Simulation: key every transform channel of the selection on each sampled frame; constraints stop\ndriving the baked channels (muted, kept)': 'Maya シミュレーションのベイク: サンプルした各フレームで選択のすべてのトランスフォームチャンネルにキーを打ちます。コンストレイントは\nベイクしたチャンネルをドライブしなくなります (ミュート、保持)',
     'Maya Bind Skin Options question for a mesh that already has a skin': '既にスキンを持つメッシュに対する Maya スキンのバインドオプションの確認',
     'Maya Bind Skin: the selected skeleton and meshes, in any order (closest distance weights, no parenting)': 'Maya スキンのバインド: 選択したスケルトンとメッシュ、順序は任意 (最近接距離のウェイト、ペアレントなし)',
-    'Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)': 'Maya ブレンドシェイプ: ターゲットシェイプを選択し、最後にベースメッシュを選択 (ベースのシェイプキー)',
+    'Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone\ngets an empty blendShape node': 'Maya ブレンドシェイプ: ターゲットシェイプを選択し、最後にベースメッシュを選択 (ベースのシェイプキー)。ベースのみの場合は空の blendShape ノードを作成',
     'Maya Booleans: select the first object, then the others; the first meets all the others together': 'Maya ブーリアン: 1 つ目のオブジェクト、次に残りを選択。1 つ目は残りすべてをまとめた形と演算します',
     'Maya CV Curve Tool: click to place CVs (drag to move the new one), Enter to finish, Backspace removes the last': 'Maya CV カーブツール: クリックで CV を配置 (ドラッグで新しい CV を移動)、Enter で終了、Backspace で最後を削除',
     'Maya Channel Box Channels menu (RMB anywhere in the Channel Box)': 'Maya チャンネルボックスのチャンネルメニュー (チャンネルボックスのどこでも RMB)',
@@ -8328,6 +8328,8 @@ STRINGS = {
     'Soften/Harden Edges Options': 'エッジをソフト/ハードにオプション',
     'Transfer Attributes Options': 'アトリビュートを転送オプション',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "'{plug}' をスキップします。ロックされたアトリビュートへの接続は解除できません。",
+    'No deformable objects selected.': '変形可能なオブジェクトが選択されていません。',
+    'Target {target} does not match with base {base}.': 'ターゲット {target} はベース {base} と一致しません。',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

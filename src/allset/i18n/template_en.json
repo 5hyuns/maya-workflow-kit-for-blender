@@ -5790,6 +5790,10 @@
    "Target weight at which the in-between shape is reached (the target is at 1)": "Target weight at which the in-between shape is reached (the target is at 1)",
    "Use the selected meshes as in-between shapes": "Use the selected meshes as in-between shapes"
   },
+  "Labels/operators/blend_targets": {
+   "No deformable objects selected.": "No deformable objects selected.",
+   "Target {target} does not match with base {base}.": "Target {target} does not match with base {base}."
+  },
   "Labels/operators/bookmarks": {
    "Act at the given frame instead of the current time": "Act at the given frame instead of the current time",
    "All": "All",
@@ -10628,6 +10632,7 @@
    "Add Selection as Target": "Add Selection as Target",
    "Add Target": "Add Target",
    "Add this target to the picked targets (Ctrl / Shift+click)": "Add this target to the picked targets (Ctrl / Shift+click)",
+   "Check topology": "Check topology",
    "Create Blend Shape": "Create Blend Shape",
    "Direction": "Direction",
    "Duplicate Target": "Duplicate Target",
@@ -13784,7 +13789,7 @@
   },
   "Tooltips/operators/rig_tools": {
    "Maya Add Attribute: a new keyable attribute on the selected objects / joints (a Channel Box channel)": "Maya Add Attribute: a new keyable attribute on the selected objects / joints (a Channel Box channel)",
-   "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)": "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)",
+   "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone\ngets an empty blendShape node": "Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone\ngets an empty blendShape node",
    "Maya Constrain: select the target(s), then the object or joint to constrain last": "Maya Constrain: select the target(s), then the object or joint to constrain last",
    "Maya Delete Attribute: delete the attributes selected in the Channel Box (with their keys and drivers)": "Maya Delete Attribute: delete the attributes selected in the Channel Box (with their keys and drivers)",
    "Maya Edit Attribute: rename the attribute selected in the Channel Box and change its limits": "Maya Edit Attribute: rename the attribute selected in the Channel Box and change its limits",
@@ -14619,7 +14624,7 @@
   },
   "Tooltips/ui/shape_editor": {
    "Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)": "Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)",
-   "Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)": "Add the other selected meshes as targets of the selected blendShape (Maya Add Selection as Target)",
+   "Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add\nSelection as Target)": "Add the other selected meshes as targets of the selected blendShape, named after their shapes (Maya Add\nSelection as Target)",
    "Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)": "Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)",
    "Duplicate the selected target: a copy named <target>_Copy (Maya Shapes > Duplicate Target)": "Duplicate the selected target: a copy named <target>_Copy (Maya Shapes > Duplicate Target)",
    "Edit this target: moving the base's vertices in Edit Mode writes into it (Maya Edit / sculptTarget)": "Edit this target: moving the base's vertices in Edit Mode writes into it (Maya Edit / sculptTarget)",

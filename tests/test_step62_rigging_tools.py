@@ -267,7 +267,7 @@ def test_blend_shape_maya_order():
     other.data.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)])
     bpy.context.scene.collection.objects.link(other)
     _select(other, head)
-    _expect_error(bpy.ops.allset.blend_shape, "different vertex count")
+    _expect_error(bpy.ops.allset.blend_shape, "Target quadShape does not match with base headShape.")
 
 
 def test_quick_rig_enables_rigify_and_adds_a_metarig():

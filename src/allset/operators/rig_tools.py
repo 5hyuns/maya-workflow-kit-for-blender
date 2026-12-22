@@ -7,7 +7,8 @@
 - Modify > Add / Edit / Delete Attribute (Maya Modify menu Attributes section):
   custom properties on the selected objects / joints,
   which the Channel Box shows as channels.
-- Deform > Blend Shape: ``object.join_shapes`` (targets selected, base last = Maya's order).
+- Deform > Blend Shape: targets selected, base last = Maya's order (``blend_targets``: Check topology, target
+  names).
 - Skeleton > Quick Rig: Rigify (bundled with Blender), enabled only after the user confirms.
 """
 
@@ -17,7 +18,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 from mathutils import Vector
 
-from .. import results
+from .. import i18n, results
 from ..ui import channel_box as cb
 from . import constrain_multi, constraint_nodes, maya_errors, picked_nodes, scene_axes
 
@@ -286,16 +287,9 @@ BLEND_ORIGINS = (("LOCAL", "Local", "Targets match the base vertex by vertex in 
                  ("WORLD", "World", "The targets' placement in the scene counts too"))
 
 
-def same_topology(a, b):
-    """Maya Check topology: the same vertex / edge / face counts and the same face corners."""
-    ma, mb = a.data, b.data
-    if (len(ma.vertices), len(ma.edges), len(ma.polygons)) != (len(mb.vertices), len(mb.edges), len(mb.polygons)):
-        return False
-    return all(tuple(pa.vertices) == tuple(pb.vertices) for pa, pb in zip(ma.polygons, mb.polygons))
-
-
 class ALLSET_OT_blend_shape(bpy.types.Operator):
-    """Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base)"""
+    """Maya Blend Shape: select the target shapes, then the base mesh last (shape keys on the base); the base alone
+    gets an empty blendShape node"""
     bl_idname = "allset.blend_shape"
     bl_label = "Blend Shape"
     bl_options = {'REGISTER', 'UNDO'}
@@ -311,45 +305,24 @@ class ALLSET_OT_blend_shape(bpy.types.Operator):
         return ob is not None and ob.type == 'MESH' and context.mode == 'OBJECT'
 
     def execute(self, context):
+        from . import blend_targets, dag
         base = context.active_object
-        targets = [o for o in context.selected_objects if o is not base and o.type == 'MESH']
-        if not targets:
-            self.report({'WARNING'}, "Select the target shapes, then the base mesh last")
+        targets = [o for o in dag.picked(context) if o is not base and o.type == 'MESH']
+        try:
+            blend_targets.check(base, targets, self.check_topology)
+        except blend_targets.TopologyMismatch as ex:
+            self.report({'ERROR'}, ex.shown())
+            self.report({'ERROR'}, i18n.tip(blend_targets.NO_DEFORMABLE))
             return {'CANCELLED'}
-        n = len(base.data.vertices)
-        bad = [o for o in targets if len(o.data.vertices) != n
-               or (self.check_topology and not same_topology(base, o))]
-        good = [o for o in targets if o not in bad]
-        what = "topology" if self.check_topology and all(len(o.data.vertices) == n for o in bad) else "vertex count"
-        if not good:
-            self.report({'ERROR'}, f"Blend Shape: {', '.join(o.name for o in bad)} "
-                                   f"has a different {what} than {base.name}")
-            return {'CANCELLED'}
-        for o in bad:
-            o.select_set(False)
-        new_key = base.data.shape_keys is None
-        bpy.ops.object.join_shapes()
-        key = base.data.shape_keys
-        if self.origin == "WORLD":
-            to_base = base.matrix_world.inverted()
-            for o, kb in zip(good, list(key.key_blocks)[-len(good):]):
-                m = to_base @ o.matrix_world
-                for i, v in enumerate(o.data.vertices):
-                    kb.data[i].co = m @ v.co
-        if self.node_name:
-            key.name = self.node_name
-        elif new_key:
-            from . import naming
-            taken = {k.name for k in bpy.data.shape_keys if k != key}
-            key.name = f"blendShape{naming.next_number('blendShape', taken)}"
-        names = [o.name for o in good]
+        key = blend_targets.node(base, self.node_name)
+        names = []
+        for o in targets:
+            kb = blend_targets.add_target(base, o, o.name, topology=False, world=self.origin == "WORLD")
+            names.append(kb.name)
         if self.delete_targets:
-            for o in good:
+            for o in targets:
                 bpy.data.objects.remove(o)
-        msg = f"Blend Shape {key.name} on {base.name}: {', '.join(names)}"
-        if bad:
-            msg += f" (skipped, different {what}: {', '.join(o.name for o in bad)})"
-        self.report({'WARNING'} if bad else {'INFO'}, msg)
+        results.result(self, f"Blend Shape {key.name} on {base.name}: {', '.join(names)}")
         return {'FINISHED'}
 
 

@@ -915,6 +915,7 @@ def _rows_key_rig_uv():
     import test_inbetween_one_rule as ib
     import test_break_locked_one_rule as bl
     import test_break_connections_one_rule as bc
+    import test_blend_shape_one_rule as bs
     import test_unfold_along_one_rule as ua
     ce = _mod("ui.connection_editor")
 
@@ -925,6 +926,28 @@ def _rows_key_rig_uv():
         b = bc._connected()
         bl._lock(b)
         return b
+
+    def base_alone():
+        cube, _plane = bs._scene()
+        bs._pick(cube)
+        return cube
+
+    def target_and_base():
+        cube, plane = bs._scene()
+        bs._pick(plane, cube)
+        return cube, plane
+
+    def add_selection(s):
+        cube, plane = s
+        bs._pick(cube)
+        _ok(bpy.ops.allset.shape_create())
+        bpy.context.window_manager.allset_se_current = cube.data.shape_keys.name
+        bs._pick(plane, cube)
+        _ok(bpy.ops.allset.shape_add_selection())
+
+    def script_edit(s):
+        cmds.blendShape("pCube1")
+        cmds.blendShape(s[0].data.shape_keys.name, e=True, t=("pCube1", 0, "pPlane1", 1.0))
 
     marking_add = menus.KEY_TANGENT.radial["W"][1].radial["SE"][1]
     return [
@@ -946,6 +969,23 @@ def _rows_key_rig_uv():
             "Connection Editor Break": lambda b: _refused(lambda: ce.disconnect(b, "translateX")),
             "script disconnectAttr": lambda _b: _refused(
                 lambda: cmds.disconnectAttr("A.translateX", "B.translateX")),
+        }),
+        ("Blend Shape node", "operators.blend_targets.node", base_alone, {
+            "Deform > Blend Shape": _menu("Deform/Blend Shape"),
+            "Shape Editor Create Blend Shape": lambda _s: _ok(bpy.ops.allset.shape_create()),
+            "script blendShape": lambda _s: cmds.blendShape("pCube1"),
+        }),
+        ("Blend Shape check topology", "operators.blend_targets.check", target_and_base, {
+            "Deform > Blend Shape": _menu("Deform/Blend Shape"),
+            "Shape Editor Add Selection as Target": add_selection,
+            "script blendShape": lambda _s: cmds.blendShape("pPlane1", "pCube1"),
+            "script blendShape -e -t": script_edit,
+        }),
+        ("Blend Shape add target", "operators.blend_targets.add_target", target_and_base, {
+            "Deform > Blend Shape": _menu("Deform/Blend Shape"),
+            "Shape Editor Add Selection as Target": add_selection,
+            "script blendShape": lambda _s: cmds.blendShape("pPlane1", "pCube1"),
+            "script blendShape -e -t": script_edit,
         }),
         ("Unfold Along U / V", "operators.uv_toolkit_ops.unfold_along", lambda: ua._plane(), {
             "UV Toolkit Unfold Along": lambda _s: _ok(bpy.ops.allset.uv_unfold_along(axis='U')),
