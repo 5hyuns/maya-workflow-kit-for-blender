@@ -15,6 +15,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Constraints follow one rule from the Constrain menu and the script commands**, like Maya: the same node name
+  (pCube1_parentConstraint1), weights (AW0 / BW1) and queries whichever entry made it; Parent with one target leaves
+  scale alone, Maintain Offset keeps the object in place, a copy's constraint gets its own name, Remove Target and
+  Delete by Type > Constraints keep the node's other targets and the last values; older scenes are converted.
 - **Channel states follow one rule from the Channel Box and maya.cmds setAttr / getAttr**, like Maya: Hide Selected
   makes the channel nonkeyable and hidden (S no longer keys it), Make Nonkeyable shows it grey, setAttr -channelBox 1
   shows a keyable channel grey. Show All brings hidden channels back keyable with their lock kept (the kit has no
