@@ -1570,6 +1570,25 @@ def test_modify_selection_rows():
     _clean()
 
 
+def test_connect_mixed_pick_rows():
+    """Edit Mesh > Connect and Mesh Tools > Connect with an edge and a face picked: menus and marking menu items ask
+    poly_connect.pick_kind what is picked."""
+    import test_connect_faces_one_rule as cf
+    import test_connect_picks_one_rule as cp
+
+    def entry(run):
+        def go(_ob):
+            try:
+                run()
+            except RuntimeError:
+                pass
+        return go
+    run_rows([
+        ("Connect on an edge and a face", "operators.poly_connect.pick_kind",
+         lambda: cp._scene([cp.FRONT_TR], True), {name: entry(run) for name, run in {**cf.EDIT, **cf.TOOL}.items()}),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

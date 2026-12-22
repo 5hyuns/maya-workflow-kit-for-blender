@@ -412,12 +412,14 @@ class ALLSET_OT_connect_tool_enter(bpy.types.Operator):
                 return {'CANCELLED'}
             bpy.ops.object.mode_set(mode='EDIT')
         else:                                # Maya: the components selected before the tool are connected
-            from .poly_connect import tool_face_edges
-            v, e, _f = context.tool_settings.mesh_select_mode
+            from .poly_connect import pick_kind, tool_face_edges
             for ob in context.objects_in_mode:
                 bm = bmesh.from_edit_mesh(ob.data)
-                if v or e:
-                    items = [x for x in (bm.verts if v else bm.edges) if x.select]
+                kind = pick_kind(bm, context.tool_settings.mesh_select_mode)
+                if kind == 'MIXED':          # Maya: edges and faces picked together connect nothing
+                    items = []
+                elif kind != 'FACE':
+                    items = [x for x in (bm.verts if kind == 'VERT' else bm.edges) if x.select]
                 else:                        # faces: one line across them, through their shared edges
                     items = tool_face_edges({f for f in bm.faces if f.select})
                 if items and _connect(ob.name, bm, items, values(s), ring=True)["made"]:

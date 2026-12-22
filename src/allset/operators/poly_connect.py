@@ -131,12 +131,45 @@ def tool_face_edges(sel):
     return sorted({e for pts in per_face.values() for e in pts}, key=lambda e: e.index)
 
 
+def pick_kind(bm, select_mode):
+    """What Connect works on (Edit Mesh and Mesh Tools > Connect alike): 'VERT', 'EDGE', 'FACE', or 'MIXED' = with Edge
+    and Face select both on, picked faces plus edges that are not edges of a picked face."""
+    v, e, f = select_mode
+    if not v and e and f:
+        faces = [x for x in bm.faces if x.select]
+        if faces:
+            own = {x for face in faces for x in face.edges}
+            if any(x.select and x not in own for x in bm.edges):
+                return 'MIXED'
+    return 'VERT' if v else ('EDGE' if e else 'FACE')
+
+
+def mixed_jobs(bm):
+    """Edit Mesh > Connect on picked edges plus picked faces: in each face (not picked) with a picked edge, that edge
+    is joined to the face's edges shared with a picked face; an edge with no picked face next to its face gives
+    nothing. Returns the (face, point, point) chords."""
+    faces = {x for x in bm.faces if x.select}
+    own = {x for face in faces for x in face.edges}
+    lone = [x for x in bm.edges if x.select and x not in own]
+    per_face = {}
+    for edge in lone:
+        for face in edge.link_faces:
+            if face in faces or face in per_face:
+                continue
+            touching = [x for x in face.edges if x in own and any(g in faces for g in x.link_faces)]
+            per_face[face] = [x for x in face.edges if x in lone] + touching
+    return [(f, a, b) for f, pts in per_face.items() if len(pts) > 1 for a, b in _chords(f, pts)]
+
+
 def connect(bm, mode, edge_flow=0.0, segments=1, slide=0.5, pinch=0.0):
-    """Maya Connect on the selection (``mode`` 'VERT' / 'EDGE' / 'FACE'). Returns the number of new edges (0 = nothing
+    """Maya Connect on the selection (``mode`` 'VERT' / 'EDGE' / 'FACE' / 'MIXED', see ``pick_kind``). Returns the number of new edges (0 = nothing
     to connect); the new edges end up selected (faces: nothing). Options: ``edge_flow`` = Adjust Edge Flow with
     Insert with edge flow on (0 = off); Connect tool ``segments`` / ``slide`` / ``pinch`` (selected edges: n points per edge,
     centred on Slide, pulled together by Pinch)."""
-    if mode == 'FACE':
+    if mode == 'MIXED':
+        jobs = mixed_jobs(bm)
+        out = _connect(bm, jobs, {p for _f, a, b in jobs for p in (a, b)}, edge_flow, 1, 0.5, 0.0)
+    elif mode == 'FACE':
         sel = {f for f in bm.faces if f.select}
         inner, per_face = face_points(sel)
         jobs = [(f, a, b) for f, pts in per_face.items() for a, b in _chords(f, pts)]
@@ -330,11 +363,10 @@ class ALLSET_OT_connect(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
-        v, e, f = context.tool_settings.mesh_select_mode
-        mode = 'VERT' if v else ('EDGE' if e else 'FACE')
         made = 0
         for ob in context.objects_in_mode:
             bm = bmesh.from_edit_mesh(ob.data)
+            mode = pick_kind(bm, context.tool_settings.mesh_select_mode)
             made += connect(bm, mode, self.adjust_edge_flow if self.insert_with_edge_flow else 0.0,
                             self.segments, self.slide)
             bmesh.update_edit_mesh(ob.data)
