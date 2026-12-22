@@ -11,8 +11,8 @@ from .. import i18n, results
 from . import chrome
 
 from .cb_nodes import lead, pose_armature, pose_objects, set_bone_selected, targets
-from .cb_keys import (HIDDEN_PROP, NONKEYABLE_PROP, _flag_list, _set_flag_list, is_blend_key, is_input_key, is_keyable,
-                      is_locked, set_locked)
+from .cb_keys import (HIDDEN_PROP, _flag_list, is_blend_key, is_input_key, is_keyable, is_locked,
+                      set_channel_flags)
 from .cb_values import (channel_fcurves, curve_owner, driver, get_value, has_channel, keyframe, remove_channel_curves,
                         set_value)
 from .cb_selection import _visible_channels, selected_channels
@@ -78,23 +78,19 @@ def _act_break(self, context, ob, key):
     return done
 
 
+# Lock / Hide / Keyable write the channel flags like Maya (cb_keys.set_channel_flags, the same writer as setAttr
+# -lock / -keyable / -channelBox): Hide Selected = keyable 0 channelBox 0, Lock and Hide = also lock 1, Make Selected
+# Nonkeyable = keyable 0 channelBox 1 (shown grey), Make Selected Keyable = keyable 1.
 def _act_lock(self, context, ob, key):
-    return set_locked(ob, key, self.lock)
+    return set_channel_flags(ob, key, locked=self.lock)
 
 
 def _act_hide(self, context, ob, key):
-    if self.lock:
-        set_locked(ob, key, True)
-    _set_flag_list(ob, HIDDEN_PROP, _flag_list(ob, HIDDEN_PROP) + [key])
-    return True
+    return set_channel_flags(ob, key, locked=True if self.lock else None, keyable=False, channel_box=False)
 
 
 def _act_keyable(self, context, ob, key):
-    keys = [k for k in _flag_list(ob, NONKEYABLE_PROP) if k != key]
-    if not self.keyable:
-        keys.append(key)
-    _set_flag_list(ob, NONKEYABLE_PROP, keys)
-    return True
+    return set_channel_flags(ob, key, keyable=self.keyable, channel_box=None if self.keyable else True)
 
 
 def _act_duplicate(self, context, ob, key):
@@ -199,7 +195,8 @@ class ALLSET_OT_cb_show_all(bpy.types.Operator):
 
     def execute(self, context):
         for ob in targets(context):
-            _set_flag_list(ob, HIDDEN_PROP, [])
+            for key in _flag_list(ob, HIDDEN_PROP):
+                set_channel_flags(ob, key, channel_box=True)   # shown again; the keyable flag stays as it is
         return {'FINISHED'}
 
 

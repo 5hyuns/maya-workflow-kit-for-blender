@@ -638,29 +638,12 @@ def _limits(ob, name):
 
 
 def _keyable(ob, key):
-    cb = _cb()
-    return cb.is_keyable(ob, key) and not cb.is_hidden(ob, key)
+    return _cb().is_keyable(ob, key)
 
 
 def _set_channel_state(ob, key, keyable=None, channel_box=None):
-    """Maya Channel Control: keyable (shown), nonkeyable displayed (``-cb 1``) or hidden (``-k 0``)."""
-    cb = _cb()
-    hidden = [k for k in cb._flag_list(ob, cb.HIDDEN_PROP) if k != key]
-    nonkey = [k for k in cb._flag_list(ob, cb.NONKEYABLE_PROP) if k != key]
-    if keyable is False:
-        hidden.append(key)
-        nonkey.append(key)
-    elif keyable is None:
-        if cb.is_hidden(ob, key):
-            hidden.append(key)
-        if not cb.is_keyable(ob, key):
-            nonkey.append(key)
-    if channel_box is not None:
-        hidden = [k for k in hidden if k != key] if channel_box else hidden + [key]
-        if channel_box:
-            nonkey.append(key)
-    cb._set_flag_list(ob, cb.HIDDEN_PROP, hidden)
-    cb._set_flag_list(ob, cb.NONKEYABLE_PROP, nonkey)
+    """setAttr -keyable / -channelBox: the Channel Box's own writer (cb_keys.set_channel_flags)."""
+    _cb().set_channel_flags(ob, key, keyable=keyable, channel_box=channel_box)
 
 
 _MATRIX_ATTRS = {"worldMatrix": True, "wm": True, "matrix": False, "m": False}
@@ -678,13 +661,11 @@ def getAttr(attr, **kwargs):
     ob, name = _split_attr(attr)
     keys = channel_keys(ob, name)
     first = keys[0] if keys else None
-    if lock:
-        return bool(first and _cb().is_locked(ob, first))
-    if keyable:
-        return bool(first) and _keyable(ob, first)
-    if in_cb:
-        cb = _cb()
-        return bool(first) and not cb.is_keyable(ob, first) and not cb.is_hidden(ob, first)
+    if lock or keyable or in_cb:
+        if not first:
+            return False
+        locked, is_key, shown = _cb().channel_flags(ob, first)
+        return locked if lock else is_key if keyable else shown
     if name in _MATRIX_ATTRS:
         bpy.context.view_layer.update()
         return "matrix" if typ else _flat_matrix(maya_world(ob) if _MATRIX_ATTRS[name] else maya_local(ob))
@@ -725,14 +706,11 @@ def setAttr(attr, *values, **kwargs):
         return None
     if keys is None and (lock is not None or keyable is not None or in_cb is not None):
         raise ValueError(f"No attribute '{name}' on {ob.name}")
-    if lock is not None and keys:
+    if (lock is not None or keyable is not None or in_cb is not None) and keys:
         for k in keys:
-            if k != "v":
-                _cb().set_locked(ob, k, bool(lock))
-    if (keyable is not None or in_cb is not None) and keys:
-        for k in keys:
-            _set_channel_state(ob, k, None if keyable is None else bool(keyable),
-                               None if in_cb is None else bool(in_cb))
+            _cb().set_channel_flags(ob, k, locked=None if lock is None else bool(lock),
+                                    keyable=None if keyable is None else bool(keyable),
+                                    channel_box=None if in_cb is None else bool(in_cb))
     if not values:
         return None
     values = list(_flatten(values))

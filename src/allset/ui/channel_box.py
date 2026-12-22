@@ -42,6 +42,7 @@ from .cb_pane import (CB_SHARE, CB_SHARE_MAX, CB_LINES, cb_share, _hover, _round
 from .cb_keys import (MAIN, MAIN_BY_KEY, _LOCK_PROP, HIDDEN_PROP, NONKEYABLE_PROP, CUSTOM_PREFIX, HISTORY_PREFIX,
                       MODEL_PREFIX, INPUT_PREFIX, CON_PREFIX, SHAPE_PREFIX, BLEND_PREFIX, model_key, model_parts,
                       _flag_list, _set_flag_list, is_hidden, is_keyable, is_locked, set_locked, custom_keys,
+                      channel_flags, set_channel_flags, in_channel_box,
                       is_shape_key, is_input_key, is_constraint_key, input_key, constraint_key, input_parts,
                       is_blend_key, blend_path, is_history_key, row_key, channel_path, nice_name)
 from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, _virtual, input_label, SHAPE_LABELS,

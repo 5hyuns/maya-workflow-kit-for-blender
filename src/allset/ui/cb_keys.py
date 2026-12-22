@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Channel keys: the strings that name a Channel Box channel (tx ... v, custom "cp:", SHAPES "sh:", INPUTS "in:",
 constraint weight "cw:", blendShape weight "bw:", creation node "ph:", modeling node "mh:") and each node's lock /
-hide / keyable flags. Entry points: MAIN, channel_path, row_key, is_locked, set_locked.
+hide / keyable flags. Entry points: MAIN, channel_path, row_key, channel_flags, set_channel_flags (the one writer of
+lock / keyable / channelBox), is_locked, set_locked.
 Related: cb_values.py."""
 
 import bpy
@@ -64,6 +65,7 @@ def _set_flag_list(ob, prop, keys):
 
 
 def is_hidden(ob, key):
+    """Not in the Channel Box: nonkeyable and not displayed (keyable 0, channelBox 0)."""
     return key in _flag_list(ob, HIDDEN_PROP)
 
 
@@ -72,7 +74,48 @@ def is_keyable(ob, key):
         return False
     if key == "v" and is_bone(ob):
         return False   # Bone.hide lives on the armature data, not in the object's action
-    return key not in _flag_list(ob, NONKEYABLE_PROP)
+    # like Maya, a hidden channel is never keyable
+    return key not in _flag_list(ob, NONKEYABLE_PROP) and key not in _flag_list(ob, HIDDEN_PROP)
+
+
+def in_channel_box(ob, key):
+    """The channelBox flag: a nonkeyable channel the Channel Box still shows (grey). False for a keyable channel."""
+    return not is_keyable(ob, key) and not is_hidden(ob, key)
+
+
+def channel_flags(ob, key):
+    """(locked, keyable, channelBox) of one channel, as the Channel Box shows it and getAttr reports it."""
+    return is_locked(ob, key), is_keyable(ob, key), in_channel_box(ob, key)
+
+
+def set_channel_flags(ob, key, locked=None, keyable=None, channel_box=None):
+    """Write a channel's flags like setAttr -lock / -keyable / -channelBox; None leaves a flag as it is. Every
+    Channel Box Lock / Hide / Keyable command and the script commands go through here. Like Maya, a keyable channel
+    is always shown (channelBox applies to nonkeyable channels only) and keyable 0 keeps the channelBox flag."""
+    done = True
+    if locked is not None:
+        done = set_locked(ob, key, bool(locked))   # False: a channel Blender can't lock (Visibility)
+    if keyable is None and channel_box is None:
+        return done
+    hidden = set(_flag_list(ob, HIDDEN_PROP))
+    nonkey = set(_flag_list(ob, NONKEYABLE_PROP))
+    k = key not in nonkey and key not in hidden
+    cb = not k and key not in hidden
+    if keyable is not None:
+        k = bool(keyable)
+        if k:
+            cb = False
+    if channel_box is not None and not k:
+        cb = bool(channel_box)
+    hidden.discard(key)
+    nonkey.discard(key)
+    if not k:
+        nonkey.add(key)
+        if not cb:
+            hidden.add(key)
+    _set_flag_list(ob, HIDDEN_PROP, hidden)
+    _set_flag_list(ob, NONKEYABLE_PROP, nonkey)
+    return True
 
 
 def is_locked(ob, key):
