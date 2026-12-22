@@ -1226,6 +1226,29 @@ def test_snap_scale_convert_and_range_rows():
     run_rows(_rows_snap_scale_convert_range())
 
 
+def test_skin_attribute_rows():
+    """skinCluster Skinning Method and Normalize Weights: Channel Box INPUTS rows, Attribute Editor, Skin menu."""
+    import test_skin_attrs_one_rule as sa
+
+    def cb_row(name, text):
+        return lambda s: sa._type(s[1], name, text)
+
+    def ae_method(s):
+        s[0].allset_skinning_method = "DUAL_QUATERNION"
+
+    run_rows([
+        ("Skinning Method", "operators.skin_method.set_method", sa._scene, {
+            "Attribute Editor skinCluster Skinning Method": ae_method,
+            "Channel Box INPUTS Skinning Method": cb_row("maya:skinningMethod", "Dual Quaternion"),
+        }),
+        ("Normalize Weights mode", "operators.skin_normalize_weights.apply_mode", sa._scene, {
+            "Skin > Normalize Weights > Enable Weight Post Normalization":
+                _menu("Skin/Normalize Weights/Enable Weight Post Normalization"),
+            "Channel Box INPUTS Normalize Weights": cb_row("maya:normalizeWeights", "Post"),
+        }),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

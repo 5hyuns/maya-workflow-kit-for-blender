@@ -94,8 +94,17 @@ def _virtual(owner, name):
         return film_fit.channel_attr(name)
     if not isinstance(owner, bpy.types.Modifier):
         return None
-    from ..operators import deformers
+    from ..operators import deformers, skin_attrs
+    skin = skin_attrs.attrs(owner)
+    if skin is not None:
+        return next((a for a in skin if deformers.PREFIX + a.key == name), None)
     return deformers.attr(owner, name)
+
+
+def row_choices(owner, name):
+    """The choice names of an enum row (Channel Box entry kind ENUM), else ()."""
+    v = _virtual(owner, name)
+    return getattr(v, "choices", ()) if v is not None else ()
 
 
 def input_label(mod, name):
@@ -412,10 +421,12 @@ def _row_write(owner, kind, name, value):
 
 
 def _modifier_props(mod, limit=10):
-    """Editable scalar properties of a modifier, Maya INPUTS-style; a kit Maya deformer shows
-    its Maya attributes instead (``maya:<key>`` rows, operators/deformers.ATTRS)."""
-    from ..operators import deformers
-    maya = deformers.attrs(mod)
+    """Editable scalar properties of a modifier, Maya INPUTS-style; a kit Maya deformer or a skin shows
+    its Maya attributes instead (``maya:<key>`` rows, operators/deformers.ATTRS, operators/skin_attrs.ATTRS)."""
+    from ..operators import deformers, skin_attrs
+    maya = skin_attrs.attrs(mod)
+    if maya is None:
+        maya = deformers.attrs(mod)
     if maya is not None:
         return [deformers.PREFIX + a.key for a in maya]
     skip ={"name", "show_expanded", "show_on_cage", "show_in_editmode", "show_render",
