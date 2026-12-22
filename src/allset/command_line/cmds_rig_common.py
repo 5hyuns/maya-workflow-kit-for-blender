@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared lookups of the maya.cmds rig commands: the ID property names, the Maya constraint node registry kept on
-each constrained object (find, list, name, aliases, the channels something else drives), channel values after
-constraints (``constrained_values``, ``maya_euler``) and the joint lookup (``find_joint``, ``joint_world``,
-``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
+"""Shared lookups of the maya.cmds rig commands: the ID property names, the channels something other than a
+constraint node drives (the nodes themselves: operators/constraint_nodes.py), channel values after constraints
+(``constrained_values``, ``maya_euler``) and the joint lookup (``find_joint``, ``joint_world``, ``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
 
 import math
 import types
@@ -12,10 +11,8 @@ from mathutils import Matrix, Vector
 
 from .cmds_shim import _from_bu, _from_rad, _view_layer
 
-NODES = "allset_cmds_nodes"          # object ID property: Maya constraint nodes {name: {type, targets, ...}}
 JOINT_RADIUS = "allset_radius"       # bone ID property: Maya joint radius (default 1)
 JOINT_ORIENT = "allset_joint_orient"  # bone ID property: Maya jointOrient in radians (cmds.joint makes 0 0 0)
-UP_PREFIX = ".allset_up_"            # hidden helper (no scene, fake user): an aim node's world-up space
 
 CHANNELS = {"parentConstraint": "tr", "pointConstraint": "t", "orientConstraint": "r", "scaleConstraint": "s",
             "aimConstraint": "r"}
@@ -35,78 +32,20 @@ def _cb():
     return channel_box
 
 
-# --- constraint nodes ----------------------------------------------------------------------------------------------
+# --- constraint nodes (operators/constraint_nodes.py: the one node model of the menu and the commands) -------------
 
-def _registry(ob):
-    d = ob.get(NODES)
-    return d.to_dict() if d is not None and hasattr(d, "to_dict") else {}
-
-
-def _store(ob, reg):
-    if reg:
-        ob[NODES] = reg
-    elif NODES in ob.keys():
-        del ob[NODES]
-
-
-def _owners():
-    return [o for o in bpy.data.objects if NODES in o.keys()]
-
-
-def nodes_of(ob):
-    """[(node name, entry)] of ``ob`` in creation order (Maya lists them after the shape)."""
-    return list(_registry(ob).items())
-
-
-def find_node(name):
-    """(owner, node name, entry) of the Maya constraint node ``name``, else None."""
-    short = str(name).rsplit("|", 1)[-1]
-    for ob in _owners():
-        entry = _registry(ob).get(short)
-        if entry is not None:
-            return ob, short, entry
-    return None
-
-
-def _node_of_type(ob, mtype):
-    return next((n for n, e in nodes_of(ob) if e["type"] == mtype), None)
-
-
-def _cons(ob, entry):
-    """The node's Blender constraints, in target order."""
-    return [c for c in (ob.constraints.get(n) for n in entry["targets"]) if c is not None]
+def _nodes():
+    from ..operators import constraint_nodes
+    return constraint_nodes
 
 
 def _target(con):
     return getattr(con, "target", None)
 
 
-def _aliases(ob, entry):
-    out = []
-    for cname, info in entry["targets"].items():
-        con = ob.constraints.get(cname)
-        tgt = _target(con) if con is not None else None
-        out.append(f"{tgt.name if tgt is not None else ''}W{info['i']}")
-    return out
-
-
 def _taken_names():
     names = {o.name for o in bpy.data.objects} | set(joint_names())
-    for ob in _owners():
-        names |= set(_registry(ob))
-    return names
-
-
-def _new_node_name(owner, mtype, name=None):
-    from ..operators import naming
-    taken = _taken_names()
-    if name:
-        if name not in taken:
-            return name
-        base = naming.base_name(name)
-        return f"{base}{naming.next_number(base, taken)}"
-    base = f"{owner.name}_{mtype}"
-    return f"{base}{naming.next_number(base, taken)}"
+    return names | {n.name for n in _nodes().all_nodes()}
 
 
 def _keys_of(cons):
@@ -115,8 +54,9 @@ def _keys_of(cons):
 
 
 def _foreign_keys(ob, node=None):
-    """Channels of ``ob`` that something other than ``node`` drives: other constraints, connections / drivers."""
-    own = set(_registry(ob).get(node, {}).get("targets", {})) if node else set()
+    """Channels of ``ob`` that something other than ``node`` (a constraint_nodes.Node) drives: other constraints,
+    connections / drivers."""
+    own = {c.name for c in node.cons} if node is not None else set()
     keys = _keys_of(c for c in ob.constraints if c.name not in own)
     cb = _cb()
     keys |= {k for k in MAIN_KEYS + ("v",) if cb.driver(ob, k) is not None}

@@ -19,7 +19,7 @@ from mathutils import Vector
 
 from .. import results
 from ..ui import channel_box as cb
-from . import constrain_multi, maya_errors, picked_nodes, scene_axes
+from . import constrain_multi, constraint_nodes, maya_errors, picked_nodes, scene_axes
 
 CONSTRAINT_TYPES = (
     ('CHILD_OF', "Parent", "Maya parentConstraint (Child Of; the offset is kept like Maya's Maintain Offset)"),
@@ -110,6 +110,8 @@ class ALLSET_OT_constrain(bpy.types.Operator):
             self.report({'WARNING'}, CONSTRAIN_HINT)
             return {'CANCELLED'}
         con = cons[-1]
+        # the node name, given once like Maya (operators/constraint_nodes.py)
+        constraint_nodes.adopt(arm.pose.bones[owner] if arm is not None else bpy.data.objects[owner], con)
         if arm is not None:
             from .joints import free_location_constrained
             free_location_constrained(context, arm)       # a Maya child joint's translate is free
@@ -126,7 +128,8 @@ class ALLSET_OT_constrain(bpy.types.Operator):
     def _multi(self, context, owner, targets, label):
         """Maya multi-target constraint: one node, weighted average of the targets."""
         mo = None if self.maintain_offset == 'DEFAULT' else self.maintain_offset == 'ON'
-        constrain_multi.build(context, owner, targets, self.type, mo, self.weight)
+        # the same node maker as the script commands (operators/constraint_nodes.py)
+        constraint_nodes.create(context, owner, targets, constraint_nodes.MAYA_TYPE[self.type], mo, self.weight)
         names = ", ".join(constrain_multi.target_label(t, sub) for t, sub in targets)
         owner_name = owner.name
         if isinstance(owner, bpy.types.PoseBone):
