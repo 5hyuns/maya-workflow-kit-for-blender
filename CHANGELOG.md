@@ -6,6 +6,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Center Pivot, Freeze and Reset Transformations act on the selection the script commands use**, hidden selected objects
+  included; a playback start or end typed past the animation range widens it, like Maya (`playbackOptions` leaves it);
+  Set Blend Shape Target Weight Keys keys animation layers like the Channel Box (#932).
 - **One skin weight rule for the Component Editor, Paint Skin Weights Flood and `skinPercent -tv`**: the rest goes to the
   other influences by their weights, or by distance to their bones at bind time when they are all 0; Post and Hold work
   like Maya (#931).
