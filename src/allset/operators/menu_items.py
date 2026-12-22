@@ -216,20 +216,13 @@ class ALLSET_OT_object_display(bpy.types.Operator):
         if not obs:
             self.report({'WARNING'}, "Nothing selected.")
             return {'CANCELLED'}
-        from ..marking.rmb_items import BBOX_OWN     # the display before Bounding Box, as the right-click item keeps it
         from ..ui import display_layers
         for ob in obs:
-            # the object's own Template (a Template layer is separate, like Maya): ui/display_layers owns it
+            # the object's own Template / display (a Template layer is separate, like Maya): ui/display_layers owns it
             if self.kind in ('TEMPLATE', 'UNTEMPLATE'):
                 display_layers.set_template(ob, self.kind == 'TEMPLATE')
-            elif self.kind == 'BBOX':
-                if ob.display_type != 'BOUNDS':
-                    ob[BBOX_OWN] = ob.display_type
-                    ob.display_type = 'BOUNDS'
-            elif ob.display_type == 'BOUNDS':
-                ob.display_type = ob.get(BBOX_OWN) or 'TEXTURED'
-                if BBOX_OWN in ob:
-                    del ob[BBOX_OWN]
+            else:
+                display_layers.set_bounding_box(ob, self.kind == 'BBOX')
         return {'FINISHED'}
 
 

@@ -189,6 +189,23 @@ def set_template(ob, on):
         del ob[TEMPLATE_PROP]
 
 
+BBOX_PROP = "allset_bbox_own"     # the object's own display before Bounding Box, kept while it is drawn as a box
+
+
+def set_bounding_box(ob, on):
+    """Bounding Box / No Bounding Box of the object's own display (the one writer: Display > Object Display and the
+    right-click Actions item). A Template / Reference layer keeps overriding the display until it stops."""
+    own = own_display(ob, "display_type")
+    if on:
+        if own != 'BOUNDS':
+            ob[BBOX_PROP] = own
+            set_own_display(ob, display_type='BOUNDS')
+    elif own == 'BOUNDS':
+        set_own_display(ob, display_type=ob.get(BBOX_PROP) or 'TEXTURED')
+        if BBOX_PROP in ob:
+            del ob[BBOX_PROP]
+
+
 def _get_template(ob):
     return is_template(ob)
 
