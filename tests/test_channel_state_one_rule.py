@@ -98,47 +98,73 @@ def test_unlock_and_make_keyable():
 
 
 def test_show_all_gives_one_state_whoever_hid_the_channel():
-    """Hidden from the Channel Box or by setAttr -keyable 0: Show All brings both back the same way."""
-    a, b = _fresh("cbHidden", "scriptHidden")
+    """Hidden from the Channel Box or by setAttr -keyable 0: Show All brings both back keyable, the lock kept (like
+    Maya's Channel Control moving a hidden channel to the keyable list)."""
+    a, b, c = _fresh("cbHidden", "scriptHidden", "lockHidden")
     _pick(a, ["tx"])
     bpy.ops.allset.cb_hide(lock=False)
     cmds.setAttr("scriptHidden.tx", keyable=False)
+    _pick(c, ["tx"])
+    bpy.ops.allset.cb_hide(lock=True)
     assert _state(a, "tx") == _state(b, "tx") == HIDDEN
-    for ob in (a, b):
+    assert _state(c, "tx") == (True, False, False)
+    for ob in (a, b, c):
         _pick(ob, [])
         assert bpy.ops.allset.cb_show_all() == {'FINISHED'}
-    assert _state(a, "tx") == _state(b, "tx"), (_state(a, "tx"), _state(b, "tx"))
-    assert _state(a, "tx")[1] or _state(a, "tx")[2], "shown again"
+    assert _state(a, "tx") == _state(b, "tx") == KEYABLE
+    assert _state(c, "tx") == (True, True, False)
 
 
 def test_script_flags_like_maya():
     ob, = _fresh("cube")
-    # a keyable channel is always shown: channelBox only matters for a nonkeyable one
-    cmds.setAttr("cube.tx", channelBox=True)
-    assert _state(ob, "tx") == KEYABLE
-    cmds.setAttr("cube.tx", channelBox=False)
-    assert _state(ob, "tx") == KEYABLE
-    # keyable 0 keeps the channelBox flag: a grey channel stays shown, a keyable one is hidden
+    # channelBox 1 on a keyable channel turns keyable off (grey); channelBox 0 on a keyable one changes nothing
+    cmds.setAttr("cube.rx", channelBox=True)
+    assert _state(ob, "rx") == GREY
+    cmds.setAttr("cube.ry", channelBox=False)
+    assert _state(ob, "ry") == KEYABLE
+    # keyable 0 hides a keyable channel and leaves a grey one shown; keyable 1 clears channelBox
+    cmds.setAttr("cube.ry", keyable=False)
+    assert _state(ob, "ry") == HIDDEN
+    cmds.setAttr("cube.ry", keyable=True)
+    assert _state(ob, "ry") == KEYABLE
     cmds.setAttr("cube.ty", keyable=False, channelBox=True)
     cmds.setAttr("cube.ty", keyable=False)
     assert _state(ob, "ty") == GREY
-    cmds.setAttr("cube.tz", keyable=False)
-    assert _state(ob, "tz") == HIDDEN
-    cmds.setAttr("cube.tz", channelBox=True)
-    assert _state(ob, "tz") == GREY
-    cmds.setAttr("cube.tz", keyable=True)
-    assert _state(ob, "tz") == KEYABLE
+    cmds.setAttr("cube.ty", keyable=True)
+    assert _state(ob, "ty") == KEYABLE
+    # tz: -k 0, -cb 1, -cb 0, -k 1 = hidden, grey, hidden, keyable
+    seq = []
+    for flags in ({"keyable": False}, {"channelBox": True}, {"channelBox": False}, {"keyable": True}):
+        cmds.setAttr("cube.tz", **flags)
+        seq.append(_state(ob, "tz"))
+    assert seq == [HIDDEN, GREY, HIDDEN, KEYABLE], seq
     # a whole compound attribute writes each channel
     cmds.setAttr("cube.rotate", lock=True)
     assert all(_state(ob, k)[0] for k in ("rx", "ry", "rz"))
 
 
+def _keyed(ob):
+    fcs = cb._fcurves(ob)
+    return sorted((fc.data_path, fc.array_index) for fc in fcs) if fcs else []
+
+
 def test_hidden_channel_is_not_keyed():
-    """Like Maya, a hidden channel is not keyable: Key Selected and setKeyframe leave it."""
+    """Like Maya, a hidden channel is not keyable: S, setKeyframe and Key Selected leave it (9 of 10 channels)."""
+    for lock in (False, True):
+        for how in ("S", "script"):
+            ob, = _fresh("cube")
+            _pick(ob, ["tx"])
+            bpy.ops.allset.cb_hide(lock=lock)
+            _pick(ob, [])
+            if how == "S":
+                assert bpy.ops.allset.set_key() == {'FINISHED'}
+            else:
+                cmds.setKeyframe("cube")
+            got = _keyed(ob)
+            assert len(got) == 9 and ("location", 0) not in got, (lock, how, got)
     ob, = _fresh("cube")
     _pick(ob, ["tx", "ty"])
     bpy.ops.allset.cb_hide(lock=False)
-    assert not cb.is_keyable(ob, "tx")
     _pick(ob, ["tx", "ty", "tz"])
     bpy.ops.allset.cb_key_selected()
     assert cb.fcurve(ob, "tx") is None and cb.fcurve(ob, "tz") is not None

@@ -196,7 +196,8 @@ class ALLSET_OT_cb_show_all(bpy.types.Operator):
     def execute(self, context):
         for ob in targets(context):
             for key in _flag_list(ob, HIDDEN_PROP):
-                set_channel_flags(ob, key, channel_box=True)   # shown again; the keyable flag stays as it is
+                # back as keyable, the lock kept (what Maya's Channel Control "<< Move" does for a hidden channel)
+                set_channel_flags(ob, key, keyable=True)
         return {'FINISHED'}
 
 
@@ -405,7 +406,7 @@ class ALLSET_MT_cb_show(bpy.types.Menu):
 
     def draw(self, context):
         lay = self.layout
-        # Maya's rows; Show All also brings back channels hidden with Hide Selected
+        # Maya's rows; the kit's Show All also brings back hidden channels (in Maya only Channel Control does)
         for label in ("Assets", "Attributes", "-", "Invert Shown"):
             lay.separator() if label == "-" else chrome.grey(lay, label)
         lay.operator("allset.cb_show_all", text="Show All")

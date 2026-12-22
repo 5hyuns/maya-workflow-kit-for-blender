@@ -90,8 +90,9 @@ def channel_flags(ob, key):
 
 def set_channel_flags(ob, key, locked=None, keyable=None, channel_box=None):
     """Write a channel's flags like setAttr -lock / -keyable / -channelBox; None leaves a flag as it is. Every
-    Channel Box Lock / Hide / Keyable command and the script commands go through here. Like Maya, a keyable channel
-    is always shown (channelBox applies to nonkeyable channels only) and keyable 0 keeps the channelBox flag."""
+    Channel Box Lock / Hide / Keyable command and the script commands go through here. Like Maya: keyable 1 clears
+    channelBox; keyable 0 hides a keyable channel and leaves a grey one shown; channelBox 1 makes the channel
+    nonkeyable and grey; channelBox 0 hides a grey channel and leaves a keyable one as it is."""
     done = True
     if locked is not None:
         done = set_locked(ob, key, bool(locked))   # False: a channel Blender can't lock (Visibility)
@@ -105,8 +106,10 @@ def set_channel_flags(ob, key, locked=None, keyable=None, channel_box=None):
         k = bool(keyable)
         if k:
             cb = False
-    if channel_box is not None and not k:
-        cb = bool(channel_box)
+    if channel_box:
+        k, cb = False, True         # like Maya, channelBox 1 turns keyable off: the channel shows grey
+    elif channel_box is not None and not k:
+        cb = False
     hidden.discard(key)
     nonkey.discard(key)
     if not k:
