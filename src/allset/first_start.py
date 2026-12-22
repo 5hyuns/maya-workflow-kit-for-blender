@@ -100,6 +100,46 @@ def _absolute_paths(folder):
                 block.filepath = os.path.normpath(bpy.path.abspath(block.filepath, start=folder))
 
 
+def new_scene_options(options=None):
+    """The New Scene Options a new scene uses: ``options`` (the option window's values, all of them) or the saved
+    ones with the New Scene Time. Returns (options, full)."""
+    if options is None:
+        from .operators import option_windows
+        return option_windows.new_scene_values()
+    return options, True
+
+
+def load_new_scene(read, options, full, before):
+    """The scene File > New Scene and maya.cmds ``file -new`` both make: the New Scene Options' default scene, else
+    the layout file, read by ``read(path)``; then the options' units and time and Maya's startup cameras persp /
+    top / front / side at the head of the DAG (#117). Returns (``read``'s result, the default scene or None)."""
+    own = default_scene(options)
+    res = None
+    if own is not None:
+        try:
+            res = read(own)
+            _absolute_paths(os.path.dirname(own))
+        except RuntimeError as ex:
+            _say(f"Default scene: {str(ex).strip().splitlines()[-1]}")
+            own = None
+    if own is None:
+        res = read(app_template.STARTUP)
+    from .operators import option_windows, startup_cameras
+    scene = bpy.context.scene or (bpy.data.scenes[0] if bpy.data.scenes else None)
+    if scene is not None:
+        option_windows.apply_new_scene(scene, options, full, before)     # the unit first: the cameras stand in it
+        startup_cameras.ensure(scene, scene.view_layers[0])
+    return res, own
+
+
+def new_scene_display():
+    """The display preferences every new scene starts with."""
+    from .operators import poly_display
+    poly_display.new_scene_display()       # Preferences > Display > Polygons (#731)
+    from .operators import key_batch3
+    key_batch3.new_scene_background()      # Preferences > Display > View > Background, Alt+B (#738)
+
+
 def new_maya_scene(options=None):
     """Replace the open file with a new untitled file in the Maya layout (not from inside an operator), with the
     New Scene Options: ``options`` (the option window's values) or the saved ones and the New Scene Time. With Enable
@@ -107,10 +147,7 @@ def new_maya_scene(options=None):
     workspaces (#793)."""
     _armed[0] = False      # this load is the Maya layout: the start hook must not load it again (#47)
     from .operators import option_windows
-    if options is None:
-        options, full = option_windows.new_scene_values()
-    else:
-        full = True
+    options, full = new_scene_options(options)
     old = bpy.context.scene
     before = option_windows.scene_units(old) if old is not None else None
     win = _window()
@@ -123,22 +160,10 @@ def new_maya_scene(options=None):
         prev = bpy.data.workspaces.get(name) if isinstance(name, str) else None
         if prev is not None and not switch.is_maya_workspace(prev):
             switch.START_WORKSPACE["name"] = prev.name
-    own = default_scene(options)
-    if own is not None:
-        try:
-            res = _read(win, own)
-            _absolute_paths(os.path.dirname(own))
-        except RuntimeError as ex:
-            _say(f"Default scene: {str(ex).strip().splitlines()[-1]}")
-            own = None
-    if own is None:
-        res = _read(_window(), app_template.STARTUP)
-    # Maya's startup cameras persp / top / front / side head the new scene's DAG (#117)
-    from .operators import startup_cameras, units
+    res, own = load_new_scene(lambda path: _read(_window(), path), options, full, before)
+    from .operators import units
     scene = bpy.context.scene or (bpy.data.scenes[0] if bpy.data.scenes else None)
     if scene is not None:
-        option_windows.apply_new_scene(scene, options, full, before)     # the unit first: the cameras stand in it
-        startup_cameras.ensure(scene, scene.view_layers[0])
         if own is None and abs(units.maya_unit(scene) - 0.01) > 1e-9:    # the layout file is in centimetres (#773)
             for ws in bpy.data.workspaces:
                 if switch.is_maya_workspace(ws):
@@ -162,10 +187,7 @@ def new_maya_scene(options=None):
         # sizes, shading, Outliner, icons final before the first frame, like a switch (else timers settle them
         # one after another over the first second)
         switch._prepare_layout(win, shown, fresh=True)
-    from .operators import poly_display
-    poly_display.new_scene_display()       # Preferences > Display > Polygons (#731)
-    from .operators import key_batch3
-    key_batch3.new_scene_background()      # Preferences > Display > View > Background, Alt+B (#738)
+    new_scene_display()
     return res
 
 

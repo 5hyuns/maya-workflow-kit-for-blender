@@ -11,6 +11,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   not "Maya Command in Component Mode".
 - **A user shelf button for a Maya menu item follows the item's own rules**: a Surfaces item is no longer taken for a mesh
   command.
+- **maya.cmds file -new makes the scene File > New Scene makes**: the New Scene Options' units and time and the
+  startup cameras persp / top / front / side, like Maya.
 - **Delete in an Outliner showing Blender's rows is the Delete command**: the startup cameras stay and the helpers a
   deleted object owns go with it, like Delete in the viewport.
 - **A child joint's Translate in Pose Mode is its offset from its parent**, like Maya (a Joint Tool chain reads 3 0 0,
