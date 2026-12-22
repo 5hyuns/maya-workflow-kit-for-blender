@@ -501,3 +501,56 @@ def remove_targets(context, node, gone):
     owner.id_data.update_tag()
     context.view_layer.update()
     return find(name)
+
+
+# --- copies: their own node names -------------------------------------------------------------------------------
+
+def _rename(owner, node, name):
+    """Give ``node`` the stored name ``name`` (a one-target node's constraint takes it too)."""
+    key = _key(owner, node.head)
+    if node.group is None:
+        kinds = owner.get(KINDS)
+        kind = kinds.get(key) if kinds is not None else None
+        _forget(owner, key)
+        node.head.name = name
+        if kind:
+            d = dict(owner.get(KINDS) or {})
+            d[node.head.name] = kind
+            owner[KINDS] = d
+    _remember(owner, node.head, name)
+
+
+def _owner_name_default(name, mtype):
+    """True for a name made from an owner (``<object>_<type>N``), False for one given with ``-n``."""
+    import re
+    return re.fullmatch(r".+_" + re.escape(mtype) + r"\d+", name) is not None
+
+
+def renew_names(owner):
+    """A copy's nodes get names of their own, like Maya: the copy pCube2's node is pCube2_parentConstraint1, a node
+    named ``myPC`` gets the next free ``myPC<n>``. Entries left by constraints the copy doesn't have go."""
+    names = owner.get(NAMES)
+    if names is None:
+        return
+    live = set()
+    for node in nodes(owner):
+        stored = stored_name(owner, node.head)
+        if stored is None:
+            continue
+        given = None if _owner_name_default(stored, node.type) else stored
+        name = new_name(owner, node.type, given, exclude=node.head)
+        if name != stored:
+            _rename(owner, node, name)
+        live.add(_key(owner, node.head))
+    for key in [k for k in (owner.get(NAMES) or {}) if k not in live]:
+        _forget(owner, key)
+
+
+def renew_copy(ob):
+    """``renew_names`` for a copied object and its joints."""
+    renew_names(ob)
+    if ob.type == 'ARMATURE' and ob.pose is not None:
+        for pb in ob.pose.bones:
+            if NAMES in pb.keys():
+                renew_names(pb)
+

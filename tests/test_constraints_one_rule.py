@@ -217,3 +217,29 @@ def test_channel_box_weight_is_the_node_weight():
         bpy.context.view_layer.update()
         assert cmds.pointConstraint(node.name, q=True, weight=True) == [0.25, 1.0]
         _close(_m(cube.matrix_world.translation), (0.8, 0, 3.2), f"{route}: weights 0.2 / 0.8")
+
+
+def test_copy_gets_its_own_node_name():
+    """Duplicate Special with the input graph (menu and script command ``-un``): the copy's node is named after the
+    copy, like Maya. A plain Duplicate leaves the copy without constraints and without their names."""
+    for route in ("menu", "cmds", "plain"):
+        cube = _make("cmds", "parentConstraint")
+        for o in bpy.context.scene.objects:
+            o.select_set(o == cube)
+        bpy.context.view_layer.objects.active = cube
+        if route == "menu":
+            assert bpy.ops.allset.duplicate_special(input_graph=True) == {'FINISHED'}
+            copy = bpy.context.active_object
+        elif route == "cmds":
+            copy = bpy.data.objects[cmds.duplicate("pCube1", un=True)[0]]
+        else:
+            copy = bpy.data.objects[cmds.duplicate("pCube1")[0]]
+        assert copy is not cube and copy.name == "pCube2", copy.name
+        assert [n.name for n in cn.nodes(cube)] == ["pCube1_parentConstraint1"]
+        if route == "plain":
+            assert not cn.nodes(copy) and cn.NAMES not in copy.keys()
+            continue
+        assert [n.name for n in cn.nodes(copy)] == ["pCube2_parentConstraint1"], [n.name for n in cn.nodes(copy)]
+        assert sorted(cmds.ls(type="parentConstraint")) == ["pCube1_parentConstraint1", "pCube2_parentConstraint1"]
+        assert cmds.parentConstraint("pCube2_parentConstraint1", q=True, wal=True) == ["AW0", "BW1"]
+
