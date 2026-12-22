@@ -293,41 +293,138 @@ def moved(ob, path, index, value):
     return old is None or abs(old - value) > EPS * max(1.0, abs(value))
 
 
-def key_changed(ob, frame, keyed=None):
-    """Key the changed keyed channels of ``ob`` at ``frame``; returns how many keys were set. ``keyed`` (a list)
-    gets the (path, index, value) of each keyed channel."""
+def key_changed(ob, frame, keyed=None, only=None):
+    """Maya Auto Key, the one rule of every entry: key the channels of ``ob`` that changed (their value moved and
+    differs from their curve at ``frame``, the current frame) and already have keys; channels without keys are left
+    unkeyed. Each channel is keyed like the S key keys it (``cb_values.keyframe``). ``only``: a set of (data path,
+    index), the curves of the channels an entry wrote. Returns how many channels were keyed; ``keyed`` (a list) gets
+    the (path, index, value) of each keyed curve."""
     from . import anim_layers
     if anim_layers.has_layers(ob):
         # Maya animation layers: solved onto the target layer like the kit's S key
         count = 0
         for path, index, value in changed_layer_channels(ob, frame):
-            if not moved(ob, path, index, value):
+            if not moved(ob, path, index, value) or (only is not None and (path, index) not in only):
                 continue
             if anim_layers.key(ob, path, index, frame, value):
                 count += 1
                 if keyed is not None:
                     keyed.append((path, index, value))
         return count
+    changed = [(fc, value) for fc, value in changed_curves(ob, frame)
+               if moved(ob, fc.data_path, fc.array_index, value)
+               and (only is None or (fc.data_path, fc.array_index) in only)]
     count = 0
-    from . import references
-    for fc, value in changed_curves(ob, frame):
-        group = fc.group.name if fc.group is not None else ""
-        path, index = fc.data_path, fc.array_index
-        if not moved(ob, path, index, value):
-            continue
-        # a single value (a deformer's Curvature, Visibility) has a curve at index 0 but is keyed without an index
-        single = isinstance(ob.path_resolve(path), (int, float, bool))
-        references.editable_action(ob)     # a referenced node animated in its file (#745)
+    for curves, write in _channel_writes(ob, changed):
         try:
-            ob.keyframe_insert(path, index=-1 if single else index, frame=frame, group=group)
-            from . import graph_key_menu      # default tangents, like Maya
-            graph_key_menu.after_insert(ob, path, index, frame)
+            done = write()
+        except (RuntimeError, TypeError, ValueError, AttributeError):
+            done = False
+        if done:
             count += 1
             if keyed is not None:
-                keyed.append((path, index, value))
-        except (RuntimeError, TypeError):
-            pass
+                keyed.extend((fc.data_path, fc.array_index, value) for fc, value in curves)
     return count
+
+
+def split_path(path):
+    """(struct path, property) of an F-curve data path: ``pose.bones["a.b"].location`` -> (``pose.bones["a.b"]``,
+    ``location``), ``pose.bones["a"]["speed"]`` -> (``pose.bones["a"]``, ``["speed"]``), ``location`` -> ("",
+    ``location``)."""
+    depth, quote, escaped, cut = 0, None, False, -1
+    for i, ch in enumerate(path):
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "[":
+            if depth == 0:
+                cut = i
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+        elif ch == "." and depth == 0:
+            cut = i
+    if cut < 0:
+        return "", path
+    return path[:cut], path[cut + 1:] if path[cut] == "." else path[cut:]
+
+
+def _channel_writes(node, changed):
+    """[(curves, write)] for the changed curves of ``node``: one write per channel through the S key's owner
+    (``cb_values.keyframe``: a quaternion is one rotation, a joint's Translate keys the bone location components that
+    changed), any other animated property keyed by itself."""
+    from ..ui import cb_values
+    groups = {}     # channel -> [struct, channel key or property name, index set or index, curves, is a channel]
+    for fc, value in changed:
+        path, index = fc.data_path, fc.array_index
+        head, name = split_path(path)
+        struct = node.path_resolve(head) if head else node
+        key = cb_values.field_channel(struct, name, index)
+        if key is None:
+            single = isinstance(node.path_resolve(path), (int, float, bool))
+            groups[(path, index)] = [struct, name, -1 if single else index, [(fc, value)], False]
+            continue
+        bone_loc = cb_values.is_bone(struct) and key in ("tx", "ty", "tz")
+        if bone_loc:
+            key = "tx"
+        group = groups.setdefault((struct.as_pointer(), key), [struct, key, set() if bone_loc else None, [], True])
+        group[3].append((fc, value))
+        if bone_loc:
+            group[2].add(index)
+
+    def write(struct, name, index, is_channel):
+        if is_channel:
+            return lambda: cb_values.keyframe(struct, name, indices=index)
+        return lambda: cb_values.insert_key(struct, name, index)
+    return [(g[3], write(g[0], g[1], g[2], g[4])) for g in groups.values()]
+
+
+def key_now(nodes, scene=None, only=None):
+    """Auto Key right after an entry changed channels of ``nodes`` (Channel Box, Attribute Editor, script commands):
+    ``key_changed`` on each at the current frame. Viewport transforms reach the same rule when they end (``_flush``).
+    ``only``: {node pointer: set of (data path, index)} limits a node to the curves of the channels written. Returns
+    how many channels were keyed."""
+    scene = scene if scene is not None else bpy.context.scene
+    if not enabled(scene):
+        return 0
+    count = 0
+    for node in dict.fromkeys(n for n in nodes if n is not None):
+        try:
+            if node.animation_data is None:
+                continue
+        except (ReferenceError, AttributeError):
+            continue
+        count += key_changed(node, scene.frame_current,
+                             only=None if only is None else only.get(node.as_pointer(), set()))
+        remember(node)
+    return count
+
+
+def key_channels(ob, keys, scene=None):
+    """``key_now`` for Channel Box channels ``keys`` of ``ob`` (a node or a joint): only the curves behind them (all
+    three bone location curves for a joint's Translate, which mixes them)."""
+    from ..ui import cb_values
+    owners, only = [], {}
+    for key in keys:
+        try:
+            owner = cb_values.curve_owner(ob, key)
+            if owner is None:
+                continue
+            paths = only.setdefault(owner.as_pointer(), set())
+            paths.update((fc.data_path, fc.array_index) for fc in cb_values.channel_fcurves(ob, key))
+            if cb_values.is_bone(ob) and key in ("tx", "ty", "tz"):
+                loc = ob.path_from_id("location")
+                paths.update((loc, i) for i in range(3))
+        except (ReferenceError, AttributeError, KeyError, TypeError, ValueError):
+            continue
+        owners.append(owner)
+    return key_now(owners, scene, only)
 
 
 def _flush():

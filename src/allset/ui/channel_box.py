@@ -159,7 +159,6 @@ def apply_entry(key, text, context=None):
     if cb_points.is_point_key(key):            # a cell of the CVs table (#789)
         return cb_points.apply_entry(key, text, context)
     scene = context.scene
-    autokey = auto_key.enabled(scene)
     entries = []
     models = {}
     histories = {}
@@ -208,8 +207,8 @@ def apply_entry(key, text, context=None):
                 hook(ob, k)
         else:
             set_value(ob, k, value)
-        if autokey and auto_keys(ob, k, context):
-            keyframe(ob, k)
+    for ob, k, _value in entries:
+        auto_key.key_channels(ob, [k], scene)       # Maya Auto Key: the changed channels that have keys
     for node, params in (*models.values(), *histories.values()):
         try:
             node.commit(context, params)
@@ -271,7 +270,6 @@ def apply_row_entry(row, text, context=None):
     if row.kind == "CUSTOM":
         return apply_entry(CUSTOM_PREFIX + row.name, text, context)
     ld = lead(context)
-    autokey = auto_key.enabled(context.scene)
     count = 0
     for ob in targets(context):
         owner = row_owner(ob, row.kind, row.name, row.mod_type, row.nth, ld)
@@ -287,8 +285,7 @@ def apply_row_entry(row, text, context=None):
                 # the target weight: Maya's one-target rule gives the constraint its own weight (set_value)
                 key = row_key(row)
                 set_value(ob, key, value)
-                if autokey and auto_keys(ob, key, context):
-                    keyframe(ob, key)       # Auto Key: a weight that has keys is keyed, like a typed Translate X
+                auto_key.key_channels(ob, [key], context.scene)     # Auto Key: like a typed Translate X
             else:
                 _row_write(owner, row.kind, row.name, value)
         except (TypeError, ValueError, AttributeError):

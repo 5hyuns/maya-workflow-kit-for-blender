@@ -18,7 +18,7 @@ from .cb_pane import (_filled, _hover, _is_cb_dock, _redraw, _unit, bar_drag, ba
 from .cb_keys import (HISTORY_PREFIX, MAIN_BY_KEY, is_hidden, is_history_key, is_input_key, is_locked, is_shape_key,
                       row_key)
 from .cb_inputs import constrained_keys
-from .cb_values import (_non_euler_rot, auto_keys, driver, entry_kind, get_value, has_channel, keyframe, set_value,
+from .cb_values import (_non_euler_rot, driver, entry_kind, get_value, has_channel, set_value,
                         shape_owner, shape_paths)
 from .cb_selection import (cell_key, drawn_keys, entry_keys, redraw_selection, select_channel, select_range,
                            selected_channels, selection_column, set_selected_channels, set_selection_column)
@@ -216,10 +216,8 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
                    if get_value(ob, key) != start]
         if not changed:
             return {'CANCELLED'}
-        if auto_key.enabled(self._scene):
-            for ob, key in changed:
-                if auto_keys(ob, key, context):
-                    keyframe(ob, key)
+        for ob, key in changed:
+            auto_key.key_channels(ob, [key], self._scene)
         return {'FINISHED'}
 
     def modal(self, context, event):
