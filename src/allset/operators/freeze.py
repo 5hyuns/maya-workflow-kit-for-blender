@@ -251,6 +251,12 @@ def instanced(ob):
     return any(o.data is None and o.get(INSTANCE_TAG) == ob.name for o in bpy.data.objects)
 
 
+def reset_hierarchy(objects, translate=True, rotate=True, scale=True):
+    """Maya Reset Transformations (the menu item and maya.cmds makeIdentity without -apply): the selected transforms
+    and every transform below them."""
+    reset(hierarchy(objects), translate, rotate, scale)
+
+
 def reset(objects, translate=True, rotate=True, scale=True):
     """Maya Reset Transformations: translate / rotate / scale back to 0 / 0 / 1; with translate the pivot goes back
     to the frame origin too (the geometry and the children stay; the geometry is then where the last freeze left
@@ -414,10 +420,12 @@ class ALLSET_OT_reset_transform(_SelectedObjectsOp, bpy.types.Operator):
     scale: BoolProperty(name="Scale", default=True)
 
     def execute(self, context):
-        obs = self.objects(context)
+        from .group import selected_objects
+        obs = selected_objects(context)       # with groups a 3D View hides by its Locators filter
         if not obs:
+            self.report({'WARNING'}, "Nothing selected")
             return {'CANCELLED'}
-        reset(obs, self.translate, self.rotate, self.scale)
+        reset_hierarchy(obs, self.translate, self.rotate, self.scale)
         return {'FINISHED'}
 
 

@@ -74,7 +74,7 @@ def makeIdentity(*args, **kwargs):
         freeze.freeze(obs, translate=bool(t), rotate=bool(r), scale=bool(s),
                       refuse={o for o in freeze.hierarchy(obs) if freeze.instanced(o)})
     else:
-        freeze.reset(freeze.hierarchy(obs), translate=bool(t), rotate=bool(r), scale=bool(s))
+        freeze.reset_hierarchy(obs, translate=bool(t), rotate=bool(r), scale=bool(s))
     _view_layer()
     return None
 
