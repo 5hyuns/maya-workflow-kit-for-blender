@@ -385,11 +385,10 @@ def open_cut(bm, uv, edges, ratio):
     """The Cut brush on release: ``edges`` become UV cuts, and at each vertex of the cut the UVs on either side move
     apart, away from the cut, by half of ``ratio`` times the cut edges' mean UV length there (Cut Open Ratio), at least
     as far as Cut splits them, or the UVs would still be one. The ends of a cut inside a shell stay joined. Returns the
-    number of edges cut."""
-    for e in edges:
-        e.seam = True
-    cut = set(edges)
-    verts = {v for e in edges for v in e.verts}
+    number of edges cut. The line is Cut UVs' (``uv_tools.cut_line``): a stroke that closes off part of a shell with an
+    earlier seam opens that seam too."""
+    cut = uv_tools.cut_line(bm, uv, edges)[0]
+    verts = {v for e in cut for v in e.verts}
     moves = []                          # (loops, new UV): worked out on the UVs before any of them moves
     for v in verts:
         split = [fan for fans in uv_206.fans(v, uv, cut) if len(fans) > 1 for fan in fans]

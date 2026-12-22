@@ -675,6 +675,22 @@ def _in_uv_editor(fn):
     return run
 
 
+def _grid_with_seam():
+    import test_uv_cut_one_rule as cr
+    ob, = cr._grids()
+    for e in cr._line(ob, -1.0, 0.0):
+        e.seam = True
+    return ob
+
+
+def _cut_entry(name):
+    import test_uv_cut_one_rule as cr
+
+    def run(ob):
+        cr.CUTS[name](ob, cr._line(ob, 0.0, 1.0))
+    return run
+
+
 def _rows_components_uv_deformers():
     ow = _mod("operators.option_windows")
     return [
@@ -698,6 +714,11 @@ def _rows_components_uv_deformers():
             "Shift+RMB Rotate Clockwise": _in_uv_editor(
                 lambda _s: _ok(modal.run_action(bpy.context, menus.SHIFT_UV.radial["S"][1].radial["E"][1]))),
             "UV Toolkit Rotate": _in_uv_editor(lambda _s: _ok(bpy.ops.allset.uv_rotate_step())),
+        }),
+        ("UV cut line", "operators.uv_tools.cut_line", _grid_with_seam, {
+            "UV Editor > Cut/Sew > Cut": _cut_entry("Cut"),
+            "Cut brush release": _cut_entry("Cut brush"),
+            "3D Cut and Sew tool": _cut_entry("3D tool"),
         }),
     ]
 
