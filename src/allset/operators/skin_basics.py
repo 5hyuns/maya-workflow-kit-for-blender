@@ -8,6 +8,8 @@ A Maya skinCluster influence = a vertex group named like a joint of the mesh's s
 """
 
 import bpy
+
+from .. import i18n
 import numpy as np
 from bpy.props import FloatProperty, IntProperty, BoolProperty
 
@@ -246,6 +248,8 @@ class ALLSET_OT_prune_small_weights(bpy.types.Operator):
     rest are normalised. Locked joints keep theirs"""
     bl_idname = "allset.prune_small_weights"
     bl_label = "Prune Weights Options"
+    option_action = i18n.mark("Prune")
+    option_width = 320
     bl_options = {'UNDO'}
 
     below: FloatProperty(name="Prune below", default=PRUNE_BELOW, min=0.0, max=1.0, precision=4)
@@ -257,7 +261,8 @@ class ALLSET_OT_prune_small_weights(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=320, confirm_text="Prune")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         from .joints import _load_options
         _load_options(self, "prune_small_weights", ("below",))
         return self.execute(context)

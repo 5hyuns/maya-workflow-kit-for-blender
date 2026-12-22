@@ -19,6 +19,8 @@ mesh with the node's manipulator. Offset is the window's second value.
 
 import bmesh
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, FloatProperty
 from mathutils import Euler, Matrix, Vector
 
@@ -200,6 +202,9 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
     manipulator; press and hold the menu item for the Duplicate Face Options"""
     bl_idname = "allset.duplicate_face"
     bl_label = "Duplicate"
+    option_title = i18n.mark("Duplicate Face Options")
+    option_action = i18n.mark("Duplicate")
+    option_width = 360
     bl_options = {'REGISTER', 'UNDO'}
 
     separate: BoolProperty(name="Separate duplicated faces", default=True,
@@ -214,8 +219,8 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, title="Duplicate Face Options",
-                                                              confirm_text="Duplicate", width=360)
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, context):

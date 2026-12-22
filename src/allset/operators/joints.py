@@ -13,6 +13,8 @@ P / Shift+P and freeing location-constrained joints, and re-exports the other mo
 """
 
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Matrix, Vector
 
@@ -167,6 +169,8 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
     bend or a world direction)"""
     bl_idname = "allset.orient_joint"
     bl_label = "Orient Joint Options"
+    option_action = i18n.mark("Orient")
+    option_width = 360
     bl_options = {'UNDO'}
 
     to_world: BoolProperty(name="Orient Joint to World", default=False)
@@ -192,7 +196,8 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
         # Maya: a plain menu click runs with the saved options, the option box opens the window (the
         # dialog on every click kept the keyboard until closed). Blender keeps the last values.
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=360, confirm_text="Orient")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         _load_options(self, "orient_joint", self.OPTIONS)
         return self.execute(context)
 
@@ -307,6 +312,8 @@ class ALLSET_OT_mirror_joints(bpy.types.Operator):
     """Maya Mirror Joints: copy the selected joints and their children across a plane through the origin"""
     bl_idname = "allset.mirror_joints"
     bl_label = "Mirror Joints Options"
+    option_action = i18n.mark("Mirror")
+    option_width = 360
     bl_options = {'UNDO'}
 
     # XZ: front and back trade places, the plane Maya mirrors across until another one is picked
@@ -327,7 +334,8 @@ class ALLSET_OT_mirror_joints(bpy.types.Operator):
         # Maya: a plain menu click runs with the saved options, the option box opens the window (the
         # dialog on every click kept the keyboard until closed). Blender keeps the last values.
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=360, confirm_text="Mirror")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         _load_options(self, "mirror_joints", ("plane", "function", "search", "replace"))
         return self.execute(context)
 

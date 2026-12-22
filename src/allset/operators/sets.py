@@ -414,12 +414,19 @@ class ALLSET_OT_create_set(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     name: StringProperty(name="Name", description="Set name (empty: set1, set2, ...)", options={'SKIP_SAVE'})
+    option_title, option_action = i18n.mark("Create Set Options"), i18n.mark("Create")
+
+    @classmethod
+    def option_values(cls, context):
+        """The next free set name (Maya: set1, set2 ...)."""
+        return {"name": next_name()}
+
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
         if self.option_box:   # Maya Create Set Options: the name
-            self.name = self.name or next_name()
-            return context.window_manager.invoke_props_dialog(self, title="Create Set Options", confirm_text="Create")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def execute(self, context):

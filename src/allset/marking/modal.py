@@ -234,7 +234,12 @@ def _run_action(context, action, option, path):
 
 def _call(op, option, props):
     if option and "option_box" in op.get_rna_type().properties:
-        # the operator has its own Maya options window (invoke_props_dialog)
+        # the operator has its own Maya options: the same floating option window as the kit's (its dialog only
+        # where no window opens, operators/op_option_windows.py)
+        from ..operators import op_option_windows
+        res = op_option_windows.open_for(bpy.context, op.idname_py(), props)
+        if res is not None and 'CANCELLED' not in res:
+            return res
         return op('INVOKE_DEFAULT', option_box=True, **props)
     if option:
         # Maya's option box opens the command's settings: Blender's Adjust Last Operation, which needs the operator

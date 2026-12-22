@@ -6,6 +6,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Every option box opens in the option window that stays open**, like Maya, also for the commands with options of their
+  own: Soften/Harden Edges, Duplicate, Mirror, Orient Joint, Mirror Joints, Connect Joint, Prune Small Weights, Transfer
+  Attributes, Playblast, Create Set, Create Pose Interpolator and the blend shape target options. With nothing to work on,
+  Apply gives the menu's warning and keeps the window.
 - **Every way into a component mode does the same**, like Maya: the keys in the 3D View and in the UV Editor, the marking
   menus, F8 and the Object / Component buttons of the Status Line. Each type (Vertex, Edge, Face, UV) shows its own
   selection again on each object, also after UV mode and Object Mode, and nothing is converted on the way; a type used for

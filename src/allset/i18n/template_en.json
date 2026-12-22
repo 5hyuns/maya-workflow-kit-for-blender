@@ -5774,7 +5774,9 @@
   "Labels/operators/blend_shapes_227": {
    "<blendShape>/<target>\\t<target>... picked in the Shape Editor": "<blendShape>/<target>\\t<target>... picked in the Shape Editor",
    "Add Combination Target": "Add Combination Target",
+   "Add Combination Target Options": "Add Combination Target Options",
    "Add In-Between Target": "Add In-Between Target",
+   "Add In-Between Target Options": "Add In-Between Target Options",
    "Combination Method": "Combination Method",
    "Combination method": "Combination method",
    "Delete In-Between Target": "Delete In-Between Target",
@@ -6221,6 +6223,7 @@
   "Labels/operators/duplicate_face": {
    "Copied faces that share a vertex stay joined": "Copied faces that share a vertex stay joined",
    "Duplicate": "Duplicate",
+   "Duplicate Face Options": "Duplicate Face Options",
    "Keep the faces the copies were made from (off: take them out, like Extract)": "Keep the faces the copies were made from (off: take them out, like Extract)",
    "Make each copied piece an object of its own": "Make each copied piece an object of its own",
    "Move the edges of each copy inward (negative: outward), in Maya units": "Move the edges of each copy inward (negative: outward), in Maya units",
@@ -6811,9 +6814,11 @@
    "Auto orient secondary axis": "Auto orient secondary axis",
    "Behavior": "Behavior",
    "Maya 2025+: the secondary axis follows the bend of the chain, turned toward the world orientation": "Maya 2025+: the secondary axis follows the bend of the chain, turned toward the world orientation",
+   "Mirror": "Mirror",
    "Mirror Across": "Mirror Across",
    "Mirror Function": "Mirror Function",
    "Mirror Joints Options": "Mirror Joints Options",
+   "Orient": "Orient",
    "Orient Children of Joint": "Orient Children of Joint",
    "Orient Joint Options": "Orient Joint Options",
    "Orient Joint to World": "Orient Joint to World",
@@ -7016,6 +7021,7 @@
    "Mirror Axis": "Mirror Axis",
    "Mirror Axis Position": "Mirror Axis Position",
    "Mirror Direction": "Mirror Direction",
+   "Mirror Options": "Mirror Options",
    "Object": "Object",
    "Offset": "Offset",
    "Operation": "Operation",
@@ -7497,6 +7503,7 @@
    "Movie File": "Movie File",
    "Play the playblast when it is done": "Play the playblast when it is done",
    "Playblast": "Playblast",
+   "Playblast Options": "Playblast Options",
    "Quality": "Quality",
    "Save to File": "Save to File",
    "Scale": "Scale",
@@ -7748,7 +7755,9 @@
   "Labels/operators/pose_space_227": {
    "Add Pose": "Add Pose",
    "Add Shape": "Add Shape",
+   "Create": "Create",
    "Create Pose Interpolator": "Create Pose Interpolator",
+   "Create Pose Interpolator Options": "Create Pose Interpolator Options",
    "Create neutral poses": "Create neutral poses",
    "Delete": "Delete",
    "Driver twist axis": "Driver twist axis",
@@ -7919,7 +7928,9 @@
   "Labels/operators/sets": {
    "Add": "Add",
    "Add Selected Objects": "Add Selected Objects",
+   "Create": "Create",
    "Create Quick Select Set": "Create Quick Select Set",
+   "Create Set Options": "Create Set Options",
    "Delete Set": "Delete Set",
    "Edit Set": "Edit Set",
    "Enter Quick Select Set name": "Enter Quick Select Set name",
@@ -7968,6 +7979,7 @@
    "Use Depth Map Shadows, like Maya (kept by the kit; Blender's shadows are its own)": "Use Depth Map Shadows, like Maya (kept by the kit; Blender's shadows are its own)"
   },
   "Labels/operators/skeleton_menu": {
+   "Connect": "Connect",
    "Connect Joint Options": "Connect Joint Options",
    "Disconnect Joint": "Disconnect Joint",
    "Insert Joint Tool": "Insert Joint Tool",
@@ -7983,6 +7995,7 @@
   "Labels/operators/skin_basics": {
    "Go to Bind Pose": "Go to Bind Pose",
    "Max influences": "Max influences",
+   "Prune": "Prune",
    "Prune Weights Options": "Prune Weights Options",
    "Prune below": "Prune below",
    "Set Max Influences": "Set Max Influences"
@@ -8153,6 +8166,7 @@
    "Default 30: faces at a smaller angle shade smooth across the edge": "Default 30: faces at a smaller angle shade smooth across the edge",
    "Method": "Method",
    "Soften/Harden Edges": "Soften/Harden Edges",
+   "Soften/Harden Edges Options": "Soften/Harden Edges Options",
    "Texture Borders": "Texture Borders"
   },
   "Labels/operators/surfaces_maya": {
@@ -8292,7 +8306,9 @@
    "Sample space": "Sample space",
    "Search method": "Search method",
    "Topology": "Topology",
+   "Transfer": "Transfer",
    "Transfer Attributes": "Transfer Attributes",
+   "Transfer Attributes Options": "Transfer Attributes Options",
    "UV": "UV",
    "UV Sets": "UV Sets",
    "Vertex normal": "Vertex normal",

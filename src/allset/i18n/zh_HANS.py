@@ -8313,6 +8313,15 @@ STRINGS = {
     "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": '关键帧区域的菜单（曲线图编辑器和摄影表中的鼠标右键）',
     'Snap Buffer': '捕捉缓冲区',
     'Swap Buffer': '交换缓冲区',
+    'Add Combination Target Options': '添加组合目标选项',
+    'Add In-Between Target Options': '添加中间目标选项',
+    'Mirror Options': '镜像选项',
+    'Playblast Options': '播放预览选项',
+    'Create Pose Interpolator Options': '创建姿势插值器选项',
+    'Create Set Options': '创建集选项',
+    'Prune': '修剪',
+    'Soften/Harden Edges Options': '软化/硬化边选项',
+    'Transfer Attributes Options': '传递属性选项',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

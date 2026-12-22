@@ -23,6 +23,8 @@ source's smooth shading. Flip UVs is greyed while UV Sets is Off and Color borde
 """
 
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty
 
 from .. import results
@@ -526,6 +528,9 @@ class ALLSET_OT_transfer_attributes(bpy.types.Operator):
     from the other selected meshes, live (press and hold the menu item for the Transfer Attributes Options)"""
     bl_idname = "allset.transfer_attributes"
     bl_label = "Transfer Attributes"
+    option_title = i18n.mark("Transfer Attributes Options")
+    option_action = i18n.mark("Transfer")
+    option_width = 540
     bl_options = {'REGISTER', 'UNDO'}
 
     positions: EnumProperty(name="Vertex position", items=_ONOFF, default='OFF')
@@ -551,8 +556,8 @@ class ALLSET_OT_transfer_attributes(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:   # Maya option box: the Transfer Attributes Options window
-            return context.window_manager.invoke_props_dialog(self, title="Transfer Attributes Options",
-                                                              confirm_text="Transfer", width=540)
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, context):

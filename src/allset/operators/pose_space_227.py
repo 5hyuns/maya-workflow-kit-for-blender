@@ -30,6 +30,8 @@ weights for it.
 
 
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Matrix, Vector
 
@@ -398,6 +400,8 @@ class ALLSET_OT_pose_interpolator_create(bpy.types.Operator):
     Interpolator)"""
     bl_idname = "allset.pose_interpolator_create"
     bl_label = "Create Pose Interpolator"
+    option_title = i18n.mark("Create Pose Interpolator Options")
+    option_action = i18n.mark("Create")
     bl_options = {'UNDO'}
 
     neutral: BoolProperty(name="Create neutral poses", default=True, options={'SKIP_SAVE'})
@@ -406,8 +410,8 @@ class ALLSET_OT_pose_interpolator_create(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, title="Create Pose Interpolator Options",
-                                                              confirm_text="Create")
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, context):

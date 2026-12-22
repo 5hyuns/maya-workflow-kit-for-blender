@@ -8313,6 +8313,15 @@ STRINGS = {
     "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": '關鍵影格區域的選單（圖表編輯器和攝影表中的滑鼠右鍵）',
     'Snap Buffer': '擷取緩衝區',
     'Swap Buffer': '交換緩衝區',
+    'Add Combination Target Options': '新增組合目標選項',
+    'Add In-Between Target Options': '新增中間目標選項',
+    'Mirror Options': '鏡像選項',
+    'Playblast Options': '播放預覽選項',
+    'Create Pose Interpolator Options': '建立姿勢插值器選項',
+    'Create Set Options': '建立集合選項',
+    'Prune': '修剪',
+    'Soften/Harden Edges Options': '軟化/硬化邊選項',
+    'Transfer Attributes Options': '傳遞屬性選項',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

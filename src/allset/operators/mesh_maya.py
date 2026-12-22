@@ -14,6 +14,8 @@ Combine and Separate apply the result to the mesh (Maya's state after Delete His
 
 import bmesh
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, FloatProperty
 from mathutils import Matrix, Vector
 
@@ -261,6 +263,9 @@ class ALLSET_OT_mirror(bpy.types.Operator):
     Mirror Options)"""
     bl_idname = "allset.mirror"
     bl_label = "Mirror"
+    option_title = i18n.mark("Mirror Options")
+    option_action = i18n.mark("Mirror")
+    option_width = 360
     bl_options = {'REGISTER', 'UNDO'}
 
     cut: BoolProperty(name="Cut Geometry", default=True)
@@ -304,8 +309,8 @@ class ALLSET_OT_mirror(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:   # Maya option box: the Mirror Options window
-            return context.window_manager.invoke_props_dialog(self, title="Mirror Options", confirm_text="Mirror",
-                                                              width=360)
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, context):

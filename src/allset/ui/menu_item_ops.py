@@ -29,9 +29,10 @@ _WHAT = {"mesh": "mesh components (vertices, edges or faces)", "curve": "curve p
          "object": "objects", "anim": "objects to key", "paint": "a mesh", "sculpt": "a mesh"}
 
 
-def maya_warning(path, target):
-    """Maya-style warning for an item Blender can't run on this selection."""
-    label = path.rsplit("/", 1)[-1]
+def maya_warning(path, target, label=None):
+    """Maya-style warning for an item Blender can't run on this selection (``label``: the command's name when it is
+    not the path's last part)."""
+    label = label or path.rsplit("/", 1)[-1]
     what = _WHAT.get(target.split(".")[0], "what it works on")
     return f"{label}: select {what} first."
 

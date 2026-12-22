@@ -11,6 +11,8 @@ import math
 
 import bmesh
 import bpy
+
+from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, FloatProperty
 
 from .. import undo_steps
@@ -160,6 +162,8 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
     component mode, every edge of the selected meshes in object mode (Maya Mesh Display > Soften/Harden)"""
     bl_idname = "allset.soften_harden"
     bl_label = "Soften/Harden Edges"
+    option_title = i18n.mark("Soften/Harden Edges Options")
+    option_width = 320
     # no UNDO: the command pushes its own undo steps (_through_object_mode), and Blender's Adjust Last Operation would
     # take back only part of them
     bl_options = {'REGISTER'}
@@ -180,7 +184,8 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
 
     def invoke(self, context, event):
         if self.option_box:
-            return context.window_manager.invoke_props_dialog(self, width=320)
+            from . import op_option_windows
+            return op_option_windows.dialog(self, context)
         return self.execute(context)
 
     def draw(self, _context):
