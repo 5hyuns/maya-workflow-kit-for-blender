@@ -638,6 +638,7 @@ def test_scene_and_mode_rows():
 def _rows_rig_display():
     import test_joint_names_one_rule as jn
     import test_joint_orient_one_rule as jo
+    import test_skin_normalize_one_rule as sn
     ae_rows = _mod("ui.ae_rows")
 
     def tool_chain():
@@ -652,6 +653,9 @@ def _rows_rig_display():
             "Attribute Editor Joint Orient": lambda pb: ae_rows.joint_orient(pb),
             "script getAttr .jointOrient": lambda pb: cmds.getAttr(pb.name + ".jointOrient"),
             "script getAttr .jointOrientX": lambda pb: cmds.getAttr(pb.name + ".jointOrientX"),
+        }),
+        ("Normalize Weights", "operators.skin_influences.normalize", sn._skinned, {
+            "Skin > Normalize Weights > Normalize Weights": _menu("Skin/Normalize Weights/Normalize Weights"),
         }),
     ]
 

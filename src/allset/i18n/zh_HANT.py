@@ -5926,6 +5926,7 @@ STRINGS = {
     'Maya Skin > Move Skinned Joints: reposition the joints of a skinned skeleton without deforming the mesh (the\nnew place becomes the bind). Run it again, press F8 or pick another tool mode to go back to posing': 'Maya 蒙皮 > 移動已蒙皮關節：重新定位已蒙皮骨架的關節而不使網格變形 (新\n位置成為綁定姿勢)。再次運行、按 F8 或選擇其他工具模式即可返回擺姿勢',
     "Maya Skin > Move Weights to Influences: on the selected vertices the target joints get the source joint's\nweight and the source gets none (select the vertices, the source joint, then the targets)": 'Maya 蒙皮 > 將權重移到影響物：在選定頂點上，目標關節獲得源關節的\n權重，源關節的權重變為零 (依次選擇頂點、源關節、目標關節)',
     'Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights': 'Maya 蒙皮 > 規格化權重 > 禁用 / 啟用 / 啟用後期：選定蒙皮如何保持其權重',
+    "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1": 'Maya 蒙皮 > 規格化權重：選定蒙皮（或選定頂點）每個頂點的關節權重總和為 1',
     "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)": 'Maya 蒙皮 > 替換幾何體：選定的已蒙皮網格採用另一個選定網格的幾何體，並保留\n其蒙皮 (權重按最近點傳遞)',
     'Maya Skin Paint Mode: Paint weights, Select vertices, or Paint Select vertices with a brush': 'Maya 蒙皮繪製模式：用筆刷繪製權重、選擇頂點或繪製選擇頂點',
     'Maya Step Snap of the Move / Rotate / Scale tool: off, relative to the start, or to\nabsolute steps (Discrete Move / Rotate / Snap Scale)': 'Maya 移動 / 旋轉 / 縮放工具的步長捕捉：關閉、相對於起點，或按\n絕對步長 (離散移動 / 旋轉 / 捕捉縮放)',
