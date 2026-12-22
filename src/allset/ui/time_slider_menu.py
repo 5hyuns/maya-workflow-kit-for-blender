@@ -13,8 +13,6 @@ from .time_slider_view import _is_timeline
 # Time Slider items with no Blender equivalent: (label, Help Line text)
 TIME_NOTICES = {
     "Paste Connect": "Blender pastes keys as they were copied: no connect (offset) paste.",
-    "Play Every Frame, Free": "Blender never plays faster than the scene frame rate.",
-    "Enabled Clips": "Blender has no Time Editor clips (NLA strips instead).",
 }
 
 
@@ -115,6 +113,12 @@ def _keys(layout, action, text=None, **props):
     return op
 
 
+def _menu_item(layout, path, label):
+    """A Time Slider item that is also a Playback menu item: the menu item itself (one action for both)."""
+    from . import menu_item_draw
+    menu_item_draw.draw_item(layout, path, label)
+
+
 def _grey(layout, label):
     layout.operator(ALLSET_OT_time_slider_unavailable.bl_idname, text=label).item = label
 
@@ -172,7 +176,7 @@ class ALLSET_MT_time_slider_speed(bpy.types.Menu):
     def draw(self, context):
         lay = self.layout
         lay.prop_enum(context.scene, "sync_mode", 'FRAME_DROP', text="Real-time")
-        _grey(lay, "Play Every Frame, Free")
+        _menu_item(lay, "Playback/Playback Speed/Play Every Frame, Free", "Play Every Frame, Free")
         lay.prop_enum(context.scene, "sync_mode", 'NONE', text="Play Every Frame, Max Real-time")
 
 
@@ -193,7 +197,7 @@ class ALLSET_MT_time_slider_range(bpy.types.Menu):
         for mode, label in (("START_END", "Start/End"), ("MIN_MAX", "Min/Max"), ("SELECTED", "Selected"),
                             ("SOUND", "Sound Length")):
             lay.operator("allset.time_set_range", text=label).mode = mode
-        _grey(lay, "Enabled Clips")
+        _menu_item(lay, "Playback/Set Range to/Enabled Clips", "Enabled Clips")
 
 
 TIME_SLIDER_MENUS = (ALLSET_MT_time_slider, ALLSET_MT_time_slider_paste, ALLSET_MT_time_slider_keys,
