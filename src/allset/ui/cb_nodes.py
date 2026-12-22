@@ -43,15 +43,15 @@ def set_root_translate(pb, t):
 
 def joint_translate(pb):
     """Maya Translate X / Y / Z of joint ``pb`` (Blender length): a root joint's position (``root_translate``); a child
-    joint's offset from its parent in the parent's Maya frame, with its pose offset (a joint the parent's X points at
-    reads 3 0 0, like Maya's Joint Tool chain). ``joint_edit.joint_translate`` shows the same in Edit mode; posing
+    joint's offset from its parent in the parent's Maya frame (``joint_frames.translate_frame``), with its pose offset
+    (a joint the parent's X points at reads 3 0 0, like Maya's Joint Tool chain). ``joint_edit.joint_translate`` shows the same in Edit mode; posing
     the parent does not change it, like Maya."""
     if pb.parent is None:
         return root_translate(pb)
     from ..operators import joint_frames
     b, p = pb.bone, pb.bone.parent
     offset = b.head_local - p.head_local + b.matrix_local.to_3x3().normalized() @ pb.location
-    return joint_frames.maya_bone_frame(p).transposed() @ offset
+    return joint_frames.translate_frame(p, pb.id_data).transposed() @ offset
 
 
 def set_joint_translate(pb, t):
@@ -61,7 +61,7 @@ def set_joint_translate(pb, t):
     from mathutils import Vector
     from ..operators import joint_frames
     b, p = pb.bone, pb.bone.parent
-    offset = joint_frames.maya_bone_frame(p) @ Vector(t) - (b.head_local - p.head_local)
+    offset = joint_frames.translate_frame(p, pb.id_data) @ Vector(t) - (b.head_local - p.head_local)
     pb.location = b.matrix_local.to_3x3().normalized().transposed() @ offset
 
 

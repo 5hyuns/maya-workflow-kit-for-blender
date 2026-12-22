@@ -97,6 +97,21 @@ def maya_bone_frame(bone):
     return f @ Quaternion(q).to_matrix() if q is not None and len(q) == 4 else f
 
 
+def translate_frame(bone, ob=None):
+    """The frame a child of ``bone`` (Bone or EditBone) reads its Maya Translate in, in armature space (columns
+    X, Y, Z): a joint made by maya.cmds ``joint`` carries a jointOrient (the world axes, in the kit's Z-up numbers
+    like every script position, turned by it: an unoriented Maya joint, so a child made at 0 5 0 reads 0 5 0); any
+    other joint its Maya frame (``maya_bone_frame``)."""
+    jo = bone.get("allset_joint_orient")        # cmds_rig_common.JOINT_ORIENT
+    if jo is None or len(jo) != 3:
+        return maya_bone_frame(bone)
+    from mathutils import Euler, Matrix
+    if ob is None:
+        ob = next((o for o in bpy.data.objects if o.data == bone.id_data), None)
+    world = ob.matrix_world.to_3x3().normalized().inverted() if ob is not None else Matrix.Identity(3)
+    return world @ Euler([float(x) for x in jo], 'XYZ').to_matrix()
+
+
 def armature_world(ob):
     """Maya's world axes in the armature's own space."""
     return ob.matrix_world.to_3x3().normalized().inverted() @ MAYA_WORLD
