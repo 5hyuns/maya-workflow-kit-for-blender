@@ -175,16 +175,45 @@ def _matches(x, xs):
     return any(abs(x - v) < EPS for v in xs)
 
 
-def move_keys(fc, xs, dx, step=1.0):
-    """Move the keys at frames ``xs`` by dx; they replace the keys where they land (``time_range.clashes``).
-    ``step`` = one frame along the curve's axis."""
+BESIDE = 0.011     # frames: the closest two keys stay apart (FCurve.update merges keys nearer than 0.01)
+
+
+def passes_keys(fc, xs, dx):
+    """True when a key at frames ``xs`` moved by dx would pass a key that stays (landing on it doesn't count)."""
+    others = [kp.co.x for kp in fc.keyframe_points if not _matches(kp.co.x, xs)]
+    for x in xs:
+        lo, hi = sorted((x, x + dx))
+        if any(lo + BESIDE < o < hi - BESIDE for o in others):
+            return True
+    return False
+
+
+def move_keys(fc, xs, dx, step=1.0, land='REPLACE', tangents=True):
+    """The one owner for moving keys in time (Nudge Keys, the script command keyframe -timeChange): the keys at
+    frames ``xs`` move by dx. ``land`` = what a key landing on another key's time does, like Maya: 'REPLACE' (Nudge,
+    as the drags) replaces it (``time_range.clashes``); 'BESIDE' (keyframe -timeChange) keeps both, the moved key just
+    beside the other on the side it came from. ``step`` = one frame along the curve's axis. Afterwards the keys take
+    Maya's tangent shapes again (``key_scope.after_move``) unless ``tangents`` is False (the caller does that)."""
     pts = fc.keyframe_points
     moved = {i for i, kp in enumerate(pts) if _matches(kp.co.x, xs)}
-    for i in moved:
-        time_keys._move(pts[i], dx)
-    for i in time_range.clashes([kp.co.x for kp in pts], moved, step):
-        pts.remove(pts[i])
-    fc.update()
+    if land == 'BESIDE':
+        others = [kp.co.x for i, kp in enumerate(pts) if i not in moved]
+        for i in moved:
+            to = pts[i].co.x + dx
+            hit = next((o for o in others if abs(o - to) < BESIDE * step), None)
+            if hit is not None:
+                to = hit - BESIDE * step if dx > 0 else hit + BESIDE * step
+            time_keys._move(pts[i], to - pts[i].co.x)
+    else:
+        for i in moved:
+            time_keys._move(pts[i], dx)
+        for i in time_range.clashes([kp.co.x for kp in pts], moved, step):
+            pts.remove(pts[i])
+    if tangents:
+        from .key_scope import after_move
+        after_move(fc)
+    else:
+        fc.update()
 
 
 def driver_frame(fc, scene):
@@ -205,7 +234,7 @@ def _nudge_driven(fc, xs, frames, scene):
     dx = frames * step
     auto = [fc.keyframe_points[i].co.x for i in gdk.auto_indices(fc)]
     auto = [x + dx if _matches(x, xs) else x for x in auto]
-    move_keys(fc, xs, dx, step)
+    move_keys(fc, xs, dx, step, tangents=False)
     gdk.keep_auto(fc, {i for i, kp in enumerate(fc.keyframe_points) if _matches(kp.co.x, auto)})
     time_keys._maya_auto(fc)
     fc.update()

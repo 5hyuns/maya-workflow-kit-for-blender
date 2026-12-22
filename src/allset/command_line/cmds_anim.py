@@ -272,7 +272,7 @@ def keyframe(*args, **kwargs):
     relative = f.get("relative", "r", False)
     f.get("absolute", "a", False)
     f.get("index", None)
-    f.get("option", "o", "move")
+    option = f.get("option", "o", "move")
     f.done()
     a, b = _range(t)
     cb = _cb()
@@ -300,16 +300,23 @@ def keyframe(*args, **kwargs):
         return out or None
     if not (edit or tc is not None or vc is not None):
         raise TypeError("keyframe: use -query or -edit with -timeChange / -valueChange")
+    from ..operators import key_insert, key_nodes
+    groups = [g for g in groups if g[3]
+              and key_nodes.may_edit(g[2], 'CHANNEL', key_nodes.channel_box_locked(g[0]))]  # locked: kept, like Maya
+    moves = []
+    if tc is not None:
+        # every curve is checked before any key moves: a refused move changes nothing, like Maya
+        for _ob, _key, fc, pts in groups:
+            xs = [kp.co.x for kp in pts]
+            if not relative and len(xs) > 1:
+                raise RuntimeError("Cannot move keys")      # several keys to one time
+            dx = float(tc) if relative else float(tc) - xs[0]
+            if option != "over" and key_insert.passes_keys(fc, xs, dx):
+                raise RuntimeError("Cannot move keys")      # option move: keys keep their order
+            moves.append((fc, xs, dx))
     changed, touched = 0, []
     for ob, key, fc, pts in groups:
-        if not pts:
-            continue
         for kp in pts:
-            if tc is not None:
-                dx = float(tc) if relative else float(tc) - kp.co.x
-                kp.co.x += dx
-                kp.handle_left.x += dx
-                kp.handle_right.x += dx
             if vc is not None:
                 if relative:
                     y = kp.co.y + to_internal(key, float(vc)) - to_internal(key, 0.0)
@@ -319,6 +326,10 @@ def keyframe(*args, **kwargs):
         fc.update()
         changed += 1
         touched.append((ob, key))
+    for fc, xs, dx in moves:
+        if dx:
+            # the owner Nudge Keys uses: a key landing on another key's time stays beside it, both kept (Maya)
+            key_insert.move_keys(fc, xs, dx, land='BESIDE')
     refresh(touched)
     return changed
 

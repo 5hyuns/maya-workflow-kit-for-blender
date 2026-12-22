@@ -202,6 +202,14 @@ def after_removal(fc):
     maya_tangents.apply(fc)
 
 
+def after_move(fc):
+    """After keys of ``fc`` moved in time (Nudge Keys, the script command keyframe -timeChange): the keys are sorted
+    and take Maya's tangent shapes again; each key keeps its tangent type, like Maya."""
+    fc.update()
+    from . import maya_tangents
+    maya_tangents.apply(fc)
+
+
 def _drop_empty(ref):
     after_removal(ref.fc)
 
