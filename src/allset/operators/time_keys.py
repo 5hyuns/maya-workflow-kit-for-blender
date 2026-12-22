@@ -425,7 +425,7 @@ class ALLSET_OT_time_set_range(bpy.types.Operator):
                 return {'CANCELLED'}
             a, b = time_range(context)
         from ..ui import range_bar
-        range_bar.set_playback(scene, int(a), int(max(a, b)), one_frame=True)
+        range_bar.set_playback(scene, int(a), int(max(a, b)))
         return {'FINISHED'}
 
 

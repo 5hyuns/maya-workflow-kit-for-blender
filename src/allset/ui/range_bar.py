@@ -247,16 +247,16 @@ def toggle_whole(scene):
     scene.use_preview_range = not scene.use_preview_range
 
 
-def set_playback(scene, a=None, b=None, one_frame=False):
+def set_playback(scene, a=None, b=None):
     """Set the playback range (Maya ``playbackOptions -min / -max``): every entry that writes it runs this (Range
     Slider drag and fields, Set Range to, Time Slider bookmarks, Enabled Clips, ``cmds.playbackOptions``). Whole
-    frames; ``None`` keeps that end. A start at or past the end pushes the end to start + 1; an end given alone at
-    or before the start pulls the start to end - 1. ``one_frame``: a range of one frame (start = end) is kept (Set
-    Range to and a bookmark of one frame)."""
+    frames; ``None`` keeps that end. A start at or past the end pushes the end to start + 1 (so a range of one frame,
+    from Set Range to or a bookmark, plays n to n + 1, like Maya); an end given alone at or before the start pulls
+    the start to end - 1."""
     start, end = playback(scene)
     s = int(round(a)) if a is not None else start
     e = int(round(b)) if b is not None else end
-    if e < s or (e == s and not one_frame):
+    if e <= s:
         if a is not None:
             e = s + 1
         else:

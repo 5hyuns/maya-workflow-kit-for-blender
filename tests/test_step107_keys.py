@@ -199,7 +199,8 @@ def test_bookmark_keys_and_ranges():
     assert bpy.ops.allset.bookmark_frame(which='CURRENT') == {'FINISHED'}
     assert scene.use_preview_range and (scene.frame_preview_start, scene.frame_preview_end) == (10, 30)
     assert bpy.ops.allset.bookmark_frame(which='NEXT') == {'FINISHED'}
-    assert (scene.frame_preview_start, scene.frame_preview_end) == (50, 50) and scene.frame_current == 50
+    # a one-frame bookmark plays n to n + 1, like Maya
+    assert (scene.frame_preview_start, scene.frame_preview_end) == (50, 51) and scene.frame_current == 50
     assert bpy.ops.allset.bookmark_frame(which='PREVIOUS') == {'FINISHED'}
     assert scene.frame_current == 10
     scene.use_preview_range = False

@@ -142,7 +142,7 @@ def create(context, name="", start=None, end=None, colour=None):
 
 def _set_playback(scene, start, end):
     from ..ui import range_bar
-    range_bar.set_playback(scene, start, end, one_frame=True)
+    range_bar.set_playback(scene, start, end)
 
 
 def frame(scene, marker):
