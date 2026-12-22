@@ -367,7 +367,10 @@ class _SelectedObjectsOp:
         return context.mode == 'OBJECT'
 
     def objects(self, context):
-        obs = list(context.selected_objects)
+        """The nodes a Modify command acts on: Maya's selection list (dag.picked: hidden picks too, the groups a 3D
+        View hides by its Locators filter), the same nodes the script commands xform / makeIdentity take."""
+        from . import dag
+        obs = dag.picked(context)
         if not obs:
             self.report({'WARNING'}, "Nothing selected")
         return obs
@@ -401,10 +404,8 @@ class ALLSET_OT_freeze_transform(_SelectedObjectsOp, bpy.types.Operator):
     scale: BoolProperty(name="Scale", default=True)
 
     def execute(self, context):
-        from .group import selected_objects
-        obs = selected_objects(context)       # with groups a 3D View hides by its Locators filter
+        obs = self.objects(context)
         if not obs:
-            self.report({'WARNING'}, "Nothing selected")
             return {'CANCELLED'}
         count, copies, refused = freeze_command(context, obs, self.translate, self.rotate, self.scale)
         if refused:
@@ -428,10 +429,8 @@ class ALLSET_OT_reset_transform(_SelectedObjectsOp, bpy.types.Operator):
     scale: BoolProperty(name="Scale", default=True)
 
     def execute(self, context):
-        from .group import selected_objects
-        obs = selected_objects(context)       # with groups a 3D View hides by its Locators filter
+        obs = self.objects(context)
         if not obs:
-            self.report({'WARNING'}, "Nothing selected")
             return {'CANCELLED'}
         reset_hierarchy(obs, self.translate, self.rotate, self.scale)
         return {'FINISHED'}

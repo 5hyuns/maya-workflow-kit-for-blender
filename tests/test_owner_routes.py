@@ -1553,6 +1553,23 @@ def test_blend_weight_keys_rows():
     _clean()
 
 
+def test_modify_selection_rows():
+    """The nodes Modify > Center Pivot / Freeze / Reset act on: menus, Channel Box Freeze, script xform -cp and
+    makeIdentity all read the selection list from dag.picked."""
+    run_rows([
+        ("Nodes a Modify command acts on", "operators.dag.picked", _picked_cube, {
+            "Modify > Center Pivot": _menu("Modify/Center Pivot"),
+            "Modify > Freeze Transformations": _menu("Modify/Freeze Transformations"),
+            "Modify > Reset Transformations": _menu("Modify/Reset Transformations"),
+            "Channel Box Freeze > All": lambda _s: _ok(bpy.ops.allset.freeze_transform()),
+            "script xform -cp": lambda _s: cmds.xform(cp=True),
+            "script makeIdentity -apply": lambda _s: cmds.makeIdentity(apply=True),
+            "script makeIdentity": lambda _s: cmds.makeIdentity(),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
