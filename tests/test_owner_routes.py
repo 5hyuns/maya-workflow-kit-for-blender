@@ -1249,6 +1249,21 @@ def test_skin_attribute_rows():
     ])
 
 
+def test_connect_attr_rows():
+    """Connecting onto a keyed / connected attribute: Connection Editor Auto Connect and Make, script connectAttr."""
+    import test_connect_attr_one_rule as ca
+
+    run_rows([
+        ("Connect attributes", "ui.connection_editor.connect", ca._scene, {
+            "Connection Editor Auto Connect pick": lambda _c: ca._pick("translateX"),
+            "Connection Editor Make": ca._make,
+            "script connectAttr -f": lambda _c: cmds.connectAttr("locator1.translateX", "pCube1.translateX", f=True),
+            "script connectAttr (refused)": lambda _c: _refused(
+                lambda: cmds.connectAttr("locator1.translateX", "pCube1.translateX")),
+        }),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

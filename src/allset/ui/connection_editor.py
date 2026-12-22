@@ -140,14 +140,46 @@ def connected(src, src_attr, dst, dst_attr):
     return bool(pairs) and all(source_of(dst, d) == (src, s) for s, d in pairs)
 
 
-def connect(scene, src, src_attr, dst, dst_attr):
-    """Maya connectAttr src.attr -> dst.attr (compounds connect child by child). Returns the connected leaf count;
-    raises ValueError when the attributes don't match (Maya: compound to simple / different sizes)."""
+def _leaf_key(leaf):
+    from .cb_keys import CUSTOM_PREFIX
+    return CHANNEL_KEYS.get(leaf) or CUSTOM_PREFIX + leaf
+
+
+def incoming(dst, leaf):
+    """Maya's source plug feeding ``dst.leaf`` ("locator1.translateX", "pCube1_translateX.output" for its keys, a
+    constraint's output), else None."""
+    import types
+    from . import cb_inputs, cb_values
+    key = _leaf_key(leaf)
+    fed = source_of(dst, leaf)
+    if fed is not None:
+        return f"{fed[0].name}.{fed[1]}"
+    if cb_values.driver(dst, key) is not None or cb_values.channel_fcurves(dst, key):
+        return f"{dst.name}_{leaf}.output"          # a set driven key / the keys: Maya's anim curve node
+    for con in cb_inputs.constraints(dst):
+        if key in cb_inputs.constrained_keys(types.SimpleNamespace(constraints=[con])):
+            return f"{cb_inputs.constraint_node_name(dst, con)}.constraint{leaf[:1].upper()}{leaf[1:]}"
+    return None
+
+
+def connect(scene, src, src_attr, dst, dst_attr, force=True):
+    """Maya connectAttr src.attr -> dst.attr (compounds connect child by child): the Connection Editor (Make and
+    Auto Connect, which force like ``connectAttr -f``) and the script command. Returns the connected leaf count;
+    raises ValueError when the attributes don't match (Maya: compound to simple / different sizes), and without
+    ``force`` when a destination already has an incoming connection (a connection, keys, a constraint). With
+    ``force`` the connection or the keys feeding the destination are disconnected first (the keys leave the
+    attribute: nothing brings them back when the new connection is broken)."""
     sl, dl = leaves(src_attr), leaves(dst_attr)
     if len(sl) != len(dl):
         raise ValueError(f"The attributes {src.name}.{src_attr} and {dst.name}.{dst_attr} are not compatible")
     if src == dst and src_attr == dst_attr:
         raise ValueError("Cannot connect an attribute to itself")
+    if not force:
+        for d in dl:
+            fed = incoming(dst, d)
+            if fed is not None:
+                raise ValueError(f"'{dst.name}.{d}' already has an incoming connection from '{fed}'.")
+    from . import cb_values
     unit = _unit(scene)
     n = 0
     for s, d in zip(sl, dl):
@@ -158,6 +190,7 @@ def connect(scene, src, src_attr, dst, dst_attr):
         old = _fcurve(dst, path, index)
         if old is not None:          # a driver already there (another connection, an SDK curve): replace it
             dst.driver_remove(path, index) if index >= 0 else dst.driver_remove(path)
+        cb_values.remove_channel_curves(dst, _leaf_key(d))     # keys on it: disconnected (connectAttr -f)
         # a new driver F-curve maps its value through as is (4.5: a Generator modifier, 5.x: keys (0, 0) (1, 1))
         fc = dst.driver_add(path, index) if index >= 0 else dst.driver_add(path)
         drv = fc.driver
@@ -180,15 +213,13 @@ def connect(scene, src, src_attr, dst, dst_attr):
 def disconnect(dst, dst_attr):
     """Maya disconnectAttr: the driver goes, the attribute keeps its last value (CN3). Returns the leaf count; a
     locked attribute raises ``cb_values.LockedChannel``."""
-    from .cb_keys import CUSTOM_PREFIX
     from .cb_values import break_connection     # the Channel Box's Break Connections (one rule)
     n = 0
     for d in leaves(dst_attr):
         res = resolve(dst, d)
         if res is None or source_of(dst, d) is None:
             continue
-        key = CHANNEL_KEYS.get(d) or CUSTOM_PREFIX + d
-        n += bool(break_connection(dst, key))
+        n += bool(break_connection(dst, _leaf_key(d)))
     return n
 
 
