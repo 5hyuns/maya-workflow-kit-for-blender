@@ -536,6 +536,72 @@ def delete_hierarchy(context, objects):
     return n
 
 
+def delete_joints(context, picks):
+    """Maya delete of joints, for every entry (Edit > Delete, the Delete key, the script command delete): each joint
+    in ``picks`` [(skeleton, joint name)] goes with the joints below it and the objects parented under any of them
+    (nothing is re-parented), in every skeleton at once. Each skeleton keeps its mode and the other picks stay, so
+    deleting what was picked leaves nothing picked. Returns the number of joints deleted."""
+    from .joints import with_descendants
+    by_arm = {}
+    for arm, name in picks:
+        if name and arm is not None and arm.type == 'ARMATURE':
+            by_arm.setdefault(arm, []).append(name)
+    if not by_arm:
+        return 0
+    vl = context.view_layer
+    active = vl.objects.active
+    selected = [o for o in vl.objects if o is not None and o.select_get()]
+    modes = {arm: arm.mode for arm in by_arm}
+    for ob in [active, *by_arm]:
+        if ob is not None and ob.mode != 'OBJECT':
+            with context.temp_override(active_object=ob, object=ob):
+                bpy.ops.object.mode_set(mode='OBJECT')
+    gone = {}
+    for arm, names in by_arm.items():
+        for o in vl.objects:
+            if o is not None and o.select_get():
+                o.select_set(False)
+        try:
+            arm.select_set(True)
+        except RuntimeError:          # hidden / not in the view layer
+            pass
+        vl.objects.active = arm
+        with context.temp_override(active_object=arm, object=arm):
+            bpy.ops.object.mode_set(mode='EDIT')
+            ebs = arm.data.edit_bones
+            gone[arm] = set(with_descendants(ebs, names))
+            for name in gone[arm]:
+                ebs.remove(ebs[name])
+            bpy.ops.object.mode_set(mode='OBJECT')
+    below = [o for o in context.scene.objects
+             if o.parent in gone and o.parent_type == 'BONE' and o.parent_bone in gone[o.parent]]
+    if below:
+        delete_hierarchy(context, below)
+    _reselect(vl, selected)
+    for arm, mode in modes.items():     # selected skeletons enter the mode together, like they left it
+        if mode != 'OBJECT' and arm.mode != mode:
+            vl.objects.active = arm
+            with context.temp_override(active_object=arm, object=arm):
+                bpy.ops.object.mode_set(mode=mode)
+    _reselect(vl, selected)
+    try:
+        vl.objects.active = active if active is None or active.name in bpy.data.objects else None
+    except ReferenceError:
+        vl.objects.active = None
+    return sum(len(g) for g in gone.values())
+
+
+def _reselect(view_layer, objects):
+    for o in view_layer.objects:
+        if o is not None:
+            o.select_set(False)
+    for o in objects:
+        try:
+            o.select_set(True)
+        except (RuntimeError, ReferenceError):        # deleted with a joint above it
+            pass
+
+
 _DATA_COLLECTION = {"Mesh": "meshes", "Curve": "curves", "SurfaceCurve": "curves", "TextCurve": "curves",
                     "Lattice": "lattices", "Armature": "armatures", "Camera": "cameras", "Light": "lights",
                     "SpotLight": "lights", "PointLight": "lights", "SunLight": "lights", "AreaLight": "lights",
@@ -622,8 +688,8 @@ class ALLSET_OT_delete_joints(bpy.types.Operator):
         return ob is not None and ob.type == 'ARMATURE' and context.mode in {'POSE', 'EDIT_ARMATURE'}
 
     def execute(self, context):
-        from ..ui import outliner_tree_edit
-        return {'FINISHED'} if outliner_tree_edit.delete_selected(context) else {'CANCELLED'}
+        from . import picked_nodes
+        return {'FINISHED'} if delete_joints(context, picked_nodes.joints(context)) else {'CANCELLED'}
 
 
 def _isolate_nothing(context):

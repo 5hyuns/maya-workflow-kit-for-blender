@@ -329,6 +329,8 @@ def _delete(fn, args, kwargs):
     strs = [str(n) for n in names if isinstance(n, str)]
     nodes = [n for n in strs if find_node(n) is not None]
     jnts = [n for n in strs if _is_joint(n)]
+    if not names:
+        return _delete_picked_joints(fn, kwargs)
     if not nodes and not jnts:
         return PASS
     for n in nodes:
@@ -338,6 +340,23 @@ def _delete(fn, args, kwargs):
     rest = [n for n in names if n not in nodes and n not in jnts]
     if rest:
         return fn(*rest, **kwargs)
+    _view_layer()
+    return None
+
+
+def _delete_picked_joints(fn, kwargs):
+    """delete with no names while joints are picked: the picked joints, like Edit > Delete, then the picked
+    objects."""
+    from ..operators import dag, picked_nodes
+    context = bpy.context
+    picks = picked_nodes.joints(context)
+    if not picks or kwargs:
+        return PASS
+    others = [ob.name for ob, name in picked_nodes.nodes(context) if not name]
+    dag.delete_joints(context, picks)
+    others = [n for n in others if n in bpy.data.objects]
+    if others:
+        return fn(*others)
     _view_layer()
     return None
 

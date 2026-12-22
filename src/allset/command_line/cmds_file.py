@@ -58,10 +58,11 @@ def _load_home(path):
     _load(None, home=path)
 
 
-def _load(path, home=None):
+def _load(path, home=None, load_ui=None):
     """A file read leaves the running script's context without window / screen (the next
     command had no ``selected_objects``; a ``temp_override`` around the load doesn't bring them back), so the window
-    is remembered and every later cmds call runs in it (``cmds_shim._guarded``)."""
+    is remembered and every later cmds call runs in it (``cmds_shim._guarded``). Open = File > Open Scene's owner
+    (the file's window layout comes with it, like Maya); New keeps the windows."""
     _state["name"] = ""
     win = bpy.context.window
     _window["ptr"] = win.as_pointer() if win is not None else 0
@@ -69,7 +70,8 @@ def _load(path, home=None):
         from .. import app_template
         bpy.ops.wm.read_homefile(filepath=home or app_template.STARTUP, load_ui=False)
     else:
-        bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
+        from ..operators import project
+        project.open_scene_file(path, load_ui=load_ui)
 
 
 def script_window():
@@ -96,6 +98,7 @@ def file(*args, **kwargs):  # noqa: A001 - Maya's command name
     f.get("prompt", "pmt", True)
     f.get("options", "op")
     f.get("ignoreVersion", "iv", False)
+    script_nodes = f.get("executeScriptNodes", "esn", True)
     f.done()
     if query:
         if sn or shn:
@@ -118,7 +121,7 @@ def file(*args, **kwargs):  # noqa: A001 - Maya's command name
         if not os.path.isfile(path):
             raise RuntimeError(f"File not found: {path}")
         _check_unsaved(force)
-        _load(path)
+        _load(path, load_ui=None if script_nodes else False)     # no script nodes: the windows stay, like Maya
         return bpy.data.filepath.replace("\\", "/")
     if save:
         target = _state["name"] or bpy.data.filepath

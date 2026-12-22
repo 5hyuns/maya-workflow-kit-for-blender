@@ -339,6 +339,22 @@ def browse_from_later(folder, op_idname="WM_OT_open_mainfile", tries=40):
     bpy.app.timers.register(tick, first_interval=0.01)
 
 
+def open_scene_file(path=None, browse_from=None, load_ui=None):
+    """Open a scene like Maya's Open Scene, for every entry (File > Open Scene, Ctrl+O, the Status Line icon, the
+    script command file -open): the file's window layout comes with its scene and playback range (Preferences >
+    Save & Load > Load UI, on unless changed). ``path``: open that file now; else the file browser opens, at
+    ``browse_from`` when given. ``load_ui`` False: the scene only, the windows stay."""
+    if load_ui is None:
+        load_ui = bpy.context.preferences.filepaths.use_load_ui
+    if path is not None:
+        return bpy.ops.wm.open_mainfile(filepath=path, load_ui=load_ui)
+    if browse_from:
+        result = bpy.ops.wm.open_mainfile('INVOKE_DEFAULT', filepath=browse_from, load_ui=load_ui)
+        browse_from_later(browse_from)
+        return result
+    return bpy.ops.wm.open_mainfile('INVOKE_DEFAULT', load_ui=load_ui)
+
+
 _OPTION_BOX = BoolProperty(options={'HIDDEN', 'SKIP_SAVE'},
                            description="Maya option box: the file dialog's Options panel shows the settings")
 
@@ -351,12 +367,7 @@ class ALLSET_OT_open_scene(bpy.types.Operator):
     option_box: _OPTION_BOX
 
     def invoke(self, context, event):
-        path = open_path(context)
-        if path:
-            result = bpy.ops.wm.open_mainfile('INVOKE_DEFAULT', filepath=path)
-            browse_from_later(path)
-            return result
-        return bpy.ops.wm.open_mainfile('INVOKE_DEFAULT')
+        return open_scene_file(browse_from=open_path(context))
 
     def execute(self, context):
         return self.invoke(context, None)
