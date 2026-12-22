@@ -424,10 +424,14 @@ def _drop(context, dragged, target, where):
         coll = sets.get(target.ob if target.kind == 'SET' else target.sub)
         if coll is None:
             return 0, ""
-        for ob in objs + skel:
-            if ob.name not in coll.objects:
-                coll.objects.link(ob)
-                changed += 1
+        # the set's own add (objects and joints, each joint a node of its own like Maya): the one owner
+        joints_by_skel = {}
+        for arm, name in jts:
+            joints_by_skel.setdefault(arm, []).append(name)
+        before = len(coll.objects) + sum(len(n) for n in sets.joint_members(coll).values())
+        sets.add(coll, objs)
+        sets.add_joints(coll, joints_by_skel)
+        changed = len(coll.objects) + sum(len(n) for n in sets.joint_members(coll).values()) - before
         return changed, msg
     if target is not None and target.kind in ('CAMERA', 'DEFAULT_SET', 'SHAPE'):
         return 0, ""            # nothing behind a drawn row; a shape can't hold children

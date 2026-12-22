@@ -158,3 +158,19 @@ def test_a_set_of_picked_joints_holds_those_joints():
     assert bpy.ops.allset.select_set_members(name="jset") == {'FINISHED'}
     picked = sorted(pb.name for pb in ob.pose.bones if cb.bone_selected(pb))
     assert picked == ["joint2", "joint3"], picked
+
+
+def test_dropping_joints_on_a_set_in_the_outliner_adds_them():
+    from types import SimpleNamespace
+    edit = mod("ui.outliner_tree_edit")
+    clear()
+    ob = _skeleton()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.mesh.primitive_cube_add()
+    cube = bpy.context.object
+    coll = sets.create("dset")
+    target = SimpleNamespace(kind='SET', ob="dset", sub="")
+    changed, _msg = edit._drop(bpy.context, [('JOINT', ob.name, "joint1"), ('JOINT', ob.name, "joint3"),
+                                             ('OBJECT', cube.name, "")], target, 'INTO')
+    assert sets.joint_members(coll, bpy.context.scene) == {ob: ["joint1", "joint3"]}, sets.joint_members(coll)
+    assert list(coll.objects) == [cube] and changed == 3, (list(coll.objects), changed)
