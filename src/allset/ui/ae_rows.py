@@ -218,7 +218,7 @@ def draw_smooth_mesh(layout, context, ob):
         node_button(row, op="allset.smooth_preview", text=label, level=level)
     sub = display.preview_modifier(ob, create=False)
     if sub is not None:
-        layout.prop(sub, "levels", text="Division Levels")
+        layout.prop(ob, "allset_smooth_level", text="Division Levels")    # display.set_smoothing_level (one rule)
         layout.prop(sub, "render_levels", text="Render Levels")
 
 

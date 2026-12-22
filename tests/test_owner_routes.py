@@ -653,6 +653,11 @@ def _rows_rig_display():
     def set_scene():
         return sm._set_scene()
 
+    def smooth_cube():
+        ob = _picked_cube()
+        _ok(bpy.ops.allset.smooth_preview(level=3))
+        return ob
+
     def tool_chain():
         return jo._tool_chain().pose.bones["joint2"]
 
@@ -693,6 +698,11 @@ def _rows_rig_display():
                 lambda c: _ok(bpy.ops.allset.select_set_members(name=c.name)),
             "script select <set>": lambda c: cmds.select(c.name),
             "script select <set> -toggle": lambda c: cmds.select(c.name, tgl=True),
+        }),
+        ("Smooth preview level", "operators.display.set_smoothing_level", smooth_cube, {
+            "Page Up": _key("Object Mode", 'PAGE_UP'),
+            "Page Down": _key("Object Mode", 'PAGE_DOWN'),
+            "Attribute Editor Division Levels": lambda ob: setattr(ob, "allset_smooth_level", 2),
         }),
     ]
 

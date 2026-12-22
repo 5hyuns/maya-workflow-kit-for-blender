@@ -366,6 +366,18 @@ def _extrude_set(data, value):
     data.extrude = max(0.0, value) / 2.0
 
 
+def _smooth_level_get(ob):
+    from ..operators import display
+    mod = display.preview_modifier(ob, create=False) if ob.type == 'MESH' else None
+    return mod.levels if mod is not None else 0
+
+
+def _smooth_level_set(ob, value):
+    from ..operators import display
+    if ob.type == 'MESH':
+        display.set_smoothing_level(ob, value)
+
+
 def _pin_get(wm):
     return not wm.allset_ae_auto_load
 
@@ -397,6 +409,11 @@ def register():
         name="Extrude Distance", get=_extrude_get, set=_extrude_set, min=0.0, soft_max=100.0,
         subtype='DISTANCE', unit='LENGTH', options={'SKIP_SAVE'},
         description="Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)")
+    from ..operators.display import SMOOTH_LEVELS
+    bpy.types.Object.allset_smooth_level = bpy.props.IntProperty(
+        name="Division Levels", get=_smooth_level_get, set=_smooth_level_set, min=SMOOTH_LEVELS[0],
+        max=SMOOTH_LEVELS[1], options={'SKIP_SAVE'},
+        description="Smooth mesh preview division level (Page Up / Page Down)")
     from . import ae_rows, notices
     ae_rows.register_node_fields()
     notices.PANEL_NOTICES.update(AE_NOTICES)
@@ -412,6 +429,7 @@ def unregister():
         notices.PANEL_NOTICES.pop(k, None)
     _recent.clear()
     del bpy.types.TextCurve.allset_extrude_distance
+    del bpy.types.Object.allset_smooth_level
     from . import ae_rows
     ae_rows.unregister_node_fields()
     del bpy.types.Scene.allset_ae_notes

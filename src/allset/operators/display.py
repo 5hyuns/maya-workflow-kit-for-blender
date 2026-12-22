@@ -233,12 +233,27 @@ def change_smoothing_level(ob, delta):
     """Maya PgUp / PgDn (Maya hotkeys): the smooth preview's
     division level. An object without a preview gets a hidden one that keeps the level
     (Maya's smoothLevel shows only in 3 mode too). Returns the new level."""
+    return set_smoothing_level(ob, _hidden_preview(ob).levels + delta)
+
+
+def _hidden_preview(ob):
+    """The object's smooth preview; one it gets here stays hidden until 3 and keeps the level."""
     mod = preview_modifier(ob, create=False)
     if mod is None:
         mod = preview_modifier(ob, create=True)
-        set_smooth_preview(ob, 1)      # hidden until 3
+        set_smooth_preview(ob, 1)
+    return mod
+
+
+def set_smoothing_level(ob, level):
+    """Maya smoothLevel: the smooth preview's division level, kept in ``SMOOTH_LEVELS`` (the one writer: PgUp / PgDn
+    and the Attribute Editor's Division Levels). An object without a preview gets a hidden one that keeps the level.
+    Returns the new level."""
+    mod = _hidden_preview(ob)
     lo, hi = SMOOTH_LEVELS
-    mod.levels = max(lo, min(hi, mod.levels + delta))
+    level = max(lo, min(hi, int(level)))
+    if mod.levels != level:
+        mod.levels = level
     return mod.levels
 
 

@@ -5927,6 +5927,7 @@ STRINGS = {
     "Maya Skin > Move Weights to Influences: on the selected vertices the target joints get the source joint's\nweight and the source gets none (select the vertices, the source joint, then the targets)": 'Maya 蒙皮 > 将权重移到影响物：在选定顶点上，目标关节获得源关节的\n权重，源关节的权重变为零 (依次选择顶点、源关节、目标关节)',
     'Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights': 'Maya 蒙皮 > 规格化权重 > 禁用 / 启用 / 启用后期：选定蒙皮如何保持其权重',
     "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1": 'Maya 蒙皮 > 规格化权重：选定蒙皮（或选定顶点）每个顶点的关节权重之和为 1',
+    'Smooth mesh preview division level (Page Up / Page Down)': '平滑网格预览的细分级别（Page Up / Page Down）',
     "Wireframe and unselectable in the viewport (Maya's template attribute)": '在视口中显示为线框且不可选择（Maya 的模板属性）',
     "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)": 'Maya 蒙皮 > 替换几何体：选定的已蒙皮网格采用另一个选定网格的几何体，并保留\n其蒙皮 (权重按最近点传递)',
     'Maya Skin Paint Mode: Paint weights, Select vertices, or Paint Select vertices with a brush': 'Maya 蒙皮绘制模式：用笔刷绘制权重、选择顶点或绘制选择顶点',
