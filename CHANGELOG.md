@@ -15,6 +15,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   startup cameras persp / top / front / side, like Maya.
 - **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
   makeIdentity.
+- **Extrude on faces and edges gives the same node, mesh and numbering from every entry**: Shift+drag with the Move
+  tool, Ctrl+E, the menu, the marking menu and the script command polyExtrudeFacet, like Maya.
+- **Moving keys in time follows one rule from Nudge Keys and the script command keyframe -tc**, like Maya: a key
+  moved onto another key's time no longer swallows it, keys don't move past each other, a locked channel's keys stay.
+- **Object Mode from the right-click marking menus leaves components like F8**, and the script command delete
+  refuses the startup cameras with the menu's message.
 - **The Attribute Editor's Soften / Harden buttons run the Mesh Display command**, so they give the menu's edges
   (Soften Edge, Harden Edge, Soften/Harden Edges) and leave no Smooth by Angle modifier.
 - **After Parent the children are the selection, from P, Edit > Parent and maya.cmds parent alike**, like Maya;
