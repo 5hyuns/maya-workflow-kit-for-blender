@@ -6,6 +6,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Key > Set Blend Shape Target Weight Keys sets no key, like Maya**; walk in / out with nothing selected picks the first
+  top-level node; the Scale tool's Step Snap adds the stepped factor to the start value unless snapping is relative;
+  `keyframe -e` on a locked layer edits BaseAnimation; a skin weight with every other influence held warns, a Heat Map
+  skin gives the rest to the chain's end joint, and Connect on an edge with a face follows Maya (#933).
+- **Only a given playback start or end widens the animation range**, from every entry including `playbackOptions`.
 - **Center Pivot, Freeze and Reset Transformations act on the selection the script commands use**, hidden selected objects
   included; a playback start or end typed past the animation range widens it, like Maya (`playbackOptions` leaves it);
   Set Blend Shape Target Weight Keys keys animation layers like the Channel Box (#932).
