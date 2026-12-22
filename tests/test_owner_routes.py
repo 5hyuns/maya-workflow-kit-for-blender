@@ -1357,6 +1357,106 @@ def test_connect_components_rows():
     ])
 
 
+def test_snap_for_tool_rows():
+    """Which snap a Move / Rotate / Scale drag takes (grid / curve / point snap Move only, like Maya)."""
+    manip_move = _mod("operators.manip_move")
+    manip_rotate = _mod("operators.manip_rotate")
+    rows = [
+        ("Snap for the drag's tool", "operators.snap_align.tool_snap_kinds",
+         lambda: bpy.context.scene.tool_settings, {
+             "Move manipulator drag": lambda ts: manip_move.snap_kinds(ts),
+             "Rotate manipulator drag": lambda ts: manip_rotate.snap_kinds(ts),
+         }),
+    ]
+    run_rows(rows)
+
+
+def test_group_nothing_selected_rows():
+    """Group with nothing selected in Object Mode: the empty group nullN from every entry."""
+    def nothing():
+        _clean()
+        _cube()
+        _pick()
+    rows = [
+        ("Group with nothing selected", "operators.group.empty_group", nothing, {
+            "Edit > Group": _menu("Edit/Group"),
+            "Ctrl+G": _key("Object Mode", 'G', ctrl=True),
+            "Create > Empty Group": _menu("Create/Empty Group"),
+            "script group -em": lambda _s: cmds.group(em=True),
+        }),
+    ]
+    run_rows(rows)
+
+
+def test_attributes_menu_target_rows():
+    """Add / Delete Attributes: the selected node, not the node the Attribute Editor shows."""
+    def ae_on_another_node():
+        _clean()
+        cube = _cube("pCube1")
+        sphere = _cube("pSphere1", 3.0)
+        sphere["barB"] = 0.0
+        _pick(sphere)
+        cb.set_selected_channels([cb.CUSTOM_PREFIX + "barB"])
+        _ok(bpy.ops.allset.ae_show_node(name=cube.name))
+        return sphere
+    rows = [
+        ("Add / Delete Attributes target", "operators.rig_tools.selected_nodes", ae_on_another_node, {
+            "Attribute Editor Attributes > Add Attributes":
+                lambda _s: _ok(bpy.ops.allset.add_attribute(long_name="foo")),
+            "Attribute Editor Attributes > Delete Attributes":
+                lambda _s: _ok(bpy.ops.allset.delete_attribute()),
+            "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", k=True),
+        }),
+    ]
+    run_rows(rows)
+
+
+def test_pick_walk_rows():
+    """Pick walk in Object Mode: arrows and Ctrl+Page Up / Down (walk in / out) through pickwalk.walk."""
+    def group_picked():
+        _clean()
+        grp = bpy.data.objects.new("group1", None)
+        bpy.context.scene.collection.objects.link(grp)
+        cube = _cube()
+        cube.parent = grp
+        _pick(grp)
+        return grp
+    rows = [
+        ("Pick walk", "operators.pickwalk.walk", group_picked, {
+            "Down arrow": _key("Object Mode", 'DOWN_ARROW'),
+            "Ctrl+Page Up (walk in)": _key("Object Mode", 'PAGE_UP', ctrl=True),
+            "Ctrl+Page Down (walk out)": _key("Object Mode", 'PAGE_DOWN', ctrl=True),
+        }),
+    ]
+    run_rows(rows)
+
+
+def test_set_delete_rows():
+    """Delete a set: the set's own Delete Set, Delete with its Outliner row picked, the script command delete."""
+    sets = _mod("operators.sets")
+    tree = _mod("ui.outliner_tree")
+    tree_edit = _mod("ui.outliner_tree_edit")
+
+    def set_row_picked():
+        _clean()
+        for c in [c for c in bpy.data.collections if sets.is_set(c)]:
+            bpy.data.collections.remove(c)
+        coll = sets.create("set1", [_cube("pCube1"), _cube("pCube2", 2.0)])
+        _pick()
+        rows = tree.tail_rows(bpy.context.scene, tree.default_options())
+        tree.select_row(bpy.context, rows, next(i for i, r in enumerate(rows) if r.kind == 'SET'), 'REPLACE')
+        return coll
+    rows = [
+        ("Delete a set", "operators.sets.delete", set_row_picked, {
+            "set right-click Delete Set": lambda c: _ok(bpy.ops.allset.set_edit(name=c.name, action='DELETE')),
+            "Outliner Delete key": lambda _c: tree_edit.delete_selected(bpy.context),
+            "Edit > Delete": _menu("Edit/Delete"),
+            "script delete set1": lambda c: cmds.delete(c.name),
+        }),
+    ]
+    run_rows(rows)
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

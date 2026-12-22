@@ -293,6 +293,8 @@ def row_state(context, row, live_objects, selected_set=None, signature=None, nam
     if kind == 'SET':
         from ..operators import sets
         coll = sets.get(row.ob)
+        if coll is not None and coll in sets.picked(context):
+            return True, False, False, False
         mem = sets.members(coll, context.scene) if coll is not None else []
         return bool(mem) and set(mem) == selected, False, False, False
     return False, False, False, False

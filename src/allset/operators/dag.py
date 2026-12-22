@@ -516,9 +516,17 @@ def delete_hierarchy(context, objects):
     inputs = bool_inputs_of(obs)           # a Boolean result's hidden inputs go with it, like Maya
     from . import history
     history.release_handles(context.scene, obs)     # a deformer's handle / lattice takes the deformer with it
+    from . import sets
+    gone = set(obs)
+    # like Maya, a set whose members all go is deleted with them
+    emptied = [c for c in sets.all_sets() if sets.has_members(c)
+               and not [m for m in list(c.objects) + sets.part_objects(c) if m not in gone]
+               and not sets.joint_members(c)]
     n = len(obs)
     for ob in reversed(obs):              # children first
         bpy.data.objects.remove(ob, do_unlink=True)
+    for coll in emptied:
+        sets.delete(coll)
     drop_bool_inputs(inputs)
     constrain_199.remove_helpers(helpers)
     ik_rp.drop_orphan_rotations()          # its 3+ bone chain's Copy Rotations and bone helpers too
@@ -664,15 +672,23 @@ class ALLSET_OT_delete(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        from . import picked_nodes
+        from . import picked_nodes, sets
         return (picked_nodes.skeleton(context) is not None
-                or (context.mode == 'OBJECT' and bool(context.selected_objects or hidden_picks(context))))
+                or (context.mode == 'OBJECT' and bool(context.selected_objects or hidden_picks(context)
+                                                      or sets.picked(context))))
 
     def execute(self, context):
-        from . import picked_nodes
+        from . import picked_nodes, sets
         if picked_nodes.skeleton(context) is not None:
             return ALLSET_OT_delete_joints.execute(self, context)     # joints picked: what the Delete key does there
-        delete_objects(self, context, picked(context))
+        obs = picked(context)
+        if not obs:
+            # a set picked as a node (its Outliner row): like Maya only the set goes, its members stay
+            for coll in sets.picked(context):
+                sets.delete(coll)
+            sets.unpick()
+            return {'FINISHED'}
+        delete_objects(self, context, obs)
         return {'FINISHED'}
 
 

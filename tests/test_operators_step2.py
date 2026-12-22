@@ -67,7 +67,7 @@ def _close(a, b, tol=1e-5):
 
 
 def _clear_groups():
-    for ob in [o for o in bpy.data.objects if o.name.startswith("group")]:
+    for ob in [o for o in bpy.data.objects if o.name.startswith(("group", "null"))]:
         bpy.data.objects.remove(ob)
 
 
@@ -126,12 +126,13 @@ def test_group_naming_and_empty_selection():
     _select([])
     bpy.ops.allset.group()
     second = bpy.context.view_layer.objects.active
-    assert (first.name, second.name) == ("group1", "group2"), (first.name, second.name)
+    # like Maya, Ctrl+G with nothing selected makes an empty group nullN
+    assert (first.name, second.name) == ("null1", "null2"), (first.name, second.name)
     assert first.type == 'EMPTY' and not first.children
     bpy.data.objects.remove(first)
     _select([])
     bpy.ops.allset.group()
-    assert bpy.context.view_layer.objects.active.name == "group3"  # Maya: one past the highest
+    assert bpy.context.view_layer.objects.active.name == "null3"  # Maya: one past the highest
 
 
 def test_group_is_undoable_operator():

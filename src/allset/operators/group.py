@@ -3,7 +3,7 @@
 
 Edit > Group default options (under Parent, Preserve position, pivot at the origin)
 creates the group under the common parent with its pivot at the origin; with
-nothing selected it makes an empty group. Names are ``group1``, ``group2``, ...
+nothing selected it makes an empty group ``nullN``. Names are ``group1``, ``group2``, ...
 
 Blender form: an Empty is the group transform. Children are parented the Maya
 way: world transform kept, ``matrix_parent_inverse``
@@ -318,8 +318,11 @@ class ALLSET_OT_group(bpy.types.Operator):
             bpy.ops.object.mode_set(mode='OBJECT')      # Maya selects the new group (an object)
         from . import dag
         objects = skeletons + [ob for ob in dag.picked(context) if ob not in in_mode]
-        grp = make_group(context, objects, under=None if self.world else _COMMON, center=self.center)
-        dag.set_picked(context, [grp])
+        if objects:
+            grp = make_group(context, objects, under=None if self.world else _COMMON, center=self.center)
+            dag.set_picked(context, [grp])
+        else:
+            grp = empty_group(context)      # like Maya, nothing selected: an empty group nullN, selected
         results.result(self, f"Result: {grp.name}")       # Maya: "// Result: group1 //" (the group command's return)
         from ..ui import view_message
         # Maya Edit > Group: success, or an empty group with "select objects first".

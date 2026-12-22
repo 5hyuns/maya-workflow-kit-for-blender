@@ -99,7 +99,7 @@ def test_other_kinds_scale_with_the_unit():
     _set_units("template")
     _fresh()
     bpy.ops.allset.group()
-    grp = bpy.data.objects["group1"]
+    grp = bpy.data.objects["null1"]          # nothing selected: the empty group null1, like Maya
     assert abs(grp.empty_display_size - 0.01) < TOL, grp.empty_display_size
     loc = create.create(bpy.context, 'LOCATOR')
     assert abs(loc.empty_display_size - 0.01) < TOL, loc.empty_display_size

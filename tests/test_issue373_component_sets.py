@@ -245,7 +245,8 @@ def test_outliner_component_rows():
     _object_mode()
     _select([b])
     tree.select_row(bpy.context, rows, len(rows) - 2, 'REPLACE')
-    assert _editing() == {"pCube1"} and _picked(a)["v"] == {0, 1, 2, 3}, "the set row picks them too"
+    # like Maya, the set row picks the set node itself, not its members
+    assert [c.name for c in sets.picked(bpy.context)] == ["set1"] and not _selected(), "the set row picks the set"
 
 
 def test_object_sets_unchanged():

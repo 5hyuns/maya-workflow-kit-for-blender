@@ -86,7 +86,7 @@ def test_step_snap_off_stays_off_when_the_grid_goes():
     snap_align.set_step_snap(ts, 'RESIZE', 'ABSOLUTE')
     status_line.toggle_snap(ts, "GRID")
     snap_align.set_step_snap(ts, 'ROTATE', 'OFF')
-    assert ts.use_snap_rotate, "grid snap must still rotate-snap while it is on (#139)"
+    assert not ts.use_snap_rotate, "like Maya, the grid snap doesn't snap Rotate: its Step Snap Off is off"
     status_line.toggle_snap(ts, "GRID")
     assert snap_align.step_snap_mode(ts, 'ROTATE') == 'OFF'
     stepping = ts.use_snap and 'INCREMENT' in ts.snap_elements and ts.use_snap_rotate

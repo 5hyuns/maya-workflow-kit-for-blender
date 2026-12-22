@@ -79,11 +79,11 @@ def test_alt_c_and_m_lose_blender_tools():
 def test_pick_walk_in_out_and_no_preferences_key():
     _none("Screen", 'PAGE_UP', "screen.workspace_cycle", ctrl=True)
     _none("Screen", 'PAGE_DOWN', "screen.workspace_cycle", ctrl=True)
-    _one("Object Mode", 'PAGE_UP', "object.select_hierarchy", {"direction": 'CHILD'}, ctrl=True)
-    _one("Object Mode", 'PAGE_DOWN', "object.select_hierarchy", {"direction": 'PARENT'}, ctrl=True)
+    _one("Object Mode", 'PAGE_UP', "allset.pick_walk", {"direction": 'IN'}, ctrl=True)
+    _one("Object Mode", 'PAGE_DOWN', "allset.pick_walk", {"direction": 'OUT'}, ctrl=True)
     _one("Pose", 'PAGE_UP', "pose.select_hierarchy", {"direction": 'CHILD'}, ctrl=True)
     _none("Screen", 'COMMA', "screen.userpref_show", ctrl=True)
-    # in / out walk the hierarchy
+    # like Maya, walk in / out on objects has nothing to walk to: the selection clears
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     parent = bpy.data.objects.new("group1", None)
@@ -94,8 +94,8 @@ def test_pick_walk_in_out_and_no_preferences_key():
     bpy.context.view_layer.update()
     parent.select_set(True)
     bpy.context.view_layer.objects.active = parent
-    assert bpy.ops.object.select_hierarchy(direction='CHILD', extend=False) == {'FINISHED'}
-    assert child.select_get() and not parent.select_get()
+    assert bpy.ops.allset.pick_walk(direction='IN') == {'FINISHED'}
+    assert not child.select_get() and not parent.select_get()
 
 
 # --- missing keys ------------------------------------------------------------------------------------------------

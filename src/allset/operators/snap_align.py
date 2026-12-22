@@ -575,25 +575,55 @@ def other_snaps_on(ts):
     return ts.use_snap and bool(set(ts.snap_elements) & set(OTHER_SNAPS))
 
 
+def tool_snap_kinds(ts, kind, ctrl=False):
+    """The snapping a Move / Rotate / Scale drag (``kind`` 'TRANSLATE' / 'ROTATE' / 'RESIZE') does now, a set of
+    "point" / "curve" / "grid" / "step", for every entry that turns snapping on: held X / C / V / J, the Status Line
+    snap buttons, the marking menu snap items. Like Maya, grid / curve / point snapping snaps only the Move tool;
+    Rotate and Scale take only their own step. Ctrl inverts the snapping as in Blender's transforms (with snapping
+    off for that transform, Ctrl gives step snapping). None when a snap kind or option that only Blender's move has
+    is on."""
+    from .manip_move import SNAP_KINDS
+    if not getattr(ts, STEP_FLAGS[kind]):
+        return {"step"} if ctrl else set()
+    if bool(ts.use_snap) == bool(ctrl):
+        return set()
+    elements = set(ts.snap_elements)
+    if kind != 'TRANSLATE':
+        return {"step"} if 'INCREMENT' in elements else set()
+    if not elements <= set(SNAP_KINDS) or ts.use_snap_align_rotation:
+        return None
+    return {SNAP_KINDS[e] for e in elements}
+
+
+def _affect_kept(ts, kind):
+    """A Move's Affect flag stays on while a grid / point / curve / live snap is on (#139); Rotate and Scale don't
+    take those snaps, only their own step."""
+    return kind == 'TRANSLATE' and other_snaps_on(ts)
+
+
 def heal_affect(ts):
-    """Turn the Move / Rotate / Scale Affect flags back on wherever Step Snap isn't the reason they are off: with
-    a grid / point / curve snap on, Blender would otherwise ignore it for that transform (#139)."""
-    if not other_snaps_on(ts):
+    """Turn the Move Affect flag back on when a grid / point / curve snap is on: Blender would otherwise ignore it for
+    a move (#139). Rotate and Scale keep theirs (it stands for their own Step Snap only)."""
+    if not _affect_kept(ts, 'TRANSLATE') or ts.use_snap_translate:
         return 0
-    n = 0
-    for kind, flag in STEP_FLAGS.items():
-        if not getattr(ts, flag):
-            setattr(ts, flag, True)
-            n += 1
-    return n
+    ts.use_snap_translate = True
+    return 1
 
 
 def settle_affect(ts):
-    """After the Status Line snap set changed: with a grid / point / curve snap on, every Affect flag is on (#139);
+    """After the Status Line snap set changed: with a grid / point / curve snap on, the Move Affect flag is on (#139);
     with none left, a tool whose Step Snap the user turned Off gets its Affect flag back off — otherwise it kept
     stepping by another tool's increment while showing Off."""
     if other_snaps_on(ts):
-        return heal_affect(ts)
+        n = heal_affect(ts)
+        # like Maya, the grid / curve / point snap doesn't reach Rotate and Scale: with their Step Snap off their
+        # Affect flag is off, so Blender's own rotate / scale (where the kit's drag doesn't run) doesn't snap either
+        for kind in ('ROTATE', 'RESIZE'):
+            flag = STEP_FLAGS[kind]
+            if getattr(ts, flag) and step_snap_mode(ts, kind) == 'OFF':
+                setattr(ts, flag, False)
+                n += 1
+        return n
     n = 0
     for kind, mode in _record(ts).items():
         flag = STEP_FLAGS.get(kind)
@@ -616,8 +646,8 @@ def set_step_snap(ts, kind, mode):
         elements = set(ts.snap_elements) if ts.use_snap else set()
         if not stepping:
             elements.discard('INCREMENT')
-        # the Affect flag stays on while a grid / point / curve snap is on: it would switch those off too
-        setattr(ts, STEP_FLAGS[kind], bool(elements - {'INCREMENT'}))
+        # the Move Affect flag stays on while a grid / point / curve snap is on: it would switch those off too
+        setattr(ts, STEP_FLAGS[kind], kind == 'TRANSLATE' and bool(elements - {'INCREMENT'}))
         if elements:
             ts.snap_elements = elements
         else:
@@ -633,7 +663,7 @@ def set_step_snap(ts, kind, mode):
             rec[other] = 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'   # what it showed: keep it
             continue
         rec[other] = 'OFF'
-        if not other_snaps_on(ts):
+        if not _affect_kept(ts, other):
             setattr(ts, flag, False)
     _store(ts, rec)
     ts.snap_elements = set(ts.snap_elements if ts.use_snap else ()) | {'INCREMENT'}

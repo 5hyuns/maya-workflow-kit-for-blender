@@ -198,10 +198,11 @@ def _select_row(context, rows, index, mode, anchor=None):
             vl.objects.active = mem[-1]
         return
     if kind == 'SET':
+        # like Maya, the click picks the set node itself, not its members (Delete then deletes only the set)
         coll = sets.get(row.ob)
         if coll is not None:
-            sets.select_members(context, coll, {'TOGGLE': 'TOGGLE', 'RANGE': 'ADD', 'RANGE_ADD': 'ADD'}.get(
-                mode, 'REPLACE'))
+            _object_mode(context, mode == 'REPLACE')
+            sets.pick(context, coll, {'TOGGLE': 'TOGGLE', 'RANGE': 'ADD', 'RANGE_ADD': 'ADD'}.get(mode, 'REPLACE'))
         return
     if kind == 'MEMBER' and row.label != row.ob:        # a component member row (pCube1.vtx[0:3])
         coll, ob = sets.get(row.sub), bpy.data.objects.get(row.ob)

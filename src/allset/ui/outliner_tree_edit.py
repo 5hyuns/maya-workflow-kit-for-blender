@@ -612,7 +612,11 @@ def delete_selected(context):
         return dag.delete_joints(context, picked_nodes.joints(context))     # every skeleton whose joints are picked
     extra = [o for o in tree.picked_unselectable(context) if o not in context.selected_objects]
     if not context.selected_objects and not extra:
-        return 0
+        from ..operators import sets
+        picked_sets = sets.picked(context)
+        if picked_sets:
+            bpy.ops.allset.delete()             # the picked sets (Edit > Delete's rule)
+        return len(picked_sets)
     if context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     n = len(context.selected_objects) + len(extra)

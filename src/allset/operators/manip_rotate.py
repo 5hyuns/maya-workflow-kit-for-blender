@@ -52,16 +52,10 @@ def facing(rv3d, center, axis):
 
 
 def snap_kinds(ts, ctrl=False):
-    """The snapping a Rotate drag does now (``manip_move.snap_kinds`` for rotations): {"step"} or an empty set; None or
-    other kinds when a snap only Blender's rotate does is on."""
-    if not ts.use_snap_rotate:
-        return {"step"} if ctrl else set()
-    if bool(ts.use_snap) == bool(ctrl):
-        return set()
-    elements = set(ts.snap_elements)
-    if not elements <= set(manip_move.SNAP_KINDS) or ts.use_snap_align_rotation:
-        return None
-    return {manip_move.SNAP_KINDS[e] for e in elements}
+    """The snapping a Rotate drag does now (``snap_align.tool_snap_kinds``): {"step"} or an empty set, like Maya the
+    grid / curve / point snaps don't turn a rotation."""
+    from . import snap_align
+    return snap_align.tool_snap_kinds(ts, 'ROTATE', ctrl)
 
 
 def step_angle(angle, step):
