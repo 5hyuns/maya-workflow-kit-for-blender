@@ -179,13 +179,9 @@ JOINT_AXIS_NOTE = "Bone Y points to the child joint (Maya Primary Axis X)"
 
 
 def joint_orient(pb):
-    """Maya jointOrient (radians, xyz) from the joints' Maya frames (bone axes turned by
-    ``allset_maya_frame``; a top joint in Maya's world axes)."""
-    from ..operators import joints
-    bone = pb.bone
-    frame = joints.maya_bone_frame(bone)
-    parent = joints.maya_bone_frame(bone.parent) if bone.parent is not None else joints.armature_world(pb.id_data)
-    return (parent.transposed() @ frame).to_euler('XYZ')
+    """Maya jointOrient (radians, xyz) of a pose bone: ``joint_frames.joint_orient`` (one reading with getAttr)."""
+    from ..operators import joint_frames
+    return joint_frames.joint_orient(pb.id_data, pb.bone)
 
 
 def draw_joint_orient(layout, context, pb):

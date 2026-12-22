@@ -637,11 +637,21 @@ def test_scene_and_mode_rows():
 
 def _rows_rig_display():
     import test_joint_names_one_rule as jn
+    import test_joint_orient_one_rule as jo
+    ae_rows = _mod("ui.ae_rows")
+
+    def tool_chain():
+        return jo._tool_chain().pose.bones["joint2"]
 
     return [
         ("Create Joints: names", "operators.joint_common.next_joint_name", jn._scene, {
             "Skeleton > Create Joints (Joint Tool)": lambda _s: jn._joint_tool(),
             "script joint": lambda _s: jn._script(),
+        }),
+        ("jointOrient (read)", "operators.joint_frames.joint_orient", tool_chain, {
+            "Attribute Editor Joint Orient": lambda pb: ae_rows.joint_orient(pb),
+            "script getAttr .jointOrient": lambda pb: cmds.getAttr(pb.name + ".jointOrient"),
+            "script getAttr .jointOrientX": lambda pb: cmds.getAttr(pb.name + ".jointOrientX"),
         }),
     ]
 
