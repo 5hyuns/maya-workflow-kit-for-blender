@@ -1457,6 +1457,28 @@ def test_set_delete_rows():
     run_rows(rows)
 
 
+def test_skin_weight_rows():
+    """One vertex's skin weight: Component Editor cell, Paint Skin Weights Flood, script skinPercent -tv."""
+    import test_skin_weight_one_rule as sk
+    paint = _mod("operators.paint_skin_weights")
+    ALLOW[("Skin weight of a vertex", "Paint Skin Weights brush stroke (static)")] = (
+        "KNOWN GAP: a brush stroke is Blender's weight paint with Auto Normalize (the rest in proportion, locks kept, "
+        "Post = off); it differs only when the other influences all weigh 0 (Blender gives the vertex back 1); "
+        "routing needs a pass over the vertices at stroke end")
+
+    def entry(fn):
+        return lambda ob: fn(ob, 0, "joint1", 0.7)
+    run_rows([
+        ("Skin weight of a vertex", "operators.skin_set_weight.set_weights", sk._scene, {
+            "Component Editor Smooth Skins cell": entry(sk.component_editor),
+            "Paint Skin Weights Flood Replace": entry(sk.flood_replace),
+            "Paint Skin Weights Flood Scale": entry(sk.flood_scale),
+            "script skinPercent -tv": entry(sk.script),
+            "Paint Skin Weights brush stroke (static)": Static(paint.ALLSET_OT_paint_skin_weights.execute),
+        }),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

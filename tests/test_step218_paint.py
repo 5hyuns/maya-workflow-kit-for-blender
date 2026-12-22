@@ -22,10 +22,12 @@ SIDES, RINGS = 20, 9
 def test_flood_blend_follows_brush_kind():
     # Blender's Blur brush = Maya Smooth (flood_settings), Average = Replace with the mean
     assert wp.maya_target('SMOOTH', 0.2, 0.9, 1.0, avg=0.4) == 0.4
-    assert wp.redistribute({0: 0.5, 1: 0.5}, 1, 2.0, set(), {0, 1}) == {0: 0.0, 1: 1.0}
+    sw = import_module(kit.MODULE + ".operators.skin_set_weight")
+    assert sw.share({0: 0.5, 1: 0.5}, 1, 2.0) == {0: 0.0, 1: 1.0}
+    # the only other influence weighs 0: it takes the rest (Maya, two influences)
+    assert sw.share({0: 0.0, 1: 1.0}, 1, 0.3) == {0: 0.7, 1: 0.3}
     # nothing unlocked to take the rest: the painted weight can't drop
-    assert wp.redistribute({1: 1.0}, 1, 0.3, set(), {0, 1}) == {1: 1.0}
-    assert wp.redistribute({0: 0.4, 1: 0.6}, 1, 0.0, {0}, {0, 1}) == {0: 0.4, 1: 0.6}
+    assert sw.share({0: 0.4, 1: 0.6}, 1, 0.0, {0}) == {0: 0.4, 1: 0.6}
 
 
 # --- A1: Influences RMB ------------------------------------------------------------------------------------

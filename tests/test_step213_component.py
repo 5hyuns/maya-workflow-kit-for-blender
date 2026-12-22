@@ -9,6 +9,7 @@ import bpy
 import kit
 
 ce = import_module(kit.MODULE + ".ui.component_editor")
+sw = import_module(kit.MODULE + ".operators.skin_set_weight")
 mw = import_module(kit.MODULE + ".ui.marked_window")
 units = import_module(kit.MODULE + ".operators.units")
 
@@ -92,23 +93,28 @@ def _weights(ob, vi):
 
 # --- the normalisation rule -----------------------------------------------------------------------------------
 
+def _normalize(weights, index, value, locked=(), inv_dist=None):
+    row = sw.share(dict(enumerate(weights)), index, value, locked, inv_dist)
+    return [row[k] for k in range(len(weights))]
+
+
 def test_normalize_matches_maya():
-    _close(ce.normalize([0.8, 0.2, 0.0], 0, 0.5), [0.5, 0.5, 0.0])
-    _close(ce.normalize([0.5, 0.5, 0.0], 2, 0.3), [0.35, 0.35, 0.3])
-    _close(ce.normalize([0.5, 0.5, 0.0], 0, 1.0), [1.0, 0.0, 0.0])
-    _close(ce.normalize([0.5, 0.5, 0.0], 0, 1.7), [1.0, 0.0, 0.0])          # clamped to [0, 1]
-    _close(ce.normalize([0.5, 0.5, 0.0], 0, -1.0), [0.0, 1.0, 0.0])
+    _close(_normalize([0.8, 0.2, 0.0], 0, 0.5), [0.5, 0.5, 0.0])
+    _close(_normalize([0.5, 0.5, 0.0], 2, 0.3), [0.35, 0.35, 0.3])
+    _close(_normalize([0.5, 0.5, 0.0], 0, 1.0), [1.0, 0.0, 0.0])
+    _close(_normalize([0.5, 0.5, 0.0], 0, 1.7), [1.0, 0.0, 0.0])          # clamped to [0, 1]
+    _close(_normalize([0.5, 0.5, 0.0], 0, -1.0), [0.0, 1.0, 0.0])
 
 
 def test_normalize_hold_and_empty_others():
     # Hold (lock_weight) keeps joint2; joint3 takes the rest of 1 - w
-    _close(ce.normalize([0.5, 0.2, 0.3], 0, 0.4, locked={1}), [0.4, 0.2, 0.4])
+    _close(_normalize([0.5, 0.2, 0.3], 0, 0.4, locked={1}), [0.4, 0.2, 0.4])
     # a held influence can't be pushed: w is limited to 1 - held
-    _close(ce.normalize([0.5, 0.2, 0.3], 0, 0.9, locked={1}), [0.8, 0.2, 0.0])
-    # the others weigh nothing: the rest is shared equally by the unheld others
-    _close(ce.normalize([1.0, 0.0, 0.0], 0, 0.5), [0.5, 0.25, 0.25])
-    # nothing to rebalance: only the edited cell changes
-    _close(ce.normalize([0.5, 0.5], 0, 0.3, locked={1}), [0.3, 0.5])
+    _close(_normalize([0.5, 0.2, 0.3], 0, 0.9, locked={1}), [0.8, 0.2, 0.0])
+    # the others weigh nothing: the rest goes by 1 / distance to their bones (here 2 : 1)
+    _close(_normalize([1.0, 0.0, 0.0], 0, 0.5, inv_dist={1: 2.0, 2: 1.0}), [0.5, 1 / 3, 1 / 6])
+    # nothing unheld takes the rest: the weight can't drop (the vertex stays normalized)
+    _close(_normalize([0.5, 0.5], 0, 0.3, locked={1}), [0.5, 0.5])
 
 
 # --- table ----------------------------------------------------------------------------------------------------------

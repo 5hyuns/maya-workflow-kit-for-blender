@@ -9,7 +9,7 @@ and the bottom row "Auto Normalization: Interactive", Load Components / Close (C
 Blender: a ``marked_window`` kind "COMPONENT_EDITOR" (a Properties Tool tab in its own window) drawn by
 ``ALLSET_PT_component_editor``. The cells are Scene proxies (``Scene.allset_ce``: UI edits of Scene properties push undo
 steps) whose get / set read and write the live mesh: positions ÷ ``units.maya_unit()`` (Maya units),
-weights through ``skin_weight_access._Weights`` with Maya's Interactive normalisation (``normalize``, CE5). The proxy rows
+weights through ``operators/skin_set_weight.set_weights`` (Maya's normalisation, CE5). The proxy rows
 follow the selection from a depsgraph handler → timer while Auto Update is on (CE7); never written in ``draw``.
 """
 
@@ -44,32 +44,6 @@ def _skin():
 def _unit(scene):
     from ..operators import units
     return units.maya_unit(scene)
-
-
-# --- CE5: Maya's Interactive normalisation (pure) -------------------------------------------------------------------
-
-def normalize(weights, index, value, locked=()):
-    """Weights after setting influence ``index`` to ``value`` (skinPercent -transformValue, normalizeWeights 1): the
-    unheld others are scaled to fill 1 − value, held (``locked``) ones keep theirs (Maya:
-    [0.8, 0.2, 0] j1 = 0.5 → [0.5, 0.5, 0]; [0.5, 0.5, 0] j3 = 0.3 → [0.35, 0.35, 0.3]).
-
-    Edge cases: value is clamped to [0, 1 − held]; when the unheld others weigh nothing the rest is shared equally by
-    them; with no unheld other only the edited weight changes."""
-    w = [float(x) for x in weights]
-    value = min(max(float(value), 0.0), 1.0)
-    held = {k for k in locked if k != index}
-    others = [k for k in range(len(w)) if k != index and k not in held]
-    if not others:
-        w[index] = value
-        return w
-    rest_total = max(0.0, 1.0 - sum(w[k] for k in held))
-    value = min(value, rest_total)
-    rest = rest_total - value
-    cur = sum(w[k] for k in others)
-    for k in others:
-        w[k] = w[k] * rest / cur if cur > 1e-12 else rest / len(others)
-    w[index] = value
-    return w
 
 
 def cell_text(value):
@@ -217,18 +191,12 @@ def table(context, tab, hide_zero=True):
 # --- writing ------------------------------------------------------------------------------------------------------
 
 def set_weight(ob, vi, name, value):
-    """Set influence ``name`` of vertex ``vi`` with Maya's Interactive normalisation over the skin's influences."""
-    names = influences(ob)
-    if name not in names:
+    """Set influence ``name`` of vertex ``vi`` the Maya way (skin_set_weight.set_weights: the skin's Normalize Weights,
+    Hold, the rest shared like skinPercent -transformValue)."""
+    if name not in influences(ob):
         return False
-    groups = [ob.vertex_groups[n] for n in names]
-    w = _skin()._Weights(ob)
-    cur = [w.get(vi, g.index) for g in groups]
-    locked = {k for k, g in enumerate(groups) if g.lock_weight}
-    new = normalize(cur, names.index(name), value, locked)
-    for g, x in zip(groups, new):
-        w.set(vi, g.index, x)
-    w.flush()
+    from ..operators import skin_set_weight
+    skin_set_weight.set_weights(ob, ob.vertex_groups[name].index, {vi: value})
     return True
 
 
