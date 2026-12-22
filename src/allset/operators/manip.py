@@ -202,10 +202,22 @@ def _extrude_vertices(context, ob):
     bmesh.update_edit_mesh(ob.data)
 
 
+def _extrude_faces_edges(context, obs):
+    """Like Maya, Shift+drag on faces / edges = Edit Mesh > Extrude (``allset.extrude``: the same polyExtrudeFace /
+    polyExtrudeEdge node, mesh and numbering); the new faces / edges end up selected, so the manipulator drag moves
+    them."""
+    from . import extrude
+    before = {ob.name: extrude.RECORDS.get(ob.name) for ob in obs}
+    bpy.ops.allset.extrude('EXEC_DEFAULT', curve='NONE')
+    for ob in obs:
+        rec = extrude.RECORDS.get(ob.name)
+        if rec is not None and rec is not before[ob.name]:
+            rec.dismissed = True     # the drag goes on with the Move manipulator (the extrude manipulator shows on T)
+
+
 def start_extrude(context):
-    """Extrude in place (Maya polyExtrudeFacet / polyExtrudeEdge, keepFacesTogether on):
-    edges extrude as a region too, so a connected edge strip stays connected; vertices extrude Maya's
-    polyExtrudeVertex way (``VERTEX_DRAG``)."""
+    """Extrude in place: faces / edges the way Edit Mesh > Extrude does (Maya polyExtrudeFace / polyExtrudeEdge);
+    vertices extrude Maya's polyExtrudeVertex way (``VERTEX_DRAG``)."""
     obs = _edit_meshes(context)
     saved = {}
     for ob in obs:
@@ -215,7 +227,7 @@ def start_extrude(context):
         for ob in obs:
             _extrude_vertices(context, ob)
     else:
-        bpy.ops.mesh.extrude_region(use_normal_flip=False)
+        _extrude_faces_edges(context, obs)
     return {"kind": 'EXTRUDE', "saved": saved,
             "coords": {ob.name: _selected_coords(ob) for ob in obs}}
 
