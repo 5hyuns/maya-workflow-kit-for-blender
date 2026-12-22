@@ -129,8 +129,9 @@ def _edit_menu(ed, graph):
             f"{ed}/Edit/Preferences": ("screen.userpref_show", {"section": 'ANIMATION'}),
         })
     else:
-        # Maya 2026's Dope Sheet tool list; Insert Keys = the Dope Sheet toolbar's Insert Keys button
-        m[f"{ed}/Edit/Transformation Tools/Insert Keys"] = "action.keyframe_insert"
+        # Maya 2026's Dope Sheet tool list; Insert Keys = the Dope Sheet toolbar's Insert Keys button: Key > Insert
+        # Key's owner, so the curve keeps its shape like every other Insert Key entry
+        m[f"{ed}/Edit/Transformation Tools/Insert Keys"] = "allset.insert_key"
     return m
 
 
