@@ -178,7 +178,8 @@ def connect(scene, src, src_attr, dst, dst_attr):
 
 
 def disconnect(dst, dst_attr):
-    """Maya disconnectAttr: the driver goes, the attribute keeps its last value (CN3). Returns the leaf count."""
+    """Maya disconnectAttr: the driver goes, the attribute keeps its last value (CN3). Returns the leaf count; a
+    locked attribute raises ``cb_values.LockedChannel``."""
     from .cb_keys import CUSTOM_PREFIX
     from .cb_values import break_connection     # the Channel Box's Break Connections (one rule)
     n = 0
@@ -337,7 +338,12 @@ class ALLSET_OT_cn_command(bpy.types.Operator):
                 self.report({'WARNING'}, str(ex))
                 return {'CANCELLED'}
         elif self.action == "BREAK":
-            if dst is None or not dst_attr or not disconnect(dst, dst_attr):
+            try:
+                broken = dst is not None and dst_attr and disconnect(dst, dst_attr)
+            except ValueError as ex:          # a locked attribute (cb_values.LockedChannel)
+                self.report({'WARNING'}, str(ex))
+                return {'CANCELLED'}
+            if not broken:
                 self.report({'WARNING'}, "No connection to break")
                 return {'CANCELLED'}
         elif self.action == "SWAP":

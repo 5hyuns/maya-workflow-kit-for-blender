@@ -8328,6 +8328,7 @@ STRINGS = {
     'Prune': '修剪',
     'Soften/Harden Edges Options': '軟化/硬化邊選項',
     'Transfer Attributes Options': '傳遞屬性選項',
+    "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "略過 '{plug}'。無法中斷與鎖定屬性的連接。",
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

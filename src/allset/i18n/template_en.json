@@ -9456,6 +9456,7 @@
    "Show All": "Show All",
    "Show All Channels": "Show All Channels",
    "Show Namespace": "Show Namespace",
+   "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "Skipping '{plug}'. Connections to a locked attribute cannot be broken.",
    "Sync Selection in Graph Editor": "Sync Selection in Graph Editor",
    "Sync Timeline Display": "Sync Timeline Display",
    "Unlock Selected": "Unlock Selected",

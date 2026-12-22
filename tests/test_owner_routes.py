@@ -903,11 +903,27 @@ def test_component_uv_and_deformer_rows():
 
 # --- Inbetween, locked Break Connections, Blend Shape, Unfold Along, Copy Skin Weights, addAttr defaults ----------
 
+def _refused(run):
+    """An entry that fails on a locked channel (the script command's error): the failure is its result."""
+    try:
+        run()
+    except (RuntimeError, ValueError):
+        pass
+
+
 def _rows_key_rig_uv():
     import test_inbetween_one_rule as ib
+    import test_break_locked_one_rule as bl
+    import test_break_connections_one_rule as bc
+    ce = _mod("ui.connection_editor")
 
     def keyed():
         return ib._scene()
+
+    def locked():
+        b = bc._connected()
+        bl._lock(b)
+        return b
 
     marking_add = menus.KEY_TANGENT.radial["W"][1].radial["SE"][1]
     return [
@@ -922,6 +938,13 @@ def _rows_key_rig_uv():
                 lambda _s: ib._in('DOPESHEET', lambda: _ok(bpy.ops.allset.graph_inbetween(delta="REMOVE")))(),
             "Graph Editor marking menu Add Inbetween":
                 lambda _s: ib._in('FCURVES', lambda: _ok(modal.run_action(bpy.context, marking_add)))(),
+        }),
+        ("Break Connections (locked channel)", "ui.cb_values.break_connection", locked, {
+            "Channel Box Channels > Break Connections": lambda _b: _ok(bpy.ops.allset.cb_break_connections()),
+            "Channel Box right-click Break Connections": bc._rmb_break,
+            "Connection Editor Break": lambda b: _refused(lambda: ce.disconnect(b, "translateX")),
+            "script disconnectAttr": lambda _b: _refused(
+                lambda: cmds.disconnectAttr("A.translateX", "B.translateX")),
         }),
     ]
 

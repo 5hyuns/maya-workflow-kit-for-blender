@@ -8327,6 +8327,7 @@ STRINGS = {
     'Prune': '除去',
     'Soften/Harden Edges Options': 'エッジをソフト/ハードにオプション',
     'Transfer Attributes Options': 'アトリビュートを転送オプション',
+    "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "'{plug}' をスキップします。ロックされたアトリビュートへの接続は解除できません。",
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)
