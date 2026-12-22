@@ -1616,6 +1616,24 @@ def test_scale_step_rows():
     _clean()
 
 
+def test_layer_plug_edit_rows():
+    """The curve a script keyframe -edit on pCube1.tx edits (animation layers: the selected unlocked layer, else
+    BaseAnimation): key_nodes.plug_curve."""
+    def tx_keyed():
+        ob = _picked_cube()
+        for t, v in ((1, 0.0), (10, 10.0)):
+            ob.location[0] = v
+            ob.keyframe_insert("location", index=0, frame=t)
+        return ob
+    run_rows([
+        ("Curve a script keyframe -edit on an attribute edits", "operators.key_nodes.plug_curve", tx_keyed, {
+            "script keyframe -e -vc": lambda _s: cmds.keyframe("pCube1.tx", e=True, t=(10, 10), vc=5),
+            "script keyframe -e -tc": lambda _s: cmds.keyframe("pCube1.tx", e=True, t=(10, 10), r=True, tc=2),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
