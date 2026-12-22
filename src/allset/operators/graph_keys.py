@@ -70,8 +70,11 @@ def apply_side(fc, index, kind, side):
 
 
 def tangent_selected(context, kind, side="BOTH"):
+    """Tangents on the selected keys of a key editor. Each key gets ``time_keys.apply_tangent`` (the Time Slider's
+    too) and a lock keeps a curve out by ``key_nodes.may_edit`` 'TANGENT' (the Time Slider's rule)."""
     n = 0
-    for fc in list(getattr(context, "editable_fcurves", None) or ()) + _driven_curves(context):
+    curves = list(getattr(context, "editable_fcurves", None) or ()) + _driven_curves(context)
+    for fc in key_nodes.editable(curves, 'TANGENT'):
         hit = 0
         for i, kp in enumerate(fc.keyframe_points):
             if kp.select_control_point:
