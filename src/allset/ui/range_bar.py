@@ -252,7 +252,8 @@ def set_playback(scene, a=None, b=None):
     Slider drag and fields, Set Range to, Time Slider bookmarks, Enabled Clips, ``cmds.playbackOptions``). Whole
     frames; ``None`` keeps that end. A start at or past the end pushes the end to start + 1 (so a range of one frame,
     from Set Range to or a bookmark, plays n to n + 1, like Maya); an end given alone at or before the start pulls
-    the start to end - 1."""
+    the start to end - 1. A start or end outside the animation range widens the animation range to it, like Maya
+    (``playbackOptions -ast / -aet`` set the animation range themselves)."""
     start, end = playback(scene)
     s = int(round(a)) if a is not None else start
     e = int(round(b)) if b is not None else end
@@ -261,6 +262,10 @@ def set_playback(scene, a=None, b=None):
             e = s + 1
         else:
             s = e - 1
+    if s < scene.frame_start:
+        scene.frame_start = s
+    if e > scene.frame_end:
+        scene.frame_end = e
     scene.use_preview_range = True
     # Blender pushes the other end when start > end: order the writes so neither clamps.
     if s > scene.frame_preview_end:
