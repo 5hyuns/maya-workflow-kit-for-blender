@@ -1,0 +1,675 @@
+"""Every way into a Maya action reaches the one function that decides its result (its owner): the menu item, the
+key, the marking menu, the Channel Box menu, the Attribute Editor control and the script command look-alike. Each
+row below names an action, its owner (``module.function`` under the add-on) and its entries; the test wraps the
+owner with a counter (the module attribute and every ``from x import y`` copy other modules hold), builds a small
+scene, runs each entry and checks the counter moved. So a later change cannot make one entry quietly decide the
+result on its own. A deliberate difference, or one not routed yet, goes in ALLOW with its reason; an allowed entry
+that starts reaching the owner fails too, so the list stays true."""
+
+import contextlib
+import json
+import sys
+from importlib import import_module
+
+import bmesh
+import bpy
+
+import kit
+
+
+def _mod(name):
+    return import_module(kit.MODULE + "." + name)
+
+
+cmds = _mod("command_line.cmds_shim")
+cb = _mod("ui.channel_box")
+dag = _mod("operators.dag")
+menus = _mod("marking.menus")
+modal = _mod("marking.modal")
+
+# (action, entry) -> reason. "KNOWN GAP: ..." = the entry decides the result itself today; route it, then drop the line.
+ALLOW = {
+    ("Set Key", "Key > Set Key on Animated"):
+        "KNOWN GAP: runs Blender's anim.keyframe_insert_by_name (Available), not cb_values.keyframe "
+        "(a locked channel gets a key; animation layers are not keyed the kit's way)",
+    ("Delete keys", "Key > Delete Keys (plain click)"):
+        "KNOWN GAP: runs Blender's anim.keyframe_clear_v3d, not key_scope's removal rule",
+    ("Delete keys", "Graph Editor Edit > Delete"):
+        "KNOWN GAP: graph_key_edits.delete_selected uses drop_empty + time_keys._maya_auto, not after_removal",
+    ("Rename", "Status Line rename"):
+        "KNOWN GAP: input_line.rename names through rename_plan + naming.follow_shape, not naming.rename_object",
+    ("Translate / Rotate / Scale values", "Channel Box"):
+        "KNOWN GAP: channel_box.apply_entry checks has_channel / is_locked and calls set_value itself",
+    ("Translate / Rotate / Scale values", "Attribute Editor"):
+        "KNOWN GAP: the AE field goes through channel_box.apply_entry (its own lock check + set_value)",
+    ("Translate / Rotate / Scale values", "setAttr"):
+        "KNOWN GAP: cmds_shim.setAttr checks the lock (raising, like Maya) and writes with _set_key, not write_channel",
+}
+
+
+# --- the counter ---------------------------------------------------------------------------------------------------
+
+def _resolve(owner):
+    """(holder, attribute name, function) of ``owner`` = "module.function" or "module.Class.method"."""
+    parts = owner.split(".")
+    for cut in range(len(parts) - 1, 0, -1):
+        try:
+            holder = _mod(".".join(parts[:cut]))
+        except ImportError:
+            continue
+        for name in parts[cut:-1]:
+            holder = getattr(holder, name)
+        return holder, parts[-1], getattr(holder, parts[-1])
+    raise AssertionError(f"no owner {owner}")
+
+
+@contextlib.contextmanager
+def counting(owner, stub=None):
+    """Counts the calls of ``owner`` while the block runs. ``stub``: a function run instead of the owner (an owner
+    that would load another file)."""
+    holder, name, real = _resolve(owner)
+    calls = []
+
+    def counted(*args, **kwargs):
+        calls.append(1)
+        return (stub or real)(*args, **kwargs)
+
+    if isinstance(holder, type):
+        def counted(self, context):             # noqa: F811 - Blender passes an operator method as many arguments
+            calls.append(1)                     # as its signature names
+            return (stub or real)(self, context)
+
+    patched = [(holder, name)]
+    setattr(holder, name, counted)
+    if not isinstance(holder, type):
+        for m in list(sys.modules.values()):
+            if m is holder or not getattr(m, "__name__", "").startswith(kit.MODULE):
+                continue
+            for k, v in list(vars(m).items()):
+                if v is real:
+                    setattr(m, k, counted)
+                    patched.append((m, k))
+    try:
+        yield calls
+    finally:
+        for h, k in patched:
+            setattr(h, k, real)
+
+
+class Static:
+    """An entry checked by its source (it calls the owner by name): one that needs an editor a headless Blender has
+    no region for."""
+
+    def __init__(self, func):
+        self.func = func
+
+
+def check(action, owner, setup, entries, stub=None):
+    """Runs each entry (name -> function of what ``setup`` returned) on a fresh ``setup()`` and checks it reached
+    ``owner``. Returns the list of problems."""
+    bad = []
+    for name, entry in entries.items():
+        if isinstance(entry, Static):
+            reached = _static_calls(entry.func, owner.rsplit(".", 1)[1])
+            if reached == bool(ALLOW.get((action, name))):
+                bad.append((action, name, f"static: calls {owner} = {reached}, allowed = {(action, name) in ALLOW}"))
+            continue
+        state = setup()
+        with counting(owner, stub) as calls:
+            try:
+                entry(state)
+            except Exception as e:                  # noqa: BLE001 - an entry that fails is reported with the row
+                bad.append((action, name, f"raised {type(e).__name__}: {e}"))
+                continue
+        reached = bool(calls)
+        allowed = ALLOW.get((action, name))
+        if allowed and reached:
+            bad.append((action, name, f"reaches {owner} now: drop it from ALLOW"))
+        elif not allowed and not reached:
+            bad.append((action, name, f"does not reach {owner}"))
+    return bad
+
+
+def run_rows(rows):
+    bad = []
+    for row in rows:
+        bad += check(*row)
+    for b in bad:
+        print("ROUTE", b)
+    assert not bad, bad
+    print("rows:", len(rows), "entries:", sum(len(r[3]) for r in rows))
+
+
+# --- entries -------------------------------------------------------------------------------------------------------
+
+def _menu(path, view3d=False):
+    """A Maya menu item. ``view3d``: clicked with the pointer over a 3D View."""
+    def run(_state):
+        with _view3d() if view3d else contextlib.nullcontext():
+            res = bpy.ops.allset.menu_item(item=path)
+        assert res == {'FINISHED'}, (path, res)
+    return run
+
+
+def _view3d():
+    win = bpy.context.window_manager.windows[0]
+    area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    return bpy.context.temp_override(window=win, area=area, region=region)
+
+
+def _op(idname, *args, **props):
+    group, name = idname.split(".")
+    return getattr(getattr(bpy.ops, group), name)(*args, **props)
+
+
+def _kmi(km_name, key, ctrl=False, shift=False, alt=False):
+    """The add-on key item that wins for ``key`` in keymap ``km_name`` (the effective order)."""
+    km = kit.maya_kc().keymaps[km_name]
+    for k in km.keymap_items:
+        if (k.active and k.type == key and k.value in ('PRESS', 'CLICK') and bool(k.ctrl) == ctrl
+                and bool(k.shift) == shift and bool(k.alt) == alt and not k.oskey):
+            return k
+    raise AssertionError(f"no {km_name} key {key} ctrl={ctrl} shift={shift} alt={alt}")
+
+
+def _props(kmi):
+    out = {}
+    for p in kmi.properties.bl_rna.properties:
+        if p.identifier != "rna_type" and kmi.properties.is_property_set(p.identifier):
+            v = getattr(kmi.properties, p.identifier)
+            out[p.identifier] = v[:] if hasattr(v, "__len__") and not isinstance(v, str) else v
+    return out
+
+
+def _key(km_name, key, how='EXEC_DEFAULT', **mods):
+    """A key: its add-on key item's operator with the item's properties."""
+    def run(_state):
+        k = _kmi(km_name, key, **mods)
+        res = _op(k.idname, how, **_props(k))
+        assert res & {'FINISHED', 'RUNNING_MODAL'}, (k.idname, res)
+    return run
+
+
+def _marking(menu_name, where):
+    """A marking menu entry (a radial direction or a list label), run the way the marking menu runs it."""
+    def run(_state):
+        menu = getattr(menus, menu_name)
+        if where in menu.radial:
+            action = menu.radial[where][1]
+        else:
+            action = next(i[1] for i in menu.items if isinstance(i, tuple) and i[0] == where)
+        res = modal.run_action(bpy.context, action)
+        assert res & {'FINISHED', 'RUNNING_MODAL'}, (menu_name, where, res)
+    return run
+
+
+def _ok(res):
+    assert res & {'FINISHED', 'RUNNING_MODAL'}, res
+
+
+# --- scenes --------------------------------------------------------------------------------------------------------
+
+def _clean():
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.scene.allset_auto_key = False
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    bpy.context.scene.frame_set(1)
+    cb.set_selected_channels([])
+
+
+def _pick(*obs):
+    dag.set_picked(bpy.context, list(obs))
+    bpy.context.view_layer.objects.active = obs[-1] if obs else None
+    bpy.context.view_layer.update()
+
+
+def _cube(name="pCube1", x=0.0):
+    bpy.ops.mesh.primitive_cube_add(location=(x, 0, 0))
+    ob = bpy.context.active_object
+    ob.name = name
+    return ob
+
+
+def _picked_cube():
+    _clean()
+    ob = _cube()
+    _pick(ob)
+    cb.set_selected_channels(["tx"])
+    return ob
+
+
+def _three_keys():
+    """pCube1 picked, Translate X keyed 0 / 10 / 0 at frames 1 / 10 / 20; the current time 10."""
+    ob = _picked_cube()
+    for f, v in ((1, 0.0), (10, 10.0), (20, 0.0)):
+        cmds.setKeyframe("pCube1", at="tx", t=f, v=v)
+    bpy.context.scene.frame_set(10)
+    return ob
+
+
+# --- animation -----------------------------------------------------------------------------------------------------
+
+def _rows_keys():
+    key_scope = _mod("operators.key_scope")
+    edits = _mod("operators.graph_key_edits")
+
+    def graph_delete(ob):
+        import test_keys_one_rule as kr
+        for kp in kr._fc(ob).keyframe_points:
+            kp.select_control_point = abs(kp.co.x - 10) < 1e-3
+        with kr.Editor():
+            edits.delete_selected(bpy.context)
+
+    rows = [
+        ("Set Key", "ui.cb_values.keyframe", _three_keys, {
+            "Key > Set Key": _menu("Key/Set Key"),
+            "S": _key("Object Mode", 'S'),
+            "Key > Set Key on Translate": _menu("Key/Set Key on Translate"),
+            "Shift+W": _key("Screen", 'W', shift=True),
+            "Key > Set Breakdown Key": _menu("Key/Set Breakdown Key"),
+            "Key > Set Key on Animated": _menu("Key/Set Key on Animated", view3d=True),
+            "Channel Box Key Selected": lambda _s: _ok(bpy.ops.allset.cb_key_selected()),
+            "Channel Box Key All Keyable": lambda _s: _ok(bpy.ops.allset.cb_key_all()),
+            "Channel Box Breakdown Selected": lambda _s: _ok(bpy.ops.allset.cb_breakdown_selected()),
+            "script setKeyframe": lambda _s: cmds.setKeyframe(),
+            "script setKeyframe -attribute": lambda _s: cmds.setKeyframe("pCube1", at="tx"),
+        }),
+        ("Delete keys", "operators.key_scope.after_removal", _three_keys, {
+            "Time Slider Delete": lambda _s: _ok(bpy.ops.allset.time_keys(action='DELETE')),
+            "Delete Keys Options Apply": lambda _s: key_scope.delete_scope(
+                bpy.context, key_scope.KeyScope(time_range="Start/End", start=10, end=10)),
+            "Key > Delete Keys (plain click)": _menu("Key/Delete Keys", view3d=True),
+            "script cutKey": lambda _s: cmds.cutKey("pCube1", t=(10, 10), at="tx"),
+            "Graph Editor Edit > Delete": graph_delete,
+        }),
+    ]
+    return rows
+
+
+def test_animation_rows():
+    run_rows(_rows_keys())
+
+
+def _rows_key_moves():
+    import test_keys_one_rule as kr
+    import test_key_rules_one_rule as rules
+    insert = _mod("operators.key_insert")
+
+    def graph_nudge(ob):
+        kr._pick(ob, (10,))
+        with kr.Editor():
+            insert.nudge(bpy.context, 1)
+
+    def slider_nudge(_ob):
+        bpy.context.scene.frame_set(10)
+        _ok(bpy.ops.allset.nudge_keys(delta=1))
+
+    def nudge_key(ob):
+        bpy.context.scene.frame_set(10)
+        _key("Screen", 'ZERO', shift=True)(ob)
+
+    def keyframe_tc(ob):
+        cmds.keyframe(ob.name + ".tx", e=True, t=(10, 10), r=True, tc=3)
+
+    moves = {
+        "Graph Editor nudge": graph_nudge,
+        "Time Slider Nudge Keys": slider_nudge,
+        "Shift+0 (Nudge Keys)": nudge_key,
+        "script keyframe -timeChange": keyframe_tc,
+    }
+    lands = {
+        "Graph Editor nudge": graph_nudge,
+        "Time Slider Nudge Keys": slider_nudge,
+        "Graph Editor drag": rules._graph_drag,
+        "Time Slider drag": rules._slider_drag,
+    }
+    return [
+        ("Move keys in time", "operators.key_insert.move_keys", rules._fresh, moves),
+        ("A moved key replaces the key it lands on", "operators.time_range.clashes", rules._fresh, lands),
+    ]
+
+
+def _rows_auto_key():
+    import test_auto_key_one_rule as ak
+    entries = {f.__name__.strip("_"): (lambda f: lambda ob: f(ob, "tx", 4.0))(f) for f in ak.TRANSLATE_ENTRIES}
+    entries["rotate"] = lambda ob: ak._rotate(ob, "ry", 30.0)
+    return [("Auto Key", "operators.auto_key.key_changed", ak._cube, entries)]
+
+
+def test_key_move_and_auto_key_rows():
+    run_rows(_rows_key_moves() + _rows_auto_key())
+
+
+# --- Channel Box, Attribute Editor, values -------------------------------------------------------------------------
+
+def _rows_channels():
+    import test_transform_values_one_rule as tv
+
+    def value_cube():
+        tv._clean()
+        ob = tv._cube()
+        tv._pick(ob)
+        return ob
+
+    values = {name: (lambda f: lambda ob: f(ob, "tx", 2.0))(f) for name, f in tv.ENTRIES.items()}
+    values["rotate"] = lambda ob: tv._by_command(ob, "ry", 30.0)
+    values["scale"] = lambda ob: tv._by_command(ob, "sx", 2.0)
+    flags = {
+        "Channel Box Lock Selected": lambda _s: _ok(bpy.ops.allset.cb_lock(lock=True)),
+        "Channel Box Hide Selected": lambda _s: _ok(bpy.ops.allset.cb_hide(lock=False)),
+        "Channel Box Lock and Hide Selected": lambda _s: _ok(bpy.ops.allset.cb_hide(lock=True)),
+        "Channel Box Make Selected Nonkeyable": lambda _s: _ok(bpy.ops.allset.cb_keyable(keyable=False)),
+        "script setAttr -lock": lambda _s: cmds.setAttr("pCube1.tx", lock=True),
+        "script setAttr -keyable": lambda _s: cmds.setAttr("pCube1.tx", keyable=False),
+        "script setAttr -channelBox": lambda _s: cmds.setAttr("pCube1.tx", keyable=False, channelBox=True),
+    }
+    for idname, text, props in cb.RMB_ITEMS:               # the Channel Box right-click menu
+        if idname in ("allset.cb_lock", "allset.cb_hide", "allset.cb_keyable"):
+            flags[f"Channel Box right-click {text}"] = (lambda i, p: lambda _s: _ok(_op(i, **p)))(idname, props)
+    return [
+        ("Translate / Rotate / Scale values", "ui.cb_values.write_channel", value_cube, values),
+        ("Channel lock / hide / keyable", "ui.cb_keys.set_channel_flags", _picked_cube, flags),
+    ]
+
+
+def test_channel_box_and_attribute_rows():
+    run_rows(_rows_channels())
+
+
+# --- objects, hierarchy, names ---------------------------------------------------------------------------------------
+
+def _static_calls(func, name):
+    """True when the source of ``func`` calls ``name`` (``name(...)`` or ``x.name(...)``): for an entry that needs an
+    editor a headless Blender has no region for."""
+    import ast
+    import inspect
+    import textwrap
+    tree = ast.parse(textwrap.dedent(inspect.getsource(func)))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            f = node.func
+            if (isinstance(f, ast.Name) and f.id == name) or (isinstance(f, ast.Attribute) and f.attr == name):
+                return True
+    return False
+
+
+def _hierarchy_scene():
+    _clean()
+    col = bpy.context.scene.collection
+    obs = {}
+    for name in ("group1", "pCube1", "pSphere1", "pCone1"):
+        obs[name] = bpy.data.objects.new(name, None)
+        col.objects.link(obs[name])
+    obs["pCube1"].parent = obs["group1"]
+    obs["pSphere1"].parent = obs["group1"]
+    _pick(obs["pCone1"], obs["group1"])
+    bpy.context.window_manager.allset_mm_target = "group1"
+    return obs
+
+
+def _two_cubes():
+    _clean()
+    a, b = _cube("pCube1"), _cube("pCube2", 3.0)
+    _pick(a, b)
+    return a, b
+
+
+def _skeleton():
+    import test_joint_delete_one_rule as jd
+    jd._clean()
+    names, _cube_name = jd._skeleton(1, 0.0)
+    return names
+
+
+def _picked_joints():
+    import test_joint_delete_one_rule as jd
+    names = _skeleton()
+    jd._pick_joints(names[1:2])
+    return names
+
+
+def _rows_objects():
+    tree_edit = _mod("ui.outliner_tree_edit")
+    outliner_drag = _mod("operators.outliner_drag")
+    il = _mod("ui.input_line")
+    return [
+        ("Select Hierarchy nodes", "operators.dag.hierarchy", _hierarchy_scene, {
+            "Select > Hierarchy": _menu("Select/Hierarchy"),
+            "RMB marking menu Select Hierarchy": _marking("RMB_MESH", "Select Hierarchy"),
+            "script select -hierarchy": lambda _s: cmds.select("group1", hi=True),
+        }),
+        ("Delete objects", "operators.dag.delete_objects", _picked_cube, {
+            "Edit > Delete": _menu("Edit/Delete"),
+            "Delete": _key("Object Mode", 'DEL'),
+            "Backspace": _key("Object Mode", 'BACK_SPACE'),
+            "Edit > Cut": _menu("Edit/Cut"),
+            "Outliner Delete (tree)": lambda _s: tree_edit.delete_selected(bpy.context),
+            "Outliner Delete key (static)": Static(dag.ALLSET_OT_outliner_delete.execute),
+            "script delete <name>": lambda _s: cmds.delete("pCube1"),
+            "script delete (selection)": lambda _s: cmds.delete(),
+        }),
+        ("Delete joints", "operators.dag.delete_joints", _picked_joints, {
+            "Edit > Delete": _menu("Edit/Delete"),
+            "Delete (Pose Mode)": _key("Pose", 'DEL'),
+            "Outliner Delete (tree)": lambda _s: tree_edit.delete_selected(bpy.context),
+            "script delete <names>": lambda names: cmds.delete(names[1]),
+            "script delete (selection)": lambda _s: cmds.delete(),
+        }),
+        ("Parent objects", "operators.parenting.parent_maya", _two_cubes, {
+            "Edit > Parent": _menu("Edit/Parent"),
+            "P": _key("Object Mode", 'P'),
+            "script parent": lambda _s: cmds.parent("pCube1", "pCube2"),
+            "Outliner drag (drop)": lambda s: outliner_drag.reparent([s[0]], s[1]),
+        }),
+        ("Parent: the children become the selection", "operators.parenting.select_children", _two_cubes, {
+            "Edit > Parent": _menu("Edit/Parent"),
+            "P": _key("Object Mode", 'P'),
+            "script parent": lambda _s: cmds.parent("pCube1", "pCube2"),
+        }),
+        ("Rename", "operators.naming.rename_object", _picked_cube, {
+            "Channel Box name field": lambda _s: setattr(bpy.context.scene.allset_cb, "lead_name", "box"),
+            "Attribute Editor name field": lambda _s: setattr(bpy.context.scene.allset_cb, "ae_name", "box"),
+            "Status Line rename": lambda _s: il.rename(bpy.context, "box"),
+            "Modify > Prefix Hierarchy Names": lambda _s: _ok(bpy.ops.allset.prefix_hierarchy(prefix="L_")),
+            "script rename": lambda _s: cmds.rename("pCube1", "box"),
+        }),
+    ]
+
+
+def test_object_rows():
+    run_rows(_rows_objects())
+
+
+# --- modeling ------------------------------------------------------------------------------------------------------
+
+def _faces_picked():
+    """A cube in Edit Mode, face mode, face 0 picked."""
+    ob = _picked_cube()
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+    bm = bmesh.from_edit_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        f.select_set(f.index == 0)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(ob.data)
+    return ob
+
+
+def _rows_modeling():
+    import test_extrude_entries_one_rule as xr
+    manip = _mod("operators.manip")
+
+    def extrude_scene():
+        return xr._cube('FACE', xr.FACES)
+
+    def shift_drag(_ob):
+        manip.cleanup(manip.start_extrude(bpy.context))
+
+    def soften_scene():
+        ob = _picked_cube()
+        return ob
+
+    def ae(angle):
+        return lambda _s: _ok(bpy.ops.allset.ae_on_node(op="allset.soften_harden",
+                                                         args=json.dumps({"angle": angle, "method": 'ANGLE'})))
+
+    hide = {f"Display > {p.split('/', 1)[1]}": _menu(p) for p in (
+        "Display/Hide/Hide Selection", "Display/Hide/Hide Unselected Objects", "Display/Show/Show Selection",
+        "Display/Show/Show Last Hidden", "Display/Toggle Show/Hide")}
+    hide.update({
+        "Ctrl+H": _key("Mesh", 'H', ctrl=True),
+        "Alt+H": _key("Mesh", 'H', alt=True),
+        "Shift+H": _key("Mesh", 'H', shift=True),
+        "Ctrl+Shift+H": _key("Mesh", 'H', ctrl=True, shift=True),
+    })
+    return [
+        ("Extrude faces", "operators.extrude.extrude_faces", extrude_scene, {
+            "Edit Mesh > Extrude": _menu("Edit Mesh/Extrude"),
+            "Ctrl+E": _key("Mesh", 'E', ctrl=True),
+            "Shift+drag with the Move manipulator": shift_drag,
+            "script polyExtrudeFacet": lambda ob: cmds.polyExtrudeFacet(*[f"{ob.name}.f[{i}]" for i in xr.FACES]),
+        }),
+        ("Hide / show components", "operators.component_visibility.apply", _faces_picked, hide),
+        ("Soften / Harden Edge", "operators.soften_harden_edges.ALLSET_OT_soften_harden.execute", soften_scene, {
+            "Mesh Display > Soften Edge": _menu("Mesh Display/Soften Edge"),
+            "Mesh Display > Harden Edge": _menu("Mesh Display/Harden Edge"),
+            "Mesh Display > Soften/Harden Edges": _menu("Mesh Display/Soften/Harden Edges"),
+            "Attribute Editor Soften Edge": ae(180.0),
+            "Attribute Editor Harden Edge": ae(0.0),
+            "Attribute Editor Soften/Harden Edges": ae(30.0),
+        }),
+    ]
+
+
+def test_modeling_rows():
+    run_rows(_rows_modeling())
+
+
+# --- rigging: constraint nodes ---------------------------------------------------------------------------------------
+
+def _rows_constraints():
+    import test_constraints_one_rule as cr
+
+    def made():
+        a, b, cube = cr._scene()
+        cmds.pointConstraint("A", "B", "pCube1")
+        return a, b, cube
+
+    def remove_target_menu(s):
+        _pick(s[1], s[2])
+        _menu("Constrain/Remove Target")(s)
+
+    def delete_by_type(s):
+        _pick(s[2])
+        _menu("Edit/Delete by Type/Constraints")(s)
+
+    return [
+        ("Constrain (node)", "operators.constraint_nodes.create", cr._scene, {
+            "Constrain > Parent": _menu("Constrain/Parent"),
+            "Constrain > Point": _menu("Constrain/Point"),
+            "script parentConstraint": lambda _s: cmds.parentConstraint("A", "B", "pCube1"),
+            "script pointConstraint": lambda _s: cmds.pointConstraint("A", "B", "pCube1"),
+        }),
+        ("Remove constraint targets", "operators.constraint_nodes.remove_targets", made, {
+            "Constrain > Remove Target": remove_target_menu,
+            "script pointConstraint -remove": lambda _s: cmds.pointConstraint("B", "pCube1", rm=True),
+        }),
+        ("Delete a constraint node", "operators.constraint_nodes.delete", made, {
+            "Edit > Delete by Type > Constraints": delete_by_type,
+            "script delete <node>": lambda _s: cmds.delete("pCube1_pointConstraint1"),
+        }),
+    ]
+
+
+def test_constraint_rows():
+    run_rows(_rows_constraints())
+
+
+# --- scene and modes -------------------------------------------------------------------------------------------------
+
+def _rows_scene():
+    import os
+    import tempfile
+
+    path = os.path.join(tempfile.mkdtemp(prefix="allset_owner_routes_"), "scene.blend")
+
+    def saved():
+        _picked_cube()
+        bpy.ops.wm.save_as_mainfile(filepath=path, copy=True)
+        return path
+
+    def edit_mode():
+        ob = _faces_picked()
+        bpy.context.window_manager.allset_mm_target = ""
+        return ob
+
+    def status_line(_s):
+        _ok(bpy.ops.allset.select_mode(mode='OBJECT'))
+
+    return [
+        ("Open Scene", "operators.project.open_scene_file", saved, {
+            "File > Open Scene": lambda _s: _ok(bpy.ops.allset.open_scene('INVOKE_DEFAULT')),
+            "Ctrl+O": _key("Window", 'O', how='INVOKE_DEFAULT', ctrl=True),
+            "script file -open": lambda p: cmds.file(p, o=True, f=True),
+        }, lambda *a, **k: {'FINISHED'}),
+        ("Leave components (Object Mode)", "operators.mode_selection.leave_components", edit_mode, {
+            "F8": _key("Object Non-modal", 'F8'),
+            "Select > Object/Component": _menu("Select/Object/Component"),
+            "Status Line object button": status_line,
+            "RMB marking menu (mesh) Object Mode": _marking("RMB_MESH", "NE"),
+            "Shift+Q marking menu Select Objects": _marking("SELECT_COMPONENT", "Select Objects"),
+        }),
+    ]
+
+
+def test_scene_and_mode_rows():
+    run_rows(_rows_scene())
+
+
+def _then_timer(entry, timer):
+    """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
+    the new file once the operator has finished."""
+    def run(state):
+        entry(state)
+        assert bpy.app.timers.is_registered(timer), "no new scene timer"
+        bpy.app.timers.unregister(timer)
+        timer()
+    return run
+
+
+def _rows_more():
+    first_start = _mod("first_start")
+
+    def object_mode_cube():
+        ob = _picked_cube()
+        bpy.context.window_manager.allset_mm_target = ""
+        return ob
+
+    return [
+        ("Group", "operators.group.make_group", _two_cubes, {
+            "Edit > Group": _menu("Edit/Group"),
+            "Ctrl+G": _key("Object Mode", 'G', ctrl=True),
+            "script group": lambda _s: cmds.group("pCube1", "pCube2"),
+        }),
+        ("Component type (Vertex)", "operators.mode_selection.switch", object_mode_cube, {
+            "F9": _key("Object Non-modal", 'F9'),
+            "Select > Components > Vertex": _menu("Select/Components/Vertex"),
+            "RMB marking menu (mesh) Vertex": _marking("RMB_MESH", "W"),
+        }),
+        # last: a new scene leaves a headless Blender's context without a window
+        ("New Scene", "first_start.load_new_scene", lambda: None, {
+            "File > New Scene": _then_timer(_menu("File/New Scene"), first_start._open_layout),
+            "Ctrl+N": _then_timer(_key("Window", 'N', ctrl=True), first_start._open_layout),
+            "script file -new": lambda _s: cmds.file(new=True, f=True),
+        }),
+    ]
+
+
+def test_group_component_and_new_scene_rows():
+    run_rows(_rows_more())
