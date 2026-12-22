@@ -515,6 +515,23 @@ def delete_scope(context, scope, method="Keys", adjustment="None", connect=False
     return n
 
 
+def scale_points(fc, pts, tmap, value_pivot=0.0, value_scale=1.0, update=True):
+    """Maya scaleKey on the keys ``pts`` of ``fc``: times through ``tmap``, values about ``value_pivot`` (Maya
+    units) by ``value_scale``, handles with them. Every Scale Keys entry (Key menu window, Graph Editor / Dope Sheet
+    Edit > Scale) runs this. Returns the number of keys."""
+    vp = value_pivot * value_unit(fc)
+    for kp in pts:
+        x, y = kp.co.x, kp.co.y
+        nx, ny = tmap(x), vp + (y - vp) * value_scale
+        ks = tmap(x + 1.0) - nx
+        for h in (kp.handle_left, kp.handle_right):
+            h.x, h.y = nx + (h.x - x) * ks, ny + (h.y - y) * value_scale
+        kp.co.x, kp.co.y = nx, ny
+    if update:
+        fc.update()
+    return len(pts)
+
+
 def scale_scope(context, scope, method="Scale/Pivot", only_specified=True, time_scale=1.0, time_pivot=0.0,
                 value_scale=1.0, value_pivot=0.0, new_start=1.0, new_end=10.0):
     """Maya scaleKey with the Scale Keys Options values: Scale/Pivot
@@ -549,15 +566,7 @@ def scale_scope(context, scope, method="Scale/Pivot", only_specified=True, time_
         first = min(inside, key=lambda p: p.co.x)
         last = max(inside, key=lambda p: p.co.x)
         d_first, d_last = tmap(first.co.x) - first.co.x, tmap(last.co.x) - last.co.x
-        vp = value_pivot * value_unit(fc)
-        for kp in inside:
-            x, y = kp.co.x, kp.co.y
-            nx, ny = tmap(x), vp + (y - vp) * value_scale
-            ks = tmap(x + 1.0) - nx
-            for h in (kp.handle_left, kp.handle_right):
-                h.x, h.y = nx + (h.x - x) * ks, ny + (h.y - y) * value_scale
-            kp.co.x, kp.co.y = nx, ny
-            n += 1
+        n += scale_points(fc, inside, tmap, value_pivot, value_scale, update=False)
         if not only_specified and rng is not None:
             for kp in fc.keyframe_points:
                 if kp.as_pointer() in ids:
@@ -574,27 +583,32 @@ def _snap(x, m):
     return math.floor(x / m + 0.5) * m if m > 0 else x
 
 
+def snap_points(fc, pts, snap="Times", time_multiple=1.0, value_multiple=1.0):
+    """Maya snapKey on the keys ``pts`` of ``fc``: times to the nearest multiple of ``time_multiple`` (a half
+    rounds up), values (Maya units) to multiples of ``value_multiple``. Every Snap entry (Key menu, its option box,
+    Time Slider, Graph Editor / Dope Sheet Edit > Snap) runs this. Returns the number of keys that moved."""
+    n = 0
+    u = value_unit(fc)
+    for kp in pts:
+        hit = False
+        if snap in ("Times", "Both"):
+            dx = _snap(kp.co.x, time_multiple) - kp.co.x
+            if abs(dx) > 1e-9:
+                _move(kp, dx)
+                hit = True
+        if snap in ("Values", "Both"):
+            dv = _snap(kp.co.y / u, value_multiple) * u - kp.co.y
+            if abs(dv) > 1e-12:
+                _offset_value(kp, dv)
+                hit = True
+        n += hit
+    fc.update()
+    return n
+
+
 def snap_scope(context, scope, snap="Times", time_multiple=1.0, value_multiple=1.0):
-    """Maya snapKey with the Snap Keys Options values: key times to
-    the nearest multiple of ``time_multiple``, values (Maya units) to multiples of ``value_multiple``. Returns the
+    """Maya snapKey with the Snap Keys Options values on the keys of the scope (``snap_points``). Returns the
     number of keys that moved."""
     rng = scope_range(context, scope)
-    n = 0
-    for ref in _edit_curves(context, scope):
-        fc = ref.fc
-        u = value_unit(fc)
-        for kp in _points(ref, rng):
-            hit = False
-            if snap in ("Times", "Both"):
-                dx = _snap(kp.co.x, time_multiple) - kp.co.x
-                if abs(dx) > 1e-9:
-                    _move(kp, dx)
-                    hit = True
-            if snap in ("Values", "Both"):
-                dv = _snap(kp.co.y / u, value_multiple) * u - kp.co.y
-                if abs(dv) > 1e-12:
-                    _offset_value(kp, dv)
-                    hit = True
-            n += hit
-        fc.update()
-    return n
+    return sum(snap_points(ref.fc, _points(ref, rng), snap, time_multiple, value_multiple)
+               for ref in _edit_curves(context, scope))

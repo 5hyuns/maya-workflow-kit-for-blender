@@ -115,12 +115,13 @@ def _edit_menu(ed, graph):
         f"{ed}/Edit/Copy": _key("COPY"),
         f"{ed}/Edit/Paste": _key("PASTE"),
         f"{ed}/Edit/Delete": _key("DELETE"),
-        f"{ed}/Edit/Scale": scale,
+        f"{ed}/Edit/Scale": "allset.opt_scale_keys",
         f"{ed}/Edit/Transformation Tools/Move Keys Tool":
             ("prop", "window_manager.allset_graph_key_tool", {"value": 'MOVE'}) if graph else move,
         f"{ed}/Edit/Transformation Tools/Scale Keys Tool":
             ("prop", "window_manager.allset_graph_key_tool", {"value": 'SCALE'}) if graph else scale,
-        f"{ed}/Edit/Snap": ("graph.snap" if graph else "action.snap", {"type": 'NEAREST_FRAME'}),
+        # Maya's Edit > Snap / Scale = Key > Snap Keys / Scale Keys on the selected keys (the same owners)
+        f"{ed}/Edit/Snap": _key("SNAP"),
     }
     if graph:
         m.update({
@@ -137,9 +138,8 @@ def _edit_menu(ed, graph):
 
 def _keys_menu(ed, graph):
     m = {
-        f"{ed}/Keys/Convert to Key": _key("TO_KEY") if graph else ("action.keyframe_type", {"type": 'KEYFRAME'}),
-        f"{ed}/Keys/Convert to Breakdown": _key("TO_BREAKDOWN") if graph else
-        ("action.keyframe_type", {"type": 'BREAKDOWN'}),
+        f"{ed}/Keys/Convert to Key": _key("TO_KEY"),
+        f"{ed}/Keys/Convert to Breakdown": _key("TO_BREAKDOWN"),
         # the editor's curves after the current time (Maya Add / Remove Inbetween), per-key mute =
         # graph_key_menu
         f"{ed}/Keys/Add Inbetween": ("allset.graph_inbetween", {"delta": "ADD"}),

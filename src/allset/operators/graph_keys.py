@@ -17,7 +17,7 @@ from .. import undo_steps
 from . import graph_key_menu, graph_move, key_nodes, keystate, taphold, time_keys
 from .. import i18n
 
-KEY_ACTIONS = [(k, l, d) for k, l, d in time_keys.ACTIONS if k not in {"SNAP", "TANGENT"}]
+KEY_ACTIONS = [(k, l, d) for k, l, d in time_keys.ACTIONS if k != "TANGENT"]
 
 
 def in_graph_editor(context):
@@ -154,6 +154,15 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
                 graph_key_menu.delete_selected(context)
             _redraw(context)
             return {'FINISHED'}
+        if act == "SNAP" and graph_key_menu.in_key_editor(context):
+            graph_key_menu.snap_selected(context)       # the Snap Keys owner, on the selected keys
+            _redraw(context)
+            return {'FINISHED'}
+        if act in {"TO_KEY", "TO_BREAKDOWN"} and graph_key_menu.in_key_editor(context):
+            time_keys.convert_keys(graph_key_menu.selected_keys(context),
+                                   'KEYFRAME' if act == "TO_KEY" else 'BREAKDOWN')
+            _redraw(context)
+            return {'FINISHED'}
         if act in {"ADD_INBETWEEN", "REMOVE_INBETWEEN"} and graph_key_menu.in_key_editor(context):
             # the curves the editor shows, like its Keys menu
             graph_key_menu.inbetween(context, 1.0 if act == "ADD_INBETWEEN" else -1.0)
@@ -173,10 +182,6 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
             graph_key_menu.paste_editor(context)
         elif act == "DELETE":
             graph_key_menu.delete_selected(context)     # a curve that lost its last key goes, like Maya
-        elif act in {"TO_KEY", "TO_BREAKDOWN"}:
-            for _fc, pts in selected_keys(context):
-                for kp in pts:
-                    kp.type = 'KEYFRAME' if act == "TO_KEY" else 'BREAKDOWN'
         _redraw(context)
         return {'FINISHED'}
 

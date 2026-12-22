@@ -1012,6 +1012,89 @@ def test_key_rig_uv_rows():
     run_rows(_rows_key_rig_uv())
 
 
+def _rows_snap_scale_convert_range():
+    """Snap Keys, Scale Keys, Convert to Key / Breakdown and the playback range: every entry reaches one owner."""
+    import test_keys_one_rule as kr
+    ow = _mod("operators.option_windows")
+    bookmarks = _mod("operators.bookmarks")
+    range_bar = _mod("ui.range_bar")
+    menu_map = _mod("ui.menu_map")
+    trax = _mod("operators.trax_clips")
+
+    def key_10_picked():
+        ob = _three_keys()
+        kr._pick(ob, (10,))
+        return ob
+
+    def in_editor(ui_type, run):
+        def entry(state):
+            with kr.Editor(ui_type):
+                run(state)
+        return entry
+
+    def window(path, **values):
+        def run(_state):
+            res = ow.run(ow.find_path(path), bpy.context, values)
+            assert not isinstance(res, str), res
+        return run
+
+    def same_as(path, twin, run):
+        """``path`` runs the very action of ``twin`` (a window opener a headless run can't show), then ``run``."""
+        def entry(state):
+            assert menu_map.spec(path) == menu_map.spec(twin), (menu_map.spec(path), menu_map.spec(twin))
+            run(state)
+        return entry
+
+    def bookmark(_ob):
+        m = bookmarks.create(bpy.context, start=5, end=15)
+        bookmarks.frame(bpy.context.scene, m)
+
+    scale = {"time_scale": 2.0}
+    return [
+        ("Snap Keys", "operators.key_scope.snap_points", key_10_picked, {
+            "Key > Snap Keys": _menu("Key/Snap Keys"),
+            "Edit > Keys > Snap Keys": _menu("Edit/Keys/Snap Keys"),
+            "Snap Keys Options Apply": window("Key/Snap Keys"),
+            "Time Slider Snap": lambda _s: _ok(bpy.ops.allset.time_keys(action='SNAP')),
+            "Graph Editor Edit > Snap": in_editor('FCURVES', _menu("Graph Editor/Edit/Snap")),
+            "Dope Sheet Edit > Snap": in_editor('DOPESHEET', _menu("Dope Sheet/Edit/Snap")),
+            "Graph Editor Snap Options Apply": in_editor('FCURVES', window("Graph Editor/Edit/Snap")),
+        }),
+        ("Scale Keys", "operators.key_scope.scale_points", key_10_picked, {
+            "Scale Keys Options Apply": window("Key/Scale Keys", **scale),
+            "Graph Editor Scale Options Apply": in_editor('FCURVES', window("Graph Editor/Edit/Scale", **scale)),
+            "Graph Editor Edit > Scale (the Scale Keys window)": in_editor('FCURVES', same_as(
+                "Graph Editor/Edit/Scale", "Key/Scale Keys", window("Graph Editor/Edit/Scale", **scale))),
+            "Dope Sheet Edit > Scale (the Scale Keys window)": in_editor('DOPESHEET', same_as(
+                "Dope Sheet/Edit/Scale", "Key/Scale Keys", window("Dope Sheet/Edit/Scale", **scale))),
+        }),
+        ("Convert to Key / Breakdown", "operators.time_keys.convert_keys", key_10_picked, {
+            "Time Slider Keys > Convert to Breakdown": lambda _s: _ok(
+                bpy.ops.allset.time_keys(action='TO_BREAKDOWN')),
+            "Graph Editor Keys > Convert to Breakdown": in_editor('FCURVES', _menu(
+                "Graph Editor/Keys/Convert to Breakdown")),
+            "Dope Sheet Keys > Convert to Breakdown": in_editor('DOPESHEET', _menu(
+                "Dope Sheet/Keys/Convert to Breakdown")),
+            "Shift+S Keys > Convert to Key in the Graph Editor": in_editor('FCURVES', lambda _s: _ok(
+                bpy.ops.allset.key_edit(action="TO_KEY"))),
+        }),
+        ("Set playback range", "ui.range_bar.set_playback", _three_keys, {
+            "Playback > Set Range to > Min/Max": _menu("Playback/Set Range to/Min/Max"),
+            "Time Slider Set Range to > Start/End": lambda _s: _ok(bpy.ops.allset.time_set_range(mode='START_END')),
+            "Range Slider playback start field": lambda _s: setattr(bpy.context.scene, "allset_playback_start", 5),
+            "Range Slider playback end field": lambda _s: setattr(bpy.context.scene, "allset_playback_end", 30),
+            "Range Slider drag (static)": Static(range_bar.ALLSET_OT_range_bar_drag.modal),
+            "Time Slider bookmark: frame it": bookmark,
+            "Set Range to > Enabled Clips (static)": Static(trax.ALLSET_OT_trax_tracks.execute),
+            "script playbackOptions": lambda _s: cmds.playbackOptions(min=2, max=30),
+        }),
+    ]
+
+
+def test_snap_scale_convert_and_range_rows():
+    run_rows(_rows_snap_scale_convert_range())
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""
