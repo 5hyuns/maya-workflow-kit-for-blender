@@ -76,31 +76,69 @@ def _maya_number_rows(layout, context, ob):
     return True
 
 
-def _channel_cells(layout, ob, attr, label, keys):
-    """A Translate / Rotate / Scale row on ``ob``'s own values: each field with its channel's lock and key colour.
-    ``keys``: the channel of each field, None = the first number of a quaternion / axis-angle rotation."""
+NODE_FIELD = "allset_ae_{}_text"      # a Translate / Rotate / Scale field of the node it is read on (Object, PoseBone)
+
+
+def _node_text_get(key):
+    def get(node):
+        if not channel_box.has_channel(node, key):
+            return ""
+        return cb_entry.format_value(channel_box.get_value(node, key), channel_box.entry_kind(node, key),
+                                     bpy.context.scene)
+    return get
+
+
+def _node_text_set(key):
+    def set_(node, text):
+        # like Maya's AE: only this node and this channel, the Channel Box's value rule (lock, units, Auto Key)
+        channel_box.apply_entry(key, text, nodes=[node])
+    return set_
+
+
+def register_node_fields():
+    for owner in (bpy.types.Object, bpy.types.PoseBone):
+        for key, label, *_rest in channel_box.MAIN[:9]:
+            setattr(owner, NODE_FIELD.format(key), bpy.props.StringProperty(
+                name=label, get=_node_text_get(key), set=_node_text_set(key), options={'SKIP_SAVE'}))
+
+
+def unregister_node_fields():
+    for owner in (bpy.types.Object, bpy.types.PoseBone):
+        for key, *_rest in channel_box.MAIN[:9]:
+            delattr(owner, NODE_FIELD.format(key))
+
+
+def node_field_key(path):
+    """The channel of a node field's data path (``allset_ae_tx_text``, ``pose.bones["a"].allset_ae_tx_text``), or
+    None."""
+    name = path.rsplit(".", 1)[-1]
+    if name.startswith("allset_ae_") and name.endswith("_text"):
+        key = name[len("allset_ae_"):-len("_text")]
+        if key in channel_box.MAIN_BY_KEY:
+            return key
+    return None
+
+
+def _channel_cells(layout, ob, label, keys):
+    """A Translate / Rotate / Scale row on ``ob``'s own values (Maya numbers, a quaternion node's Rotate X / Y / Z
+    too): each field with its channel's lock and key colour; typing changes only ``ob``."""
     split = layout.split(factor=0.3, align=True)
     split.label(text=label)
     row = split.row(align=True)
-    for i, key in enumerate(keys):
+    for key in keys:
         cell = row.row(align=True)
-        cell.alert = channel_box.state_alert(channel_box.channel_state(ob, key or "rx"))
-        cell.enabled = not (channel_box.is_locked(ob, key) if key is not None
-                            else all(channel_box.is_locked(ob, k) for k in keys if k is not None))
-        cell.prop(ob, attr, index=i, text="")
+        cell.alert = channel_box.state_alert(channel_box.channel_state(ob, key))
+        cell.enabled = not channel_box.is_locked(ob, key)
+        cell.prop(ob, NODE_FIELD.format(key), text="")
 
 
 def draw_transform_channels(layout, context, ob):
     if _maya_number_rows(layout, context, ob):
         return
     col = layout.column(align=True)
-    _channel_cells(col, ob, "location", "Translate", ("tx", "ty", "tz"))
-    turn = {'QUATERNION': "rotation_quaternion", 'AXIS_ANGLE': "rotation_axis_angle"}.get(ob.rotation_mode)
-    if turn is not None:
-        _channel_cells(col, ob, turn, "Rotate", (None, "rx", "ry", "rz"))
-    else:
-        _channel_cells(col, ob, "rotation_euler", "Rotate", ("rx", "ry", "rz"))
-    _channel_cells(col, ob, "scale", "Scale", ("sx", "sy", "sz"))
+    _channel_cells(col, ob, "Translate", ("tx", "ty", "tz"))
+    _channel_cells(col, ob, "Rotate", ("rx", "ry", "rz"))
+    _channel_cells(col, ob, "Scale", ("sx", "sy", "sz"))
 
 
 def draw_world_pivot(layout, context, ob):

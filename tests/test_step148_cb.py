@@ -103,13 +103,16 @@ def test_85_ae_transform_rows_are_maya_numbers():
     ae.draw_transform_channels(rec, bpy.context, ob)
     assert [n for _o, n in rec.props] == [k + "_text" for k in ("tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz")]
     assert bpy.context.scene.allset_cb.tx_text == "62"          # no unit, never "62 c"
-    # a second selected node: the AE shows its own node's fields (the proxies type into every selected node)
+    # a second selected node: the AE shows its own node's fields, Maya numbers too (the proxies type into every
+    # selected node, the AE field into its node only)
     bpy.ops.allset.create(kind='CUBE')
     other = bpy.context.active_object
     ob.select_set(True)
     rec = _Rec()
     ae.draw_transform_channels(rec, bpy.context, ob)
-    assert [n for _o, n in rec.props] == ["location"] * 3 + ["rotation_euler"] * 3 + ["scale"] * 3, rec.props
+    assert [n for _o, n in rec.props] == ["allset_ae_" + k + "_text" for k in ("tx", "ty", "tz", "rx", "ry", "rz",
+                                                                                "sx", "sy", "sz")], rec.props
+    assert ob.allset_ae_tx_text == "62"
     assert other is not ob
 
 

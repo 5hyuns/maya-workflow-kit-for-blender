@@ -397,7 +397,8 @@ def register():
         name="Extrude Distance", get=_extrude_get, set=_extrude_set, min=0.0, soft_max=100.0,
         subtype='DISTANCE', unit='LENGTH', options={'SKIP_SAVE'},
         description="Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)")
-    from . import notices
+    from . import ae_rows, notices
+    ae_rows.register_node_fields()
     notices.PANEL_NOTICES.update(AE_NOTICES)
     for cls in classes:
         bpy.utils.register_class(cls)
@@ -411,6 +412,8 @@ def unregister():
         notices.PANEL_NOTICES.pop(k, None)
     _recent.clear()
     del bpy.types.TextCurve.allset_extrude_distance
+    from . import ae_rows
+    ae_rows.unregister_node_fields()
     del bpy.types.Scene.allset_ae_notes
     wm = bpy.types.WindowManager
     for name in ("allset_ae_names", "allset_ae_show_notes", "allset_ae_hidden", "allset_ae_node",
