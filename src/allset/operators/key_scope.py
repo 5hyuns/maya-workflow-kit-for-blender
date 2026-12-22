@@ -583,16 +583,40 @@ def scale_scope(context, scope, method="Scale/Pivot", only_specified=True, time_
 
 
 def _snap(x, m):
-    return math.floor(x / m + 0.5) * m if m > 0 else x
+    """``x`` to the nearest multiple of ``m``; a half goes away from zero (Maya: 10.5 -> 11, -0.5 -> -1)."""
+    if m <= 0:
+        return x
+    q = math.floor(abs(x) / m + 0.5) * m
+    return math.copysign(q, x) if q else 0.0
+
+
+SNAP_SKIPPED = ("Had to skip snapping some keys: more than one key would land on the same time. They were left "
+                "where they are.")
+_snap_skips = [0]       # keys left where they were by the snap commands since ``take_snap_skips``
 
 
 def snap_points(fc, pts, snap="Times", time_multiple=1.0, value_multiple=1.0):
     """Maya snapKey on the keys ``pts`` of ``fc``: times to the nearest multiple of ``time_multiple`` (a half
-    rounds up), values (Maya units) to multiples of ``value_multiple``. Every Snap entry (Key menu, its option box,
-    Time Slider, Graph Editor / Dope Sheet Edit > Snap) runs this. Returns the number of keys that moved."""
+    goes away from zero), values (Maya units) to multiples of ``value_multiple``. Keys that would land on one time
+    (with each other or with a key already there) all stay where they are: nothing merges (``take_snap_skips``
+    counts them). Every Snap entry (Key menu, its option box, Time Slider, Graph Editor / Dope Sheet Edit > Snap,
+    ``snap_curves``) runs this. Returns the number of keys that moved."""
     n = 0
     u = value_unit(fc)
+    skip = set()
+    if snap in ("Times", "Both"):
+        ids = {kp.as_pointer() for kp in pts}
+        landing = {}
+        for kp in pts:
+            landing.setdefault(round(_snap(kp.co.x, time_multiple), 6), []).append(kp)
+        for kp in fc.keyframe_points:           # a key left out stays put, so one already on a landing time counts
+            if kp.as_pointer() not in ids:
+                landing.get(round(kp.co.x, 6), []).append(kp)
+        skip = {kp.as_pointer() for group in landing.values() if len(group) > 1 for kp in group
+                if abs(_snap(kp.co.x, time_multiple) - kp.co.x) > 1e-9 and kp.as_pointer() in ids}
     for kp in pts:
+        if kp.as_pointer() in skip:
+            continue
         hit = False
         if snap in ("Times", "Both"):
             dx = _snap(kp.co.x, time_multiple) - kp.co.x
@@ -605,7 +629,27 @@ def snap_points(fc, pts, snap="Times", time_multiple=1.0, value_multiple=1.0):
                 _offset_value(kp, dv)
                 hit = True
         n += hit
+    _snap_skips[0] += len(skip)
     fc.update()
+    return n
+
+
+def take_snap_skips():
+    """How many keys the snap commands left where they were since the last call (and start counting again)."""
+    n, _snap_skips[0] = _snap_skips[0], 0
+    return n
+
+
+def snap_curves(pairs, snap="Times", time_multiple=1.0, value_multiple=1.0):
+    """One Snap Keys command on [(fcurve, [keyframe points])] (``snap_points`` on each): Maya's warning once when
+    keys had to stay where they were. Returns the number of keys that moved."""
+    take_snap_skips()
+    n = sum(snap_points(fc, pts, snap, time_multiple, value_multiple) for fc, pts in pairs)
+    if take_snap_skips():
+        from ..command_line import runner
+        from ..ui import notices
+        runner.message("WARNING", SNAP_SKIPPED)
+        notices.show(SNAP_SKIPPED)
     return n
 
 
@@ -613,5 +657,5 @@ def snap_scope(context, scope, snap="Times", time_multiple=1.0, value_multiple=1
     """Maya snapKey with the Snap Keys Options values on the keys of the scope (``snap_points``). Returns the
     number of keys that moved."""
     rng = scope_range(context, scope)
-    return sum(snap_points(ref.fc, _points(ref, rng), snap, time_multiple, value_multiple)
-               for ref in _edit_curves(context, scope))
+    return snap_curves([(ref.fc, _points(ref, rng)) for ref in _edit_curves(context, scope)], snap, time_multiple,
+                       value_multiple)

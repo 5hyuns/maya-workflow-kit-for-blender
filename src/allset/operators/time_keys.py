@@ -25,7 +25,7 @@ from .key_nodes import (_cb, editable, _in, keys_in, may_edit, _move, node_fcurv
                         time_range, without_deformer_curves)
 from .key_scope import (_CLIPBOARD, copy_scope, CurveRef, delete_scope, drop_empty, EPS, KeyScope,  # noqa: F401
                         _offset_value, PASTE_METHODS, paste_scope, scale_scope, scope_curves, scope_nodes, scope_range,
-                        _snap, snap_points, snap_scope, value_unit)
+                        _snap, snap_curves, snap_points, snap_scope, value_unit)
 
 # Maya tangent -> (interpolation, handle type or None); FLAT also levels the handles.
 # (reused by the Graph Editor tangent buttons)
@@ -189,8 +189,8 @@ def _find_curve(node, path, index):
 
 
 def snap_keys(context, a, b):
-    """Time Slider Snap: the selection's keys in the range to whole frames (``key_scope.snap_points``)."""
-    return sum(snap_points(fc, pts) for node in nodes(context) for fc, pts in keys_in(node, a, b, 'CHANNEL'))
+    """Time Slider Snap: the selection's keys in the range to whole frames (``key_scope.snap_curves``)."""
+    return snap_curves([pair for node in nodes(context) for pair in keys_in(node, a, b, 'CHANNEL')])
 
 
 def convert_keys(pairs, ktype):

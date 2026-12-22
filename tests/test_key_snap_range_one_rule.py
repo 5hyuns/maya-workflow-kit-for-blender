@@ -129,7 +129,8 @@ def test_keys_snapped_onto_one_frame_same_from_every_entry():
         "Graph Editor Edit > Snap": _in('FCURVES', _menu("Graph Editor/Edit/Snap")),
         "Dope Sheet Edit > Snap": _in('DOPESHEET', _menu("Dope Sheet/Edit/Snap")),
     }, close))
-    assert [k[0] for k in got].count(10.0) == 1, got       # one key there, whichever entry snapped
+    # both would land on 10: both stay where they are (nothing merges), whichever entry snapped
+    assert [k[0] for k in got] == [1.0, 9.6, 10.4, 11.0, 14.0, 20.0], got
 
 
 def test_scale_keys_edit_menu_is_the_scale_keys_window():

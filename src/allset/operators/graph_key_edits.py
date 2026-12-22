@@ -253,8 +253,8 @@ def scale_selected(context, method="Scale/Pivot", time_scale=1.0, time_pivot=0.0
 
 
 def snap_selected(context, snap="Times", time_multiple=1.0, value_multiple=1.0):
-    """Snap Keys from a key editor: the selected keys (``key_scope.snap_points``)."""
-    return sum(key_scope.snap_points(fc, pts, snap, time_multiple, value_multiple) for fc, pts in edit_keys(context))
+    """Snap Keys from a key editor: the selected keys (``key_scope.snap_curves``)."""
+    return key_scope.snap_curves(edit_keys(context), snap, time_multiple, value_multiple)
 
 
 # --- Add / Remove Inbetween ---------------------------------------------------------------------------------
