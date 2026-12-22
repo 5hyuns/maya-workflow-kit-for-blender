@@ -641,8 +641,14 @@ def _rows_rig_display():
     import test_skin_normalize_one_rule as sn
     import test_break_connections_one_rule as bc
     import test_add_attribute_one_rule as aa
+    import test_set_members_one_rule as sm
     ae_rows = _mod("ui.ae_rows")
     ce = _mod("ui.connection_editor")
+
+    def picked_cubes():
+        obs = sm._cubes()
+        dag.set_picked(bpy.context, obs[:3])
+        return obs
 
     def tool_chain():
         return jo._tool_chain().pose.bones["joint2"]
@@ -674,6 +680,10 @@ def _rows_rig_display():
         ("Template", "ui.display_layers.set_template", _picked_cube, {
             "Display > Object Display > Template": _menu("Display/Object Display/Template"),
             "Attribute Editor Template": lambda ob: setattr(ob, "allset_templated", True),
+        }),
+        ("Create Set", "operators.sets.gather", picked_cubes, {
+            "Create > Sets > Set": _menu("Create/Sets/Set"),
+            "script sets": lambda _s: cmds.sets(),
         }),
     ]
 

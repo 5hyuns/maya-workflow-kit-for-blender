@@ -101,17 +101,17 @@ def sets(*args, **kwargs):
             for o in kit_sets.part_objects(found.data):
                 kit_sets.remove_components(found.data, o)
         return found.name
-    parts = {}
+    parts, joints = {}, {}
     if empty:
         obs = []
     elif names:
         obs = [_shim._object(n) for n in names]
-    elif bpy.context.mode == 'EDIT_MESH':          # Maya: the selected components (and objects)
+    else:                       # the selection, as Create > Sets > Set takes it (one rule: sets.gather)
+        _shim._view_layer()
         obs, parts = kit_sets.gather(bpy.context)
-    else:
-        obs = list(reversed(_shim._selection()))   # Maya: from the selection (b, c) -> [c, b]
+        joints = kit_sets.gather_joints(bpy.context)
     new_name = unique_node_name(str(name)) if name else kit_sets.next_name()
-    coll = kit_sets.create(new_name, obs, text=str(text or ""), parts=parts)
+    coll = kit_sets.create(new_name, obs, text=str(text or ""), parts=parts, joints=joints)
     return coll.name
 
 

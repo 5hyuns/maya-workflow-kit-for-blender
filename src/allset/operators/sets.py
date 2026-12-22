@@ -327,9 +327,16 @@ def gather_joints(context):
 
 def gather(context):
     """(whole objects, {mesh: components}) a new set takes from the selection: in Edit Mode the selected components
-    of the meshes being edited and the other selected objects, else the selected objects (joints: ``gather_nodes``)."""
+    of the meshes being edited and the other selected objects, else the picked objects, hidden ones too (joints:
+    ``gather_nodes``). The one rule of Create Set, Quick Select Set, the set member edits and the script command
+    sets."""
     if context.mode != 'EDIT_MESH':
-        return gather_nodes(context)[:2]
+        objects, _parts, joints = gather_nodes(context)
+        if context.mode not in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}:
+            return objects, {}
+        from . import dag          # picked hidden objects are members too (Maya's selection holds them)
+        hidden = [ob for ob in dag.picked(context) if ob is not None and ob not in objects and ob not in joints]
+        return objects + hidden, {}
     editing = [ob for ob in context.objects_in_mode if ob.type == 'MESH']
     parts = {}
     select_mode = tuple(context.scene.tool_settings.mesh_select_mode)
