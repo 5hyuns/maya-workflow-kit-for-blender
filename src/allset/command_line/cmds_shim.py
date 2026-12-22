@@ -371,6 +371,7 @@ def move(*args, **kwargs):
             parent = ob.matrix_world @ ob.matrix_basis.inverted_safe()
             mw.translation = v + parent.to_3x3() @ Vector(ob.delta_location)
         ob.matrix_world = mw
+    _auto_key(_objects(names))
     return None
 
 
@@ -385,6 +386,7 @@ def rotate(*args, **kwargs):
     for ob in _objects(names):
         for i in range(3):
             ob.rotation_euler[i] = ob.rotation_euler[i] + rad[i] if relative else rad[i]
+    _auto_key(_objects(names))
     return None
 
 
@@ -397,6 +399,7 @@ def scale(*args, **kwargs):
     for ob in _objects(names):
         for i in range(3):
             ob.scale[i] = ob.scale[i] * values[i] if relative else values[i]
+    _auto_key(_objects(names))
     return None
 
 
@@ -550,6 +553,7 @@ def xform(*args, **kwargs):
             for i in range(3):
                 ob.scale[i] = ob.scale[i] * s[i] if relative else s[i]
         bpy.context.view_layer.update()
+    _auto_key(obs)
     return None
 
 
@@ -637,6 +641,17 @@ def _set_key(ob, key, value):
     elif kind == "ROT":
         value = _to_rad(value)
     _cb().set_value(ob, key, value)
+
+
+def _auto_key(nodes):
+    """Maya Auto Key keys what a script command changed too: the changed channels that have keys."""
+    from ..operators import auto_key
+    auto_key.key_now(nodes)
+
+
+def _auto_key_channels(ob, keys):
+    from ..operators import auto_key
+    auto_key.key_channels(ob, keys)
 
 
 def _limits(ob, name):
@@ -737,6 +752,7 @@ def setAttr(attr, *values, **kwargs):
                 raise RuntimeError(f"setAttr: Cannot set the attribute '{ob.name}.{name}' past its minimum value "
                                    f"of {lo:g}.")
         _set_key(ob, k, v)
+    _auto_key_channels(ob, keys)
     return None
 
 

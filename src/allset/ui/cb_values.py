@@ -356,8 +356,7 @@ def enter_value(ob, key, value, context=None):
     context = context or bpy.context
     set_value(ob, key, value)
     from ..operators import auto_key
-    if auto_key.enabled(context.scene) and auto_keys(ob, key, context):
-        keyframe(ob, key)
+    auto_key.key_channels(ob, [key], context.scene)
     return True
 
 
@@ -389,7 +388,10 @@ def field_channel(struct, name, index):
     return next((c[0] for c in MAIN if c[4] in {"LOC", "ROT", "SCALE"} and c[2] == name and c[3] == index), None)
 
 
-def keyframe(ob, key, keytype='KEYFRAME'):
+def keyframe(ob, key, keytype='KEYFRAME', indices=None):
+    """Key channel ``key`` of ``ob`` at the current frame (the S key, Key Selected, Auto Key). ``indices``: for a
+    joint's Translate, only these components of the bone's location (Auto Key keys the ones that changed); without it
+    all three."""
     if is_locked(ob, key):
         # like Maya: a locked channel is never keyed (Key Selected, Key All Keyable, S, setKeyframe)
         return False
@@ -428,6 +430,8 @@ def keyframe(ob, key, keytype='KEYFRAME'):
         path, idx = rotation_display.curve_path(ob), -1
     elif kind == "LOC" and is_bone(ob):
         # a joint's Translate X / Y / Z mixes the bone's location components (rest axes): key all three
+        if indices is not None:
+            return any([keyframe_index(ob, path, i, keytype) for i in sorted(indices)])
         idx = -1
     if kind in ("SHAPE", "INPUT"):
         owner = shape_owner(ob, key) if kind == "SHAPE" else input_owner(ob, key)
@@ -441,6 +445,12 @@ def keyframe(ob, key, keytype='KEYFRAME'):
                 continue
             done = insert_key(sub, name, i, keytype) or done
         return done
+    return keyframe_index(ob, path, idx, keytype)
+
+
+def keyframe_index(ob, path, idx, keytype='KEYFRAME'):
+    """Key ``path`` / ``idx`` of a node or joint ``ob`` at the current frame: on the selected animation layer when it
+    has layers, with the default tangents."""
     from ..operators import anim_layers
     if isinstance(ob, bpy.types.Object) and anim_layers.has_layers(ob):
         # Maya animation layers: the key goes to the selected layer, solved so the result is the value

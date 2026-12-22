@@ -92,23 +92,9 @@ class NumericField:
             setattr(self.owner, self.name, value)
 
     def confirm(self, context):
-        from .. import compat
         from ..operators import auto_key
-        if not self.undoable() or not auto_key.enabled(context.scene):
-            return
-        owner = self.owner.id_data
-        curves = compat.id_fcurve_collection(owner) if owner is not None else None
-        if curves is None:
-            return
-        path = self.owner.path_from_id(self.name)
-        index = max(self.index, 0)
-        if curves is not None and curves.find(path, index=index) is not None:
-            from . import channel_box
-            key = channel_box.field_channel(self.owner, self.name, self.index)
-            if key is not None:
-                channel_box.keyframe(self.owner, key)
-            else:
-                channel_box.insert_key(self.owner, self.name, self.index if self.property.is_array else -1)
+        if self.undoable():
+            auto_key.key_now([self.owner.id_data], context.scene)     # Maya Auto Key: changed channels with keys
 
     def undoable(self):
         return not isinstance(self.owner.id_data, bpy.types.WindowManager)
