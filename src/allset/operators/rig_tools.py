@@ -408,8 +408,26 @@ DATA_TYPES = (('FLOAT', "Float", "Maya double / float"), ('INT', "Integer", "May
               ('BOOL', "Boolean", "Maya bool"))
 
 
-def custom_nodes(context):
-    return cb.targets(context)
+def custom_nodes(context, names=()):
+    """The nodes Add Attribute puts a new attribute on: the named nodes (a joint name = that joint, its pose bone),
+    else the selected objects / joints (the Channel Box's targets). The menu and the script command addAttr both
+    go through here."""
+    if not names:
+        return cb.targets(context)
+    from ..command_line import cmds_rig_common, cmds_shim
+    out = []
+    for name in names:
+        hit = None if bpy.data.objects.get(str(name).rsplit("|", 1)[-1]) else cmds_rig_common.find_joint(name)
+        out.append(hit[0].pose.bones[hit[1].name] if hit is not None else cmds_shim._object(name))
+    return out
+
+
+def add_attribute(node, name, kind, use_min, minimum, use_max, maximum, default, keyable=True):
+    """A new custom attribute ``name`` on ``node`` (object or pose bone): its value, limits and keyable state. The
+    one writer of Add Attribute (the menu and the script command addAttr)."""
+    node[name] = bool(default) if kind == 'BOOL' else int(default) if kind == 'INT' else float(default)
+    set_limits(node, name, kind, use_min, minimum, use_max, maximum, default)
+    cb.set_channel_flags(node, cb.CUSTOM_PREFIX + name, keyable=bool(keyable))
 
 
 def selected_custom(context, node):
@@ -502,10 +520,8 @@ class ALLSET_OT_add_attribute(_AttributeLimits, bpy.types.Operator):
                     value = max(value, self.minimum)
                 if self.use_max:
                     value = min(value, self.maximum)
-            node[name] = bool(value) if self.data_type == 'BOOL' else int(value) if self.data_type == 'INT' \
-                else float(value)
-            set_limits(node, name, self.data_type, self.use_min, self.minimum, self.use_max, self.maximum,
-                       value)
+            add_attribute(node, name, self.data_type, self.use_min, self.minimum, self.use_max, self.maximum,
+                          value)
             added.append(node.name)
         if not added:
             return {'CANCELLED'}

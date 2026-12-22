@@ -640,6 +640,7 @@ def _rows_rig_display():
     import test_joint_orient_one_rule as jo
     import test_skin_normalize_one_rule as sn
     import test_break_connections_one_rule as bc
+    import test_add_attribute_one_rule as aa
     ae_rows = _mod("ui.ae_rows")
     ce = _mod("ui.connection_editor")
 
@@ -664,6 +665,11 @@ def _rows_rig_display():
             "Channel Box right-click Break Connections": bc._rmb_break,
             "Connection Editor Break": lambda b: ce.disconnect(b, "translateX"),
             "script disconnectAttr": lambda _b: cmds.disconnectAttr("A.translateX", "B.translateX"),
+        }),
+        ("Add Attribute", "operators.rig_tools.add_attribute", aa._picked_joint, {
+            "Modify > Add Attribute": lambda _s: _ok(bpy.ops.allset.add_attribute(long_name="foo")),
+            "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", k=True),
+            "script addAttr <joint>": lambda _s: cmds.addAttr("joint2", ln="foo", at="double", k=True),
         }),
     ]
 
