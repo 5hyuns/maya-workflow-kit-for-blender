@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Maya Flood for Paint Skin Weights: the paint operation x Opacity into the painted influence (``maya_target``:
-Replace, Add, Scale, Smooth ...), the other unlocked influences sharing the rest in their old ratio
-(``redistribute``), the vertices a Flood changes (``flood_vertices``) and ``flood`` itself (called by
-paint_skin_weights). Settings: weight_paint_settings."""
+Replace, Add, Scale, Smooth ...), the rest shared the Maya way by ``skin_set_weight.set_weights`` (the same rule as
+the Component Editor and skinPercent -transformValue), the vertices a Flood changes (``flood_vertices``) and ``flood``
+itself (called by paint_skin_weights). Settings: weight_paint_settings."""
 from .. import compat
-from . import skin
+from . import skin_set_weight
 from .weight_paint_settings import brush_kind, state
 
 
@@ -12,8 +12,8 @@ from .weight_paint_settings import brush_kind, state
 # Maya applies the operation to the influence being painted, multiplied by Opacity o:
 #   Replace w' = w + o(v - w)   Add w' = min(1, w + o v)   Scale w' = w (1 - o (1 - v))
 #   Smooth  w' = w + o(avg - w), avg = the mean of the vertex and its edge neighbours (Value ignored)
-# and gives the change to the other unlocked influences in their old ratio; locked influences keep their weight; only
-# selected vertices change when any vertex is selected (Maya).
+# and shares the rest like skinPercent -transformValue (skin_set_weight); only selected vertices change when any vertex
+# is selected (Maya).
 
 OPERATIONS = (('BRUSH', 'Brush', 'The current brush and its blend'), ('REPLACE', 'Replace', ''),
               ('ADD', 'Add', ''), ('SCALE', 'Scale', ''), ('SMOOTH', 'Smooth', ''))
@@ -37,30 +37,6 @@ def maya_target(op, w, value, opacity, avg=None):
     if op == 'DARKEN':
         return w + opacity * (min(w, value) - w)
     raise ValueError(op)
-
-
-def redistribute(weights, target, new, locked, influences):
-    """Maya Interactive normalization of one vertex: ``weights`` {group: w}; returns the new {group: w}.
-
-    The painted influence gets ``new`` clamped to what the locked ones leave; the unlocked other influences share the
-    rest in their old ratio (Replace 0.3 keeps j1:j3, Value 0 gives j2's weight to j1 / j3, joint1 locked + Add 1 only
-    takes joint3's share)."""
-    out = dict(weights)
-    locked_sum = sum(w for g, w in weights.items() if g != target and g in locked and g in influences)
-    others = {g: w for g, w in weights.items() if g != target and g not in locked and g in influences and w > 0}
-    room = max(0.0, 1.0 - locked_sum)
-    new = min(max(new, 0.0), room)
-    total = sum(others.values())
-    if total <= 0.0:
-        # nothing unlocked takes the rest: a normalized vertex can't lose weight, an unweighted one simply gets the
-        # value (a kit choice)
-        new = max(new, min(room, weights.get(target, 0.0)))
-    else:
-        rest = room - new
-        for g, w in others.items():
-            out[g] = rest * w / total
-    out[target] = new
-    return out
 
 
 def flood_vertices(mesh):
@@ -130,29 +106,16 @@ def flood(context, operation='BRUSH'):
             own[i] = next((e.weight for e in data.vertices[i].groups if e.group == t), 0.0)
     elif op == 'AVERAGE':
         op, value = 'REPLACE', sum(r.get(t, 0.0) for r in rows.values()) / len(rows)
-    influences = {g.index for g in skin.influences(mesh)}
-    normalize = context.tool_settings.use_auto_normalize and t in influences
-    locked = {g.index for g in mesh.vertex_groups if g.lock_weight}
-    groups = mesh.vertex_groups
+    mode = 'INTERACTIVE' if context.tool_settings.use_auto_normalize else 'NONE'
     st = state(context)
     lo_hi = (min(st.min_value, st.max_value), max(st.min_value, st.max_value))
+    values = {}
     for i, row in rows.items():
         w = row.get(t, 0.0)
         avg = (own[i] + sum(own[j] for j in nb[i])) / (1 + len(nb[i])) if op == 'SMOOTH' else None
         new = maya_target(op, w, value, opacity, avg)
-        new = min(lo_hi[1], max(lo_hi[0], new))         # Maya Min / Max value
-        if normalize:
-            result = redistribute(row, t, new, locked, influences)
-        else:
-            result = {**row, t: min(1.0, max(0.0, new))}
-        for g, nw in result.items():
-            if nw == row.get(g):
-                continue
-            if nw <= 0.0:
-                if g in row:
-                    groups[g].remove([i])
-            else:
-                groups[g].add([i], nw, 'REPLACE')
+        values[i] = min(lo_hi[1], max(lo_hi[0], new))     # Maya Min / Max value
+    skin_set_weight.set_weights(mesh, t, values, mode)
     data.update()
     state(context).status = 'Flood complete'
     return {'FINISHED'}

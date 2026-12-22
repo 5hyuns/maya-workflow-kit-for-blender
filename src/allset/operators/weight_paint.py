@@ -14,7 +14,7 @@ from .. import i18n
 from .weight_paint_settings import (ACTIONS, SCOPE, TRANSFER_FIELDS, native, _SETTING_CLASSES, _FIELDS,
                                     ALLSET_PG_weight_workspace, state, active, viewport, brush_kind, brush_tool,
                                     activate_brush)  # noqa: F401
-from .weight_paint_flood import (OPERATIONS, maya_target, redistribute, flood_vertices, flood_settings,
+from .weight_paint_flood import (OPERATIONS, maya_target, flood_vertices, flood_settings,
                                  flood)  # noqa: F401
 
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""maya.cmds look-alike: blendShape and copySkinWeights, through the owners the menus use
-(``operators/blend_targets.py``, ``operators/skin_copy_mirror.copy_weights``).
+"""maya.cmds look-alike: blendShape, copySkinWeights and skinPercent, through the owners the menus use
+(``operators/blend_targets.py``, ``operators/skin_copy_mirror.copy_weights``, ``operators/skin_set_weight.set_weights``).
 
 - ``blendShape [targets...] base`` (or the selection, base last): a blendShape node on the base with the targets
   (named after their transforms); the base alone gets an empty node. ``-tc`` Check topology (on: a target with
@@ -8,7 +8,11 @@
   ``-e -t (base, index, target, weight)`` adds a target to the base's node.
 - ``copySkinWeights -noMirror``: from the first selected skinned mesh (or ``-ss <skinCluster>``) onto the other
   selected meshes (or ``-ds <skinCluster>``); a destination without a skin is an error and nothing is made.
+- ``skinPercent skinCluster1 pCube1.vtx[0] -tv joint1 0.7``: an influence's weight on the vertices, the rest shared
+  like the Component Editor and Paint Skin Weights Flood do.
 """
+
+import re
 
 import bpy
 
@@ -129,3 +133,60 @@ def copySkinWeights(*args, **kwargs):
         except skin_copy_mirror.NotSkinned as ex:
             raise RuntimeError(str(ex)) from None
     return None
+
+
+# --- skinPercent ----------------------------------------------------------------------------------------------------
+
+_VERTS = re.compile(r"^(.+)\.vtx\[(\d+)(?::(\d+))?\]$")
+
+
+def _vertices(mesh, names):
+    """Vertex ids of ``pCube1.vtx[0]`` / ``pCube1.vtx[0:3]`` names on ``mesh`` (the selected vertices without any)."""
+    if not names:
+        if mesh.mode == 'EDIT':
+            import bmesh
+            return [v.index for v in bmesh.from_edit_mesh(mesh.data).verts if v.select]
+        return [v.index for v in mesh.data.vertices if v.select]
+    out = []
+    for n in names:
+        m = _VERTS.match(str(n))
+        if m is None or _object(m.group(1)) is not mesh:
+            raise RuntimeError(f"skinPercent: {n} is not a vertex of the skinned mesh")
+        a = int(m.group(2))
+        b = int(m.group(3)) if m.group(3) is not None else a
+        out.extend(range(a, b + 1))
+    return out
+
+
+def skinPercent(*args, **kwargs):
+    """``skinPercent skinCluster1 pCube1.vtx[0] -tv joint1 0.7``: each (influence, weight) pair in turn, the pairs set
+    before it kept, the rest shared by the skin's Normalize Weights (the Component Editor's and Paint Skin Weights'
+    rule, ``skin_set_weight.set_weights``)."""
+    from ..operators import skin_set_weight
+    f = _Flags("skinPercent", kwargs)
+    pairs = f.get("transformValue", "tv")
+    f.done()
+    names = [str(n) for n in _flatten(args)]
+    if not names:
+        raise RuntimeError("skinPercent: name a skinCluster")
+    mesh = _skin_mesh(names[0])
+    if mesh is None:
+        raise RuntimeError(f"skinPercent: No skinCluster named '{names[0]}'")
+    if not pairs:
+        raise RuntimeError("skinPercent: only -transformValue is supported")
+    if isinstance(pairs[0], str):
+        pairs = [pairs]
+    verts = _vertices(mesh, names[1:])
+    held = []
+    for joint, value in pairs:
+        vg = mesh.vertex_groups.get(str(joint))
+        if vg is None or vg.name not in _influences(mesh):
+            raise RuntimeError(f"skinPercent: '{joint}' is not an influence of {names[0]}")
+        skin_set_weight.set_weights(mesh, vg.index, {vi: float(value) for vi in verts}, held=held)
+        held.append(vg.index)
+    return None
+
+
+def _influences(mesh):
+    from ..operators.skin_cluster import influences
+    return {g.name for g in influences(mesh)}
