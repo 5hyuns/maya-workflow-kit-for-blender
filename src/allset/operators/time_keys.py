@@ -127,9 +127,9 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
                 if cb.is_keyable(node, key) and animated(node, key):
                     count += bool(cb.keyframe(node, key, keytype))
         return count
-    if not channels and not breakdown and scene.keying_sets.active is not None:
-        # Maya: with a current character set, S keys that character's attributes (and its subcharacters'),
-        # whatever is selected (rule 3)
+    if not channels and scene.keying_sets.active is not None:
+        # Maya: with a current character set, S, Key > Set Key and Set Breakdown Key key that character's attributes
+        # (and its subcharacters'), whatever is selected (rule 3); the script setKeyframe keys the selection
         from . import character_sets
         return character_sets.key_current(context, keytype)
     from . import point_keys
