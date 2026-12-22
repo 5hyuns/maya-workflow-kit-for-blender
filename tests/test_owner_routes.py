@@ -633,6 +633,23 @@ def _rows_scene():
 def test_scene_and_mode_rows():
     run_rows(_rows_scene())
 
+# --- joints, skin, attributes, connections, template, sets, smooth level ----------------------------------------------
+
+def _rows_rig_display():
+    import test_joint_names_one_rule as jn
+
+    return [
+        ("Create Joints: names", "operators.joint_common.next_joint_name", jn._scene, {
+            "Skeleton > Create Joints (Joint Tool)": lambda _s: jn._joint_tool(),
+            "script joint": lambda _s: jn._script(),
+        }),
+    ]
+
+
+def test_rig_and_display_rows():
+    run_rows(_rows_rig_display())
+
+
 
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
@@ -675,3 +692,4 @@ def _rows_more():
 
 def test_group_component_and_new_scene_rows():
     run_rows(_rows_more())
+

@@ -47,7 +47,7 @@ def _joint_name(name):
             return str(name)
         base = naming.base_name(str(name))
         return f"{base}{naming.next_number(base, taken)}"
-    return joints.next_joint_name(extra=taken)
+    return joints.next_joint_name()
 
 
 def _selected_joint(context):

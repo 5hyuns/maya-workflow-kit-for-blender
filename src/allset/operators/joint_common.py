@@ -33,9 +33,18 @@ def taken_joint_names():
     return names
 
 
+def taken_node_names():
+    """Every name a new joint must not take: the joints, every object and every constraint node (Maya node names are
+    unique over the whole scene, so an object called ``joint1`` makes the next new joint ``joint2``)."""
+    from . import constraint_nodes
+    names = taken_joint_names() | {o.name for o in bpy.data.objects}
+    return names | {n.name for n in constraint_nodes.all_nodes()}
+
+
 def next_joint_name(base=JOINT_BASE, extra=()):
-    """Lowest free ``jointN`` over every armature (Maya numbers joints scene-wide)."""
-    return f"{base}{naming.next_number(base, taken_joint_names() | set(extra))}"
+    """Lowest free ``jointN`` among every node name of the scene (``taken_node_names``): the one rule every way of
+    making a joint (Joint Tool, the script command joint, Duplicate, Insert Joint) names it by."""
+    return f"{base}{naming.next_number(base, taken_node_names() | set(extra))}"
 
 
 class _InEditMode:

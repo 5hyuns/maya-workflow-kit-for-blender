@@ -44,8 +44,8 @@ def _target(con):
 
 
 def _taken_names():
-    names = {o.name for o in bpy.data.objects} | set(joint_names())
-    return names | {n.name for n in _nodes().all_nodes()}
+    from ..operators import joint_common
+    return joint_common.taken_node_names()
 
 
 def _keys_of(cons):
