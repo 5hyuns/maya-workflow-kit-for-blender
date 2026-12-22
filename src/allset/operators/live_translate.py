@@ -153,7 +153,8 @@ class ALLSET_OT_live_translate(bpy.types.Operator):
             self._anchor, self._anchor_raw, self._precision = self._raw.copy(), raw.copy(), event.shift
         self._raw = self._anchor+(raw-self._anchor_raw)*(.1 if self._precision else 1.)
         delta = self._raw
-        if self._step or (self._baseline != event.ctrl):
+        from .snap_align import stepping
+        if stepping(self._baseline, self._step, event.ctrl):     # J flips the Move tool's Step Snap
             local = self._frame.inverted_safe() @ delta
             delta = self._frame @ Vector(tuple(round(v/self._unit)*self._unit for v in local))
         if self._text:

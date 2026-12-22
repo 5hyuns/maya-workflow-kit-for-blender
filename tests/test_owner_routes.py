@@ -1479,6 +1479,63 @@ def test_skin_weight_rows():
     ])
 
 
+def test_joint_pick_walk_in_out_rows():
+    """Walk in / out on a joint (Pose Mode Ctrl+Page Up / Down) and the arrows: joint_pick_walk.walk_bone."""
+    import test_joint_pick_walk_one_rule as jw
+
+    def joint2_picked():
+        arm = jw._skeleton()
+        jw._pose_pick(arm, ["joint2"])
+        return arm
+    run_rows([
+        ("Pick walk on joints", "operators.joint_pick_walk.walk_bone", joint2_picked, {
+            "Ctrl+Page Up (walk in)": _key("Pose", 'PAGE_UP', ctrl=True),
+            "Ctrl+Page Down (walk out)": _key("Pose", 'PAGE_DOWN', ctrl=True),
+            "Up arrow": _key("Pose", 'UP_ARROW'),
+        }),
+    ])
+    _clean()
+
+
+def test_step_snap_with_held_keys_rows():
+    """J held: every Move / Rotate / Scale drag takes its step snapping from snap_align.stepping."""
+    hold = _mod("operators.hold")
+    snap_align = _mod("operators.snap_align")
+    manip_rotate = _mod("operators.manip_rotate")
+
+    def j_held():
+        ts = bpy.context.scene.tool_settings
+        hold.end_all(ts)
+        hold.begin(ts, "step")
+        return ts
+    try:
+        run_rows([
+            ("Step snap with J held", "operators.snap_align.stepping", j_held, {
+                "Rotate manipulator drag": lambda ts: manip_rotate.snap_kinds(ts),
+                "Scale manipulator drag": lambda ts: snap_align.step_snap_mode(ts, 'RESIZE'),
+                "component Scale drag (middle mouse)": Static(
+                    _mod("operators.component_scale").ALLSET_OT_component_scale._update),
+                "live-surface Move drag": Static(_mod("operators.live_translate").ALLSET_OT_live_translate._update),
+            }),
+        ])
+    finally:
+        hold.end_all(bpy.context.scene.tool_settings)
+
+
+def test_connect_face_block_rows():
+    """Edit Mesh > Connect and Mesh Tools > Connect on a 2 x 2 face block: menu and Shift+right-click marking menu."""
+    import test_connect_faces_one_rule as cf
+
+    def entry(run):
+        return lambda _ob: run()
+    run_rows([
+        ("Edit Mesh > Connect (face block)", "operators.poly_connect.connect", lambda: cf._cube(True),
+         {name: entry(run) for name, run in cf.EDIT.items()}),
+        ("Mesh Tools > Connect (face block)", "operators.poly_connect.tool_face_edges", lambda: cf._cube(True),
+         {name: entry(run) for name, run in cf.TOOL.items()}),
+    ])
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

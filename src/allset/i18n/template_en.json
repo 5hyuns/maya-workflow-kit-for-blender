@@ -6792,7 +6792,9 @@
   "Labels/operators/joint_pick_walk": {
    "Direction": "Direction",
    "Down": "Down",
+   "In": "In",
    "Left": "Left",
+   "Out": "Out",
    "Pick Walk Joint": "Pick Walk Joint",
    "Right": "Right",
    "Up": "Up"

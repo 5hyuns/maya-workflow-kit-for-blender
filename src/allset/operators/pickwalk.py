@@ -38,10 +38,13 @@ def siblings(view_layer, ob):
     return _in_layer(view_layer, (o for o in view_layer.objects if o.parent is None))
 
 
+IN_OUT = ("IN", "OUT")
+
+
 def walk(view_layer, ob, direction):
     """Object reached from ``ob`` (``ob`` itself when there is nowhere to go; None for walk in / out, which has no
-    target on an object, like Maya)."""
-    if direction in ("IN", "OUT"):
+    target on an object or a joint, like Maya: the selection clears)."""
+    if direction in IN_OUT:
         return None
     if direction == "UP":
         return ob.parent if ob.parent is not None and ob.parent.name in view_layer.objects else ob
@@ -66,10 +69,22 @@ class ALLSET_OT_pick_walk(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT' and bool(context.selected_objects)
+        return context.mode == 'OBJECT'
 
     def execute(self, context):
         vl = context.view_layer
+        if not context.selected_objects:
+            if self.direction not in IN_OUT:
+                return {'CANCELLED'}
+            # walk in / out with nothing selected goes to the top joint, like Maya: the first skeleton (armature)
+            # at the top of the hierarchy
+            top = next((o for o in _in_layer(vl, (o for o in vl.objects if o.parent is None))
+                        if o.type == 'ARMATURE' and o.visible_get()), None)
+            if top is None:
+                return {'CANCELLED'}
+            top.select_set(True)
+            vl.objects.active = top
+            return {'FINISHED'}
         active = vl.objects.active
         targets = []
         for ob in context.selected_objects:
