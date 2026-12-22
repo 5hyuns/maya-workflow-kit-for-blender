@@ -8329,6 +8329,8 @@ STRINGS = {
     'Soften/Harden Edges Options': '软化/硬化边选项',
     'Transfer Attributes Options': '传递属性选项',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "跳过 '{plug}'。无法断开与锁定属性的连接。",
+    'Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value': '请求的默认值 {value} 大于最大值 {maximum}；默认值已设为最大值',
+    'Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value': '请求的默认值 {value} 小于最小值 {minimum}；默认值已设为最小值',
     'No skins selected to copy.': '未选择要复制的蒙皮。',
     'No deformable objects selected.': '未选择可变形对象。',
     'Target {target} does not match with base {base}.': '目标 {target} 与基础 {base} 不匹配。',

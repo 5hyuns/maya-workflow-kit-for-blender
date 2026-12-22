@@ -817,8 +817,12 @@ def addAttr(*args, **kwargs):
         if kind is None:
             raise RuntimeError(f"addAttr: attribute type '{at}' is not supported (double, long, bool)")
         cast = bool if kind == 'BOOL' else int if kind == 'INT' else float
-        rig_tools.add_attribute(ob, long, kind, lo is not None, lo or 0, hi is not None, hi or 0,
-                                cast(dv if dv is not None else 0), keyable=bool(keyable))
+        warn = rig_tools.add_attribute(ob, long, kind, lo is not None, lo or 0, hi is not None, hi or 0,
+                                       None if dv is None else cast(dv), keyable=bool(keyable),
+                                       out_of_range='IGNORE')
+        if warn:
+            from .runner import message
+            message("WARNING", warn)
     return None
 
 

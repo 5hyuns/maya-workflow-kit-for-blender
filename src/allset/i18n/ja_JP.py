@@ -8328,6 +8328,8 @@ STRINGS = {
     'Soften/Harden Edges Options': 'エッジをソフト/ハードにオプション',
     'Transfer Attributes Options': 'アトリビュートを転送オプション',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "'{plug}' をスキップします。ロックされたアトリビュートへの接続は解除できません。",
+    'Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value': '要求されたデフォルト値 {value} は最大値 {maximum} より大きいため、デフォルト値を最大値に設定しました',
+    'Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value': '要求されたデフォルト値 {value} は最小値 {minimum} より小さいため、デフォルト値を最小値に設定しました',
     'No skins selected to copy.': 'コピーするスキンが選択されていません。',
     'No deformable objects selected.': '変形可能なオブジェクトが選択されていません。',
     'Target {target} does not match with base {base}.': 'ターゲット {target} はベース {base} と一致しません。',

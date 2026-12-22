@@ -395,12 +395,50 @@ def custom_nodes(context, names=()):
     return out
 
 
-def add_attribute(node, name, kind, use_min, minimum, use_max, maximum, default, keyable=True):
-    """A new custom attribute ``name`` on ``node`` (object or pose bone): its value, limits and keyable state. The
-    one writer of Add Attribute (the menu and the script command addAttr)."""
+def _num(v):
+    return f"{v:g}" if isinstance(v, float) else str(v)
+
+
+def attribute_default(kind, use_min, minimum, use_max, maximum, default, out_of_range='CLAMP'):
+    """(default, warning or None) of a new attribute. A default outside Minimum / Maximum: the Add Attribute window
+    (``out_of_range`` 'CLAMP') sets it to the limit it passed and warns; the script command addAttr ('IGNORE')
+    ignores it with a warning, as if no default was given. No default (None) = 0 inside the limits."""
+    if kind == 'BOOL':
+        return bool(default or 0), None
+    low = use_min and default is not None and default < minimum
+    high = use_max and default is not None and default > maximum
+    warn = None
+    if out_of_range == 'CLAMP' and high:
+        warn = (i18n.compose("Default value requested {value} is larger than maximum value {maximum}; default value "
+                             "has been set to maximum value", value=_num(default), maximum=_num(maximum)))
+        default = maximum
+    elif out_of_range == 'CLAMP' and low:
+        warn = (i18n.compose("Default value requested {value} is less than minimum value {minimum}; default value "
+                             "has been set to minimum value", value=_num(default), minimum=_num(minimum)))
+        default = minimum
+    elif low or high:
+        warn = (f"Specified default value '{_num(default)}' is out of the range of minValue and maxValue; "
+                f"defaultValue ignored.")
+        default = None
+    if default is None:
+        default = 0
+        if use_min:
+            default = max(default, minimum)
+        if use_max:
+            default = min(default, maximum)
+    return default, warn
+
+
+def add_attribute(node, name, kind, use_min, minimum, use_max, maximum, default, keyable=True,
+                  out_of_range='CLAMP'):
+    """A new custom attribute ``name`` on ``node`` (object or pose bone): its value, limits and keyable state; a
+    default outside the limits follows ``attribute_default``. The one writer of Add Attribute (the menu and the
+    script command addAttr). Returns the warning about the default, or None."""
+    default, warn = attribute_default(kind, use_min, minimum, use_max, maximum, default, out_of_range)
     node[name] = bool(default) if kind == 'BOOL' else int(default) if kind == 'INT' else float(default)
     set_limits(node, name, kind, use_min, minimum, use_max, maximum, default)
     cb.set_channel_flags(node, cb.CUSTOM_PREFIX + name, keyable=bool(keyable))
+    return warn
 
 
 def selected_custom(context, node):
@@ -487,14 +525,10 @@ class ALLSET_OT_add_attribute(_AttributeLimits, bpy.types.Operator):
             if name in node.keys():
                 self.report({'WARNING'}, f"{node.name} already has an attribute '{name}'")
                 continue
-            value = self.default
-            if self.data_type != 'BOOL':
-                if self.use_min:
-                    value = max(value, self.minimum)
-                if self.use_max:
-                    value = min(value, self.maximum)
-            add_attribute(node, name, self.data_type, self.use_min, self.minimum, self.use_max, self.maximum,
-                          value)
+            warn = add_attribute(node, name, self.data_type, self.use_min, self.minimum, self.use_max,
+                                 self.maximum, self.default)
+            if warn:
+                self.report({'WARNING'}, warn)
             added.append(node.name)
         if not added:
             return {'CANCELLED'}

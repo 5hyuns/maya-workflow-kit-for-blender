@@ -7891,6 +7891,8 @@
    "Data Type": "Data Type",
    "Default": "Default",
    "Default (0 / 1)": "Default (0 / 1)",
+   "Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value": "Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value",
+   "Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value": "Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value",
    "Delete Attribute": "Delete Attribute",
    "Delete targets": "Delete targets",
    "Edit Attribute": "Edit Attribute",

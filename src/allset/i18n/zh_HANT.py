@@ -8329,6 +8329,8 @@ STRINGS = {
     'Soften/Harden Edges Options': '軟化/硬化邊選項',
     'Transfer Attributes Options': '傳遞屬性選項',
     "Skipping '{plug}'. Connections to a locked attribute cannot be broken.": "略過 '{plug}'。無法中斷與鎖定屬性的連接。",
+    'Default value requested {value} is larger than maximum value {maximum}; default value has been set to maximum value': '要求的預設值 {value} 大於最大值 {maximum}；預設值已設為最大值',
+    'Default value requested {value} is less than minimum value {minimum}; default value has been set to minimum value': '要求的預設值 {value} 小於最小值 {minimum}；預設值已設為最小值',
     'No skins selected to copy.': '未選擇要複製的蒙皮。',
     'No deformable objects selected.': '未選擇可變形物件。',
     'Target {target} does not match with base {base}.': '目標 {target} 與基礎 {base} 不相符。',

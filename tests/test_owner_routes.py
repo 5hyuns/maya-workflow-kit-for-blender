@@ -918,6 +918,7 @@ def _rows_key_rig_uv():
     import test_blend_shape_one_rule as bs
     import test_unfold_along_one_rule as ua
     import test_copy_skin_weights_one_rule as cs
+    import test_add_attribute_default_one_rule as aad
     ce = _mod("ui.connection_editor")
 
     def keyed():
@@ -999,6 +1000,10 @@ def _rows_key_rig_uv():
                 lambda: bpy.ops.allset.menu_item(item="Skin/Copy Skin Weights")),
             "Copy Skin Weights Options Copy": lambda _s: cs._error(cs._options_copy),
             "script copySkinWeights": lambda _s: cs._error(lambda: cmds.copySkinWeights(noMirror=True)),
+        }),
+        ("Add Attribute default", "operators.rig_tools.attribute_default", aad._cube, {
+            "Modify > Add Attribute": lambda _s: _ok(bpy.ops.allset.add_attribute(long_name="foo")),
+            "script addAttr": lambda _s: cmds.addAttr(ln="foo", at="double", min=0, max=10, dv=20),
         }),
     ]
 
