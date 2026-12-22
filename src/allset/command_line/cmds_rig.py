@@ -356,6 +356,49 @@ def _delete_picked_joints(fn, kwargs):
     return None
 
 
+def _joint_tree(bone):
+    """``bone`` and the joints below it, parents first (Maya's duplicate return order)."""
+    out = [bone.name]
+    for child in bone.children:
+        out += _joint_tree(child)
+    return out
+
+
+def _duplicate(fn, args, kwargs):
+    """duplicate on joints (named, or picked with no names) = Edit > Duplicate / Ctrl+D on them
+    (``joint_duplicate.duplicate``): each joint with the joints below it under the same parent, next free joint
+    numbers, the copies picked. Returns the top copies then (without -rr) the joints below them."""
+    names = [str(n) for n in _flatten(args)]
+    jnts = [n for n in names if _is_joint(n)]
+    context = bpy.context
+    if names:
+        if not jnts:
+            return PASS
+        if len(jnts) != len(names):
+            raise RuntimeError("duplicate: joints and objects can't be duplicated together")
+    elif context.mode not in {'POSE', 'EDIT_ARMATURE'}:
+        return PASS                      # Edit > Duplicate's rule: outside joint picking it copies objects
+    f = _Flags("duplicate", kwargs)
+    roots_only = f.get("returnRootsOnly", "rr", False)
+    f.get("renameChildren", "rc", False)
+    f.get("inputConnections", "ic", False)
+    f.get("upstreamNodes", "un", False)
+    if f.get("name", "n") is not None:
+        raise RuntimeError("duplicate: -name is not supported on joints")
+    f.done()
+    if jnts:
+        _select_joints(jnts)
+    from ..operators import joint_duplicate
+    tops = joint_duplicate.duplicate(context)
+    if not tops:
+        raise RuntimeError("Nothing selected")
+    out = []
+    for top in tops:
+        hit = find_joint(top)
+        out += [top] if roots_only or hit is None else _joint_tree(hit[1])
+    return out
+
+
 def _obj_exists(fn, args, kwargs):
     name = str(args[0]) if args else ""
     node = name.split(".", 1)[0]
@@ -368,7 +411,8 @@ def _obj_exists(fn, args, kwargs):
 
 
 _INTERCEPT = {"getAttr": _get_attr, "setAttr": _set_attr, "xform": _xform, "listRelatives": _list_relatives,
-              "ls": _ls, "select": _select, "delete": _delete, "objExists": _obj_exists}
+              "ls": _ls, "select": _select, "delete": _delete, "objExists": _obj_exists,
+              "duplicate": _duplicate}
 
 
 def intercept(command, fn, args, kwargs):
