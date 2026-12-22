@@ -78,6 +78,10 @@ def rename(*args, **kwargs):
             raise RuntimeError("rename: Nothing selected")
         ob, new = sel[-1], names[0]
     elif len(names) == 2:
+        from ..operators import sets
+        found = sets.get(str(names[0])) if bpy.data.objects.get(str(names[0])) is None else None
+        if found is not None:           # a set: the set's rename rule (Outliner, its right-click Rename...)
+            return sets.rename(found, str(names[1])) or found.name
         ob, new = _object(names[0]), names[1]
     else:
         raise ValueError("rename: expected [object] newName")

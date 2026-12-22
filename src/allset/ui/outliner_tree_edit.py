@@ -60,6 +60,12 @@ def rename(row, text):
     if kind in ('OBJECT', 'MEMBER'):
         from .channel_box import rename_lead
         return rename_lead(target, text)
+    if kind == 'SET':
+        from ..operators import sets
+        new = sets.rename(target, text)
+        if new is not None:
+            tree._bump_expand()
+        return new
     name = input_line.clean_name(text)
     if name is None:
         input_line._say(input_line.BAD_NAME.format(text.strip()))

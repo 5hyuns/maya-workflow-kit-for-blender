@@ -483,6 +483,25 @@ def edit_selection(context, coll, adding=True):
         remove_joints(coll, joints)
 
 
+def rename(coll, text):
+    """Rename the set the Maya way (the one rule: the Outliner name field, the set's right-click Rename... and the
+    script command rename): characters a name can't hold become "_" ("my set" -> my_set), a name another node has
+    gets its base's next number (pCube1 -> pCube2). Returns the new name, None when nothing changed."""
+    from ..ui import input_line
+    from . import naming
+    name = input_line.clean_name(text)
+    if name is None:
+        input_line._say(input_line.BAD_NAME.format(text.strip()))
+        return None
+    taken = ({o.name for o in bpy.data.objects} | {c.name for c in bpy.data.collections if c != coll}
+             | set(naming.STARTUP_NAMES))
+    name = naming.free_name(input_line.number_hash(name, taken), taken)
+    if name == coll.name:
+        return None
+    coll.name = name
+    return coll.name
+
+
 def delete(coll):
     """Delete the set; its objects stay, the component attributes it put on their meshes go."""
     child = _parts(coll)
@@ -609,7 +628,7 @@ class ALLSET_OT_set_edit(bpy.types.Operator):
             delete(coll)
         elif self.action == 'RENAME':
             if self.new_name.strip():
-                coll.name = self.new_name.strip()
+                rename(coll, self.new_name)
         elif self.action == 'EXPAND':
             coll.allset_expanded = not coll.allset_expanded
         _refresh(context)
