@@ -423,12 +423,8 @@ class ALLSET_OT_time_set_range(bpy.types.Operator):
                 self.report({'WARNING'}, "No range selected. Use Shift-LMB to select a range.")
                 return {'CANCELLED'}
             a, b = time_range(context)
-        scene.use_preview_range = True
-        a, b = int(a), int(max(a, b))
-        if a > scene.frame_preview_end:   # the setters keep start <= end: move the far side first
-            scene.frame_preview_end, scene.frame_preview_start = b, a
-        else:
-            scene.frame_preview_start, scene.frame_preview_end = a, b
+        from ..ui import range_bar
+        range_bar.set_playback(scene, int(a), int(max(a, b)), one_frame=True)
         return {'FINISHED'}
 
 

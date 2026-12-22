@@ -247,28 +247,40 @@ def toggle_whole(scene):
     scene.use_preview_range = not scene.use_preview_range
 
 
-def set_playback(scene, a, b):
+def set_playback(scene, a=None, b=None, one_frame=False):
+    """Set the playback range (Maya ``playbackOptions -min / -max``): every entry that writes it runs this (Range
+    Slider drag and fields, Set Range to, Time Slider bookmarks, Enabled Clips, ``cmds.playbackOptions``). Whole
+    frames; ``None`` keeps that end. A start at or past the end pushes the end to start + 1; an end given alone at
+    or before the start pulls the start to end - 1. ``one_frame``: a range of one frame (start = end) is kept (Set
+    Range to and a bookmark of one frame)."""
+    start, end = playback(scene)
+    s = int(round(a)) if a is not None else start
+    e = int(round(b)) if b is not None else end
+    if e < s or (e == s and not one_frame):
+        if a is not None:
+            e = s + 1
+        else:
+            s = e - 1
     scene.use_preview_range = True
     # Blender pushes the other end when start > end: order the writes so neither clamps.
-    if a > scene.frame_preview_end:
-        scene.frame_preview_end = b
-        scene.frame_preview_start = a
+    if s > scene.frame_preview_end:
+        scene.frame_preview_end = e
+        scene.frame_preview_start = s
     else:
-        scene.frame_preview_start = a
-        scene.frame_preview_end = b
+        scene.frame_preview_start = s
+        scene.frame_preview_end = e
 
 
 # Maya's playback start / end fields: always the range that plays. With the preview range off that is the
 # animation range (Blender keeps its own preview values meanwhile, so the double-click toggle finds them again);
-# typing another number turns the preview range on with it. Start past the end pushes the end, like Blender.
+# typing another number turns the preview range on with it (``set_playback``: a start past the end pushes the end).
 def _get_playback_start(scene):
     return playback(scene)[0]
 
 
 def _set_playback_start(scene, value):
-    ps, pe = playback(scene)
-    if value != ps:
-        set_playback(scene, value, max(value, pe))
+    if value != playback(scene)[0]:
+        set_playback(scene, value, None)
 
 
 def _get_playback_end(scene):
@@ -276,9 +288,8 @@ def _get_playback_end(scene):
 
 
 def _set_playback_end(scene, value):
-    ps, pe = playback(scene)
-    if value != pe:
-        set_playback(scene, min(ps, value), value)
+    if value != playback(scene)[1]:
+        set_playback(scene, None, value)
 
 
 # --- drawing -------------------------------------------------------------------------------------------

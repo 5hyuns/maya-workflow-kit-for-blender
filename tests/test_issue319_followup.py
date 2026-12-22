@@ -179,16 +179,16 @@ def test_playback_fields_show_the_range_that_plays():
     assert sc.allset_playback_end == 200                       # off: the animation range
     sc.allset_playback_start = 20                              # typing a number turns the playback range on
     assert sc.use_preview_range and rb.playback(sc) == (20, 200)
-    sc.allset_playback_end = 10                                # end before the start pushes the start, like Blender
-    assert rb.playback(sc) == (10, 10)
-    sc.allset_playback_start = 30
-    assert rb.playback(sc) == (30, 30)
+    sc.allset_playback_end = 10                                # an end at or before the start pulls the start
+    assert rb.playback(sc) == (9, 10)                          # to end - 1 (Maya playbackOptions -max)
+    sc.allset_playback_start = 30                              # a start past the end pushes the end to start + 1
+    assert rb.playback(sc) == (30, 31)
     sc.use_preview_range = False
     assert (sc.allset_playback_start, sc.allset_playback_end) == (1, 200)
     sc.allset_playback_start = 1                               # the same number changes nothing
     assert not sc.use_preview_range
     rb.toggle_whole(sc)                                        # the double-click still finds the old range
-    assert rb.playback(sc) == (30, 30)
+    assert rb.playback(sc) == (30, 31)
     sc.use_preview_range = False
 
 
