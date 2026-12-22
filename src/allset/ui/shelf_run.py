@@ -279,9 +279,18 @@ def button_tooltip(shelf, label, mapped):
 
 def run_script(context, label, script):
     """Run a user shelf button's Python script with Blender's Run Script (``runner.run``: a temporary Text named after
-    the button, the Command Line's names, its variables not kept); returns (ok, message)."""
+    the button, the Command Line's names, its variables not kept) as one undo step named after it: the one owner of
+    every Python shelf button and marking menu Python item; returns (ok, message)."""
+    from .. import undo_steps
     from ..command_line import runner
-    res = runner.run(script, name=f".allset_shelf {label}", persist=False, remember=False)
+    box = {}
+
+    def run():
+        box["res"] = runner.run(script, name=f".allset_shelf {label}", persist=False, remember=False)
+        return {'CANCELLED'} if box["res"].error else {'FINISHED'}
+
+    undo_steps.command(label, run)   # one undo step named after the button / item, like Maya's shelf scripts
+    res = box["res"]
     if res.error:                       # a user script: report, don't break the UI
         return False, f"{label}: {res.text.removeprefix('# Error: ')}"
     return True, ""

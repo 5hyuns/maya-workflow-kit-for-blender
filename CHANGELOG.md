@@ -6,6 +6,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Each Python shelf button and marking menu Python item is one undo step** named after it.
 - **Marking menus, the hotbox, the shelf and the menu bar run a Maya menu command the same way**: the same name in Undo
   History and the Script Editor, the same object / component mode rules and warnings, and the same saved option values.
 - **Ctrl+Alt+H shows every hidden component**, like Show > Show All Components.
@@ -43,6 +44,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - The hotbox's layout zones open the same layouts as Panels > Saved Layouts.
 
 ### Fixed
+- An edge picked in Edge mode no longer stays drawn as a thick line after F11 brings back Face mode's selection
+  (#880).
 - The Object button of the Status Line takes every object out of component mode, like F8.
 - A live object isn't edited through the Component button or the UV Editor's keys any more, and a hidden object says why
   its components can't be edited there too.

@@ -71,3 +71,30 @@ def test_marking_item_and_raw_action_names():
     res = modal.run_action(bpy.context, "allset.center_pivot", label="Center Pivot")
     assert 'FINISHED' in res, res
     assert repeat_maya.HISTORY[-1]["label"] == "Center Pivot", repeat_maya.HISTORY[-1]["label"]
+
+
+def test_python_buttons_and_items_are_one_undo_step_each():
+    """Every Python shelf button and marking menu Python item is one undo step named after it (shelf_run.run_script)."""
+    undo_steps = import_module(kit.MODULE + ".undo_steps")
+    shelf = import_module(kit.MODULE + ".ui.shelf")
+    pushed = []
+    saved = undo_steps.push
+    undo_steps.push = lambda label: pushed.append(label)
+    data = shelf.user_data()
+    data["shelves"].append({"name": "U1", "buttons": [
+        {"label": "Py", "script": "import bpy\nbpy.context.scene['u1'] = 1"},
+        {"label": "PyAction", "type": "action", "action": {"type": "python",
+                                                           "code": "import bpy\nbpy.context.scene['u2'] = 2"}}]})
+    try:
+        assert bpy.ops.allset.mm_shelf_button(shelf="USER:U1", button="Py") == {'FINISHED'}
+        assert bpy.ops.allset.mm_shelf_button(shelf="USER:U1", button="PyAction") == {'FINISHED'}
+        assert bpy.ops.allset.mm_python(code="import bpy\nbpy.context.scene['u3'] = 3") == {'FINISHED'}
+        try:
+            bpy.ops.allset.mm_python(code="raise ValueError('nope')")
+        except RuntimeError:              # the script's error is reported
+            pass
+    finally:
+        undo_steps.push = saved
+        data["shelves"].pop()
+    assert [bpy.context.scene.get(k) for k in ("u1", "u2", "u3")] == [1, 2, 3]
+    assert pushed == ["Py", "PyAction", "Marking Menu"], pushed     # a failed script makes no step
