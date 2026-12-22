@@ -6,14 +6,16 @@ Slider range (``time_range``), the curves the Time Slider shows and edits (``sli
 
 Who may edit a key (``may_edit``, ``editable``), like Maya:
 
-| lock | CHANNEL edits | KEYS edits | TANGENT edits |
-|---|---|---|---|
-| Channel Box lock (the node's lock flags) | no | yes | yes |
-| locked animation layer (the layer list) | no | no | yes |
-| Lock Channel (the F-curve's or its group's lock) | no | no | no |
+| lock | CHANNEL edits | KEYS edits | PLUG edits | TANGENT edits |
+|---|---|---|---|---|
+| Channel Box lock (the node's lock flags) | no | yes | no | yes |
+| locked animation layer (the layer list) | no | no | yes | yes |
+| Lock Channel (the F-curve's or its group's lock) | no | no | no | no |
 
 CHANNEL = edits that name a node's channels: the Time Slider's drag / Delete / Cut / Snap / Inbetween and the Key menu.
-KEYS = moving, adding or deleting picked keys: the Graph Editor, Nudge Keys. TANGENT = tangent and key types.
+KEYS = moving, adding or deleting picked keys: the Graph Editor (drag, Stats fields), Nudge Keys. PLUG = the script
+command ``keyframe -edit`` on a node's attribute (``pCube1.tx``): the Channel Box lock keeps it out, a layer lock does
+not. TANGENT = tangent and key types.
 Paste: in a key editor CHANNEL, from the Time Slider and the Key menu KEYS.
 Blender's own key commands know only Lock Channel: ``locks_held`` puts the other locks on the curves while one runs.
 Used by key_scope and time_keys (which re-exports these names for key_insert, graph_key_menu and ui/time_slider).
@@ -109,14 +111,16 @@ def channel_box_locked(node):
 
 
 def may_edit(fc, edit, held=()):
-    """True when ``edit`` ('CHANNEL' / 'KEYS' / 'TANGENT', see the table above) may change the keys of ``fc``.
-    ``held`` = ``channel_box_locked`` of the curve's node, for 'CHANNEL'."""
+    """True when ``edit`` ('CHANNEL' / 'KEYS' / 'PLUG' / 'TANGENT', see the table above) may change the keys of
+    ``fc``. ``held`` = ``channel_box_locked`` of the curve's node, for 'CHANNEL' and 'PLUG'."""
     if channel_locked(fc):
         return False
     if edit == 'TANGENT':
         return True
-    if edit == 'CHANNEL' and held and fc.as_pointer() in held:
+    if edit in ('CHANNEL', 'PLUG') and held and fc.as_pointer() in held:
         return False
+    if edit == 'PLUG':
+        return True
     from .anim_layer_keys import layer_locked
     return not layer_locked(fc)
 

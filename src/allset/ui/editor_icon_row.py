@@ -357,7 +357,13 @@ def _stats_get(field):
 def _stats_set(field):
     def set_(scene, text):
         from . import cb_entry
-        for fc, kp in selected_points(bpy.context):
+        from ..operators import key_nodes
+        points = selected_points(bpy.context)
+        work = [(fc, kp) for fc, kp in points if key_nodes.may_edit(fc, 'KEYS')]   # a layer lock keeps its keys
+        if len(work) < len(points):
+            from . import notices
+            notices.show("Cannot move keys")
+        for fc, kp in work:
             old = kp.co.x if field == "time" else kp.co.y
             try:
                 new = cb_entry.parse_entry(text, old, "NONE" if field == "time" else _kind(fc), scene)

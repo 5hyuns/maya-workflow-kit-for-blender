@@ -291,7 +291,7 @@ def keyframe(*args, **kwargs):
         raise TypeError("keyframe: use -query or -edit with -timeChange / -valueChange")
     from ..operators import key_insert, key_nodes
     groups = [g for g in groups if g[3]
-              and key_nodes.may_edit(g[2], 'CHANNEL', key_nodes.channel_box_locked(g[0]))]  # locked: kept, like Maya
+              and key_nodes.may_edit(g[2], 'PLUG', key_nodes.channel_box_locked(g[0]))]  # locked: kept, like Maya
     moves = []
     if tc is not None:
         # every curve is checked before any key moves: a refused move changes nothing, like Maya
