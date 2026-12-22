@@ -11,6 +11,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   not "Maya Command in Component Mode".
 - **A user shelf button for a Maya menu item follows the item's own rules**: a Surfaces item is no longer taken for a mesh
   command.
+- **The Attribute Editor follows Maya's history order and its own node**: a root joint's Translate shows its
+  position (the Channel Box's numbers), deformer and history tabs and the Channel Box INPUTS list the newest node
+  first (the right arrow goes to the output node), shape keys get a blendShape tab, and the AE's buttons (Delete
+  History, Delete, Add Limit, Soften / Harden, Smooth Mesh, Type Manipulator) act on the node the AE shows, not on
+  the selection.
 - **An edge picked before face mode is dropped, like Maya**: after F11 it is neither drawn nor used by Edit Mesh >
   Wedge, which warns "No edges selected to wedge about" when only faces are selected. Pick the faces and the edge
   together (Multi-Component mode, or an edge clicked on a picked face) to wedge.

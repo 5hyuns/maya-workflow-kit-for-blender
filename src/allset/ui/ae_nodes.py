@@ -132,7 +132,7 @@ def tabs(ob):
         else:
             out.append(('H', rec.name, rec.spec.node_type))
     from ..operators import skin_tools_199
-    for md in ob.modifiers:
+    for md in reversed(ob.modifiers):   # Maya's history order, newest first, like cb_inputs.shown_inputs
         if display.is_preview(md):   # shape display attribute, drawn in "Smooth Mesh"
             continue
         if skin_tools_199.is_part(md):   # the skin's weight-sum helper belongs to the skinCluster
@@ -145,6 +145,10 @@ def tabs(ob):
             continue
         name, mtype = modifier_node(ob, md)
         out.append((f"M:{md.name}", name, mtype))
+    from .cb_inputs import blend_shape_key
+    bs = blend_shape_key(ob)
+    if bs is not None:               # shape keys = the blendShape node, under the modifiers (like INPUTS)
+        out.append(("BS", bs.name, "blendShape"))
     from ..operators import prim_history
     _owner, node = prim_history.node_of(ob)
     if node is not None:             # the primitive's creation node, the oldest history
@@ -205,6 +209,9 @@ def tab_target(ob, key):
     if kind == "CH":
         from ..operators import prim_history
         return prim_history.node_of(ob)[0]
+    if kind == "BS":
+        from .cb_inputs import blend_shape_key
+        return blend_shape_key(ob)
     return None
 
 

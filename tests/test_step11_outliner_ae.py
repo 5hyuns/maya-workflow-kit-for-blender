@@ -218,8 +218,8 @@ def _textured_cube():
 def test_ae_tabs_in_maya_order():
     ob, mat = _textured_cube()
     assert ae.tabs(ob) == [("T", "pCube1", "transform"), ("S", "pCube1Shape", "mesh"),
-                           ("M:polySmooth1", "polySmooth1", "polySmoothFace"),   # Maya node types
-                           ("M:polyBevel1", "polyBevel1", "polyBevel3"),
+                           ("M:polyBevel1", "polyBevel1", "polyBevel3"),   # Maya node types, newest first
+                           ("M:polySmooth1", "polySmooth1", "polySmoothFace"),
                            ("SG:0", "standardSurface1SG", "shadingEngine"),   # Maya's shading group
                            ("MAT:0", "standardSurface1", "Principled BSDF")]
     assert ae.current_tab(bpy.context, ob) == "S"      # default: shape (preferred node)
@@ -228,9 +228,9 @@ def test_ae_tabs_in_maya_order():
 def test_ae_tab_kind_kept_across_selection_and_steps():
     ob, mat = _textured_cube()
     bpy.ops.allset.ae_tab(key="M:polySmooth1")
-    bpy.ops.allset.ae_step(forward=True)
+    bpy.ops.allset.ae_step(forward=True)              # Maya's right arrow: the output node (the newer one)
     assert ae.current_tab(bpy.context, ob) == "M:polyBevel1"
-    bpy.ops.allset.ae_step(forward=False)
+    bpy.ops.allset.ae_step(forward=False)             # left: the input node
     assert ae.current_tab(bpy.context, ob) == "M:polySmooth1"
     other = _mesh("pSphere1")
     other.modifiers.new("polyMirror1", 'MIRROR')

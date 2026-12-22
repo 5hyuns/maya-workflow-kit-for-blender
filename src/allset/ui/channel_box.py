@@ -44,7 +44,7 @@ from .cb_keys import (MAIN, MAIN_BY_KEY, _LOCK_PROP, HIDDEN_PROP, NONKEYABLE_PRO
                       _flag_list, _set_flag_list, is_hidden, is_keyable, is_locked, set_locked, custom_keys,
                       is_shape_key, is_input_key, is_constraint_key, input_key, constraint_key, input_parts,
                       is_blend_key, blend_path, is_history_key, row_key, channel_path, nice_name)
-from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, _virtual, input_label, SHAPE_LABELS,
+from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, shown_inputs, _virtual, input_label, SHAPE_LABELS,
                         shape_label, _open, lead_key, open_nodes, is_open, set_open, pick_node, picked_node, mod_node,
                         history_node, con_node, reset_open, MAYA_CONSTRAINT, _AIM, constraints, constraint_enabled,
                         _nth_constraint, maya_constraint_type, constraint_node_name, weight_name, _axes,

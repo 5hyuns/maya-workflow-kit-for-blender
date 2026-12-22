@@ -15,7 +15,7 @@ from .cb_nodes import (_drawing_lead, _field_lead, _field_texts, _generation, co
 from .cb_pane import (Lines, ROW_SCALE, _last, _redraw, _reveal, _scroll, bar_split, draw_bar, fill_pane, pane_room,
                       window_lines)
 from .cb_keys import CUSTOM_PREFIX, MAIN, MAIN_BY_KEY, custom_keys, is_hidden, is_locked, row_key
-from .cb_inputs import (SHAPE_PROPS, _drawing_sigs, _inputs, _modifier_props, _nth_constraint, _nth_of_type, _virtual,
+from .cb_inputs import (SHAPE_PROPS, _drawing_sigs, _inputs, shown_inputs, _modifier_props, _nth_constraint, _nth_of_type, _virtual,
                         blend_shape_key, blend_shape_node, blend_shape_targets, con_node, constrained_keys,
                         constraint_enabled, constraint_node_name, constraints, is_open, mod_node, pick_node,
                         rebuild_rows, row_for, shape_data, shape_label, weight_name)
@@ -312,7 +312,7 @@ def _draw_lines(lines, context, ob, cb, sel, blue):
 def draw_inputs(lines, context, ob):
     """INPUTS, newest first; every node starts collapsed (Maya).
     Maya treats Smooth Mesh Preview as a shape display attribute, not an input node."""
-    inputs = _inputs(ob)
+    inputs = shown_inputs(ob)
     cons = constraints(ob)
     from . import in_view
     last = in_view.cb_record(context, ob)    # the last kit extrusion = Maya's newest history node
