@@ -168,6 +168,7 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
     """Maya Orient Joint: orient the joints from their positions (primary axis down the chain, secondary axis by the
     bend or a world direction)"""
     bl_idname = "allset.orient_joint"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Orient Joint Options"
     option_action = i18n.mark("Orient")
     option_width = 360
@@ -311,6 +312,7 @@ def copy_rotate(ob, pairs):
 class ALLSET_OT_mirror_joints(bpy.types.Operator):
     """Maya Mirror Joints: copy the selected joints and their children across a plane through the origin"""
     bl_idname = "allset.mirror_joints"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Mirror Joints Options"
     option_action = i18n.mark("Mirror")
     option_width = 360

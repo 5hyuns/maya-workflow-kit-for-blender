@@ -8312,15 +8312,15 @@ STRINGS = {
     "The key area's menu (Maya right mouse button in the Graph Editor and the Dope Sheet)": 'キー領域のメニュー（グラフエディタとドープシートでの右マウスボタン）',
     'Snap Buffer': 'バッファのスナップ',
     'Swap Buffer': 'バッファのスワップ',
-    'Add Combination Target Options': '組み合わせターゲットの追加オプション',
-    'Add In-Between Target Options': '中間ターゲットの追加オプション',
+    'Add Combination Target Options': '組み合わせターゲットを追加オプション',
+    'Add In-Between Target Options': '中間ターゲットを追加オプション',
     'Mirror Options': 'ミラー オプション',
     'Playblast Options': 'プレイブラスト オプション',
-    'Create Pose Interpolator Options': 'ポーズ補間の作成オプション',
+    'Create Pose Interpolator Options': 'ポーズインターポレータの作成オプション',
     'Create Set Options': 'セットの作成オプション',
     'Prune': '除去',
-    'Soften/Harden Edges Options': 'エッジのソフト化/ハード化オプション',
-    'Transfer Attributes Options': 'アトリビュートの転送オプション',
+    'Soften/Harden Edges Options': 'エッジをソフト/ハードにオプション',
+    'Transfer Attributes Options': 'アトリビュートを転送オプション',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

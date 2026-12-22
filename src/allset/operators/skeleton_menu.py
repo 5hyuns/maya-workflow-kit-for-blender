@@ -371,6 +371,7 @@ CONNECT_MODES = (("CONNECT", "Connect joint", "Move the first skeleton's root on
 class ALLSET_OT_connect_joint(bpy.types.Operator):
     """Maya Connect Joint: select a root joint, then the joint to connect it to"""
     bl_idname = "allset.connect_joint"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Connect Joint Options"
     option_action = i18n.mark("Connect")
     option_width = 320

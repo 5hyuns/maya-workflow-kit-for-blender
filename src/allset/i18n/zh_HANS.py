@@ -8317,7 +8317,7 @@ STRINGS = {
     'Add In-Between Target Options': '添加中间目标选项',
     'Mirror Options': '镜像选项',
     'Playblast Options': '播放预览选项',
-    'Create Pose Interpolator Options': '创建姿势插值器选项',
+    'Create Pose Interpolator Options': '创建姿态插值器选项',
     'Create Set Options': '创建集选项',
     'Prune': '修剪',
     'Soften/Harden Edges Options': '软化/硬化边选项',

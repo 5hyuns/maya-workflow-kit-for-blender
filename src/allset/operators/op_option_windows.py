@@ -110,7 +110,10 @@ def window_for(op_id):
     spec = option_windows._BY_KEY.get(key)
     if spec is None:
         cls = _cls(op_id)
-        if cls is None or "option_box" not in getattr(cls, "__annotations__", {}):
+        # only a command with an option window of its own (``option_title`` / ``option_window``); another option box keeps what its
+        # operator does (a tool's option box = its Tool Settings, like Maya)
+        if cls is None or "option_box" not in getattr(cls, "__annotations__", {}) \
+                or not (getattr(cls, "option_window", False) or getattr(cls, "option_title", None)):
             return None
         spec = option_windows._BY_KEY[key] = OpWindow(op_id, cls)
     return spec

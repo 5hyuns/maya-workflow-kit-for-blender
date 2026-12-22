@@ -247,6 +247,7 @@ class ALLSET_OT_prune_small_weights(bpy.types.Operator):
     """Maya Prune Small Weights: weights below the threshold leave the selected vertices (or the whole skin); the
     rest are normalised. Locked joints keep theirs"""
     bl_idname = "allset.prune_small_weights"
+    option_window = True        # its option box = the floating option window (op_option_windows)
     bl_label = "Prune Weights Options"
     option_action = i18n.mark("Prune")
     option_width = 320
