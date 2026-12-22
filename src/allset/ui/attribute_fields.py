@@ -143,6 +143,14 @@ def under_pointer(context):
                 if channel_box.is_locked(ob, key) or channel_box._non_euler_rot(ob, kind):
                     return None
                 return NumericField(ob, data_path, component)
+    from .ae_rows import node_field_key
+    key = node_field_key(path)
+    if key is not None:         # an AE Translate / Rotate / Scale field of its own node: the gesture on its channel
+        node = root.path_resolve(path.rpartition('.')[0]) if '.' in path else root
+        data_path, component, kind = channel_box.channel_path(key)
+        if channel_box.is_locked(node, key) or channel_box._non_euler_rot(node, kind):
+            return None
+        return NumericField(node, data_path, component)
     if path.startswith(('allset_history.', 'allset_creation.')) and path.endswith('_text'):
         return NodeField(context, path.rsplit('.', 1)[1][:-5])
     return NumericField(root, path, index)

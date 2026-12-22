@@ -177,13 +177,15 @@ def test_attribute_editor_shows_locks_and_key_colours_with_several_objects_selec
     ob.keyframe_insert("scale", index=2, frame=bpy.context.scene.frame_current)
     out = {}
     ae_rows.draw_transform_channels(_Layout(out), bpy.context, ob)
-    assert not out[("location", 0)][0] and out[("location", 1)][0], out
-    for i, key in enumerate(("sx", "sy", "sz")):
-        assert out[("scale", i)][1] == cb.state_alert(cb.channel_state(ob, key)), key
+    field = ae_rows.NODE_FIELD.format
+    assert not out[(field("tx"), -1)][0] and out[(field("ty"), -1)][0], out
+    for key in ("sx", "sy", "sz"):
+        assert out[(field(key), -1)][1] == cb.state_alert(cb.channel_state(ob, key)), key
     ob.rotation_mode = 'QUATERNION'
     out.clear()
     ae_rows.draw_transform_channels(_Layout(out), bpy.context, ob)
-    assert {i for name, i in out if name == "rotation_quaternion"} == {0, 1, 2, 3}
+    # a quaternion node shows Rotate X / Y / Z like the Channel Box
+    assert {name for name, _i in out} == {field(k) for k in ("tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz")}
 
 
 # --- joint Visibility, Cut, Bounding Box --------------------------------------------------------------------

@@ -349,6 +349,29 @@ def _split_values(args, count=3):
     return values, rest
 
 
+_TRANSLATE, _ROTATE, _SCALE = ("tx", "ty", "tz"), ("rx", "ry", "rz"), ("sx", "sy", "sz")
+
+
+def _channels(ob, keys):
+    """Blender values of the Channel Box channels ``keys`` (a quaternion node: the Rotate X / Y / Z it shows)."""
+    return [_cb().get_value(ob, k) for k in keys]
+
+
+def _write_channels(ob, keys, values):
+    """Blender values into the channels ``keys`` of ``ob`` the way the Channel Box writes them: a locked channel
+    keeps its value with no message, a quaternion node turns by its Rotate X / Y / Z, like Maya."""
+    for key, value in zip(keys, values):
+        _cb().write_channel(ob, key, value)
+
+
+def _translate_to(ob, v, relative):
+    """Translate (Blender values) that puts ``ob``'s Maya world position at ``v`` (relative: moves it by ``v``)."""
+    bpy.context.view_layer.update()
+    here = maya_world(ob).translation
+    there = here + v if relative else v
+    return Vector(ob.location) + _frame(ob).to_3x3().inverted_safe() @ (there - here)
+
+
 def move(*args, **kwargs):
     f = _Flags("move", kwargs)
     relative = f.get("relative", "r", False)
@@ -360,17 +383,13 @@ def move(*args, **kwargs):
     v = Vector([_to_bu(x) for x in values])
     for ob in _objects(names):
         if os_ and relative:      # along the object's own axes (its rotate), in its parent's units
-            ob.location = ob.location + ob.rotation_euler.to_matrix() @ v
-            continue
-        # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the kit's
-        # pivot offset (delta_location) stays on top of it
-        mw = ob.matrix_world.copy()
-        if relative:
-            mw.translation = mw.translation + v
+            loc = ob.location + ob.rotation_euler.to_matrix() @ v
         else:
-            parent = ob.matrix_world @ ob.matrix_basis.inverted_safe()
-            mw.translation = v + parent.to_3x3() @ Vector(ob.delta_location)
-        ob.matrix_world = mw
+            # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the
+            # kit's pivot offset (delta_location) stays on top of it
+            loc = _translate_to(ob, v, relative)
+        _write_channels(ob, _TRANSLATE, loc)
+    bpy.context.view_layer.update()     # world matrices for the next command
     _auto_key(_objects(names))
     return None
 
@@ -384,8 +403,9 @@ def rotate(*args, **kwargs):
     values, names = _split_values(args)
     rad = [_to_rad(x) for x in values]
     for ob in _objects(names):
-        for i in range(3):
-            ob.rotation_euler[i] = ob.rotation_euler[i] + rad[i] if relative else rad[i]
+        now = _channels(ob, _ROTATE)
+        _write_channels(ob, _ROTATE, [now[i] + rad[i] if relative else rad[i] for i in range(3)])
+    bpy.context.view_layer.update()     # world matrices for the next command
     _auto_key(_objects(names))
     return None
 
@@ -397,8 +417,9 @@ def scale(*args, **kwargs):
     f.done()
     values, names = _split_values(args)
     for ob in _objects(names):
-        for i in range(3):
-            ob.scale[i] = ob.scale[i] * values[i] if relative else values[i]
+        now = _channels(ob, _SCALE)
+        _write_channels(ob, _SCALE, [now[i] * values[i] if relative else values[i] for i in range(3)])
+    bpy.context.view_layer.update()     # world matrices for the next command
     _auto_key(_objects(names))
     return None
 
@@ -517,7 +538,7 @@ def xform(*args, **kwargs):
             loc = maya_world(ob).translation if ws else ob.location
             return [_from_bu(x) for x in loc]
         if ro:
-            return _euler_deg(ob, maya_world(ob)) if ws else [_from_rad(x) for x in ob.rotation_euler]
+            return _euler_deg(ob, maya_world(ob)) if ws else [_from_rad(x) for x in _channels(ob, _ROTATE)]
         if s:
             return list(maya_world(ob).to_scale()) if ws else list(ob.scale)
         if sh:
@@ -539,19 +560,17 @@ def xform(*args, **kwargs):
         if t is not None:
             v = Vector([_to_bu(x) for x in t])
             if ws:
-                bpy.context.view_layer.update()
-                mw = maya_world(ob)
-                mw.translation = mw.translation + v if relative else v
-                set_maya_world(ob, mw)
+                loc = _translate_to(ob, v, relative)
             else:
-                ob.location = ob.location + v if relative else v
+                loc = ob.location + v if relative else v
+            _write_channels(ob, _TRANSLATE, loc)
         if ro is not None:
-            for i in range(3):
-                r = _to_rad(ro[i])
-                ob.rotation_euler[i] = ob.rotation_euler[i] + r if relative else r
+            now = _channels(ob, _ROTATE)
+            r = [_to_rad(x) for x in ro]
+            _write_channels(ob, _ROTATE, [now[i] + r[i] if relative else r[i] for i in range(3)])
         if s is not None:
-            for i in range(3):
-                ob.scale[i] = ob.scale[i] * s[i] if relative else s[i]
+            now = _channels(ob, _SCALE)
+            _write_channels(ob, _SCALE, [now[i] * s[i] if relative else s[i] for i in range(3)])
         bpy.context.view_layer.update()
     _auto_key(obs)
     return None

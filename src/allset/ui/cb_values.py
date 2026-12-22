@@ -348,13 +348,22 @@ def set_value(ob, key, value):
         getattr(ob, path)[idx] = value
 
 
+def write_channel(ob, key, value):
+    """A value set on one channel of one node (Channel Box, Status Line, Attribute Editor, the script commands move /
+    rotate / scale / xform): a locked channel keeps its value, with no message, like Maya. True when it was
+    written."""
+    if not has_channel(ob, key) or is_locked(ob, key):
+        return False
+    set_value(ob, key, value)
+    return True
+
+
 def enter_value(ob, key, value, context=None):
     """A value typed for one channel (Channel Box, Status Line): a locked channel keeps its value, and Auto Key keys
     a channel that has keys. True when it was written."""
-    if not has_channel(ob, key) or is_locked(ob, key):
+    if not write_channel(ob, key, value):
         return False
     context = context or bpy.context
-    set_value(ob, key, value)
     from ..operators import auto_key
     auto_key.key_channels(ob, [key], context.scene)
     return True

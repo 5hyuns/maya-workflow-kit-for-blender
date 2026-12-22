@@ -56,7 +56,7 @@ from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, shown_
 from .cb_values import (model_node, shape_owner, shape_paths, input_owner, input_paths, constraint_weight, _own_weight,
                         input_curve_id, input_curve_paths, history_node_of, _history_get, _history_set, curve_owner,
                         channel_label, has_channel, _non_euler_rot, get_value, WRITE_HOOKS, set_value, enter_value,
-                        insert_key, field_channel, keyframe,
+                        write_channel, insert_key, field_channel, keyframe,
                         _fcurves, shape_fcurves, input_fcurves, blend_fcurves, fcurve, channel_fcurves,
                         remove_channel_curves, driver, channel_state, keyed_at, _held_states, _holding, _UNSET,
                         _holds_states, row_state, auto_keys, _KIND_ENTRY, entry_kind)
@@ -152,9 +152,10 @@ def _lead_visible_set(_self, value):
         enter_value(ob, "v", value)
 
 
-def apply_entry(key, text, context=None):
+def apply_entry(key, text, context=None, nodes=None):
     """Typed text on channel ``key``: absolute or relative (``+=``...) per object, on every
-    selected object that has the channel; returns how many values changed."""
+    selected object that has the channel; returns how many values changed. ``nodes``: only these nodes and only
+    ``key`` (an Attribute Editor field)."""
     context = context or bpy.context
     from . import cb_points
     if cb_points.is_point_key(key):            # a cell of the CVs table (#789)
@@ -164,8 +165,8 @@ def apply_entry(key, text, context=None):
     models = {}
     histories = {}
     history_fields = set()
-    for k in entry_keys(key, context):
-        for ob in targets(context):
+    for k in (entry_keys(key, context) if nodes is None else [key]):
+        for ob in (targets(context) if nodes is None else nodes):
             if not has_channel(ob, k) or is_locked(ob, k):
                 continue
             kind = entry_kind(ob, k)
