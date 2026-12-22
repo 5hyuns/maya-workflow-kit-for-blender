@@ -420,20 +420,7 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None):
     if kind == "BLEND":
         # a blendShape weight is keyed on the mesh's Key datablock (Graph Editor / Dope Sheet show it there)
         kb = blend_target(ob, key)
-        if kb is None:
-            return False
-        from ..operators import anim_layers
-        if anim_layers.has_layers(kb.id_data):
-            # the weight's blendShape node is in animation layers: keyed on the selected layer, solved like Translate
-            return anim_layers.key(kb.id_data, path, -1)
-        try:
-            ok = kb.id_data.keyframe_insert(path, keytype=keytype)
-        except (TypeError, RuntimeError):
-            return False
-        if ok:
-            from ..operators import graph_key_menu
-            graph_key_menu.after_insert(kb.id_data, path, -1, bpy.context.scene.frame_current)
-        return ok
+        return kb is not None and key_blend_weight(kb, keytype)
     if _non_euler_rot(ob, kind):
         # a quaternion is one rotation: Rotate X / Y / Z key all its components
         from .. import rotation_display
@@ -456,6 +443,26 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None):
             done = insert_key(sub, name, i, keytype) or done
         return done
     return keyframe_index(ob, path, idx, keytype)
+
+
+def key_blend_weight(kb, keytype='KEYFRAME'):
+    """Key blendShape target weight ``kb`` (a shape key's Value) at the current frame: the Channel Box weight rows and
+    Key > Set Blend Shape Target Weight Keys. On the selected animation layer when the weight's blendShape node is in
+    layers (solved like Translate), else on the Key datablock with the default tangents. True when a key was set."""
+    key = kb.id_data
+    path = blend_path(kb.name)
+    from ..operators import anim_layers, references
+    references.editable_action(key)
+    if anim_layers.has_layers(key):
+        return anim_layers.key(key, path, -1)
+    try:
+        ok = key.keyframe_insert(path, keytype=keytype)
+    except (TypeError, RuntimeError):
+        return False
+    if ok:
+        from ..operators import graph_key_menu
+        graph_key_menu.after_insert(key, path, -1, bpy.context.scene.frame_current)
+    return ok
 
 
 def keyframe_index(ob, path, idx, keytype='KEYFRAME'):

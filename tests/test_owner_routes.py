@@ -1536,6 +1536,23 @@ def test_connect_face_block_rows():
     ])
 
 
+def test_blend_weight_keys_rows():
+    """Set Blend Shape Target Weight Keys: the Key menu and Channel Box Key Selected on a weight row."""
+    def blend_cube():
+        ob = _picked_cube()
+        ob.shape_key_add(name="Basis")
+        ob.shape_key_add(name="smile")
+        cb.set_selected_channels(["bw:smile"])
+        return ob
+    run_rows([
+        ("Set Blend Shape Target Weight Keys", "ui.cb_values.key_blend_weight", blend_cube, {
+            "Key > Set Blend Shape Target Weight Keys": _menu("Key/Set Blend Shape Target Weight Keys"),
+            "Channel Box Key Selected (weight row)": lambda _s: _ok(bpy.ops.allset.cb_key_selected()),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

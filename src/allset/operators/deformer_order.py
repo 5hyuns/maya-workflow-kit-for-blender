@@ -102,15 +102,16 @@ def blend_shape_keys(ob):
 
 
 def key_target_weights(context, objects):
-    """Key every blend shape target weight (shape key Value) of ``objects`` at the current frame with the default
-    tangents, like the Channel Box; returns the count.
+    """Key every blend shape target weight (shape key Value) of ``objects`` at the current frame the way the Channel
+    Box keys a weight row (cb_values.key_blend_weight: the selected animation layer when the blendShape node is in
+    layers, else the default tangents); returns the count.
     Maya 2026 keys nothing here,
     so the kit does what the menu name says."""
     from ..ui import cb_values
     n = 0
     for ob in objects:
         for kb in blend_shape_keys(ob):
-            if cb_values.insert_key(kb, "value", -1):
+            if cb_values.key_blend_weight(kb):
                 n += 1
     return n
 
