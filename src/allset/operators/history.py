@@ -34,8 +34,8 @@ def is_deformer(md):
         return True
     if md.type != 'NODES':
         return False
-    from . import skin_tools_199, wire_deformer
-    if wire_deformer.is_wire(md) or skin_tools_199.is_part(md):
+    from . import hook_envelope, skin_tools_199, wire_deformer
+    if wire_deformer.is_wire(md) or skin_tools_199.is_part(md) or hook_envelope.is_part(md):
         return True
     from . import deformers, sweep_mesh           # every kit GN deformer of deformers.BASES (morph1, ...)
     if sweep_mesh.is_sweep(md):                   # sweepMeshCreator1 is creation history, not a deformer
@@ -144,9 +144,10 @@ def _drop_helpers(helpers, scene, keep=()):
 
 
 def _node_parts(ob, md):
-    """``md`` and the modifiers that belong to its node: a lattice's / wrap's Base, a wrap's further influences."""
+    """``md`` and the modifiers that belong to its node: a lattice's / wrap's Base, a wrap's further influences, a
+    cluster's / softMod's Envelope modifiers."""
     from . import deformers
-    part = re.compile(re.escape(md.name) + r"(Influence\d+)?(Base)?")
+    part = re.compile(re.escape(md.name) + r"((Influence\d+)?(Base)?|Rest|Envelope)")
     return [md] + [m for m in ob.modifiers if m != md and deformers.is_base(m) and part.fullmatch(m.name)]
 
 

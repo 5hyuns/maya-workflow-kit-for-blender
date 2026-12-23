@@ -271,7 +271,8 @@ def test_cluster_group_envelope_and_paint_target():
     assert ae.modifier_node(cube, md) == ("cluster1", "cluster")
     _select(cube)
     _run("deform_cluster", envelope=0.5)
-    assert abs(cube.modifiers["cluster2"].strength - 0.5) < 1e-6
+    md2 = cube.modifiers["cluster2"]
+    assert abs(deformers.attr(md2, deformers.PREFIX + "envelope").get(md2) - 0.5) < 1e-6
     # Paint Weights > Cluster with the handle selected paints cluster1's weights on the cube
     _select(h)
     assert bpy.ops.allset.paint_deformer_weights(kind="cluster") == {'FINISHED'}

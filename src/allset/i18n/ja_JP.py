@@ -2776,7 +2776,7 @@ STRINGS = {
     'Maya adjustEdgeFlow: 1 follows the curvature, 0 is straight': 'Maya adjustEdgeFlow: 1 で曲率に沿い、0 で直線',
     'Maya axis triad in the bottom left of the view': 'ビューの左下に Maya の軸トライアド',
     'Maya camera name (persp, top -Y, ...) at the bottom of the view': 'ビューの下部に Maya のカメラ名 (persp、top -Y など)',
-    "Maya cluster envelope = the Hook's strength": 'Maya クラスタのエンベロープ = フックの強度',
+    "Maya cluster envelope (-2 to 2)": 'Maya クラスタのエンベロープ (-2 から 2)',
     'Maya crease value (Absolute) or the change (Relative)': 'Maya のクリース値 (絶対) または変化量 (相対)',
     'Maya diffuse of a material made by an older kit version: the share of the colour reflected (Base Color = Color x Diffuse through its Maya Diffuse node)': 'Maya の拡散 (古いバージョンのキットで作ったマテリアル): 反射されるカラーの割合 (ベースカラー = Maya Diffuse ノードを通したカラー x 拡散)',
     'Maya joint display scale': 'Maya のジョイント表示スケール',
