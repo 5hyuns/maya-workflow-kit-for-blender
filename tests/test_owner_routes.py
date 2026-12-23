@@ -3330,7 +3330,9 @@ def test_wildcard_order():
 def test_creation_node_keys():
     """A creation node's attribute (polyCube1 Width) is keyed by creation_keys.key from S, Key > Set Key, the script
     command setKeyframe (no names, the node, node.attribute), Key All Keyable, Key Selected, Breakdown All and Auto Key;
-    which attributes S, Set Key, setKeyframe and Key All Keyable key with the node picked is creation_keys.channel_keys;
+    which attributes S, Set Key, setKeyframe and Key All Keyable key with the node picked (beside its object or alone:
+    select polyCube1) is creation_keys.channel_keys, from Maya's list per node type (creation_keys.keyable_names, also
+    the script command listAttr -k);
     the shape follows the keyed values through creation_keys.sync_owner on a frame change and after a script key."""
     def opened():
         _clean()
@@ -3344,6 +3346,19 @@ def test_creation_node_keys():
         ob = opened()
         cmds.setKeyframe("polyCube1.width", t=1)
         cmds.setKeyframe("polyCube1.width", t=10, v=3)
+        return ob
+
+    def cylinder():
+        _clean()
+        cb.reset_open()
+        ob = bpy.data.objects[cmds.polyCylinder()[0]]
+        _pick(ob)
+        _ok(bpy.ops.allset.cb_node_toggle(node="node:polyCylinder1"))
+        return ob
+
+    def alone():
+        ob = opened()
+        cmds.select("polyCube1")            # the creation node picked as the whole selection
         return ob
 
     def key_selected(_ob):
@@ -3383,6 +3398,17 @@ def test_creation_node_keys():
             ("Creation node keyed shape", "operators.creation_keys.sync_owner", keyed, {
                 "frame change": lambda _ob: bpy.context.scene.frame_set(10),
                 "script setKeyframe at another time": lambda _ob: cmds.setKeyframe("polyCube1.width", t=20, v=2),
+            }),
+            ("Creation node keyable attributes per type", "operators.creation_keys.keyable_names", cylinder, {
+                "S": _key("Object Mode", 'S'),
+                "script setKeyframe polyCylinder1": lambda _ob: cmds.setKeyframe("polyCylinder1"),
+                "script listAttr -k polyCylinder1": lambda _ob: cmds.listAttr("polyCylinder1", k=True),
+                "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+            }),
+            ("Creation node picked alone key", "operators.creation_keys.channel_keys", alone, {
+                "S": _key("Object Mode", 'S'),
+                "Key > Set Key": _menu("Key/Set Key"),
+                "script setKeyframe": lambda _ob: cmds.setKeyframe(),
             }),
         ])
     _clean()

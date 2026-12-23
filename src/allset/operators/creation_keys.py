@@ -4,8 +4,10 @@
 Maya's creation node attributes are keyable: with polyCube1 open in the Channel Box INPUTS (it joins the selection),
 S and Key > Set Key key its keyable attributes with the object's (Axis X / Y / Z, Height Baseline, Width, Height,
 Depth, Subdivisions Width / Height / Depth), Channels > Key All Keyable keys the rows the Channel Box shows (no Axis),
-Key Selected keys the selected rows, and the script command setKeyframe polyCube1.width keys one attribute. Create
-UVs is not keyable. Playback rebuilds the shape from the keyed values.
+Key Selected keys the selected rows, and the script command setKeyframe polyCube1.width keys one attribute. With
+the node picked alone (select polyCube1) S, Set Key and setKeyframe key the node's attributes and not the object's.
+Which attributes are keyable is Maya's list per node type (``KEYABLE``: Create UVs and Round Cap are not). Playback
+rebuilds the shape from the keyed values.
 
 The node is an ID property on the mesh (``prim_history.KEY``); a key is a real F-curve on the mesh's own animation at
 ``["allset_history"]["attrs"]["<attribute>"]``, in the node's units (lengths in Maya units, angles in degrees), in a
@@ -60,11 +62,47 @@ def supported(node_type):
     return node_type in prim_shapes.POLY
 
 
-def keyable_names(node_type, shown_only=False):
-    """The node's keyable attributes in Maya's listAttr -k order: every number attribute (not Create UVs or another
-    choice). ``shown_only``: the rows the Channel Box shows (Key All Keyable leaves Axis out)."""
+_AXES = (("axisX", "axx"), ("axisY", "axy"), ("axisZ", "axz"), ("heightBaseline", "hbl"))
+
+# Maya's keyable attributes of each polygon creation node (listAttr -k, in its order) with their short names (-sn),
+# under the kit's stored attribute names. Create UVs, Round Cap and Round Cap Height Compensation are shown in the
+# Channel Box but not keyable; Helix Direction is not keyable either.
+KEYABLE = {t: _AXES + rest for t, rest in {
+    "polyCube": (("width", "w"), ("height", "h"), ("depth", "d"), ("subdivisionsWidth", "sw"),
+                 ("subdivisionsHeight", "sh"), ("subdivisionsDepth", "sd")),
+    "polySphere": (("radius", "r"), ("subdivisionsAxis", "sa"), ("subdivisionsHeight", "sh")),
+    "polyCylinder": (("radius", "r"), ("height", "h"), ("subdivisionsAxis", "sa"), ("subdivisionsHeight", "sh"),
+                     ("subdivisionsCaps", "sc")),
+    "polyCone": (("radius", "r"), ("height", "h"), ("subdivisionsAxis", "sa"), ("subdivisionsHeight", "sh"),
+                 ("subdivisionsCap", "sc")),
+    "polyTorus": (("radius", "r"), ("sectionRadius", "sr"), ("twist", "tw"), ("subdivisionsAxis", "sa"),
+                  ("subdivisionsHeight", "sh")),
+    "polyPlane": (("width", "w"), ("height", "h"), ("subdivisionsWidth", "sw"), ("subdivisionsHeight", "sh")),
+    "polyPipe": (("radius", "r"), ("height", "h"), ("thickness", "t"), ("subdivisionsAxis", "sa"),
+                 ("subdivisionsHeight", "sh"), ("subdivisionsCaps", "sc")),
+    "polyHelix": (("coils", "c"), ("height", "h"), ("width", "w"), ("radius", "r"), ("subdivisionsAxis", "sa"),
+                  ("subdivisionsCoil", "sco"), ("subdivisionsCaps", "sc")),
+    "polyPrism": (("length", "l"), ("sideLength", "w"), ("numberOfSides", "ns"), ("subdivisionsHeight", "sh"),
+                  ("subdivisionsCaps", "sc")),
+    "polyPyramid": (("sideLength", "w"), ("numberOfSides", "ns"), ("subdivisionsHeight", "sh"),
+                    ("subdivisionsCaps", "sc")),
+}.items()}
+
+
+def keyable_names(node_type, shown_only=False, short=False):
+    """The node's keyable attributes in Maya's listAttr -k order (``KEYABLE``; ``short``: their short names). A node
+    type not in that table keys its number attributes (not Create UVs or another choice). ``shown_only``: the rows the
+    Channel Box shows (Key All Keyable leaves Axis out)."""
     if not supported(node_type):
         return []
+    have = {a[0] for a in prim_shapes.NODES[node_type]}
+    if node_type in KEYABLE:
+        pairs = [p for p in KEYABLE[node_type] if p[0] in have]
+        if shown_only:
+            from ..ui import creation_inputs
+            rows = set(creation_inputs.cb_rows(node_type))
+            pairs = [p for p in pairs if p[0] in rows]
+        return [p[1] if short else p[0] for p in pairs]
     names = [a[0] for a in prim_shapes.NODES[node_type] if a[0] != "createUVs" and not isinstance(a[3], tuple)]
     if shown_only:
         from ..ui import creation_inputs
@@ -98,6 +136,25 @@ def node_object(name):
         if node is not None and node.get("name") == name:
             return ob
     return None
+
+
+def picked_alone(context=None):
+    """The objects whose creation node is picked by name as the whole selection (select polyCube1 selects polyCube1
+    only, like Maya), in pick order."""
+    from ..ui import cb_nodes
+    out = []
+    for name in cb_nodes.nodes_alone(context):
+        ob = node_object(name)
+        if ob is not None and ob not in out:
+            out.append(ob)
+    return out
+
+
+def lead_keys(context=None):
+    """[(object, channel keys)]: with creation nodes picked alone (``picked_alone``) what S, Key > Set Key and the
+    script command setKeyframe with no names key: each node's keyable attributes and nothing on its object, like
+    Maya (select polyCube1; setKeyframe = polyCube1's 10, pCube1 none)."""
+    return [(ob, channel_keys(ob)) for ob in picked_alone(context)]
 
 
 def plug(text):
@@ -147,8 +204,9 @@ def _stored_of(fc):
 
 
 def _cast(node_type, stored, value):
-    """A curve value -> the attribute's value: integer attributes round (half up), lengths and numbers stay."""
-    if prim_history.entry_kind(node_type, stored) in ("INT", "BOOL"):
+    """A curve value -> the attribute's value: integer and choice attributes round (half up), lengths and numbers
+    stay."""
+    if prim_history.entry_kind(node_type, stored) in ("INT", "BOOL", "ENUM"):
         return int(math.floor(value + 0.5))
     return float(value)
 

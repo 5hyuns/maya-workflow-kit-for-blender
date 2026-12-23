@@ -9,6 +9,11 @@ like Maya:
 - The curves sit in a group named polyCube1; playback rebuilds the cube from them (Width 1 -> 3 and Subdivisions
   Width 1 -> 3 between frames 1 and 10), the Channel Box row reads the curve's value, getAttr -time and keyframe -query
   read the curve, and Delete History takes the curves away with the node.
+- The keyable attributes are Maya's per node type (listAttr -k): Round Cap of a cylinder, cone, pipe or helix and
+  Create UVs are shown but never keyed; Pyramid / Prism Number Of Sides is keyed. The script command listAttr -k
+  polyCylinder1 lists the same attributes the keys go on.
+- polyCube1 picked alone (select polyCube1) + S, Key > Set Key or setKeyframe with no names: polyCube1's 10 curves,
+  none on pCube1.
 """
 
 from importlib import import_module
@@ -203,4 +208,87 @@ def test_edited_mesh_keeps_its_edit():
         bpy.context.scene.frame_set(10)
         assert (ob.data.vertices[0].co - moved).length < 1e-6
         assert prim_history.node_of(ob)[1] is None
+    _in_window(run)
+
+
+AXES = ["axisX", "axisY", "axisZ", "heightBaseline"]
+KEYABLE = {
+    'CUBE': AXES + ["width", "height", "depth", "subdivisionsWidth", "subdivisionsHeight", "subdivisionsDepth"],
+    'SPHERE': AXES + ["radius", "subdivisionsAxis", "subdivisionsHeight"],
+    'CYLINDER': AXES + ["radius", "height", "subdivisionsAxis", "subdivisionsHeight", "subdivisionsCaps"],
+    'CONE': AXES + ["radius", "height", "subdivisionsAxis", "subdivisionsHeight", "subdivisionsCap"],
+    'TORUS': AXES + ["radius", "sectionRadius", "twist", "subdivisionsAxis", "subdivisionsHeight"],
+    'PLANE': AXES + ["width", "height", "subdivisionsWidth", "subdivisionsHeight"],
+    'PIPE': AXES + ["radius", "height", "thickness", "subdivisionsAxis", "subdivisionsHeight", "subdivisionsCaps"],
+    'HELIX': AXES + ["coils", "height", "width", "radius", "subdivisionsAxis", "subdivisionsCoil", "subdivisionsCaps"],
+    'PRISM': AXES + ["length", "sideLength", "numberOfSides", "subdivisionsHeight", "subdivisionsCaps"],
+    'PYRAMID': AXES + ["sideLength", "numberOfSides", "subdivisionsHeight", "subdivisionsCaps"],
+}
+SHORT = {
+    'CYLINDER': ["axx", "axy", "axz", "hbl", "r", "h", "sa", "sh", "sc"],
+    'HELIX': ["axx", "axy", "axz", "hbl", "c", "h", "w", "r", "sa", "sco", "sc"],
+    'PRISM': ["axx", "axy", "axz", "hbl", "l", "w", "ns", "sh", "sc"],
+}
+
+
+def _make(kind):
+    _clean()
+    ob = prim_history.create_object(bpy.context, kind)
+    _pick(ob)
+    return ob, prim_history.node_of(ob)[1]["name"]
+
+
+def test_keyable_attributes_per_node_type():
+    def run():
+        for kind, want in KEYABLE.items():
+            ob, node = _make(kind)
+            assert cmds.listAttr(node, k=True) == want, (kind, cmds.listAttr(node, k=True))
+            if kind in SHORT:
+                assert cmds.listAttr(node, k=True, sn=True) == SHORT[kind], kind
+            assert cmds.setKeyframe(node) == len(want), kind
+            got = _curves(ob)[1]
+            print(kind, node, got)
+            assert got == sorted(want), (kind, got)
+            # S with the node opened in the INPUTS keys the same attributes (with the object's channels)
+            ob, node = _make(kind)
+            assert bpy.ops.allset.cb_node_toggle(node="node:" + node) == {'FINISHED'}
+            _s_key()
+            assert _curves(ob)[1] == sorted(want), (kind, "S", _curves(ob)[1])
+        for kind, name in (('CYLINDER', "roundCap"), ('CYLINDER', "roundCapHeightCompensation"),
+                           ('CONE', "roundCap"), ('PIPE', "roundCap"), ('HELIX', "roundCap"),
+                           ('HELIX', "direction"), ('TORUS', "createUVs")):
+            ob, _node = _make(kind)
+            assert not cb.is_keyable(ob, "ph:" + name), (kind, name)
+        # a keyed Number Of Sides plays back as whole sides
+        ob, node = _make('PYRAMID')
+        assert cmds.setKeyframe(node + ".numberOfSides", t=1, v=3) == 1
+        assert cmds.setKeyframe(node + ".numberOfSides", t=10, v=5) == 1
+        bpy.context.scene.frame_set(10)
+        assert cmds.getAttr(node + ".numberOfSides") == 5
+        assert cmds.getAttr(node + ".numberOfSides", time=1) == 3
+    _in_window(run)
+
+
+def test_node_picked_alone():
+    def run():
+        got = {}
+        entries = {
+            "S": _s_key,
+            "Key > Set Key": lambda: bpy.ops.allset.menu_item(item="Key/Set Key"),
+            "script setKeyframe": lambda: cmds.setKeyframe(),
+        }
+        for name, entry in entries.items():
+            ob = _cube(opened=False)
+            cmds.select("polyCube1")
+            assert cmds.ls(sl=True) == ["polyCube1"], cmds.ls(sl=True)
+            entry()
+            got[name] = _curves(ob)
+            print(name, got[name])
+            assert got[name] == ([], sorted(NODE_ATTRS)), (name, got[name])
+        # the node picked beside pCube1 (select -add polyCube1): both keyed, like the INPUTS click
+        ob = _cube(opened=False)
+        cmds.select("polyCube1", add=True)
+        cmds.setKeyframe()
+        obj, node = _curves(ob)
+        assert len(obj) == 10 and node == sorted(NODE_ATTRS), (obj, node)
     _in_window(run)

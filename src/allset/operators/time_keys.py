@@ -213,6 +213,12 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
         ob, keys = led
         cb = _cb()
         return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for k in keys)
+    from . import creation_keys
+    alone = creation_keys.lead_keys(context)
+    if alone:
+        # a creation node picked by name (select polyCube1): its keyable attributes, its object's channels not
+        cb = _cb()
+        return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for ob, keys in alone for k in keys)
     only = CHANNEL_SETS.get(channels)
     from ..ui import cb_channels
     cb = _cb()

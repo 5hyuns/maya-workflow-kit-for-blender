@@ -66,8 +66,8 @@ def _targets(args, at, mode, shape=True):
         # a deformer node selected by name (select ffd1): its attributes, like Maya; the object left active is not
         # selected then
         names = [n for n in extra_selection() if cmds_node_attrs.node(n) is not None]
-        # a creation node picked beside its object (polyCube1 clicked open in the Channel Box INPUTS): its keyable
-        # attributes too, like the S key
+        # a creation node picked beside its object (polyCube1 clicked open in the Channel Box INPUTS) or alone
+        # (select polyCube1): its keyable attributes too, like the S key
         names += [n for n in extra_selection() if n not in names and creation_keys.node_object(n) is not None]
         if names:
             nodes = [n for n in nodes if not hasattr(n, "select_get") or n.select_get()]

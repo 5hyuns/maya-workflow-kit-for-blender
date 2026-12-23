@@ -382,20 +382,31 @@ def deformer_node(name):
     return hit
 
 
+def nodes_alone(context=None):
+    """The nodes picked by name when they are the whole selection, no object selected (select ffd1, select
+    polyCube1), in pick order; [] otherwise (and in edit / pose mode)."""
+    if not _picked_nodes["items"] or _picked_nodes["first"]:
+        return []
+    context = context or bpy.context
+    ob = active_object(context)
+    if ob is not None and ob.mode != 'OBJECT':
+        return []
+    items = picked_nodes(context)
+    if not items or _picked_nodes["sig"]:
+        return []
+    return items
+
+
 def lead_deformer(context=None):
     """(object, modifier, node name) of the deformer node that is the whole selection's lead: a deformer picked by
     name with no object selected (select ffd1 with pCube1 selected selects ffd1 only, like Maya). The object is the
     active one when the node deforms it, else the first object the node deforms; it stands for the node in the
     Channel Box. None otherwise."""
-    if not _picked_nodes["items"] or _picked_nodes["first"]:
+    items = nodes_alone(context)
+    if not items:
         return None
     context = context or bpy.context
     ob = active_object(context)
-    if ob is not None and ob.mode != 'OBJECT':
-        return None
-    items = picked_nodes(context)
-    if not items or _picked_nodes["sig"]:
-        return None
     name = items[-1]
     hit = deformer_node(name)
     if hit is None:

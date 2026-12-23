@@ -211,8 +211,8 @@ def exists(found, attr):
 
 def listAttr(*args, **kwargs):
     """``listAttr ffd1`` / ``listAttr -k ffd1`` (-sn: short names): the deformer node's attributes the Channel Box
-    INPUTS shows, in its order; with -k its keyable ones in Maya's order (``keyable``). Other nodes are not
-    supported."""
+    INPUTS shows, in its order; with -k its keyable ones in Maya's order (``keyable``). ``listAttr -k polyCube1``: the
+    polygon creation node's keyable attributes (``creation_keys.keyable_names``). Other nodes are not supported."""
     f = _Flags("listAttr", kwargs)
     keyable_only = f.get("keyable", "k", False)
     short = f.get("shortNames", "sn", False)
@@ -221,15 +221,21 @@ def listAttr(*args, **kwargs):
     f.get("unlocked", "u", False)
     f.done()
     names = [str(n) for n in _flatten(args)]
+    from ..operators import creation_keys, deformers, prim_history
     if not names:
         from .cmds_nodes import extra_selection
-        names = [n for n in extra_selection() if node(n) is not None]
+        names = [n for n in extra_selection() if node(n) is not None
+                 or (keyable_only and creation_keys.node_object(n) is not None)]
         if not names:
             raise RuntimeError("listAttr: name a deformer node")
-    from ..operators import deformers
     out = []
     for n in names:
         hit = node(n)
+        cob = creation_keys.node_object(n) if hit is None and keyable_only else None
+        if cob is not None:
+            ntype = prim_history.node_of(cob)[1]["type"]
+            out += [a for a in creation_keys.keyable_names(ntype, short=short) if a not in out]
+            continue
         if hit is None:
             raise RuntimeError(f"listAttr: '{n}' is not a deformer node; listAttr lists deformer node attributes in "
                                f"Maya Workflow Kit")
