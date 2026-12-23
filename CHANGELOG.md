@@ -8,6 +8,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Changed
 - **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
   and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
+- **setKeyframe on a light's intensity** (#943): with or without -t / -v it keys the light like Key Selected on its
+  Channel Box row, instead of failing.
 - **Script commands reach deformer nodes** (#942): setAttr, getAttr, setKeyframe, cutKey, keyframe, select, nodeType,
   objExists and listAttr take deformer node names (ffd1.envelope, bend1, cluster1 and the others), with the same values
   and keys as the Channel Box INPUTS rows.
