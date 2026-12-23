@@ -2704,3 +2704,56 @@ def test_script_deformer_maya_rule_rows():
             }),
         ])
     _clean()
+
+
+# S and Key > Set Key key with -shape 0, like Maya: the transform's channels, never the shape's attributes
+ALLOW.update({
+    ("Shape attributes keyed with the node", "S"): "Maya keys with -shape 0: the transform's channels only",
+    ("Shape attributes keyed with the node", "Key > Set Key"): "Maya keys with -shape 0: the transform's channels "
+                                                                "only",
+    ("Shape attributes keyed with the node", "setKeyframe -shape 0"): "the transform's channels only",
+})
+
+
+def test_shape_attribute_rows():
+    """The shape's keyable attributes keyed with a node have one owner (time_keys.keyable_shape_channels: the
+    script command setKeyframe, Key All Keyable; S and Key > Set Key key with -shape 0), and a shape attribute's
+    Maya name has one owner (cb_inputs.shape_row: getAttr / setAttr / setKeyframe / objExists on the transform or
+    the shape)."""
+    def camera():
+        _clean()
+        assert bpy.ops.allset.create(kind='CAMERA') == {'FINISHED'}
+        ob = bpy.context.active_object
+        _pick(ob)
+        return ob
+
+    def spot():
+        _clean()
+        assert bpy.ops.allset.create(kind='SPOT_LIGHT') == {'FINISHED'}
+        ob = bpy.context.active_object
+        _pick(ob)
+        return ob
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Shape attributes keyed with the node", "operators.time_keys.keyable_shape_channels", camera, {
+                "script setKeyframe": lambda _ob: cmds.setKeyframe(),
+                "script setKeyframe -t 10": lambda _ob: cmds.setKeyframe(t=10),
+                "script setKeyframe camera1": lambda ob: cmds.setKeyframe(ob.name),
+                "script setKeyframe cameraShape1": lambda ob: cmds.setKeyframe(cmds.shape_of(ob)),
+                "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+                "S": _key("Object Mode", 'S'),
+                "Key > Set Key": _menu("Key/Set Key"),
+                "setKeyframe -shape 0": lambda _ob: cmds.setKeyframe(shape=False),
+            }),
+            ("Shape attribute names (script)", "ui.cb_inputs.shape_row", spot, {
+                "getAttr spotLight1.coneAngle": lambda ob: cmds.getAttr(f"{ob.name}.coneAngle"),
+                "getAttr spotLightShape1.intensity": lambda ob: cmds.getAttr(f"{cmds.shape_of(ob)}.intensity"),
+                "setAttr spotLight1.color": lambda ob: cmds.setAttr(f"{ob.name}.color", 1, 0, 0),
+                "setKeyframe spotLight1.dropoff": lambda ob: cmds.setKeyframe(f"{ob.name}.dropoff"),
+                "setKeyframe -at shadColor": lambda ob: cmds.setKeyframe(ob.name, at="shadColor"),
+                "objExists spotLight1.penumbraAngle": lambda ob: cmds.objExists(f"{ob.name}.penumbraAngle"),
+            }),
+        ])
+    _clean()

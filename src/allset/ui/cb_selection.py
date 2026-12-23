@@ -95,14 +95,19 @@ def drawn_keys(ob):
     """Channel keys in the order the Channel Box draws them (main channels, custom attributes, SHAPES rows)."""
     keys = [c[0] for c in MAIN if not is_hidden(ob, c[0]) and has_channel(ob, c[0])]
     keys += [CUSTOM_PREFIX + n for n in custom_keys(ob) if not is_hidden(ob, CUSTOM_PREFIX + n)]
-    keys += [SHAPE_PREFIX + n for n in SHAPE_PROPS.get(getattr(ob, "type", ""), ())
-             if has_channel(ob, SHAPE_PREFIX + n) and not is_hidden(ob, SHAPE_PREFIX + n)]
+    keys += shape_keys(ob)
     scene = bpy.context.scene
     rows = scene.allset_cb.rows if scene is not None and hasattr(scene, "allset_cb") else ()
     keys += history_keys(ob)
     keys += [k for r in rows if r.kind in ("INPUT", "CONSTRAINT", "BLEND") for k in [row_key(r)]
              if has_channel(ob, k)]
     return keys
+
+
+def shape_keys(ob):
+    """The SHAPES rows the Channel Box shows for ``ob`` as channel keys, in draw order (a hidden row left out)."""
+    return [SHAPE_PREFIX + n for n in SHAPE_PROPS.get(getattr(ob, "type", ""), ())
+            if has_channel(ob, SHAPE_PREFIX + n) and not is_hidden(ob, SHAPE_PREFIX + n)]
 
 
 def shown_weight_keys(context=None):

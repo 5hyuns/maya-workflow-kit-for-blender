@@ -230,8 +230,10 @@ def channel_attrs():
     for key, label, sensor in (("horizontalFilmAperture", "Horizontal Film Aperture", "sensor_width"),
                                ("verticalFilmAperture", "Vertical Film Aperture", "sensor_height")):
         out.append(Attr(key, label, "NONE", *_nested_sensor(sensor), ((sensor, -1),)))
-    out.append(Attr("locatorScale", "Locator Scale", "NONE", _locator_scale_get, _locator_scale_set,
-                    (("display_size", -1),)))
+    a = Attr("locatorScale", "Locator Scale", "NONE", _locator_scale_get, _locator_scale_set,
+             (("display_size", -1),))
+    a.keyable = False           # like Maya: shown, but not keyed with the node (setKeyframe, Key All Keyable)
+    out.append(a)
     out.append(Attr("fStop", "F Stop", "NONE", *_nested("dof.aperture_fstop"), (("dof.aperture_fstop", -1),)))
     out.append(Attr("focusDistance", "Focus Distance", "LENGTH", *_nested("dof.focus_distance"),
                     (("dof.focus_distance", -1),)))
