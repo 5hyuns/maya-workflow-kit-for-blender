@@ -15,6 +15,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **A deformer node picked by name leads the Channel Box** (#942): after `select ffd1` the Channel Box shows ffd1's
   rows and the INPUTS of the objects it deforms; clicking a node's INPUTS header adds it to the selection, and S, Set
   Key and Key All Keyable key its attributes too.
+- **shrinkWrap Envelope and softMod Falloff Center rows** (#948): in the Channel Box INPUTS, the Attribute Editor and
+  script commands (`en`, `fcx` / `fcy` / `fcz`).
 - **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
   node again keeps it, clicking another history node picks that one instead, and a click on empty space clears picked
   nodes too.
