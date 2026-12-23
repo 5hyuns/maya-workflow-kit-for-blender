@@ -170,7 +170,7 @@ def remove_nodes(scene, pairs, handles=(), keep=()):
         for md in mds:
             ob.modifiers.remove(md)
         _drop_traces(ob, names, weights)
-        if ob.type in ('LATTICE', 'SURFACE'):
+        if ob.type in ('LATTICE', 'SURFACE', 'CURVE'):
             nonlinear_math.sync(ob)            # the shape key of a nonlinear node goes with it
     _drop_helpers(helpers, scene, set(keep))
 

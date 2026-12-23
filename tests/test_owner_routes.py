@@ -1678,6 +1678,48 @@ def test_layer_plug_edit_rows():
     ])
     _clean()
 
+def _curve_cvs_picked():
+    """A NURBS curve in Edit Mode with two of its five CVs picked."""
+    _clean()
+    data = bpy.data.curves.new("curveShape1", 'CURVE')
+    data.dimensions = '3D'
+    sp = data.splines.new('NURBS')
+    sp.points.add(4)
+    for i, p in enumerate(sp.points):
+        p.co = (float(i), 0.0, float(i % 2), 1.0)
+        p.select = i in (1, 2)
+    ob = bpy.data.objects.new("curve1", data)
+    bpy.context.scene.collection.objects.link(ob)
+    _pick(ob)
+    bpy.ops.object.mode_set(mode='EDIT')
+    return ob
+
+
+def _rows_deformer_points():
+    ow = _mod("operators.option_windows")
+
+    def box(path):
+        return lambda _s: _ok(ow.run(ow.find_path(path), bpy.context, {}))
+
+    nonlinear = {f"Deform > Nonlinear > {k}": _menu(f"Deform/Nonlinear/{k}")
+                 for k in ("Bend", "Flare", "Sine", "Squash", "Twist", "Wave")}
+    return [
+        ("Points a new deformer takes (curve CVs)", "operators.deform_points.points", _curve_cvs_picked, {
+            "Deform > Lattice": _menu("Deform/Lattice"),
+            "Deform > Lattice option box": box("Deform/Lattice"),
+            "shelf Create Lattice": _shelf("Create Lattice"),
+            "Deform > Cluster": _menu("Deform/Cluster"),
+            "shelf Create Cluster": _shelf("Create Cluster"),
+            "Deform > Nonlinear > Bend option box": box("Deform/Nonlinear/Bend"),
+            **nonlinear,
+        }),
+    ]
+
+
+def test_deformer_points_rows():
+    run_rows(_rows_deformer_points())
+
+
 
 def test_scale_tool_step_snap_start_rows():
     """The Scale tool's Step Snap mode (Absolute until one is picked) and step value: every stepped scale reads them
@@ -1757,4 +1799,5 @@ def _rows_more():
 
 def test_group_component_and_new_scene_rows():
     run_rows(_rows_more())
+
 

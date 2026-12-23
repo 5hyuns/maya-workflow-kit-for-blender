@@ -78,19 +78,27 @@ def _picked(ob):
 
 
 def _members(context):
-    """[(object, places in its own space, indices)] one Cluster takes: in Edit Mode every edited object with points
-    selected, else every selected object that can have one."""
+    """[(object, places in its own space, Hook indices or None = every vertex)] one Cluster takes: the points every
+    deformer takes (``deform_points.points``: the picked components in Edit Mode, else the selected objects), with no
+    selected object the active one."""
+    from . import deform_points
+    objects = None
     if context.mode == 'OBJECT':
-        obs = [o for o in context.selected_objects if o.type in CLUSTER_TYPES] or [context.active_object]
-    else:
-        obs = context.objects_in_mode_unique_data
+        objects = [o for o in context.selected_objects if o.type in CLUSTER_TYPES] or [context.active_object]
+        objects = [o for o in objects if o is not None]
     out = []
-    for ob in obs:
+    for ob, idx in deform_points.points(context, objects=objects):
         if ob.type not in CLUSTER_TYPES:
             continue
-        cos, idx = _picked(ob)
+        cos = deform_points.places(ob, idx)
+        if ob.type == 'MESH':
+            hook = idx
+        elif ob.type == 'LATTICE':
+            hook = list(idx) if idx is not None else list(range(len(ob.data.points)))
+        else:
+            hook = deform_points.hook_indices(ob, idx)
         if cos:
-            out.append((ob, cos, idx))
+            out.append((ob, cos, hook))
     return out
 
 
@@ -157,18 +165,16 @@ class ALLSET_OT_cluster(bpy.types.Operator):
         return ob is not None and ob.type in CLUSTER_TYPES
 
     def execute(self, context):
+        whole = context.mode == 'OBJECT'
         members = _members(context)
         if not members:
             self.report({'WARNING'}, "Select components or an object")
             return {'CANCELLED'}
-        whole = context.mode == 'OBJECT'
         if len(members) == 1:
             ob, cos, _idx = members[0]
             centre = ob.matrix_world @ _centre(cos, whole)
         else:
             centre = _centre([ob.matrix_world @ c for ob, cos, _idx in members for c in cos], whole)
-        if not whole:
-            bpy.ops.object.mode_set(mode='OBJECT')
         name, handle = _handle(context, "cluster", centre)
         for ob, _cos, idx in members:
             _hook(ob, name, handle, idx).strength = self.envelope
