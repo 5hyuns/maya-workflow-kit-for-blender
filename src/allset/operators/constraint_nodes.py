@@ -388,7 +388,10 @@ def create(context, owner, target_list, mtype, maintain_offset=None, weight=1.0,
     skip = {k: tuple(v) for k, v in (skip or {}).items()}
     node_name = new_name(owner, mtype, name)
     t0, sub0 = target_list[0]
-    if len(target_list) > 1 or multi.needs_joint_axes(owner, t0, sub0, ctype) or isinstance(
+    # a parent over point / orient nodes: the group's Copy Location / Copy Rotation replace what those nodes set
+    # (Maya's blend with blendParent1 = 1: the parent wins), where a one-target Child Of would add to it
+    over = any(_blends_under_parent(mtype, n) for n in nodes(owner))
+    if len(target_list) > 1 or over or multi.needs_joint_axes(owner, t0, sub0, ctype) or isinstance(
             owner, bpy.types.PoseBone):
         head = multi.build(context, owner, target_list, ctype, maintain_offset, weight, skip=skip)
         _remember(owner, head, node_name)
@@ -426,6 +429,78 @@ def add_targets(context, node, new, weight=1.0, maintain_offset=False):
         set_weight(made, i, weight)
     context.view_layer.update()
     return find(name)
+
+
+# --- adding a node to an object that may hold others (every entry: menu, option windows, script commands) -----------
+
+class AlreadyConnected(RuntimeError):
+    """Maya: a constraint on channels another constraint or a connection already drives makes nothing and fails with
+    "Object is already connected." ``key`` = the first busy channel ("tx" ...)."""
+
+    def __init__(self, owner, mtype, key):
+        from .maya_errors import ALREADY_CONNECTED
+        long = {"t": "translate", "r": "rotate", "s": "scale"}[key[0]] + key[1].upper()
+        super().__init__(f"{mtype}: '{owner.name}.{long}' is already connected: {ALREADY_CONNECTED}")
+        self.text = ALREADY_CONNECTED
+        self.key = key
+
+
+def requested_keys(mtype, skip=None):
+    """Channel keys a ``mtype`` node with ``skip`` ({"t" / "r" / "s": axes left alone}) drives."""
+    skip = skip or {}
+    return {c + a for c in CHANNELS[mtype] for a in "xyz" if a not in skip.get(c, ())}
+
+
+def _driven_by_others(owner, keep):
+    """Channels of ``owner`` that constraints other than the nodes ``keep`` drive."""
+    own = {c.name for n in keep for c in n.cons}
+    return set(_cb().constrained_keys(_Stack([c for c in owner.constraints if c.name not in own])))
+
+
+def driven_keys(owner):
+    """Channels of ``owner`` a driver sets."""
+    from ..ui import cb_values
+    return {c + a for c in "trs" for a in "xyz" if cb_values.driver(owner, c + a) is not None}
+
+
+class _Stack:
+    __slots__ = ("constraints",)
+
+    def __init__(self, cons):
+        self.constraints = cons
+
+
+def _blends_under_parent(mtype, other):
+    # Maya: a parent constraint made after point / orient constraints blends with them (pairBlend, blendParent1 = 1:
+    # the parent wins); a point / orient after a parent fails
+    return mtype == "parentConstraint" and other.type in ("pointConstraint", "orientConstraint")
+
+
+def may_add(owner, mtype, skip=None):
+    """Whether a ``mtype`` node may be added to ``owner``: raises ``AlreadyConnected`` when another constraint drives
+    its channels; returns the owner's ``mtype`` node (the command adds to it), else None (a new node)."""
+    node = node_of(owner, mtype)
+    keep = [node] if node is not None else []
+    keep += [n for n in nodes(owner) if _blends_under_parent(mtype, n)]
+    busy = requested_keys(mtype, skip) & _driven_by_others(owner, keep)
+    if busy:
+        raise AlreadyConnected(owner, mtype, sorted(busy)[0])
+    return node
+
+
+def constrain(context, owner, target_list, mtype, maintain_offset=None, weight=1.0, name=None, skip=None):
+    """Maya's constraint command on ``owner`` (the one rule of the Constrain menu, its option windows and the script
+    commands parentConstraint / pointConstraint / orientConstraint / scaleConstraint):
+    - the same type again = the existing node, the new targets added to it (the same targets: nothing new, no error);
+    - channels another constraint drives = ``AlreadyConnected``, nothing made (a point / orient after
+      a parent);
+    - a parent after point / orient nodes = both kept, the parent wins on its channels.
+    Returns the Node."""
+    skip = {k: tuple(v) for k, v in (skip or {}).items()}
+    node = may_add(owner, mtype, skip)
+    if node is not None:
+        return add_targets(context, node, target_list, weight, maintain_offset)
+    return create(context, owner, target_list, mtype, maintain_offset, weight, name=name, skip=skip)
 
 
 # --- removing -------------------------------------------------------------------------------------------------------

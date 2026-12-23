@@ -138,8 +138,13 @@ class ALLSET_OT_constrain(bpy.types.Operator):
         skip = {}
         for key in self.skip.split():
             skip.setdefault(key[0], []).append(key[1])
-        constraint_nodes.create(context, owner, targets, constraint_nodes.MAYA_TYPE[self.type], mo, self.weight,
-                                skip=skip)
+        try:
+            # Maya's rule (constraint_nodes.constrain): the same type again adds to the node, busy channels fail
+            constraint_nodes.constrain(context, owner, targets, constraint_nodes.MAYA_TYPE[self.type], mo,
+                                       self.weight, skip=skip)
+        except constraint_nodes.AlreadyConnected as e:
+            self.report({'ERROR'}, e.text)                   # Maya: the menu prints the Error, nothing made
+            return {'CANCELLED'}
         names = ", ".join(constrain_multi.target_label(t, sub) for t, sub in targets)
         owner_name = owner.name
         if isinstance(owner, bpy.types.PoseBone):

@@ -11,7 +11,7 @@ import bpy
 from mathutils import Vector
 
 from .cmds_shim import _Flags, _flatten, _object, _selection, _view_layer
-from .cmds_rig_common import CHANNELS, _foreign_keys
+from .cmds_rig_common import CHANNELS
 
 
 def _nodes():
@@ -188,15 +188,17 @@ def _constrain(mtype, args, kwargs):
         raise RuntimeError(f"{mtype}: Select the target(s) and then the object to constrain")
     if mo and mtype == "aimConstraint":
         raise RuntimeError("aimConstraint -maintainOffset is not supported in Maya Workflow Kit")
-    want = _requested_keys(mtype, skip, skip_t, skip_r)
-    busy = want & _foreign_keys(owner, node)
-    if busy:
-        key = sorted(busy)[0]
-        long = {"t": "translate", "r": "rotate", "s": "scale"}[key[0]] + key[1].upper()
-        raise RuntimeError(f"{mtype}: '{owner.name}.{long}' is already connected: Object is already connected.")
     for t in targets:
         if t is owner:
             raise RuntimeError(f"{mtype}: an object can't constrain itself")
+    skip_by = {"t": tuple(set(skip) | set(skip_t)), "r": tuple(set(skip) | set(skip_r)), "s": tuple(skip)}
+    # a channel a driver sets: the command refuses it (the Constrain menu doesn't check drivers)
+    driven = cn.requested_keys(mtype, skip_by) & cn.driven_keys(owner)
+    if driven:
+        raise cn.AlreadyConnected(owner, mtype, sorted(driven)[0])
+    # Maya's rule of every entry (operators/constraint_nodes.may_add): channels another constraint drives raise
+    # "Object is already connected.", the same type again adds to the node
+    node = cn.may_add(owner, mtype, skip_by)
     w = 1.0 if weight is None else float(weight)
     _view_layer()
     if mtype == "aimConstraint":
@@ -217,11 +219,7 @@ def _constrain(mtype, args, kwargs):
             constrain_multi.set_weight(con, w, owner)
         _view_layer()
         return [node_name]
-    if node is None:
-        skip_by = {"t": tuple(set(skip) | set(skip_t)), "r": tuple(set(skip) | set(skip_r)), "s": tuple(skip)}
-        node = cn.create(context, owner, [(t, "") for t in targets], mtype, bool(mo), w, name=name, skip=skip_by)
-    else:
-        node = cn.add_targets(context, node, [(t, "") for t in targets], w, bool(mo))
+    node = cn.constrain(context, owner, [(t, "") for t in targets], mtype, bool(mo), w, name=name, skip=skip_by)
     _view_layer()
     return [node.name]
 

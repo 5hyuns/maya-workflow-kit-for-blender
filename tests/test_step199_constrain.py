@@ -12,6 +12,7 @@ import kit
 
 c199 = import_module(kit.MODULE + ".operators.constrain_199")
 multi = import_module(kit.MODULE + ".operators.constrain_multi")
+cn = import_module(kit.MODULE + ".operators.constraint_nodes")
 prim = import_module(kit.MODULE + ".operators.prim_shapes")
 
 TOL = 1e-5
@@ -271,7 +272,9 @@ def test_remove_target_matches_maya():
         _select(b, o)
         assert bpy.ops.allset.remove_constraint_target() == {'FINISHED'}
         bpy.context.view_layer.update()
-        assert len(o.constraints) == 1 and o.constraints[0].target == a, kind
+        # one node is left, on target a (a second Constrain on the object added b to the same node, like Maya)
+        ns = cn.nodes(o)
+        assert len(ns) == 1 and [t for t, _s in cn.targets(ns[0])] == [a], (kind, ns)
         close(o.matrix_world, b_matrix(want["after_one"]), what=f"{kind} after one")
         _select(a, o)
         assert bpy.ops.allset.remove_constraint_target() == {'FINISHED'}

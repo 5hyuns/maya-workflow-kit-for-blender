@@ -15,6 +15,7 @@ SELECT_TO_BIND = "Select objects to bind."                     # Bind Skin, noth
 BINDABLE_IN_SELECTION = "Bindable objects must be part of the selection."   # Bind Skin, joints only
 NO_TARGETS = "Target list was empty or contained no valid targets."                 # parent / point / orient /
 #                                                    scale / aim / geometry constraint
+ALREADY_CONNECTED = "Object is already connected."    # a constraint on channels something else already drives
 MOVE_IK_TO_FK = "Must select an ik handle, joint or object that connected to IK/FK."   # Maya Move IK to FK
 # nothing selected / a plain skeleton
 REMESH_NOTHING = "This command requires at least 1 argument(s) to be specified or selected;  found 0."
