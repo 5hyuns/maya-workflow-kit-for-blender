@@ -12,7 +12,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   on, a point whose ray misses the target moves to the nearest place on it.
 - **Keys on a deformer node on two objects** (#940): Key Selected, Breakdown, Key All, S, Set Key on Animated and
   Auto Key key the node's attribute on every object it deforms, and Mute / Delete / Break Connections act on all of
-  them; a value typed in a Channel Box INPUTS row is auto-keyed.
+  them; a value typed in a Channel Box INPUTS row is auto-keyed. The attribute is one curve: a key edited in the
+  Graph Editor from either object changes both, and Copy Selected copies it once.
 - **Deformer number fields drag in the Attribute Editor** (#939): Ctrl+middle-drag on ffd1, deltaMush1, wrap1,
   proximityWrap1, shrinkWrap1, cluster1, softMod1, textureDeformer1 and wire1 fields gives the same value and one
   undo step as typing it.
