@@ -8,6 +8,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Changed
 - **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
   and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
+- **Key All Keyable ignores picked channels** (#945): it keys every keyable attribute of the selection, as in Maya;
+  Key Selected keys the picked ones.
 - **Shape attributes in setKeyframe and Key All Keyable** (#944): with a camera or light selected, `setKeyframe` and
   Channels > Key All Keyable also key the shape's keyable attributes (Focal Length, Color, Intensity, Cone Angle and
   the others); `setKeyframe cameraShape1` keys only the shape; the S key still keys the transform only. The script
