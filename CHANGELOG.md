@@ -8,6 +8,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Changed
 - **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
   and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
+- **Smooth Mesh Preview (3) wire** (#946, #801): only the original mesh's edges are drawn, as curves on the smoothed
+  surface, in Object Mode, Wireframe on Shaded, wireframe display and component mode.
+- **A deformer node picked by name leads the Channel Box** (#942): after `select ffd1` the Channel Box shows ffd1's
+  rows and the INPUTS of the objects it deforms; clicking a node's INPUTS header adds it to the selection, and S, Set
+  Key and Key All Keyable key its attributes too.
 - **Key All Keyable ignores picked channels** (#945): it keys every keyable attribute of the selection, as in Maya;
   Key Selected keys the picked ones.
 - **Shape attributes in setKeyframe and Key All Keyable** (#944): with a camera or light selected, `setKeyframe` and
