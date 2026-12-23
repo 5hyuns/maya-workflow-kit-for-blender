@@ -546,11 +546,12 @@ def _select_only(context, obs, active):
 def _driver(context):
     """(deformed objects, driver) for deformers that read a second object: the driver is selected last
     (Blender's active object) — Maya: select the deformed objects, then the influence / target / curve."""
+    from . import deform_points
     _object_mode(context)
     driver = context.active_object
     if driver is None or not driver.select_get():
         return [], None
-    return [(ob, None) for ob in context.selected_objects if ob != driver and ob.type in _DEFORMABLE], driver
+    return deform_points.points(context, driver, context.selected_objects), driver
 
 
 # --- creators -----------------------------------------------------------------------------------------------
@@ -571,8 +572,12 @@ def _lattice(context, v):
     # delta_scale, so the Channel Box / AE Scale reads Maya's number and the world size stays the box
     u = units.maya_unit(context.scene)
     lob.delta_scale = (u, u, u)
-    lob.scale = tuple(max(c, big * 1e-3) / u for c in size)
-    lob.location = (lo + hi) / 2 if v["center"] else Vector()
+    if v["center"]:
+        lob.scale = tuple(max(c, big * 1e-3) / u for c in size)
+        lob.location = (lo + hi) / 2
+    # Maya: not centred = a box of one unit around the origin (-0.5..0.5), whatever the selection's size
+    else:
+        lob.location = Vector()
     context.view_layer.update()
     from . import deform_points
     for ob, idx in items:

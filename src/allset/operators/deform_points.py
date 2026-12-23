@@ -6,7 +6,12 @@ CVs), else every point of the selected deformable objects.
 A curve / surface CV is named by its place in ``cluster_soft_mod.control_points`` (one per NURBS / poly point and per
 Bezier point; the order of the object's shape key points). ``hook_indices`` turns those into the Hook modifier's
 indices (a Bezier point = its two handles and the point).
+
+A script command names its points (``lattice pCube1.vtx[0:3]``): ``given`` holds them while the command runs the same
+deformer maker the menu runs, so both take their points here.
 """
+
+import contextlib
 
 import bmesh
 import bpy
@@ -29,12 +34,42 @@ def picked_cvs(ob):
     return idx if idx and len(idx) < len(pts) else (None if idx else [])
 
 
+_GIVEN = []
+
+
+@contextlib.contextmanager
+def given(items):
+    """While the block runs, ``points`` returns ``items`` ([(object, point indices or None)], a script command's
+    objects and components) instead of reading the selection."""
+    _GIVEN.append(list(items))
+    try:
+        yield
+    finally:
+        _GIVEN.pop()
+
+
+def given_items():
+    """The points ``given`` holds now, or None outside it."""
+    return _GIVEN[-1] if _GIVEN else None
+
+
+def whole(ob, idx):
+    """``idx`` as ``points`` gives it: None for a curve / surface with every CV named (the whole object)."""
+    if idx is None or ob.type not in ('CURVE', 'SURFACE'):
+        return idx
+    from .cluster_soft_mod import control_points
+    return None if set(idx) >= set(range(len(control_points(ob)))) else sorted(set(idx))
+
+
 def points(context, exclude=None, objects=None):
     """[(object, point indices or None = every point)] a new deformer deforms: in Edit Mode the edited objects with
     picked points (mesh vertex indices, lattice point indices, curve / surface CV places), else the selected
-    deformable objects (``objects``: these instead). Leaves Edit Mode."""
+    deformable objects (``objects``: these instead); inside ``given`` the points given. Leaves Edit Mode."""
     out = []
     mode = context.mode
+    if _GIVEN:
+        _leave_edit(context)
+        return [(ob, idx) for ob, idx in _GIVEN[-1] if ob.type in DEFORMABLE and ob != exclude]
     if mode == 'EDIT_MESH':
         for ob in context.objects_in_mode:
             if ob.type != 'MESH' or ob == exclude:
