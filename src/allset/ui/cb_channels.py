@@ -95,18 +95,20 @@ def timeline_curves(context, node):
 # it, and the Key menu, the Time Slider, the key editors and the script command cutKey use the same one.
 
 def _channel_curves(context):
-    """[(node, [F-curves of its selected channels])] of every node the Channel Box shows (one curve once)."""
+    """[(node, [F-curves of its selected channels])] of every node the Channel Box shows (one curve once; a deformer
+    node's attribute on several objects is one curve, ``node_curves.one_per_node``)."""
+    from ..operators import node_curves
     cb = _cb()
     sel = cb.selected_channels(context)
-    out = []
+    out, seen = [], set()
     for ob in cb.targets(context) if cb.lead(context) is not None else ():
-        curves, seen = [], set()
+        curves = []
         for key in sel:
             if not cb.has_channel(ob, key):
                 continue
             for fc in cb.channel_fcurves(ob, key):
                 if fc.as_pointer() not in seen and len(fc.keyframe_points):
-                    seen.add(fc.as_pointer())
+                    seen.update(c.as_pointer() for c in node_curves.copies(fc))
                     curves.append(fc)
         if curves:
             out.append((ob, curves))
@@ -126,8 +128,11 @@ def copy_selected(context):
 def cut_selected(context, clipboard=True):
     """Cut Selected (``clipboard``) / Delete Selected: the selected channels' keys go with the cutKey owner
     (``key_scope.cut_channels``: a locked channel keeps its keys). Count of curves cut."""
-    from ..operators import key_scope
-    return len(key_scope.cut_channels(context, _channel_curves(context), clipboard=clipboard))
+    from ..operators import key_scope, node_curves
+    per_node = _channel_curves(context)
+    n = len(key_scope.cut_channels(context, per_node, clipboard=clipboard))
+    node_curves.sync([ob for ob, _c in per_node])       # the node attribute's other copies follow
+    return n
 
 
 def _ensure_curve(ob, key, frame):
@@ -174,7 +179,7 @@ def paste_selected(context, frame=None):
     """Paste the animation clipboard at the current time onto the selected channels: one copied node goes onto
     every selected node, several in order; within a node one copied curve goes onto every selected channel, as many
     as selected go in order, else each onto its own channel."""
-    from ..operators import key_nodes, key_scope
+    from ..operators import key_nodes, key_scope, node_curves
     cb = _cb()
     copied = key_scope.clipboard_nodes()
     if not copied:
@@ -202,6 +207,7 @@ def paste_selected(context, frame=None):
                     key_scope.drop_empty(fc)            # made just now
                     continue
                 n += paste_onto(fc, records, frame, not len(fc.keyframe_points))
+            node_curves.sync([ob])
             continue
         for key, records in pairs:
             if not cb.is_keyable(ob, key):
@@ -209,6 +215,7 @@ def paste_selected(context, frame=None):
             fc, made = _ensure_curve(ob, key, frame)
             if fc is not None:
                 n += paste_onto(fc, records, frame, made)
+        node_curves.sync([ob])          # a deformer node's attribute: its copies on the node's other objects follow
     return n
 
 

@@ -2484,3 +2484,47 @@ def test_shrink_wrap_closest_if_no_intersection_rows():
                 "Attribute Editor field": ae_field,
             }),
         ])
+
+
+def test_deformer_node_one_curve_rows():
+    """A deformer node on two objects (one ffd1 on pCube1 and pCube2) has one curve per attribute: an edit of its
+    copy on either cube (a Graph Editor key move or Delete, Channel Box Cut / Paste Selected) reaches
+    node_curves.sync, which gives the other cube the same curve; Copy Selected names it once (node_curves.copies)."""
+    import test_node_key_two_objects_one_rule as nk
+    import test_node_one_curve_one_rule as oc
+
+    def keyed():
+        _clean()
+        return oc._keyed()[0]
+
+    def move(cubes):
+        fc = nk._curves(cubes)[1]
+        fc.keyframe_points[1].co.y = 0.6
+        fc.update()
+        oc._update()
+
+    def delete(cubes):
+        fc = nk._curves(cubes)[1]
+        for kp in fc.keyframe_points:
+            kp.select_control_point = kp.co.x > 5
+        assert oc.graph_key_edits.delete_selected(oc._graph([fc])) == 1
+        oc._update()
+
+    def paste(_cubes):
+        _ok(bpy.ops.allset.cb_clipboard(action="COPY"))
+        _ok(bpy.ops.allset.cb_clipboard(action="PASTE"))
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Deformer node attribute curve edit", "operators.node_curves.sync", keyed, {
+                "Graph Editor key move (pCube2 picked)": move,
+                "Graph Editor Delete key (pCube2 picked)": delete,
+                "Channel Box Cut Selected": lambda _c: _ok(bpy.ops.allset.cb_clipboard(action="CUT")),
+                "Channel Box Paste Selected": paste,
+            }),
+            ("Deformer node attribute curve copy", "operators.node_curves.copies", keyed, {
+                "Channel Box Copy Selected": lambda _c: _ok(bpy.ops.allset.cb_clipboard(action="COPY")),
+            }),
+        ])
+    _clean()
