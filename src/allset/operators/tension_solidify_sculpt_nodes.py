@@ -342,6 +342,61 @@ def build_sculpt():
     return ng
 
 
+def sculpt_points(ob, md, pts, weights):
+    """``pts`` (object space of ``ob``) moved by kit sculpt ``md`` like ``build_sculpt``'s group moves a mesh's
+    points, with per-point ``weights`` (the CVs a sculpt on a curve takes)."""
+    import math
+    from mathutils import Vector
+    get = wire_deformer.get
+    sculptor, origin = get(md, "Sculptor"), get(md, "Stretch Origin")
+    envelope = float(get(md, "Envelope"))
+    if sculptor is None or envelope == 0.0:
+        return [Vector(p) for p in pts]
+    inv = ob.matrix_world.inverted_safe()
+    M = inv @ sculptor.matrix_world
+    Minv = M.inverted_safe()
+    M3 = M.to_3x3()
+    mode, unit = int(round(get(md, "Mode"))), float(get(md, "Unit"))
+    maxd = float(get(md, "Maximum Displacement"))
+    md_len, dd = maxd * unit, float(get(md, "Dropoff Distance")) * unit
+    linear = abs(float(get(md, "Dropoff Type")) - 1.0) <= 0.25
+    centre = M @ Vector()
+    src = (inv @ origin.matrix_world.translation) if (mode == 2 and origin is not None) else (
+        centre if mode != 2 else Vector())
+    sq = Minv @ src
+    out = []
+    for p, wt in zip(pts, weights):
+        p = Vector(p)
+        if wt == 0.0:
+            out.append(p)
+            continue
+        q = Minv @ p
+        rq = q.length
+        inside = rq < 1.0
+        if mode == 1:                                          # project
+            nq = q / rq if rq > 0.0 else Vector((1.0, 0.0, 0.0))
+            sw = M @ nq
+            skip = (not inside) and (p - sw).length > dd and linear
+            target = p + (sw - p) * (0.0 if skip else maxd)
+        else:                                                  # stretch / flip: rays from the origin
+            dvec = q - sq
+            if dvec.length < 1e-12:
+                dvec = -sq if sq.length > 1e-12 else Vector((1.0, 0.0, 0.0))
+            dl = dvec.normalized()
+            bb = sq.dot(dl)
+            t = -bb + math.sqrt(max(bb * bb - (sq.dot(sq) - 1.0), 0.0))
+            s = M @ (sq + dl * t)
+            dw = (M3 @ dl).normalized()
+            if inside:
+                target = s + dw * md_len
+            else:
+                dist = (rq - 1.0) * (M3 @ (q / rq)).length
+                w = (max(0.0, 1.0 - dist / dd) if dd > 0.0 else 0.0) if linear else (0.0 if dist > dd else 1.0)
+                target = p + dw * (md_len * w)
+        out.append(p + (target - p) * (envelope * wt))
+    return out
+
+
 def build_solidify():
     """Maya solidify (rule — see the module doc)."""
     ng, b, I, gout = _new_group(GROUPS["solidify"], SOLIDIFY_INPUTS)

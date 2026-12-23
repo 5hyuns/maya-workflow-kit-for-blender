@@ -7,7 +7,9 @@ out here in Python for the objects that can't take Geometry Nodes (bend: bend_de
 lattice deform worked out the same way, after its ``<name>Base`` hook). The CVs such a node takes are listed on the
 object (``MASK_PROP``: node name -> CV places, operators/deform_points.py); the others keep their place. Such a node keeps its modifier (no effect of its own:
 Simple Deform angle / factor 0, Wave height 0) for the node's name, rows and history, and its Maya values on the handle
-(``allset_nl_<attribute>``, keyable like the node's attributes). The shape itself is a shape key of the node's name
+(``allset_nl_<attribute>``, keyable like the node's attributes). A wire or sculpt on a curve (some CVs or all) works
+the same way: its Geometry Nodes modifier keeps its inputs with Weight 0, and the shape is worked out from them
+(wire_deformer.moved_points, tension_solidify_sculpt_nodes.sculpt_points). The shape itself is a shape key of the node's name
 on the object, relative to its Basis: the handler below works it out again whenever the handle, the object, the
 points or a value changes. Several such nodes on one object deform one after the other, in their keys' order.
 """
@@ -175,6 +177,8 @@ def kind_of(md):
     if md.type == 'LATTICE':
         from . import deformers
         return "ffd" if deformers.base_of(md) == "ffd" and mask(md.id_data, md.name) is not None else None
+    if md.type == 'NODES':
+        return _node_kind(md)
     if md.type not in ('SIMPLE_DEFORM', 'WAVE'):
         return None
     from . import deformers
@@ -183,6 +187,16 @@ def kind_of(md):
     if base not in _MODIFIER or h is None:
         return None
     return base if h.get(KIND_PROP) == base else None
+
+
+def _node_kind(md):
+    """"wire" / "sculpt" for a kit wire / sculpt node on some CVs of a curve (its shape a shape key), else None."""
+    if md.id_data.type != 'CURVE' or mask(md.id_data, md.name) is None:
+        return None
+    from . import tension_solidify_sculpt_nodes, wire_deformer
+    if wire_deformer.is_wire(md):
+        return "wire"
+    return "sculpt" if tension_solidify_sculpt_nodes.kind_of(md) == "sculpt" else None
 
 
 def values(md):
@@ -232,6 +246,18 @@ def add(ob, name, kind, h, group_name, vals, points=None):
         h[prop(n)] = nl.limited(kind, n, vals[n]) if n in vals else d
     if points is not None:
         set_mask(ob, name, points)
+    sync(ob)
+    return md
+
+
+def add_node(ob, md, points=None):
+    """Kit wire / sculpt node ``md`` (Geometry Nodes) on curve ``ob`` takes the CVs at places ``points`` (None: every
+    CV): the modifier keeps its inputs (the Channel Box rows) but has no effect of its own (its Weight 0), the shape is
+    a shape key worked out from the same inputs."""
+    from . import wire_deformer
+    from .cluster_soft_mod import control_points
+    wire_deformer.set_(md, "Weight", 0.0)
+    set_mask(ob, md.name, range(len(control_points(ob))) if points is None else points)
     sync(ob)
     return md
 
@@ -374,6 +400,12 @@ def _lattice_shape(ob, md, pts, w, env):
 
 def _shape(ob, md, kind, pts):
     """``pts`` (object space) moved by node ``md``, Envelope and weights applied."""
+    if kind in ("wire", "sculpt"):
+        if not md.show_viewport:
+            return pts
+        from . import tension_solidify_sculpt_nodes, wire_deformer
+        move = wire_deformer.moved_points if kind == "wire" else tension_solidify_sculpt_nodes.sculpt_points
+        return [tuple(p) for p in move(ob, md, pts, _weights(ob, md, len(pts)))]
     h = handle(md)
     v = values(md)
     env = _clamp(v["Envelope"], -1.0, 1.0) if kind == "squash" else v["Envelope"]

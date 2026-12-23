@@ -24,7 +24,7 @@ not rest); a topology change (Delete Non-Deformer History of a bevel, ...) re-ta
   (Kabsch / polar) fit, Stabilization Level n divides the angle by 1 + n/2 (Maya: level 2 halves it), the
   border falloff is Blender's Blur Attribute of the inside weights, Scale Mode Edge / Edge Global = uniform scale by
   the region's edge-length ratio (× Scale Envelope), Normal / Tangent Plane Scale scale the normal / tangent part.
-- **Sculpt**: sculptor = an Empty ``sculptor1`` (display Sphere, radius 1 Maya unit: Maya's implicit sphere;
+- **Sculpt** (a mesh or a curve's CVs): sculptor = an Empty ``sculptor1`` (display Sphere, radius 1 Maya unit: Maya's implicit sphere;
   delta scale = maya_unit so the Channel Box shows Maya's Scale 1) and ``sculpt1StretchOrigin`` (plain axes), both at
   the deformed points' bounding-box centre ("Center within selection"); the rule =
   the kit's model (Stretch / Even, Flip / Ring and Project at the sculptor work like Maya); Stretch with the origin
@@ -192,11 +192,12 @@ def _meshes(context):
 
 
 def _add_node(ob, name, kind, idx):
-    """The GN modifier ``name`` + its weights vertex group (weight 1 on the deformed points)."""
+    """The GN modifier ``name`` + its weights vertex group (weight 1 on the deformed points; a curve has none)."""
     vg = deformers._weights(ob, name, idx)
     md = ob.modifiers.new(name, 'NODES')
     md.node_group = group(kind)
-    _attr_input(md, "Weight", vg)
+    if vg:
+        _attr_input(md, "Weight", vg)
     if kind in ("tension", "solidify"):
         sync(ob)
     return md
@@ -236,7 +237,10 @@ def _solidify(context, v):
 
 
 def _sculpt(context, v):
-    items = _meshes(context)
+    # a mesh, or a curve's CVs (all or the picked ones) through a shape key (operators/nonlinear_math.py)
+    items = [(ob, idx) for ob, idx in deformers._deformed(context) if ob.type in ('MESH', 'CURVE')]
+    if not items:
+        raise RuntimeError("Select a mesh to deform.")
     lo, hi = deformers._bounds(items)
     name = deformers.new_name("sculpt")
     u = units.maya_unit(context.scene)
@@ -262,6 +266,9 @@ def _sculpt(context, v):
                   "Maximum Displacement": float(v["max_displacement"]),
                   "Dropoff Type": DROPOFF_TYPES.index(v["dropoff_type"]),
                   "Dropoff Distance": float(v["dropoff_distance"]), "Unit": float(u)})
+        if ob.type == 'CURVE':
+            from . import nonlinear_math
+            nonlinear_math.add_node(ob, md, idx)
     deformers._select_only(context, [sculptor], sculptor)       # Maya: sculptor1
     return sculptor
 

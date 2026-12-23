@@ -13,9 +13,10 @@ points picked.
 - ``nonLinear -type bend|twist|squash|flare|sine|wave`` with the node's attributes (``-curvature``, ``-lowBound``,
   ``-highBound``, ``-endAngle``, ``-factor``, ``-endFlareX``, ``-amplitude``, ``-wavelength``, ``-maxRadius``)
   -> [bend1, bend1Handle].
-- ``wire -w curve1 [-envelope e] [-dropoffDistance 0 d]`` -> [wire1].
+- ``wire -w curve2 [-envelope e] [-dropoffDistance 0 d]`` -> [wire1, curve2].
 - ``sculpt [-mode] [-insideMode] [-maxDisplacement] [-dropoffType] [-dropoffDistance] [-objectCentered]``
-  -> [sculpt1, sculptor1, sculpt1StretchOrigin].
+  -> [sculpt1, sculptor1, sculpt1StretchOrigin]; like Maya's command, Maximum Displacement 1 and the sculptor at the
+  origin unless given (the menu's options: 0.1, centred on the selection).
 """
 
 import math
@@ -166,8 +167,8 @@ def _dropoff(v):
 
 
 def wire(*args, **kwargs):
-    """``wire -w curve1 -envelope 1 -dropoffDistance 0 1 pPlane1``: the deformed objects (or the selection), then
-    the wire curve, like the Wire Tool."""
+    """``wire -w curve1 -envelope 1 -dropoffDistance 0 1 pPlane1`` -> [wire1, curve1]: the deformed objects (or the
+    selection), then the wire curve, like the Wire Tool."""
     from ..operators import dag, deformers
     from .cmds_shim import _selection
     f = _Flags("wire", kwargs)
@@ -190,7 +191,7 @@ def wire(*args, **kwargs):
     dag.set_picked(bpy.context, [o for o in deformed if o != curve] + [curve])
     name = deformers.new_name("wire")
     _make("wire", items, lambda: deformers.create(bpy.context, 'WIRE', values))
-    return [name]
+    return [name, curve.name]
 
 
 # --- sculpt ----------------------------------------------------------------------------------------------------
@@ -209,7 +210,7 @@ def sculpt(*args, **kwargs):
     -groupWithLocator 0 -objectCentered 1 pCube1``."""
     from ..operators import deformers, deformers_205a as tss
     f = _Flags("sculpt", kwargs)
-    values = {"centered": bool(f.get("objectCentered", "oc", False))}
+    values = {"centered": bool(f.get("objectCentered", "oc", False)), "max_displacement": 1.0}
     for flag, short, field, names in (("mode", "m", "mode", tss.SCULPT_MODES),
                                       ("insideMode", "im", "inside_mode", tss.INSIDE_MODES),
                                       ("dropoffType", "dt", "dropoff_type", tss.DROPOFF_TYPES)):

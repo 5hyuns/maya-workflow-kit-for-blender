@@ -360,6 +360,83 @@ def point_at(curve, fraction):
     return Vector(curves_math.evaluate(mc.cvs, mc.knots, mc.degree, lo + (hi - lo) * fraction, mc.weights))
 
 
+def _polyline_points(curve, space):
+    """[[point, ...] per spline] of ``curve``'s evaluated points in the space ``space`` (a matrix: curve object ->
+    that space), uniform in parameter like the node group's Resample Curve (Evaluated)."""
+    from . import curves_maya, curves_math
+    out = []
+    for sp in curve.data.splines:
+        mc = curves_maya.read_spline(sp, space)
+        if sp.type == 'POLY':
+            out.append([Vector(p) for p in mc.cvs])
+            continue
+        full = curves_math.full(mc.knots)
+        lo, hi = full[mc.degree], full[len(mc.cvs)]
+        spans = max(1, len({k for k in full if lo <= k <= hi}) - 1)
+        n = max(1, sp.resolution_u) * spans
+        out.append([Vector(curves_math.evaluate(mc.cvs, mc.knots, mc.degree, lo + (hi - lo) * i / n, mc.weights))
+                    for i in range(n + 1)])
+    return out
+
+
+def _edges(lines):
+    return [(a, b) for pts in lines for a, b in zip(pts, pts[1:])]
+
+
+def moved_points(ob, md, pts, weights):
+    """``pts`` (object space of ``ob``) moved by kit wire ``md`` like its node group moves a mesh's points, with
+    per-point ``weights`` (the CVs a wire on a curve takes; see the module docstring for the rule)."""
+    import math
+    from mathutils import Quaternion
+    curve, base = get(md, "Wire"), get(md, "Base Wire")
+    if curve is None or base is None or curve.type != 'CURVE' or base.type != 'CURVE':
+        return list(pts)
+    inv = ob.matrix_world.inverted_safe()
+    be = _edges(_polyline_points(base, inv @ base.matrix_world))
+    we = _edges(_polyline_points(curve, inv @ curve.matrix_world))
+    if not be or len(be) != len(we):
+        return list(pts)
+    dropoff0 = float(get(md, "Dropoff Distance"))
+    rotation, envelope = float(get(md, "Rotation")), float(get(md, "Envelope"))
+    knots = [0.0] + [float(get(md, f"Locator {i} Param")) for i in range(1, LOCATOR_SLOTS + 1)] + [1.0]
+    scales = [1.0] + [float(get(md, f"Locator {i} Percent")) for i in range(1, LOCATOR_SLOTS + 1)] + [1.0]
+    out = []
+    for p, wt in zip(pts, weights):
+        p = Vector(p)
+        if wt == 0.0 or envelope == 0.0:
+            out.append(p)
+            continue
+        best = None
+        for e, (a, b) in enumerate(be):
+            ab = b - a
+            den = ab.dot(ab)
+            f = min(max((p - a).dot(ab) / den, 0.0), 1.0) if den > 0.0 else 0.0
+            d = (p - (a + ab * f)).length
+            if best is None or d < best[0]:
+                best = (d, e, f)
+        d, e, f = best
+        a, b = be[e]
+        a2, b2 = we[e]
+        ab, ab2 = b - a, b2 - a2
+        c, c2 = a + ab * f, a2 + ab2 * f
+        u = (e + f) / len(be)
+        scale = 1.0
+        for j in range(len(knots) - 1):
+            span = knots[j + 1] - knots[j]
+            t = min(max((u - knots[j]) / span, 0.0), 1.0) if span != 0.0 else (1.0 if u >= knots[j] else 0.0)
+            scale += (scales[j + 1] - scales[j]) * (1.0 - (1.0 - t * t) ** 2)
+        dropoff = dropoff0 * scale
+        r = d / dropoff if dropoff != 0.0 else math.inf
+        w = max(1.0 - r * r, 0.0) * wt
+        v = p - c
+        t1, t2 = ab.normalized(), ab2.normalized()
+        axis = t1.cross(t2)
+        ang = math.atan2(axis.length, t1.dot(t2)) * w * rotation
+        rv = Quaternion(axis.normalized(), ang) @ v if axis.length > 0.0 else v.copy()
+        out.append(p + ((c2 - c) * w + (rv - v)) * envelope)
+    return out
+
+
 def nearest_param(curve, world_point, samples=400):
     """Parameter fraction of the curve point nearest to ``world_point``."""
     best = None

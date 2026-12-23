@@ -1956,3 +1956,53 @@ def _marking_sub(menu_name, where, sub_where):
         res = modal.run_action(bpy.context, action)
         assert res & {'FINISHED', 'RUNNING_MODAL'}, (menu_name, where, sub_where, res)
     return run
+
+
+def _curve_cvs_and_wire():
+    """curve1 with CVs 1 - 2 picked and curve2 (the wire curve, active), both in Edit Mode: the Wire Tool's order."""
+    ob = _curve_cvs_picked()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    data = bpy.data.curves.new("curveShape2", 'CURVE')
+    sp = data.splines.new('POLY')
+    sp.points.add(1)
+    sp.points[0].co = (-1.0, 0.0, 1.0, 1.0)
+    sp.points[1].co = (5.0, 0.0, 1.0, 1.0)
+    for p in sp.points:
+        p.select = False
+    curve2 = bpy.data.objects.new("curve2", data)
+    bpy.context.scene.collection.objects.link(curve2)
+    _pick(ob, curve2)
+    bpy.ops.object.mode_set(mode='EDIT')
+    return ob
+
+
+def test_wire_sculpt_curve_rows():
+    """Wire and Sculpt on a curve's CVs: every entry takes the points from deform_points.points and gives the node
+    its shape through nonlinear_math.add_node (the shape key the other deformers on CVs use)."""
+    ow = _mod("operators.option_windows")
+
+    def box(path):
+        return lambda _s: _ok(ow.run(ow.find_path(path), bpy.context, {}))
+
+    def script(f):
+        def run(_s):
+            bpy.ops.object.mode_set(mode='OBJECT')
+            f()
+        return run
+    entries = {
+        "Deform > Wire": _menu("Deform/Wire"),
+        "Deform > Wire option box": box("Deform/Wire"),
+        "script wire": script(lambda: cmds.wire("curve1.cv[1:2]", w="curve2")),
+        "Deform > Sculpt": _menu("Deform/Sculpt"),
+        "Deform > Sculpt option box": box("Deform/Sculpt"),
+        "script sculpt": script(lambda: cmds.sculpt("curve1.cv[1:2]")),
+    }
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):        # a New Scene row before leaves no window
+        run_rows([
+            ("Points a new deformer takes (curve CVs, Wire / Sculpt)", "operators.deform_points.points",
+             _curve_cvs_and_wire, entries),
+            ("Shape of a wire / sculpt on curve CVs", "operators.nonlinear_math.add_node", _curve_cvs_and_wire,
+             entries),
+        ])
+        _clean()

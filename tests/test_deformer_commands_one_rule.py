@@ -2,7 +2,7 @@
 maker the Deform menu runs, on the points named (``pCube1.vtx[0:3]``, ``curve1.cv[1:3]``) the way the menu deforms the
 same points picked in Edit Mode. The same scene is built for the menu (or its option box with the same values) and
 for the command; the node names they return, the handle and the deformed points after the same edit must agree.
-Wire and Sculpt deform meshes only: on a curve the command gives the menu's error."""
+Wire and Sculpt on curves: tests/test_wire_sculpt_curves_one_rule.py."""
 
 import math
 from importlib import import_module
@@ -13,8 +13,6 @@ from mathutils import Euler, Vector
 import kit
 
 cmds = import_module(kit.MODULE + ".command_line.cmds_shim")
-deformers = import_module(kit.MODULE + ".operators.deformers")
-tss = import_module(kit.MODULE + ".operators.deformers_205a")
 nm = import_module(kit.MODULE + ".operators.nonlinear_math")
 csm = import_module(kit.MODULE + ".operators.cluster_soft_mod")
 ow = import_module(kit.MODULE + ".operators.option_windows")
@@ -116,7 +114,7 @@ def _final(ob):
     with bpy.context.temp_override(object=c, active_object=c, selected_objects=[c], selected_editable_objects=[c]):
         if c.data.shape_keys is not None:
             bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
-        for md in [m.name for m in c.modifiers]:
+        for md in [m.name for m in c.modifiers if not nm.kind_of(m)]:      # a kit node's shape is its shape key
             bpy.ops.object.modifier_apply(modifier=md)
     out = [c.matrix_world @ co for _k, co, _s in csm.control_points(c)]
     bpy.data.objects.remove(c)
@@ -315,28 +313,15 @@ def test_sculpt_command_is_the_menu_sculpt():
              ["sculpt1", "sculptor1", "sculpt1StretchOrigin"])
 
 
-def _curve_error(entry):
-    try:
-        entry()
-    except RuntimeError as ex:
-        return str(ex)
-    raise AssertionError("no error on a curve")
-
-
-def test_sculpt_and_wire_on_a_curve_give_the_menu_error():
-    _fresh()
-    _curve()
-    _pick(bpy.data.objects["curve1"])
-    want = _curve_error(lambda: tss.create(bpy.context, 'SCULPT'))
-    assert _curve_error(lambda: cmds.sculpt("curve1.cv[1:3]")) == want
-    assert _curve_error(lambda: cmds.sculpt("curve1")) == want
-    _fresh()
-    _curve()
-    curve2 = _wire_curve()
-    _pick(bpy.data.objects["curve1"], curve2)
-    want = _curve_error(lambda: deformers.create(bpy.context, 'WIRE'))
-    assert _curve_error(lambda: cmds.wire("curve1.cv[1:3]", w="curve2")) == want
-    assert _curve_error(lambda: cmds.wire("curve1", w="curve2")) == want
+def test_sculpt_command_on_curve_cvs_is_the_menu_sculpt():
+    """Like Maya, Sculpt takes a curve's CVs too: the command on the named CVs makes what the menu makes with them
+    picked."""
+    values = {"max_displacement": 0.5, "dropoff_distance": 2.0, "mode": "Stretch", "inside_mode": "Even",
+              "dropoff_type": "Linear", "centered": True}
+    _compare(_edit_curve_scene, _menu("Deform/Sculpt", values), _bare(_curve),
+             lambda: cmds.sculpt("curve1.cv[1:3]", maxDisplacement=0.5, dropoffDistance=2.0, objectCentered=True),
+             _move("sculptor1", (0.1, 0.1, 0.2), 0.0), "sculpt curve CVs",
+             ["sculpt1", "sculptor1", "sculpt1StretchOrigin"])
 
 
 # --- wire ----------------------------------------------------------------------------------------------------------
@@ -356,14 +341,14 @@ def _wire_scene(pick):
 def test_wire_command_is_the_menu_wire():
     _compare(_wire_scene(True), _menu("Deform/Wire", {"dropoff": 2.0, "envelope": 0.8}), _wire_scene(False),
              lambda: cmds.wire("pCube1", w="curve2", dropoffDistance=(0, 2.0), envelope=0.8),
-             _move("curve2", (0.0, 0.0, 0.5), 0.0), "wire object", ["wire1"], picked=False)
+             _move("curve2", (0.0, 0.0, 0.5), 0.0), "wire object", ["wire1", "curve2"], picked=False)
 
 
 def test_wire_command_on_named_vertices():
     """Named vertices: only those follow the wire (like the other deformers' named points)."""
     _fresh()
     ob = _wire_scene(False)()
-    assert cmds.wire("pCube1.vtx[1:3]", w="curve2", dds=(0, 5.0)) == ["wire1"]
+    assert cmds.wire("pCube1.vtx[1:3]", w="curve2", dds=(0, 5.0)) == ["wire1", "curve2"]
     rest = _rest(ob)
     _move("curve2", (0.0, 0.0, 0.5), 0.0)()
     moved = [i for i, (p, r) in enumerate(zip(_final(ob), rest)) if (p - r).length > 1e-5]

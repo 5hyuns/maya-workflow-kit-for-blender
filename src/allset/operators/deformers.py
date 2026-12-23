@@ -543,13 +543,16 @@ def _select_only(context, obs, active):
     context.view_layer.objects.active = active
 
 
-def _driver(context):
+def _driver(context, components=False):
     """(deformed objects, driver) for deformers that read a second object: the driver is selected last
-    (Blender's active object) — Maya: select the deformed objects, then the influence / target / curve."""
+    (Blender's active object) — Maya: select the deformed objects, then the influence / target / curve.
+    ``components``: in Edit Mode the picked points of the other edited objects (``deform_points.points``)."""
     from . import deform_points
-    _object_mode(context)
+    if not components:
+        _object_mode(context)
     driver = context.active_object
     if driver is None or not driver.select_get():
+        _object_mode(context)
         return [], None
     return deform_points.points(context, driver, context.selected_objects), driver
 
@@ -692,19 +695,22 @@ def _curve_warp(context, v):
 
 
 def _wire(context, v):
-    """Maya Wire: the deformed objects, then the wire curve (Maya's Wire Tool picks them in that
-    order); a kit wire per object named like the node, weights = vertex group of that name, base wire = a hidden copy
-    of the curve. Maya selects the curve afterwards."""
-    from . import wire_deformer
-    items, drv = _driver(context)
-    items = [(ob, idx) for ob, idx in items if ob.type == 'MESH']
+    """Maya Wire: the deformed objects (or their picked points in Edit Mode), then the wire curve (Maya's Wire Tool
+    picks them in that order); a kit wire per object named like the node, weights = vertex group of that name, base
+    wire = a hidden copy of the curve. On a curve the wire takes its CVs (all or the picked ones) through a shape key
+    (operators/nonlinear_math.py). Maya selects the curve afterwards."""
+    from . import nonlinear_math, wire_deformer
+    items, drv = _driver(context, components=True)
+    items = [(ob, idx) for ob, idx in items if ob.type in ('MESH', 'CURVE') and ob != drv]
     if drv is None or drv.type != 'CURVE' or not items:
         raise RuntimeError("Select the object(s) to deform, then the wire curve.")
     name = new_name("wire")
     dropoff = float(v["dropoff"]) * units.maya_unit(context.scene)
     for ob, idx in items:
         group = _weights(ob, name, idx)
-        wire_deformer.add_wire(context, ob, drv, name, group, dropoff, envelope=float(v["envelope"]))
+        md = wire_deformer.add_wire(context, ob, drv, name, group, dropoff, envelope=float(v["envelope"]))
+        if ob.type == 'CURVE':
+            nonlinear_math.add_node(ob, md, idx)
     _select_only(context, [drv], drv)                                      # Maya: curve1
     return drv
 
