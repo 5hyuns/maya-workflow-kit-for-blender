@@ -189,6 +189,10 @@ def set_smooth_preview(ob, level):
         on_cage = level == 3
         if mod.show_on_cage != on_cage:
             mod.show_on_cage = on_cage
+        # Maya's 3 draws only the base mesh's edges (on the smooth surface): Blender's own wire (Wireframe on
+        # Shaded, wireframe shading) the same way; the kit's selection wire through ``cage_edge_count``
+        if not mod.show_only_control_edges:
+            mod.show_only_control_edges = True
         shade = ob.modifiers.get(PREVIEW_SHADE_NAME)
         if shade is not None:
             shade.show_viewport = level > 1
@@ -199,6 +203,41 @@ def set_smooth_preview(ob, level):
     elif ob.get(_WIRE_FLAG):
         ob.show_wire = False
         del ob[_WIRE_FLAG]
+
+
+def cage_edge_count(ob, me):
+    """How many of the first edges of ``ob``'s evaluated mesh ``me`` are its base mesh's edges, or None to draw them
+    all. Maya's smooth preview 3 draws the wire of the base mesh only, laid on the smooth surface (a smoothed cube
+    shows its 12 edges as curves, not the edges the smoothing adds); in wireframe shading, with Wireframe on Shaded
+    and in component mode as well.
+
+    Blender's subdivision puts the pieces of the input's edges first (2^level per edge, in edge order), then the
+    edges inside the faces. The input's edge count follows from the output's counts: a level-L Catmull-Clark step has
+    F = C·4^(L-1) faces and E = 2^L·E0 + C·Σ 2^(L-1-k)·4^k edges (C = face corners of the input), so modifiers before the
+    preview that change the topology are covered too. None when the preview is not shown in 3, is not the last
+    modifier shown or the counts don't fit."""
+    if ob.type != 'MESH':
+        return None
+    mods = ob.modifiers
+    mod = mods.get(PREVIEW_MOD_NAME)
+    if mod is None or mod.type != 'SUBSURF' or not (mod.show_viewport and mod.show_on_cage):
+        return None
+    after = list(mods)[list(mods).index(mod) + 1:]
+    if any(m.show_viewport for m in after):
+        return None
+    level = mod.levels
+    render = bpy.context.scene.render if bpy.context.scene is not None else None
+    if render is not None and render.use_simplify:
+        level = min(level, render.simplify_subdivision)
+    if level < 1:
+        return None
+    faces, edges = len(me.polygons), len(me.edges)
+    corners, rest = divmod(faces, 4 ** (level - 1))
+    inner = corners * sum(2 ** (level - 1 - k) * 4 ** k for k in range(level))
+    base, rest2 = divmod(edges - inner, 2 ** level)
+    if rest or rest2 or base < 0:
+        return None
+    return base * 2 ** level
 
 
 class ALLSET_OT_smooth_preview(bpy.types.Operator):
