@@ -93,8 +93,7 @@ def _ring_drag(ts, orient_type, j_held=False):
     """One Rotate ring drag about Y by DRAG: the kit's ring drag value (manip_rotate.ALLSET_OT_manip_rotate._value,
     with the start the drag takes at its press), applied as the drag applies it. Returns ry in degrees."""
     ob = bpy.context.active_object
-    axis = ob.matrix_world.to_3x3().col[1] if orient_type == 'LOCAL' else Vector((0.0, 1.0, 0.0))
-    drag = SimpleNamespace(_turn=DRAG, _flip=False, _precise=False, _start=mr.start_angle(bpy.context, axis),
+    drag = SimpleNamespace(_turn=DRAG, _flip=False, _precise=False, _start=mr.start_angle(bpy.context, 'Y'),
                            _kinds=lambda t: mr.snap_kinds(t))
     if j_held:
         hold.begin(ts, "step")
@@ -161,6 +160,29 @@ def test_step_angle():
     assert abs(mr.step_angle(DRAG, s, 'ABSOLUTE', math.radians(10)) - math.radians(-25)) < 1e-9
     assert abs(mr.step_angle(DRAG, s, 'RELATIVE', math.radians(10)) - math.radians(-30)) < 1e-9
     assert mr.step_angle(0.3, 0.0, 'ABSOLUTE', 1.0) == 0.3
+
+
+def test_absolute_base_is_the_rings_channel_on_any_axis_and_on_components():
+    """Like Maya: the Y ring's Absolute step lands rotateY + turn on a whole step on any axis setting (object rotated
+    (20, 10, 35): turn -25, not -30), and on picked vertices the base is still the object's rotateY."""
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.mesh.primitive_cube_add()
+    ob = bpy.context.active_object
+    ob.rotation_euler = [math.radians(a) for a in (20, 10, 35)]
+    s = math.radians(15.0)
+    start = mr.start_angle(bpy.context, 'Y')
+    assert abs(start - math.radians(10)) < 1e-6, math.degrees(start)
+    assert abs(mr.step_angle(math.radians(-30.6), s, 'ABSOLUTE', start) - math.radians(-25)) < 1e-6
+    assert abs(mr.start_angle(bpy.context, 'X') - math.radians(20)) < 1e-6
+    bpy.ops.object.mode_set(mode='EDIT')
+    try:
+        assert abs(mr.start_angle(bpy.context, 'Y') - math.radians(10)) < 1e-6
+    finally:
+        bpy.ops.object.mode_set(mode='OBJECT')
+    ob.rotation_euler = (0.0, 0.0, 0.0)
+    assert abs(mr.step_angle(math.radians(-30.6), s, 'ABSOLUTE', mr.start_angle(bpy.context, 'Y'))
+               - math.radians(-30)) < 1e-6
 
 
 # --- Move ---------------------------------------------------------------------------------------------------------

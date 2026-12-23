@@ -69,23 +69,17 @@ def step_angle(angle, step, mode='RELATIVE', start=0.0):
     return round(angle / step) * step
 
 
-def start_angle(context, axis):
-    """The value an Absolute step puts on whole steps for a turn about the world ``axis``: the active object's Euler
-    rotation channel that turns about that axis (signed like the turn), else 0 (the turn itself is stepped)."""
-    if context.mode != 'OBJECT':
-        return 0.0
+def start_angle(context, ring):
+    """The value an Absolute step puts on whole steps for a drag of the ``ring`` ('X' / 'Y' / 'Z') ring: the active
+    object's rotate channel of that letter, whatever the axis setting (Object, World, Gimbal) and also when its
+    components are rotated, like Maya (the turn is stepped so that channel + turn lands on a whole step); 0 when the
+    object has no Euler rotation."""
     ob = context.active_object
-    if ob is None or ob.rotation_mode not in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX') or not ob.select_get():
+    if ob is None or ob.rotation_mode not in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'):
         return 0.0
-    from ..ui import manipulator
-    gimbal = manipulator.gimbal_axes(ob)
-    axis = axis.normalized()
-    for i in range(3):
-        col = gimbal.col[i].normalized()
-        d = col.dot(axis)
-        if abs(abs(d) - 1.0) < 1e-5:
-            return ob.rotation_euler[i] if d > 0.0 else -ob.rotation_euler[i]
-    return 0.0
+    if context.mode == 'OBJECT' and not ob.select_get():
+        return 0.0
+    return ob.rotation_euler['XYZ'.index(ring)]
 
 
 class ALLSET_OT_manip_rotate(bpy.types.Operator):
@@ -170,7 +164,7 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
             return self._blender(context)
         self._center2d = (c2d.x + region.x, c2d.y + region.y)
         self._flip = facing(rv3d, center, axis.normalized())
-        self._start = start_angle(context, axis)
+        self._start = start_angle(context, self.orient_axis)
         self._prev = (event.mouse_x, event.mouse_y)
         self._turn = 0.0
         self._precise = False
