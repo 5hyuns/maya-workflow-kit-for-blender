@@ -20,20 +20,19 @@ from .cb_selection import selected_channels
 class _ChannelAction:
     """Base: acts on selected channels of all target objects."""
     bl_options = {'REGISTER', 'UNDO'}
-    use_all = False  # True: every visible channel when nothing is selected
+    use_all = False  # True: every keyable attribute, picked channels or not (Key All Keyable)
 
     @classmethod
     def poll(cls, context):
         return lead(context) is not None
 
     def channel_keys(self, context, ob):
-        sel = selected_channels(context)
-        if not sel and self.use_all:
+        if self.use_all:
             # Key All Keyable: what the script command setKeyframe keys on the node (its shape's keyable attributes
-            # too, like Maya)
+            # too), whatever channels are picked, like Maya
             from ..operators import time_keys
             return time_keys.keyable_attributes(ob)
-        return [k for k in sel if has_channel(ob, k)]
+        return [k for k in selected_channels(context) if has_channel(ob, k)]
 
     def execute(self, context):
         count = 0
