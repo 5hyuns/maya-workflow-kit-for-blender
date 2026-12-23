@@ -94,9 +94,11 @@ def test_inputs_node_starts_collapsed_and_toggles():
     # the attribute names are selectable channel names (a toggle labelled with the Maya name)
     names = rec.texts("label") + rec.texts("prop")
     assert "Width" in names and "Subdivisions Width" in names, names
+    # Maya: a click on the open history node's name again leaves it open (it stays in the selection)
     assert bpy.ops.allset.cb_node_toggle(node=node) == {'FINISHED'}
     rec = _draw()
-    assert not cb.is_open(ob, node) and "Width" not in rec.texts("label") + rec.texts("prop")
+    names = rec.texts("label") + rec.texts("prop")
+    assert cb.is_open(ob, node) and "Width" in names, names
 
 
 def test_new_lead_collapses_every_node():

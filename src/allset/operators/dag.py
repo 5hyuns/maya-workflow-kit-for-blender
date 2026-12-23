@@ -395,7 +395,10 @@ def hidden_picks(context):
 
 def drop_hidden_picks(context):
     """A plain click or marquee in the view and Select All / Deselect All replace the whole selection: the hidden
-    objects are no longer picked."""
+    objects and the nodes picked by name (select ffd1, a click on a node's name in the Channel Box INPUTS) are no
+    longer picked, like Maya (a click on empty space after select ffd1 selects nothing)."""
+    from ..ui import cb_nodes
+    cb_nodes.set_picked_nodes([])
     if hidden_picks(context):
         from ..ui import outliner_tree_select as rows
         rows._keep_hidden(context, (), True)
