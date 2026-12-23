@@ -12,7 +12,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Channel Box row, instead of failing.
 - **Script commands reach deformer nodes** (#942): setAttr, getAttr, setKeyframe, cutKey, keyframe, select, nodeType,
   objExists and listAttr take deformer node names (ffd1.envelope, bend1, cluster1 and the others), with the same values
-  and keys as the Channel Box INPUTS rows.
+  and keys as the Channel Box INPUTS rows. Short attribute names work, a value past an attribute's hard limit is
+  refused with Maya's error, `listAttr -k` lists in Maya's order and `setKeyframe` with a deformer node selected keys
+  that node.
 - **ShrinkWrap Closest If No Intersection** (#941): in the option box, the Channel Box and the Attribute Editor; with it
   on, a point whose ray misses the target moves to the nearest place on it.
 - **Keys on a deformer node on two objects** (#940): Key Selected, Breakdown, Key All, S, Set Key on Animated and
