@@ -444,7 +444,7 @@ def modifier_props(md):
 
 # --- a kit deformer's Maya attributes: the Channel Box INPUTS rows of the node ------------------------------------
 
-INPUT_SLOTS = 10                      # more than any kit deformer has (operators/deformers.ATTRS)
+INPUT_SLOTS = 20                      # more than any kit deformer has (operators/deformers.ATTRS)
 INPUT_TEXT = "allset_ae_input{}_text"  # the n-th Maya attribute of the deformer tab the AE shows for this object
 INPUT_ON = "allset_ae_input{}_on"      # the same attribute as a check box (a BOOL attribute)
 

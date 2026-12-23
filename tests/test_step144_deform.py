@@ -287,7 +287,8 @@ def test_soft_mod_inputs():
     md = cube.modifiers["softMod1"]
     assert md.type == 'HOOK' and abs(md.falloff_radius - 2.0) < 1e-6 and md.vertex_group == "softMod1"
     assert bpy.context.active_object.name == "softMod1Handle"
-    assert _rows(cube, md) == [("Envelope", "1"), ("Falloff Radius", "2")], _rows(cube, md)
+    assert _rows(cube, md) == [("Envelope", "1"), ("Falloff Radius", "2"), ("Falloff Center X", "0"),
+                               ("Falloff Center Y", "0"), ("Falloff Center Z", "0")], _rows(cube, md)
     assert ae.modifier_node(cube, md) == ("softMod1", "softMod")
 
 

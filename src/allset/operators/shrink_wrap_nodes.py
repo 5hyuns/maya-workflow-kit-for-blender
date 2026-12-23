@@ -22,6 +22,8 @@ Like Maya:
   its face normal; smooth faces: the face corner normals blended across the face). A place on an edge or a corner of
   flat faces takes the normal of one of them, the same face every time.
 - Target Inflation: the target is grown by that much along its normals before the points are moved onto it.
+- Envelope (-2..2): how far each point goes from where it was toward the place it reached (0: stays, 1: there, 2:
+  twice as far), together with its weight.
 
 A Shrinkwrap modifier named like the node (made by earlier versions) stays a kit shrinkWrap with its own rows.
 """
@@ -32,7 +34,7 @@ from .wire_deformer import _B
 
 GROUP = ".Allset ShrinkWrap"      # leading dot: hidden in node menus
 VERSION_PROP = "allset_shrink_wrap_version"
-VERSION = 5
+VERSION = 6
 PROJECTIONS = ("Toward Inner Object", "Toward Center", "Parallel To Axes", "Vertex Normals", "Closest")
 FAR = 1.0e6                       # a ray with no end
 
@@ -42,7 +44,8 @@ INPUTS = (("Target", 'NodeSocketObject', None), ("Projection", 'NodeSocketInt', 
           ("Bounding Box Center", 'NodeSocketBool', False), ("Along X", 'NodeSocketBool', False),
           ("Along Y", 'NodeSocketBool', False), ("Along Z", 'NodeSocketBool', False),
           ("Offset", 'NodeSocketFloat', 0.0), ("Target Inflation", 'NodeSocketFloat', 0.0),
-          ("Weight", 'NodeSocketFloat', 1.0))
+          ("Weight", 'NodeSocketFloat', 1.0), ("Envelope", 'NodeSocketFloat', 1.0))
+ENVELOPE = (-2.0, 2.0)            # Maya's Envelope can hold -2..2
 # the inputs that hold a Maya attribute (all but Target and Weight)
 VALUES = tuple(name for name, _t, _d in INPUTS if name not in ("Target", "Weight"))
 
@@ -57,6 +60,8 @@ def build_group():
             s.default_value = default
         if name == "Projection":
             s.min_value, s.max_value = 0, len(PROJECTIONS) - 1
+        elif name == "Envelope":
+            s.min_value, s.max_value = ENVELOPE
     ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
     b = _B(ng)
     gin = b.node("NodeGroupInput")
@@ -149,13 +154,13 @@ def build_group():
     hit = _pick_hit(b, nearest, (valid, spot, _face_normal_at(b, surface, p, spot, _value_output(sn)),
                                  b.vmath('DISTANCE', spot, p, out="Value")), hit)
 
-    # Offset along the surface normal at the place reached; the weights; back into the object's space
+    # Offset along the surface normal at the place reached; the weights times Envelope; back into the object's space
     place = b.vmath('ADD', hit[1], b.vmath('SCALE', hit[2], scale=I["Offset"]))
-    w = b.math('MULTIPLY', hit[0], I["Weight"])
+    w = b.math('MULTIPLY', b.math('MULTIPLY', hit[0], I["Weight"]), I["Envelope"])
     end = b.vmath('ADD', p, b.vmath('SCALE', b.vmath('SUBTRACT', place, p), scale=w))
     sp = b.node("GeometryNodeSetPosition")
     b.link(I["Geometry"], sp.inputs["Geometry"])
-    b.link(b.math('GREATER_THAN', w, 0.0), sp.inputs["Selection"])
+    b.link(b.math('GREATER_THAN', b.math('ABSOLUTE', w), 0.0), sp.inputs["Selection"])
     b.link(_point(b, end, inv.outputs[0]), sp.inputs["Position"])
     b.link(sp.outputs["Geometry"], gout.inputs[0])
     return ng
@@ -328,7 +333,10 @@ def set_(md, name, value):
     if name == "Projection":
         value = max(0, min(len(PROJECTIONS) - 1, int(round(value))))
     elif name != "Target":
-        value = float(value) if name in ("Offset", "Target Inflation") else bool(value)
+        if name == "Envelope":
+            value = max(ENVELOPE[0], min(ENVELOPE[1], float(value)))
+        else:
+            value = float(value) if name in ("Offset", "Target Inflation") else bool(value)
     compat.gn_input_set(md, key, value)
     md.id_data.update_tag()
 

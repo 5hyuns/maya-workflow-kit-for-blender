@@ -3070,3 +3070,23 @@ def test_picked_history_node_rows():
             }),
         ])
     _clean()
+
+
+# --- shrinkWrap1 Envelope, softMod1 Falloff Center X / Y / Z --------------------------------------------------------
+
+def test_deformer_rows_more():
+    """shrinkWrap1 Envelope is written by its node input (shrink_wrap_nodes.set_) and softMod1 Falloff Center by the
+    INPUTS row owner (cb_inputs._row_write), from the Channel Box row, the Attribute Editor field and setAttr."""
+    import test_deformer_rows_more_one_rule as more
+
+    def entries(node, key, short):
+        return {how: (lambda s, run=run: run(*s, 0.5)) for how, run in more._entries(node, key, short).items()}
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("shrinkWrap Envelope", "operators.shrink_wrap_nodes.set_", more._shrink_wrap,
+             entries("shrinkWrap1", "envelope", "en")),
+            ("softMod Falloff Center", "ui.cb_inputs._row_write", more._soft_mod,
+             entries("softMod1", "falloffCenterX", "fcx")),
+        ])

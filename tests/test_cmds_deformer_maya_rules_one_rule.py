@@ -23,10 +23,11 @@ compat = import_module(kit.MODULE + ".compat")
 SHORT = {
     "ffd": {"en": "envelope"},
     "cluster": {"en": "envelope"},
-    "softMod": {"en": "envelope", "fr": "falloffRadius"},
+    "softMod": {"en": "envelope", "fr": "falloffRadius", "fcx": "falloffCenterX", "fcy": "falloffCenterY",
+                "fcz": "falloffCenterZ"},
     "bend": {"en": "envelope", "cur": "curvature", "lb": "lowBound", "hb": "highBound"},
     "deltaMush": {"si": "smoothingIterations", "ss": "smoothingStep"},
-    "shrinkWrap": {"prj": "projection", "cni": "closestIfNoIntersection", "rev": "reverse", "bi": "bidirectional",
+    "shrinkWrap": {"en": "envelope", "prj": "projection", "cni": "closestIfNoIntersection", "rev": "reverse", "bi": "bidirectional",
                    "bbc": "boundingBoxCenter", "ax": "alongX", "ay": "alongY", "az": "alongZ", "o": "offset",
                    "ti": "targetInflation"},
     "wire": {"en": "envelope", "ro": "rotation", "dds[0]": "dropoffDistance[0]"},
@@ -36,11 +37,11 @@ SHORT = {
 KEYABLE = {
     "ffd": ["envelope"],
     "cluster": ["envelope"],
-    "softMod": ["envelope", "falloffRadius"],
+    "softMod": ["envelope", "falloffRadius", "falloffCenterX", "falloffCenterY", "falloffCenterZ"],
     "bend": ["envelope", "curvature", "lowBound", "highBound"],
     "deltaMush": ["smoothingIterations", "smoothingStep"],
-    "shrinkWrap": ["projection", "closestIfNoIntersection", "reverse", "bidirectional", "boundingBoxCenter", "alongX",
-                   "alongY", "alongZ", "offset", "targetInflation"],
+    "shrinkWrap": ["envelope", "projection", "closestIfNoIntersection", "reverse", "bidirectional",
+                   "boundingBoxCenter", "alongX", "alongY", "alongZ", "offset", "targetInflation"],
     "wire": ["envelope", "rotation", "dropoffDistance"],
 }
 

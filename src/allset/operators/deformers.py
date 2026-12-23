@@ -163,6 +163,20 @@ def _tex_offset_set(md, v):
     md.mid_level = -v / md.strength if abs(md.strength) > 1e-12 else 0.0
 
 
+def _falloff_center(i):
+    """softMod Falloff Center X / Y / Z: the world place the falloff starts from (the Hook's centre is held in the
+    deformed object's space)."""
+    def get(md):
+        return (md.id_data.matrix_world @ md.center)[i]
+
+    def set_(md, v):
+        mw = md.id_data.matrix_world
+        world = mw @ md.center
+        world[i] = float(v)
+        md.center = mw.inverted_safe() @ world
+    return get, set_, (("center", i),)
+
+
 def _wire_input(name):
     def get(md):
         from . import wire_deformer
@@ -391,7 +405,8 @@ class _SwNodeInput(Attr):
 
 def _sw_node_rows():
     from .shrink_wrap_nodes import PROJECTIONS
-    return [_SwNodeInput("projection", "Projection", "ENUM", "Projection", PROJECTIONS),
+    return [_SwNodeInput("envelope", "Envelope", "NONE", "Envelope"),
+            _SwNodeInput("projection", "Projection", "ENUM", "Projection", PROJECTIONS),
             _SwNodeInput("closestIfNoIntersection", "Closest If No Intersection", "BOOL", "Closest If No Intersection"),
             _SwNodeInput("reverse", "Reverse", "BOOL", "Reverse"),
             _SwNodeInput("bidirectional", "Bidirectional", "BOOL", "Bidirectional"),
@@ -422,7 +437,10 @@ ATTRS = {
                    _prop("alongY", "Along Y", "BOOL", "use_project_y"),
                    _prop("alongZ", "Along Z", "BOOL", "use_project_z")],
     "cluster": [_ENVELOPE],
-    "softMod": [_ENVELOPE, _prop("falloffRadius", "Falloff Radius", "LENGTH", "falloff_radius")],
+    "softMod": [_ENVELOPE, _prop("falloffRadius", "Falloff Radius", "LENGTH", "falloff_radius"),
+                Attr("falloffCenterX", "Falloff Center X", "LENGTH", *_falloff_center(0)),
+                Attr("falloffCenterY", "Falloff Center Y", "LENGTH", *_falloff_center(1)),
+                Attr("falloffCenterZ", "Falloff Center Z", "LENGTH", *_falloff_center(2))],
     # Maya: Envelope -2..2, Low Bound <= 0, High Bound >= 0; Curvature in degrees (held in radians)
     "bend": [_BendInput("envelope", "Envelope", "NONE", "Envelope", -2.0, 2.0),
              _BendInput("curvature", "Curvature", "ROTATION", "Curvature"),
@@ -474,11 +492,12 @@ def _nl_maya(kind):
 MAYA_ATTRS = {
     "ffd": (_EN,),
     "cluster": (_EN,),
-    "softMod": (_EN, ("falloffRadius", "fr", None, None)),
+    "softMod": (_EN, ("falloffRadius", "fr", None, None), ("falloffCenterX", "fcx", None, None),
+                ("falloffCenterY", "fcy", None, None), ("falloffCenterZ", "fcz", None, None)),
     "bend": (_EN, ("curvature", "cur", None, None), ("lowBound", "lb", None, 0.0), ("highBound", "hb", 0.0, None)),
     "deltaMush": (("smoothingIterations", "si", 0, None), ("smoothingStep", "ss", 0.0, 1.0)),
     # Projection: Toward Inner Object 0, Toward Center 1, Parallel To Axes 2, Vertex Normals 3, Closest 4
-    "shrinkWrap": (("projection", "prj", 0, 4), ("closestIfNoIntersection", "cni", *_BOOL),
+    "shrinkWrap": (_EN, ("projection", "prj", 0, 4), ("closestIfNoIntersection", "cni", *_BOOL),
                    ("reverse", "rev", *_BOOL), ("bidirectional", "bi", *_BOOL),
                    ("boundingBoxCenter", "bbc", *_BOOL), ("alongX", "ax", *_BOOL),
                    ("alongY", "ay", *_BOOL), ("alongZ", "az", *_BOOL), ("offset", "o", None, None),
@@ -547,7 +566,9 @@ def attrs(md):
         from . import nonlinear_math
         return nonlinear_math.rows(md) if nonlinear_math.kind_of(md) else _OLD_NONLINEAR[base]
     if base == "shrinkWrap" and md.type == 'NODES':
-        return _SW_NODE
+        from . import shrink_wrap_nodes
+        # a node made before its group had an input (Envelope) shows the rows it has
+        return [a for a in _SW_NODE if shrink_wrap_nodes.ident(md, a.socket) is not None]
     return ATTRS.get(base) if base else None
 
 
