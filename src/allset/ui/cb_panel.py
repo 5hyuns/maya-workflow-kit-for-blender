@@ -18,7 +18,7 @@ from .cb_keys import CUSTOM_PREFIX, MAIN, MAIN_BY_KEY, custom_keys, is_hidden, i
 from .cb_inputs import (SHAPE_PROPS, _drawing_sigs, _inputs, shown_inputs, _modifier_props, _nth_constraint, _nth_of_type, _virtual,
                         blend_shape_key, blend_shape_node, blend_shape_targets, con_node, constrained_keys,
                         constraint_enabled, constraint_node_name, constraints, is_open, mod_node, node_block,
-                        pick_node, rebuild_rows, row_for, shape_data, shape_label, weight_name)
+                        pick_input_node, rebuild_rows, row_for, shape_data, shape_label, weight_name)
 from .cb_values import (_held_states, _holding, _holds_states, channel_label, entry_kind, get_value, has_channel,
                         row_state)
 from .cb_selection import sel_toggle, selected_channels, selection_column, value_cell
@@ -229,24 +229,10 @@ class ALLSET_OT_cb_node_toggle(bpy.types.Operator):
         ob = lead(context)
         if ob is None or not self.node:
             return {'CANCELLED'}
-        opening = not is_open(ob, self.node)
-        pick_node(ob, self.node, opening)
-        if opening and self.node.startswith("mod:"):
-            pick_deformer_node(context, self.node[4:])
-        rebuild_rows(context)
-        _redraw(context.window)
+        if pick_input_node(context, ob, self.node):
+            rebuild_rows(context)
+            _redraw(context.window)
         return {'FINISHED'}
-
-
-def pick_deformer_node(context, name):
-    """A click that opens deformer node ``name`` in the INPUTS adds it to the front of the selection, like Maya
-    (select -addFirst ffd1): ``ls -sl`` lists ffd1, then pCube1; the Channel Box keeps showing pCube1."""
-    from .cb_inputs import input_node
-    from .cb_nodes import picked_nodes, set_picked_nodes
-    if bpy.data.objects.get(name) is not None or input_node(name) is None:
-        return
-    names = [n for n in picked_nodes(context) if n != name]
-    set_picked_nodes([name] + names, first=True, context=context)
 
 
 def _draw_node_lines(lines, context, ob, block):

@@ -1,6 +1,7 @@
 """#55 in a real UI: new scene in the Maya layout, a kit cube selected -> the dock's Layer Editor
 (Display / Anim tabs) is on screen at Maya's split, Channel Box INPUTS shows polyCube1 collapsed; a click on the name
-expands it (Width ... rows) and the Layer Editor stays where it was; a second click collapses it. A long history
+expands it (Width ... rows) and the Layer Editor stays where it was; a second click leaves it open (like Maya: the
+node stays in the selection). A long history
 (six expanded bevel nodes) scrolls inside the Channel Box part (wheel) and the Layer Editor still stays.
 Run at the default scale and with --ui-scale 0.8 / 1.2; shots with ALLSET_GUI_SHOTS (or --shots)."""
 
@@ -231,7 +232,7 @@ def s_click_collapse_release():
 
 @step
 def s_collapsed_again():
-    check("a second click collapses polyCube1", not cb().is_open(cube(), node_key()))
+    check("a second click leaves polyCube1 open", cb().is_open(cube(), node_key()))
     # a long history: six bevel nodes, all expanded -> more lines than the Channel Box part holds
     ob = cube()
     for i in range(6):

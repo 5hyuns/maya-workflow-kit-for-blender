@@ -2967,3 +2967,66 @@ def test_smooth_preview_cage_rows():
     with bpy.context.temp_override(window=win, screen=win.screen):
         run_rows(rows)
         _clean()
+
+
+# --- history nodes in the selection (select -add ffd1, a click on a node's name in the INPUTS) ----------------------
+
+def test_picked_history_node_rows():
+    """A click on a history or deformer node's name in the Channel Box INPUTS has one owner (cb_inputs.pick_input_node:
+    the node joins the selection in place of the history node picked before); the nodes picked beside the objects
+    have one owner (cb_nodes.set_picked_nodes: select -add ffd1, that click); a plain click, a marquee and Deselect All
+    replace the whole selection and drop them (dag.drop_hidden_picks)."""
+    from types import SimpleNamespace
+    cb_inputs = _mod("ui.cb_inputs")
+    cb_nodes = _mod("ui.cb_nodes")
+    sp = _mod("operators.select_priority")
+    marquee = _mod("operators.marquee")
+
+    def cube_ffd():
+        _clean()
+        cb.reset_open()
+        ob = bpy.data.objects[cmds.polyCube()[0]]           # pCube1 with its creation node polyCube1
+        _pick(ob)
+        _ok(bpy.ops.allset.deformer(kind='LATTICE'))
+        _pick(ob)
+        return ob
+
+    def picked():
+        ob = cube_ffd()
+        cmds.select("ffd1")
+        return ob
+
+    def header(node):
+        return lambda _ob: _ok(bpy.ops.allset.cb_node_toggle(node=node))
+
+    def click(_ob):
+        with _view3d():
+            region = bpy.context.region
+            event = SimpleNamespace(mouse_region_x=region.width - 2, mouse_region_y=region.height - 2, shift=False,
+                                    ctrl=False, alt=False, value='CLICK')
+            sp.ALLSET_OT_select_priority._invoke(SimpleNamespace(), bpy.context, event)
+
+    def box(_ob):
+        with _view3d():
+            marquee.drop_hidden_selection(bpy.context, SimpleNamespace(shift=False, ctrl=False))
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        cube_ffd()
+        assert cb_nodes.deformer_node("ffd1") is not None
+        run_rows([
+            ("History node picked by its INPUTS name", "ui.cb_inputs.pick_input_node", cube_ffd, {
+                "Channel Box INPUTS header click on ffd1": header("mod:ffd1"),
+                "Channel Box INPUTS header click on polyCube1": header("node:polyCube1"),
+            }),
+            ("Nodes picked beside the object selection", "ui.cb_nodes.set_picked_nodes", cube_ffd, {
+                "select -add ffd1": lambda _ob: cmds.select("ffd1", add=True),
+                "Channel Box INPUTS header click on polyCube1": header("node:polyCube1"),
+            }),
+            ("A replacing pick drops the picked nodes", "operators.dag.drop_hidden_picks", picked, {
+                "plain click in the view": click,
+                "marquee": box,
+                "Deselect All": lambda _ob: bpy.ops.allset.select_all(action='DESELECT'),
+            }),
+        ])
+    _clean()

@@ -9,7 +9,7 @@ import bpy
 from ..operators import display
 from . import cb_entry
 
-from .cb_nodes import _drawing_lead, _generation, is_bone, lead
+from .cb_nodes import _drawing_lead, _generation, deformer_node, is_bone, lead, picked_nodes, set_picked_nodes
 from .cb_pane import _scroll
 from .cb_keys import BLEND_PREFIX, MAIN_BY_KEY, custom_keys, is_blend_key
 
@@ -232,7 +232,12 @@ def open_nodes(ob):
 
 
 def is_open(ob, node):
-    return node in open_nodes(ob)
+    """INPUTS node ``node`` of lead ``ob`` shows its attributes: clicked open, or picked into the selection (a node
+    in Maya's selection list is open in the Channel Box: select -add ffd1 opens ffd1 under pCube1's INPUTS)."""
+    if node in open_nodes(ob):
+        return True
+    picks = picked_nodes()
+    return bool(picks) and node.split(":", 1)[-1] in picks and pickable_name(node) is not None
 
 
 def set_open(ob, node, state=True):
@@ -263,7 +268,54 @@ def picked_node(ob):
     if ob is None or lead_key(ob) != _open["lead"]:
         return None
     node = _open.get("picked")
-    return node if node in _open["nodes"] else None
+    return node if node is not None and is_open(ob, node) else None
+
+
+def pickable_name(node):
+    """The Maya node name of INPUTS node key ``node`` when a click on it picks the node into the selection, like
+    Maya: a history node (creation node polyCube1, polyExtrudeFace1) or a deformer node with Maya attribute rows
+    (ffd1, bend1, skinCluster1). None for the other nodes (a click shows or hides their attributes)."""
+    kind, _sep, name = node.partition(":")
+    if kind == "node":
+        return name
+    if kind == "mod" and bpy.data.objects.get(name) is None and deformer_node(name) is not None:
+        return name
+    return None
+
+
+def history_names(ob):
+    """The names of the history nodes in the INPUTS of ``ob`` (its modifiers, kit extrusions, creation node)."""
+    from ..operators import model_history, prim_history
+    names = {md.name for md in _inputs(ob)} | {rec.name for rec in model_history.records(ob)}
+    node = prim_history.node_of(ob)[1]
+    if node is not None:
+        names.add(node["name"])
+    return names
+
+
+def pick_input_node(context, ob, node):
+    """A click on the name of INPUTS node ``node`` of lead ``ob``. A history or deformer node (``pickable_name``) is
+    added to the front of the selection in place of the history node picked before (select -addFirst ffd1: ls -sl
+    lists ffd1, then pCube1; then a click on polyCube1: polyCube1, pCube1), which opens it and closes that one; the
+    Channel Box keeps showing pCube1; a click on the node already picked does nothing, like Maya. Any other node is
+    shown or hidden. Returns True when something changed."""
+    name = pickable_name(node)
+    if name is None:
+        pick_node(ob, node, not is_open(ob, node))
+        return True
+    picks = picked_nodes(context)
+    if name in picks:
+        return False
+    history = history_names(ob)
+    rest = [n for n in picks if n not in history and deformer_node(n) is None]
+    nodes = open_nodes(ob)
+    nodes.difference_update({k for k in nodes if pickable_name(k) is not None})
+    if node.startswith("node:"):
+        from ..operators import model_history
+        model_history.activate(ob, name)
+    _open["picked"] = node
+    set_picked_nodes([name] + rest, first=True, context=context)
+    return True
 
 
 def mod_node(mod):
@@ -284,6 +336,7 @@ def reset_open():
     _open["nodes"] = set()
     _open["picked"] = None
     _scroll.clear()
+    set_picked_nodes([])
 
 
 # --- constraints = Maya constraint nodes ------------------------------------------------
@@ -616,7 +669,7 @@ def rows_signature(ob):
 
 def _rows_signature(ob):
     cons = [(c.name, c.type, weight_name(c)) for c in constraints(ob)]
-    opened = sorted(open_nodes(ob))
+    opened = (sorted(open_nodes(ob)), picked_nodes())
     if is_bone(ob):
         return repr(("BONE", ob.id_data.name, ob.name, custom_keys(ob), cons, opened))
     mods = [(m.name, m.type) for m in _inputs(ob)]
