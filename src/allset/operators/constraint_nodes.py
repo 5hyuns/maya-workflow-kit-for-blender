@@ -471,9 +471,12 @@ class _Stack:
 
 
 def _blends_under_parent(mtype, other):
-    # Maya: a parent constraint made after point / orient constraints blends with them (pairBlend, blendParent1 = 1:
-    # the parent wins); a point / orient after a parent fails
-    return mtype == "parentConstraint" and other.type in ("pointConstraint", "orientConstraint")
+    # Maya: a parent constraint made after a point or an orient constraint blends with it (pairBlend, blendParent1 =
+    # 1: the parent wins); after both (translate and rotate driven) it fails, and a point / orient after a parent fails
+    if mtype != "parentConstraint" or other.type not in ("pointConstraint", "orientConstraint"):
+        return False
+    types = {n.type for n in nodes(other.owner)}
+    return not {"pointConstraint", "orientConstraint"} <= types
 
 
 def may_add(owner, mtype, skip=None):

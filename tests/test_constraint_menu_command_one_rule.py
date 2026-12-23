@@ -158,6 +158,16 @@ def test_parent_after_point_or_orient_wins():
                 _close(driven.matrix_world, d1 @ d0.inverted() @ w0 if mo else d1, what + ": after the driver moves")
 
 
+def test_parent_after_point_and_orient_fails():
+    # translate and rotate both driven: the parent has nothing to blend with and fails like a point after a parent
+    for entry in ENTRIES:
+        driver, driven = _scene()
+        assert ENTRIES["script"]("Point")() is None
+        assert ENTRIES["script"]("Orient")() is None
+        err = ENTRIES[entry]("Parent")()
+        assert err is not None and maya_errors.ALREADY_CONNECTED in err, (entry, err)
+        assert _names(driven) == ["pCube2_orientConstraint1", "pCube2_pointConstraint1"], (entry, _names(driven))
+
 def test_start_values():
     for name in ("parent_constraint", "point_constraint", "orient_constraint"):
         w = next(w for w in ow.WINDOWS if w.key == name)
