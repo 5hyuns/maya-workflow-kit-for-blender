@@ -99,8 +99,12 @@ def s_run():
 def s_check():
     runner = mod(".command_line.runner")
     ns = runner.namespace()
-    names = sorted(o.name for o in bpy.context.scene.objects)
+    cams = mod(".operators.startup_cameras")
+    names = sorted(o.name for o in bpy.context.scene.objects if not cams.is_startup(o))
     check(f"the script ran in a new scene: {names}", names == ["ctrl", "geo_grp", "pCube1", "pCube2"])
+    startup = sorted(o.name for o in cams.cameras(bpy.context.scene))
+    check(f"the new scene has the startup cameras like File > New Scene: {startup}",
+          startup == ["front", "persp", "side", "top"])
     # Maya reports the scene unmodified here. Blender marks a file read inside a running operator (the script's
     # Run Script) as modified; a new scene from a timer is not -> documented deviation
     print(f"file -q -modified right after file -new inside the script: {ns.get('M')!r}")
