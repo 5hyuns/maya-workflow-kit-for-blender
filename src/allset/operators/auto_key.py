@@ -408,11 +408,17 @@ def key_now(nodes, scene=None, only=None):
 
 def key_channels(ob, keys, scene=None):
     """``key_now`` for Channel Box channels ``keys`` of ``ob`` (a node or a joint): only the curves behind them (all
-    three bone location curves for a joint's Translate, which mixes them)."""
+    three bone location curves for a joint's Translate, which mixes them; a deformer node's attribute on every
+    object the node deforms, ``cb_values.input_curve_sets``)."""
     from ..ui import cb_values
     owners, only = [], {}
     for key in keys:
         try:
+            if cb_values.is_input_key(key):
+                for owner, paths in cb_values.input_curve_sets(ob, key):
+                    only.setdefault(owner.as_pointer(), set()).update((p, max(i, 0)) for p, i in paths)
+                    owners.append(owner)
+                continue
             owner = cb_values.curve_owner(ob, key)
             if owner is None:
                 continue

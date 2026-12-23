@@ -289,8 +289,9 @@ def apply_row_entry(row, text, context=None):
         except (ValueError, TypeError, SyntaxError):
             return count
         try:
-            if row.kind == "CONSTRAINT":
-                # the target weight: Maya's one-target rule gives the constraint its own weight (set_value)
+            if row.kind in ("CONSTRAINT", "INPUT"):
+                # the target weight: Maya's one-target rule gives the constraint its own weight (set_value); a
+                # deformer node's attribute: on every object of the node, Auto Key keying it there too
                 key = row_key(row)
                 set_value(ob, key, value)
                 auto_key.key_channels(ob, [key], context.scene)     # Auto Key: like a typed Translate X

@@ -125,13 +125,22 @@ def _own_weight(ob, key):
     return constrain_multi.ensure_single_weight(con, ob)
 
 
-def input_curve_id(ob, key):
-    """The ID whose animation holds INPUTS channel ``key`` of ``ob``: the node's own, or for a deformer a handle or
-    lattice shows (bend1 in the INPUTS of bend1Handle) the deformed object's, where the modifier is; a deformer value
-    kept on its handle (a lattice bend's Curvature) the handle's."""
+def input_owners(ob, key):
+    """Every struct holding INPUTS channel ``key`` of ``ob``, the one rule of keying, deleting, muting and breaking a
+    node attribute: a deformer made on several objects is one Maya node (Deform > Lattice on pCube1 and pCube2 = one
+    ffd1, ``deformers.node_modifiers``), so its attribute is one value with one animation: the S key, Key Selected,
+    Auto Key, Delete / Mute Selected and Break Connections act on its modifier on every object. ``input_owner``
+    first; a constraint or a node on one object is the only one."""
     owner = input_owner(ob, key)
     if owner is None:
-        return None
+        return []
+    if isinstance(owner, bpy.types.Modifier):
+        from ..operators import deformers
+        return deformers.node_modifiers(owner)
+    return [owner]
+
+
+def _curve_id_of(owner, key):
     if isinstance(owner, bpy.types.Modifier):
         paths = input_paths(owner, key)
         if paths:
@@ -142,16 +151,32 @@ def input_curve_id(ob, key):
     return owner.id_data
 
 
-def input_curve_paths(ob, key):
-    """[(data path on ``input_curve_id``, index)] of the animation behind INPUTS channel ``key`` of ``ob``."""
-    owner = input_owner(ob, key)
-    if owner is None:
-        return []
+def _curve_paths_of(ob, owner, key):
     prop = constraint_weight(ob, key)
     if prop is not None:
         from ..operators import constrain_multi
         return [(constrain_multi.weight_path(ob, prop), -1)]
     return [(sub.path_from_id(name), i) for p, i in input_paths(owner, key) for sub, name in [path_struct(owner, p)]]
+
+
+def input_curve_id(ob, key):
+    """The ID whose animation holds INPUTS channel ``key`` of ``ob``: the node's own, or for a deformer a handle or
+    lattice shows (bend1 in the INPUTS of bend1Handle) the deformed object's, where the modifier is; a deformer value
+    kept on its handle (a lattice bend's Curvature) the handle's."""
+    owner = input_owner(ob, key)
+    return None if owner is None else _curve_id_of(owner, key)
+
+
+def input_curve_paths(ob, key):
+    """[(data path on ``input_curve_id``, index)] of the animation behind INPUTS channel ``key`` of ``ob``."""
+    owner = input_owner(ob, key)
+    return [] if owner is None else _curve_paths_of(ob, owner, key)
+
+
+def input_curve_sets(ob, key):
+    """[(ID, [(data path, index)])] of the animation behind INPUTS channel ``key`` of ``ob`` on every struct of
+    ``input_owners`` (one per object a deformer node deforms), ``input_curve_id`` first."""
+    return [(_curve_id_of(o, key), _curve_paths_of(ob, o, key)) for o in input_owners(ob, key)]
 
 
 def history_node_of(ob, key):
@@ -431,16 +456,17 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None):
             return any([keyframe_index(ob, path, i, keytype) for i in sorted(indices)])
         idx = -1
     if kind in ("SHAPE", "INPUT"):
-        owner = shape_owner(ob, key) if kind == "SHAPE" else input_owner(ob, key)
-        if owner is None:
-            return False
+        owners = [shape_owner(ob, key)] if kind == "SHAPE" else input_owners(ob, key)
         done = False
-        for p, i in (shape_paths(owner, key) if kind == "SHAPE" else input_paths(owner, key)):
-            try:
-                sub, name = path_struct(owner, p)
-            except (TypeError, ValueError):
+        for owner in owners:
+            if owner is None:
                 continue
-            done = insert_key(sub, name, i, keytype) or done
+            for p, i in (shape_paths(owner, key) if kind == "SHAPE" else input_paths(owner, key)):
+                try:
+                    sub, name = path_struct(owner, p)
+                except (TypeError, ValueError):
+                    continue
+                done = insert_key(sub, name, i, keytype) or done
         return done
     return keyframe_index(ob, path, idx, keytype)
 
@@ -505,15 +531,17 @@ def shape_fcurves(ob, key):
 
 
 def input_fcurves(ob, key):
-    paths = input_curve_paths(ob, key)
-    fcs = compat.id_fcurve_collection(input_curve_id(ob, key)) if paths else None
-    if fcs is None:
-        return []
+    """The F-curves of INPUTS channel ``key`` of ``ob``: on every object of its deformer node (``input_curve_sets``),
+    ``ob``'s first."""
     out = []
-    for p, i in paths:
-        fc = fcs.find(p, index=max(i, 0))
-        if fc is not None:
-            out.append(fc)
+    for owner, paths in input_curve_sets(ob, key):
+        fcs = compat.id_fcurve_collection(owner) if paths else None
+        if fcs is None:
+            continue
+        for p, i in paths:
+            fc = fcs.find(p, index=max(i, 0))
+            if fc is not None:
+                out.append(fc)
     return out
 
 
@@ -568,6 +596,16 @@ def channel_fcurves(ob, key):
 
 def remove_channel_curves(ob, key):
     """Delete the channel's animation curves (Maya cutKey -clear on the whole curve). True if any."""
+    if is_input_key(key):
+        done = False
+        for owner, paths in input_curve_sets(ob, key):
+            fcs = compat.id_fcurve_collection(owner) if paths else None
+            for p, i in paths if fcs is not None else ():
+                fc = fcs.find(p, index=max(i, 0))
+                if fc is not None:
+                    fcs.remove(fc)
+                    done = True
+        return done
     owner = curve_owner(ob, key)
     fcs = compat.id_fcurve_collection(owner) if owner is not None else None
     curves = channel_fcurves(ob, key)
@@ -611,12 +649,27 @@ def break_connection(ob, key):
     except (AttributeError, KeyError, IndexError, TypeError):
         keep = None
     remove_channel_curves(ob, key)
-    if dr is not None:
-        owner = curve_owner(ob, key) if is_blend_key(key) or is_input_key(key) else ob.id_data
+    if is_input_key(key):
+        for ad, d in input_drivers(ob, key):
+            ad.drivers.remove(d)
+    elif dr is not None:
+        owner = curve_owner(ob, key) if is_blend_key(key) else ob.id_data
         owner.animation_data.drivers.remove(dr)
     if keep is not None:
         set_value(ob, key, keep)
     return True
+
+
+def input_drivers(ob, key):
+    """[(animation data, driver)] feeding INPUTS channel ``key`` of ``ob`` on every object of its deformer node
+    (``input_curve_sets``), ``ob``'s first."""
+    out = []
+    for owner, paths in input_curve_sets(ob, key):
+        ad = owner.animation_data if paths else None
+        if ad is None:
+            continue
+        out.extend((ad, d) for p, i in paths for d in [ad.drivers.find(p, index=max(i, 0))] if d is not None)
+    return out
 
 
 def driver(ob, key):
@@ -627,11 +680,7 @@ def driver(ob, key):
         ad = kb.id_data.animation_data if kb is not None else None
         return ad.drivers.find(blend_path(kb.name)) if ad is not None else None
     if is_input_key(key):
-        paths = input_curve_paths(ob, key)
-        ad = input_curve_id(ob, key).animation_data if paths else None
-        if ad is None:
-            return None
-        return next((d for p, i in paths for d in [ad.drivers.find(p, index=max(i, 0))] if d is not None), None)
+        return next((d for _ad, d in input_drivers(ob, key)), None)
     ad = ob.id_data.animation_data
     if ad is None:
         return None

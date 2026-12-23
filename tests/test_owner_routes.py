@@ -2410,3 +2410,44 @@ def test_ae_deformer_attribute_drag_rows():
             }),
         ])
         _clean()
+
+
+def test_deformer_node_key_rows():
+    """A key, Auto Key, Delete / Mute Selected and Break Connections on an attribute of a deformer node on two
+    objects (one ffd1 on pCube1 and pCube2) act on the node's modifier on every object, through
+    cb_values.input_owners."""
+    import test_node_key_two_objects_one_rule as nk
+
+    def scene():
+        _clean()
+        return nk._scene()[0]
+
+    def keyed():
+        _clean()
+        return nk._keyed_both()[0]
+
+    def auto(entry):
+        def run(cubes):
+            bpy.context.scene.frame_set(10)
+            bpy.context.scene.allset_auto_key = True
+            try:
+                entry(cubes)
+            finally:
+                bpy.context.scene.allset_auto_key = False
+        return run
+
+    keys = dict(nk.KEY_ENTRIES)
+    keys["Key > Set Key on Animated"] = _menu("Key/Set Key on Animated", view3d=True)
+    edits = {
+        "Channel Box Mute Selected": lambda _s: _ok(bpy.ops.allset.cb_mute(mute=True)),
+        "Channel Box Delete Selected": lambda _s: _ok(bpy.ops.allset.cb_delete_keys()),
+        "Channel Box Break Connections": lambda _s: _ok(bpy.ops.allset.cb_break_connections()),
+    }
+    edits.update({f"Auto Key: {name}": auto(e) for name, e in nk.AUTO_KEY_ENTRIES.items()})
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Deformer node attribute key", "ui.cb_values.input_owners", scene, keys),
+            ("Deformer node attribute animation", "ui.cb_values.input_owners", keyed, edits),
+        ])
+    _clean()
