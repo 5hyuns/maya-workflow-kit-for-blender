@@ -93,7 +93,7 @@ def _targets(args, at, mode, shape=True):
         cob = creation_keys.node_object(n) if isinstance(n, str) and "." not in n else None
         if cob is not None and bpy.data.objects.get(n) is None:     # -at width polyCube1, or the whole node
             if attrs:
-                keys = [creation_keys.plug(f"{n}.{a}")[1] for a in attrs]
+                keys = creation_keys.attr_keys(cob, attrs)
             elif mode == "keyable":
                 keys = creation_keys.channel_keys(cob)
             else:

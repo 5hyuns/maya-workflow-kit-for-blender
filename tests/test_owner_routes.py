@@ -3412,3 +3412,62 @@ def test_creation_node_keys():
             }),
         ])
     _clean()
+
+
+# --- creation node keys and attributes, more node types (Disc, Gear ...) ---------------------------------------------
+
+def test_creation_node_keys_more():
+    """The Disc, Gear, Platonic, Soccer Ball and Super Shape nodes key through the same owners as polyCube1
+    (creation_keys.channel_keys / key, from Maya's list per node type in creation_keys.keyable_names); the script
+    command setKeyframe -attribute on a creation node names its attributes through creation_keys.attr_keys (an
+    attribute the node lacks is skipped)."""
+    def made(kind, node):
+        def setup():
+            _clean()
+            cb.reset_open()
+            _ok(bpy.ops.allset.create(kind=kind))
+            ob = bpy.context.view_layer.objects.active
+            _pick(ob)
+            _ok(bpy.ops.allset.cb_node_toggle(node="node:" + node))
+            return ob
+        return setup
+
+    disc, gear, cube = made('DISC', "polyDisc1"), made('GEAR', "polyGear1"), made('CUBE', "polyCube1")
+
+    def cube_alone():
+        ob = cube()
+        cmds.select("polyCube1")
+        return ob
+
+    def key_selected(_ob):
+        cb.set_selected_channels(["ph:radius"])
+        _ok(bpy.ops.allset.cb_key_selected())
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Creation node keyable attributes (Disc)", "operators.creation_keys.channel_keys", disc, {
+                "S": _key("Object Mode", 'S'),
+                "Key > Set Key": _menu("Key/Set Key"),
+                "script setKeyframe": lambda _ob: cmds.setKeyframe(),
+                "script setKeyframe polyDisc1": lambda _ob: cmds.setKeyframe("polyDisc1"),
+                "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+            }),
+            ("Creation node keyable attributes per type (Super Shape)", "operators.creation_keys.keyable_names",
+             made('SUPER_ELLIPSE', "polySuperShape1"), {
+                 "S": _key("Object Mode", 'S'),
+                 "script setKeyframe polySuperShape1": lambda _ob: cmds.setKeyframe("polySuperShape1"),
+                 "script listAttr -k polySuperShape1": lambda _ob: cmds.listAttr("polySuperShape1", k=True),
+             }),
+            ("Creation node attribute key (Gear)", "operators.creation_keys.key", gear, {
+                "S": _key("Object Mode", 'S'),
+                "Channel Box Key Selected": key_selected,
+                "script setKeyframe polyGear1.radius": lambda _ob: cmds.setKeyframe("polyGear1.radius"),
+            }),
+            ("Creation node -attribute names", "operators.creation_keys.attr_keys", cube_alone, {
+                "script setKeyframe -at width": lambda _ob: cmds.setKeyframe(at="width"),
+                "script setKeyframe -at translateX": lambda _ob: cmds.setKeyframe(at="translateX"),
+                "script setKeyframe -at w polyCube1": lambda _ob: cmds.setKeyframe("polyCube1", at="w"),
+            }),
+        ])
+    _clean()

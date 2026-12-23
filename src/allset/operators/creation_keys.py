@@ -86,7 +86,28 @@ KEYABLE = {t: _AXES + rest for t, rest in {
                   ("subdivisionsCaps", "sc")),
     "polyPyramid": (("sideLength", "w"), ("numberOfSides", "ns"), ("subdivisionsHeight", "sh"),
                     ("subdivisionsCaps", "sc")),
+    "polyPrimitiveMisc": (("radius", "r"), ("sideLength", "l")),        # Soccer Ball
 }.items()}
+
+
+def _long(*names):
+    return tuple((n, n) for n in names)     # the modelingToolkit nodes: no short names (-sn = the long name)
+
+
+# Disc, Platonic, Gear and Super Shape have no Axis; Super Shape's Shape is not keyable. Maya's Platonic also lists
+# Height Baseline after Radius, which the kit's node does not have (left out by ``keyable_names``).
+KEYABLE.update({
+    "polyDisc": _long("sides", "subdivisionMode", "subdivisions", "radius", "heightBaseline"),
+    "polyPlatonic": _long("primitive", "subdivisionMode", "subdivisions", "radius", "heightBaseline",
+                          "sphericalInflation"),
+    "polyGear": _long("sides", "radius", "internalRadius", "height", "heightDivisions", "heightBaseline",
+                      "gearSpacing", "gearOffset", "gearTip", "gearMiddle", "twist", "taper"),
+    "polySuperShape": _long("radius", "heightBaseline", "ellipse0", "ellipse1",
+                            *[f"harmonics{i}" for i in range(8)], *[f"ultra{i}" for i in range(16)],
+                            "ellipseMirror", "ultraMirror", "horizontalDivisions", "verticalDivisions",
+                            "mergeVertices", "horizontalRevolutions", "verticalRevolutions", "verticalOffset",
+                            "internalRadius", "xOffset", "zOffset"),
+})
 
 
 def keyable_names(node_type, shown_only=False, short=False):
@@ -169,9 +190,33 @@ def plug(text):
     if ob is None:
         return None
     _owner, node = prim_history.node_of(ob)
-    if attr not in {a[0] for a in prim_shapes.NODES[node["type"]]}:
+    stored = attribute(node["type"], attr)
+    if stored is None:
         raise ValueError(f"No attribute '{attr}' on {node_name}")
-    return ob, PREFIX + row_name(attr)
+    return ob, PREFIX + row_name(stored)
+
+
+def attribute(node_type, name):
+    """The node's stored attribute a script names by its long or short name (``w`` -> ``width``), or None."""
+    have = {a[0] for a in prim_shapes.NODES.get(node_type, ())}
+    if name in have:
+        return name
+    return next((long for long, short in KEYABLE.get(node_type, ()) if short == name and long in have), None)
+
+
+def attr_keys(ob, names):
+    """Channel keys of the attributes ``names`` (long or short) of ``ob``'s creation node, for the script command
+    setKeyframe -attribute: a name the node does not have is skipped without a message, like Maya (polyCube1
+    picked alone: -at translateX keys nothing)."""
+    _owner, node = prim_history.node_of(ob)
+    if node is None:
+        return []
+    out = []
+    for n in names:
+        stored = attribute(node["type"], str(n))
+        if stored is not None and PREFIX + row_name(stored) not in out:
+            out.append(PREFIX + row_name(stored))
+    return out
 
 
 # --- curves --------------------------------------------------------------------------------------------------------
