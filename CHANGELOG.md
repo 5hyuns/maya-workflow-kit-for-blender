@@ -10,6 +10,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
 - **Smooth Mesh Preview (3) wire** (#946, #801): only the original mesh's edges are drawn, as curves on the smoothed
   surface, in Object Mode, Wireframe on Shaded, wireframe display and component mode.
+- **Smooth Mesh Preview (2) wire** (#946): the original mesh's edges as a straight cage around the smooth surface
+  and as curves on it, never the edges smoothing adds; an unselected mesh in 2 shows its cage.
 - **A deformer node picked by name leads the Channel Box** (#942): after `select ffd1` the Channel Box shows ffd1's
   rows and the INPUTS of the objects it deforms; clicking a node's INPUTS header adds it to the selection, and S, Set
   Key and Key All Keyable key its attributes too.
