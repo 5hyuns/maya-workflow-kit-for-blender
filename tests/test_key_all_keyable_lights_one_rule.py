@@ -8,8 +8,8 @@
   light adds Cone Angle, Penumbra Angle and Dropoff.
 - A camera's Locator Scale is shown in the Channel Box but not keyable: setKeyframe and Key All Keyable leave it out,
   Key Selected with its row picked keys it.
-- A point or spot light's Channel Box has no Light Radius row (the Attribute Editor still shows Blender's Radius under
-  Raytrace Shadow Attributes)."""
+- A point or spot light's Light Radius (Blender's Radius) is shown in the Channel Box but not keyable, like Maya's
+  lightRadius: setKeyframe and Key All Keyable leave it out, Key Selected with its row picked keys it."""
 
 from importlib import import_module
 
@@ -101,10 +101,24 @@ def test_locator_scale_keyed_only_when_picked():
     assert [f.data_path for f in fcs] == ["display_size"], [f.data_path for f in fcs]
 
 
-def test_no_light_radius_row():
-    """No Light Radius row in a light's SHAPES rows; the Attribute Editor keeps Blender's Radius."""
-    for kind in LIGHTS:
+def test_light_radius_keyed_only_when_picked():
+    """Light Radius (point and spot): shown, not keyable like Maya's lightRadius. setKeyframe and Key All Keyable
+    leave it out (nothing picked or its row picked); Key Selected with its row picked keys it; getAttr reads it."""
+    for kind in ('POINT_LIGHT', 'SPOT_LIGHT'):
         ob = sk._scene(kind)
         names = [cb.shape_maya_name(ob, k[len(cb.SHAPE_PREFIX):]) for k in cb.shape_keys(ob)]
-        assert "lightRadius" not in names and len(names) == len(LIGHTS[kind]), (kind, names)
+        assert "lightRadius" in names, (kind, names)
+        assert abs(cmds.getAttr(f"{ob.name}.lightRadius") - cmds.getAttr(f"{cmds.shape_of(ob)}.lightRadius")) < 1e-6
+        for label, entry in (("setKeyframe", lambda _ob: cmds.setKeyframe()), ("Key All Keyable", _key_all)):
+            got = _run(sk._scene(kind), entry)
+            assert "lightRadius" not in got and got == sk.TRANSFORM + LIGHTS[kind], (kind, label, got)
+        got = _run(_picked(kind, ["lightRadius"]), _key_all)
+        assert got == sk.TRANSFORM + LIGHTS[kind], (kind, "Key All Keyable, Light Radius picked", got)
+        got = _run(_picked(kind, ["lightRadius"]), _key_selected)
+        assert got == ["lightRadius"], (kind, "Key Selected", got)
+        fcs = kit.fcurves(bpy.context.active_object.data) or ()
+        assert [f.data_path for f in fcs] == ["shadow_soft_size"], (kind, [f.data_path for f in fcs])
+    for kind in ('DIRECTIONAL_LIGHT', 'AREA_LIGHT'):
+        ob = sk._scene(kind)
+        names = [cb.shape_maya_name(ob, k[len(cb.SHAPE_PREFIX):]) for k in cb.shape_keys(ob)]
         assert names == LIGHTS[kind], (kind, names)
