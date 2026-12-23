@@ -135,10 +135,11 @@ def test_level_one_and_three_and_other_history_stays():
         assert bpy.ops.allset.smooth_to_polygons() == {'FINISHED'}
         assert _faces(ob) == 6 * 4 ** level, (level, _faces(ob))
         assert [m.name for m in ob.modifiers] == [bev.name]
-    # display mode 2 (cage + smooth) converts too and its wireframe goes
+    # display mode 2 (cage + smooth) converts too; the Wireframe display an older version turned on for it goes
     ob = _cube("pCube9")
     display.set_smooth_preview(ob, 2)
-    assert ob.show_wire
+    ob.show_wire = True
+    ob[display._WIRE_FLAG] = True
     _select(ob)
     assert bpy.ops.allset.smooth_to_polygons() == {'FINISHED'}
     assert _faces(ob) == 96 and not ob.show_wire

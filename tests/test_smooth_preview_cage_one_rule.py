@@ -2,7 +2,8 @@
 12 edges as curves, a 10 x 6 sphere its 110; never the edges the smoothing adds), on a selected object, in wireframe
 shading and with Wireframe on Shaded alike. Every way into 3 (the 3 key, numpad 3, 3 in component mode, the Attribute
 Editor's 3 Smooth button) gives the same modifier settings (``display.set_smooth_preview``) and the same wire
-(``display.cage_edge_count`` through ``selection_wire_edges.edges_of``); 1 and 2 keep the whole wire."""
+(``display.cage_edge_count`` through ``selection_wire_edges.edges_of``); 1 keeps the whole wire (2: 
+``test_smooth_preview_mode2_wire_one_rule``)."""
 
 import json
 from importlib import import_module
@@ -121,14 +122,13 @@ def test_every_entry_to_3_draws_the_base_edges():
         assert set(seen.values()) == {(True, True, True, False)}, seen
 
 
-def test_one_and_two_keep_the_whole_wire():
-    for level, key in ((2, 'TWO'), (1, 'ONE')):
-        ob = _cube()
-        _key("Object Mode", 'THREE')(ob)
-        _key("Object Mode", key)(ob)
-        co, ed, me = _wire(ob)
-        assert len(ed) == len(me.edges), (level, len(ed), len(me.edges))
-        assert display.cage_edge_count(ob, me) is None
+def test_one_keeps_the_whole_wire():
+    ob = _cube()
+    _key("Object Mode", 'THREE')(ob)
+    _key("Object Mode", 'ONE')(ob)
+    co, ed, me = _wire(ob)
+    assert len(ed) == len(me.edges) == 12, len(ed)
+    assert display.cage_edge_count(ob, me) is None
 
 
 def test_division_level_follows():

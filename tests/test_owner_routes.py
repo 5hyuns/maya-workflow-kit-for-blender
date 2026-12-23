@@ -2959,8 +2959,48 @@ def test_smooth_preview_cage_rows():
             "selection wire / wireframe shading wire (edges_of)": wire,
         }),
         ("Wire of a mesh in Smooth Mesh Preview 3", "ui.selection_wire_edges.edges_of", smooth_cube, {
-            "selection wire batch": Static(selection_wire._entry),
+            "selection wire batch (wire_of)": Static(_mod("ui.selection_wire_edges").wire_of),
             "edge display batch": Static(edge_display._object_batches),
+        }),
+    ]
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows(rows)
+        _clean()
+
+
+def test_smooth_preview_mode2_wire_rows():
+    """Smooth Mesh Preview 2 draws the cage (the base mesh's edges, straight) and the same edges as curves on the smooth
+    surface: display.cage_edge_count picks the curves and display.preview_cage decides the cage, for the selection
+    wire, the unselected cage and the component mode curves alike (selection_wire_edges.wire_of joins them)."""
+    selection_wire = _mod("ui.selection_wire")
+    edges = _mod("ui.selection_wire_edges")
+    component_colors = _mod("ui.component_colors")
+
+    def mode2_cube():
+        ob = _picked_cube()
+        _ok(bpy.ops.allset.smooth_preview(level=2))
+        bpy.context.view_layer.update()
+        return ob
+
+    def wire(ob):
+        edges.wire_of(ob, bpy.context.evaluated_depsgraph_get())
+
+    def unselected(ob):
+        ob.select_set(False)
+        assert selection_wire.cage_objects(bpy.context) == [ob]
+
+    rows = [
+        ("Curves of a mesh in Smooth Mesh Preview 2", "operators.display.cage_edge_count", mode2_cube, {
+            "selection wire (wire_of)": wire,
+            "component mode curves": Static(component_colors._curves),
+        }),
+        ("Cage of a mesh in Smooth Mesh Preview 2", "operators.display.preview_cage", mode2_cube, {
+            "selection wire (wire_of)": wire,
+            "unselected cage": unselected,
+        }),
+        ("Wire of a mesh in Smooth Mesh Preview 2", "ui.selection_wire_edges.wire_of", mode2_cube, {
+            "selection wire batch": Static(selection_wire._entry),
         }),
     ]
     win = bpy.context.window_manager.windows[0]

@@ -100,8 +100,8 @@ def s_edit():
 @step
 def s_two_check():
     n = _wire_edges()
-    me = bpy.data.objects[C["name"]].evaluated_get(bpy.context.evaluated_depsgraph_get()).data
-    check(f"2 keeps the whole wire ({n} edges)", n == len(me.edges) > 440)
+    check(f"2: the 110 base edges on the smooth surface + the 110 of the straight cage ({n} edges = 110 x 4 + 110)",
+          n == 550)
     _shot("6_selected_2")
 
 

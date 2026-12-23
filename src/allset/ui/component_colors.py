@@ -343,7 +343,7 @@ def counts_signature(me, bm):
 
 class _State:
     __slots__ = ("arrays", "faces", "batches", "bkey", "name", "me_name", "uv", "op", "sel", "wire", "counts",
-                 "uvsel")
+                 "uvsel", "curves")
 
     def __init__(self, ob):
         self.arrays = None
@@ -352,6 +352,7 @@ class _State:
         self.batches = None         # batches that depend on the selection, for bkey
         self.bkey = None
         self.wire = None            # the batch of every visible edge (geometry only)
+        self.curves = None          # smooth preview 2: the base edges on the smooth surface (``_curves``)
         self.name = ob.name
         self.me_name = ob.data.name
         self.op = 0                 # the transform running when the arrays were read in full (0: none)
@@ -482,6 +483,28 @@ def _batches(st, select_mode):
     return front + st.wire + back
 
 
+def _curves(st, ob, depsgraph, space):
+    """Smooth preview 2 in component mode, like Maya: the base mesh's edges as curves on the smooth surface, in the
+    theme's edit wire colour, under the cage the kit draws (``display.cage_edge_count`` picks the edges). Nothing
+    where Blender draws its own wire (Wireframe on Shaded, wireframe shading)."""
+    if space.overlay.show_wireframes or space.shading.type == 'WIREFRAME':
+        return []
+    if st.curves is None:
+        st.curves = ()
+        from ..operators.display import cage_edge_count, preview_mode
+        if preview_mode(ob) == 2 and cage_edge_count(ob, ob.evaluated_get(depsgraph).data) is not None:
+            from gpu_extras.batch import batch_for_shader
+            from .selection_wire_edges import edges_of
+            co, ed = edges_of(ob, depsgraph)
+            if len(ed):
+                poly = _builtin('POLYLINE_UNIFORM_COLOR')
+                st.curves = (poly, batch_for_shader(poly, 'LINES', {"pos": co[ed.reshape(-1)]}))
+    if not st.curves:
+        return []
+    color = tuple(bpy.context.preferences.themes[0].view_3d.wire_edit)[:3] + (1.0,)
+    return [('LINES', st.curves[0], st.curves[1], color, LINE_PX)]
+
+
 def _biased_projection(rv3d, bias):
     import gpu
     from mathutils import Matrix
@@ -539,7 +562,7 @@ def _read(st, ob, depsgraph, bm, faces, uv):
         if edge_display.edit_mode_display(ob) != 'STANDARD':
             arrays.hard = edge_display.hard_edges_bmesh(bm)
     st.arrays, st.faces, st.uv, st.sel = arrays, faces, uv, current
-    st.batches = st.bkey = st.wire = None
+    st.batches = st.bkey = st.wire = st.curves = None
     st.counts = (n, len(bm.edges), len(bm.faces))
     return True
 
@@ -613,7 +636,7 @@ def state(ob, depsgraph, faces=True, uv=False, select_mode=None):
         co = _coordinates(ob, depsgraph, bm, len(st.arrays.co)) if same_transform else None
         if co is not None:
             st.arrays.co = co
-            st.batches = st.bkey = st.wire = None
+            st.batches = st.bkey = st.wire = st.curves = None
         else:
             if not _read(st, ob, depsgraph, bm, faces, uv):
                 st.arrays = None
@@ -727,7 +750,7 @@ def _draw():
         for ob, st in states:
             with gpu.matrix.push_pop():
                 gpu.matrix.multiply_matrix(ob.matrix_world)
-                for kind, sh, batch, color, size in _batches(st, select_mode):
+                for kind, sh, batch, color, size in _curves(st, ob, depsgraph, space) + _batches(st, select_mode):
                     if kind == 'EDGES':
                         mvp = proj['LINES'] @ gpu.matrix.get_model_view_matrix()
                         edge_display.draw_edit(context, batch, edge_display.edit_mode_display(ob), color, mvp,

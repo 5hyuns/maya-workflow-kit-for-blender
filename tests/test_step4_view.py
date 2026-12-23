@@ -128,7 +128,7 @@ def test_smooth_preview_levels():
     m = mods[0]
     assert m.show_viewport and not m.show_render and m.levels == 2 and not ob.show_wire
     bpy.ops.allset.smooth_preview(level=2)
-    assert m.show_viewport and ob.show_wire
+    assert m.show_viewport and not ob.show_wire and display.preview_cage(ob)     # the cage is the kit's line
     bpy.ops.allset.smooth_preview(level=1)
     assert not m.show_viewport and not ob.show_wire
     bpy.ops.allset.smooth_preview(level=3)

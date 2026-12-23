@@ -130,7 +130,9 @@ def test_two_is_smooth_with_the_cage():
     ob = _maya_cube()
     bpy.ops.allset.smooth_preview(level=2)
     me = _eval(ob)
-    assert len(me.vertices) > 8 and _smooth_shaded(me) and ob.show_wire
+    assert len(me.vertices) > 8 and _smooth_shaded(me)
+    # the cage is the kit's own line (display.preview_cage), not the object's Wireframe display
+    assert display.preview_cage(ob) and not ob.show_wire
 
 
 def test_old_face_only_group_is_upgraded():

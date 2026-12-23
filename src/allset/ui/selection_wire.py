@@ -7,8 +7,10 @@ Blender only outlines it.
 The kit draws the edges itself (POST_VIEW):
 - Blender's own ``Object.show_wire`` mixes a selected object's colour with the theme's dormant wire colour
   by up to ~19 % depending on how the edge faces the view (#37cf95 = 0.81 lead + 0.19 #000460),
-  so it can't give Maya's flat colour; it is also ID data (saved, in undo steps) and shared with the
-  smooth preview 2 cage wire (operators/display.py ``_WIRE_FLAG``).
+  so it can't give Maya's flat colour; it is also ID data (saved, in undo steps).
+- Smooth preview 2: Maya draws the cage (the base mesh's edges, straight) around the smooth surface and the same
+  edges as curves on it. A selected mesh's wire has both (``selection_wire_edges.wire_of``); an unselected one keeps
+  the cage alone in the dormant colour, in shaded views too (``cage_objects``).
 - Here: evaluated mesh edges in a cached batch per object (numpy, ~28 ms for 100k polys, rebuilt only when
   the object's geometry changes), drawn with the object matrix and a small depth bias (no z-fighting).
   Nothing is written to the file.
@@ -50,7 +52,8 @@ from ..operators.group import selected_objects as _selection_roots
 
 from .selection_wire_gpu import (INSTANCES, SMOOTH_FALLBACK, _PLAIN, _POSITION, _many, _many_over, _many_smooth,
                                  _merged, _plan, _sh, _sh_many, _shader, _shaders, _ubo, _ubos, draw_smooth, projected_matrices)
-from .selection_wire_edges import DEFORM_ONLY, _edge_indices, _edges, _positions, edges_of, keeps_edges, lattice_edges
+from .selection_wire_edges import (DEFORM_ONLY, _edge_indices, _edges, _positions, cage_of, edges_of, keeps_edges,
+                                   lattice_edges, wire_of)
 from .selection_wire_show import HILITE_OFF, _area_index, _off_map, _view, antialiasing, highlighting, set_highlighting
 from .selection_wire_rows import (FILE_READ_FROM, _ENUMS, _NO_MATRIX, _enum_values, _file_index, _file_rows, _rows_of,
                                   world_matrices)
@@ -105,8 +108,9 @@ MERGE_POINTS = 2048       # a wire of at most this many points keeps its points 
 
 
 def _entry(ob, depsgraph, key=None, shared=None):
-    """(batch or None, edge count, bound box, (points, edges) or None) of ``ob``'s wire (``key``: its session_uid when
-    known). The bound box is read with the batch: both come from the same evaluated geometry and go together when it
+    """(batch or None, edge count, bound box, (points, edges) or None, cage batch or None) of ``ob``'s wire
+    (``key``: its session_uid when known; the wire: ``selection_wire_edges.wire_of``, the cage batch: its smooth
+    preview 2 cage alone, ``cage_objects``). The bound box is read with the batch: both come from the same evaluated geometry and go together when it
     changes. A small wire also keeps the points and edges its batch was made from (several objects with meshes of
     their own are drawn in one call from them, ``_merged``).
 
@@ -125,13 +129,14 @@ def _entry(ob, depsgraph, key=None, shared=None):
             mesh = data.as_pointer() if data is not None else None
             made = shared.get(mesh) if mesh is not None else None
             if made is not None:
-                entry = _batches[key] = (made[0], made[1], _bounds(ob, depsgraph), made[3])
+                entry = _batches[key] = (made[0], made[1], _bounds(ob, depsgraph), made[3], made[4])
                 return entry
         from gpu_extras.batch import batch_for_shader
-        co, ed = edges_of(ob, depsgraph)
+        co, ed, n_cage = wire_of(ob, depsgraph)
         batch = batch_for_shader(_sh(), 'LINES', {"pos": co}, indices=ed) if len(ed) else None
+        cage = batch_for_shader(_sh(), 'LINES', {"pos": co}, indices=ed[len(ed) - n_cage:]) if n_cage else None
         entry = _batches[key] = (batch, len(ed), _bounds(ob, depsgraph),
-                                 (co, ed) if batch is not None and len(co) <= MERGE_POINTS else None)
+                                 (co, ed) if batch is not None and len(co) <= MERGE_POINTS else None, cage)
         if mesh is not None:
             shared[mesh] = entry
     return entry
@@ -302,6 +307,56 @@ def dormant_objects(context):
             continue
         out.append(ob)
     return out
+
+
+_cages = {"version": None, "uids": {}}     # meshes in smooth preview 2: session_uid -> name (``cage_objects``)
+
+
+def _cage_candidates():
+    """The meshes of the file in smooth preview 2 (``display.preview_mode``): read again when objects came or went
+    (``outliner.objects_version``); a geometry update of one object asks only that object again (``_on_depsgraph``)."""
+    from .outliner import objects_version
+    version = objects_version()
+    if _cages["version"] != version:
+        from ..operators.display import preview_mode
+        _cages["uids"] = {ob.session_uid: ob.name for ob in bpy.data.objects
+                          if ob.type == 'MESH' and ob.modifiers and preview_mode(ob) == 2}
+        _cages["version"] = version
+    out = []
+    objects = bpy.data.objects
+    for uid, name in _cages["uids"].items():
+        ob = objects.get(name)
+        if ob is None or ob.session_uid != uid:
+            _cages["version"] = None            # renamed or gone: read again on the next redraw
+            continue
+        out.append(ob)
+    return out
+
+
+def _cage_update(ob):
+    from ..operators.display import preview_mode
+    if ob.type == 'MESH' and preview_mode(ob) == 2:
+        _cages["uids"][ob.session_uid] = ob.name
+    else:
+        _cages["uids"].pop(ob.session_uid, None)
+
+
+def cage_objects(context, drawn=()):
+    """Meshes that get only their smooth preview 2 cage, in the dormant wire colour: Maya draws the cage of an
+    unselected mesh in 2 always (in shaded views too; its base edges on the smooth surface only with Wireframe on
+    Shaded, which is Blender's own wire). Not the objects whose whole wire is drawn already (``drawn``: session_uids
+    of the highlighted and dormant objects), Make Live objects or objects in another mode."""
+    cands = _cage_candidates()
+    if not cands:
+        return []
+    from ..operators import live
+    from ..operators.display import preview_cage
+    space = _view(context)
+    scene = getattr(context, "scene", None)
+    skip = {ob.session_uid for ob in live.objects(scene)} if scene is not None else set()
+    skip.update(drawn)
+    return [ob for ob in cands if ob.session_uid not in skip and ob.mode == 'OBJECT' and _shown(ob, space)
+            and preview_cage(ob)]
 
 
 def srgb(hex_str):
@@ -534,15 +589,16 @@ def _draw():
     if rv3d is None or not view_draws(space):
         return
     if (not _selection_roots(context) and space.shading.type != 'WIREFRAME'
-            and not space.overlay.show_wireframes):
-        return              # no selected wire, no dormant wire, no Make Live wire
+            and not space.overlay.show_wireframes and not _cage_candidates()):
+        return              # no selected wire, no dormant wire, no Make Live wire, no smooth preview 2 cage
     from ..operators import live
     live_obs = live_wire_objects(context)
     objs, leads, uids = _highlight(context, roots_shown=True) if _enabled() else ([], [], [])
     dormant = dormant_objects(context) if _enabled() else []
+    cages = cage_objects(context, set(uids).union(ob.session_uid for ob in dormant))
     # meshes with an edge display of their own (Display > Polygons > Soft/Hard Edges ...) are drawn by edge_display
     objs, leads, uids, dormant, edge_marked = edge_display.take(context, objs, leads, uids, dormant, live_obs)
-    if not objs and not dormant and not live_obs and not edge_marked:
+    if not objs and not dormant and not live_obs and not edge_marked and not cages:
         return
     import time
     import gpu
@@ -565,6 +621,13 @@ def _draw():
         region = context.region
         if dormant:
             _draw_dormant(sh, dormant, depsgraph, pm, region)
+        if cages:
+            sh.uniform_float("color", dormant_color())
+            for ob in cages:
+                batch = _entry(ob, depsgraph)[4]
+                if batch is not None:
+                    sh.uniform_float("mvp", pm @ ob.matrix_world)
+                    batch.draw(sh)
         smooth = bool(objs) and antialiasing(context)
         # #689: where Blender draws its own wire on the object too (Wireframe on Shaded, wireframe shading without
         # X-ray, the object's Wireframe display) the wire is drawn over it with the per-pixel test of
@@ -689,6 +752,10 @@ def _on_depsgraph(_scene, depsgraph):
     """Drop the cached batch of objects whose geometry changed (edits, modifiers, shape keys). Their edges go too,
     unless only the points can have moved: a mesh that only deforms (``keeps_edges``) re-evaluated with no update of
     its own mesh data — its skeleton or lattice moved (a moved rig re-read every child mesh's edges each step)."""
+    if _cages["version"] is not None:
+        for update in update_summary.updates(depsgraph, _on_depsgraph):
+            if update.is_updated_geometry and isinstance(update.id, bpy.types.Object):
+                _cage_update(update.id.original)
     if not _batches and not _edges:
         return
     _updated[0] = True
@@ -867,6 +934,7 @@ def _on_frame(scene, _depsgraph=None):
 
 @persistent
 def _on_reload(*_args):
+    _cages["version"] = None
     _batches.clear()
     _edges.clear()
     _updated[0] = False
@@ -894,6 +962,8 @@ def unregister():
         if fn in lst:
             lst.remove(fn)
     _batches.clear()
+    _cages["version"] = None
+    _cages["uids"] = {}
     _edges.clear()
     _corners.clear()
     _used.clear()

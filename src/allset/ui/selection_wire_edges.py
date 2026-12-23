@@ -4,7 +4,7 @@ lattice's U / V / W grid (``lattice_edges``), and the edges of a mesh that only 
 (``keeps_edges``, ``_edges``) so playback reads only its points. Related: ``selection_wire`` (batches, handlers).
 """
 
-from ..operators.display import cage_edge_count
+from ..operators.display import cage_edge_count, preview_cage
 
 # Modifiers that only move a mesh's points: an object with no others keeps its edges from frame to frame
 DEFORM_ONLY = frozenset({'ARMATURE', 'CAST', 'CURVE', 'DISPLACE', 'HOOK', 'LAPLACIANDEFORM', 'LATTICE', 'MESH_DEFORM',
@@ -47,7 +47,8 @@ def _edge_indices(me, count):
 
 def edges_of(ob, depsgraph):
     """(vertex positions (N, 3) float32, edge indices (E, 2) 32-bit int) of the evaluated object, object space. A mesh
-    in smooth preview 3 gives only the edges of its base mesh (``display.cage_edge_count``): they are the first ones."""
+    in smooth preview 2 or 3 gives only the edges of its base mesh (``display.cage_edge_count``): they are the first
+    ones."""
     ev = ob.evaluated_get(depsgraph)
     if ob.type == 'LATTICE':
         return lattice_edges(ev.data)
@@ -73,13 +74,34 @@ def edges_of(ob, depsgraph):
             else:
                 _edges.pop(ob.session_uid, None)
             if not temp:
-                cage = cage_edge_count(ob, me)          # smooth preview 3: the base mesh's edges only
+                cage = cage_edge_count(ob, me)          # smooth preview 2 / 3: the base mesh's edges only
                 if cage is not None:
                     ed = ed[:cage]
     finally:
         if temp:
             ev.to_mesh_clear()
     return co.reshape(-1, 3), ed
+
+
+def cage_of(ob):
+    """(points (N, 3), edges (E, 2)) of the straight cage of a mesh in smooth preview 2 (``display.preview_cage``):
+    its own mesh's edges, object space; None for any other object."""
+    if ob.type != 'MESH' or ob.mode != 'OBJECT' or not preview_cage(ob):
+        return None
+    me = ob.data
+    return _positions(me).reshape(-1, 3), _edge_indices(me, len(me.edges)).reshape(-1, 2)
+
+
+def wire_of(ob, depsgraph):
+    """(points, edges, cage edges) of the wire the kit draws for ``ob``: ``edges_of`` and, in smooth preview 2, the
+    straight cage after them, its edge count last (0 without one). Maya draws both in 2: the cage around the smooth
+    surface and the base edges on it."""
+    co, ed = edges_of(ob, depsgraph)
+    cage = cage_of(ob)
+    if cage is None:
+        return co, ed, 0
+    import numpy as np
+    return (np.concatenate((co, cage[0])), np.concatenate((ed, cage[1] + len(co))).astype(np.intc), len(cage[1]))
 
 
 def lattice_edges(lat):

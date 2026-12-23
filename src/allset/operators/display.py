@@ -196,31 +196,56 @@ def set_smooth_preview(ob, level):
         shade = ob.modifiers.get(PREVIEW_SHADE_NAME)
         if shade is not None:
             shade.show_viewport = level > 1
-    if level == 2:
-        if not ob.show_wire:
-            ob.show_wire = True
-            ob[_WIRE_FLAG] = True
-    elif ob.get(_WIRE_FLAG):
+    # 2's cage and its base edges on the smooth surface are the kit's own lines (``preview_cage``,
+    # ``cage_edge_count``): the object's Wireframe display, which earlier versions turned on for 2, goes off again
+    if ob.get(_WIRE_FLAG):
         ob.show_wire = False
         del ob[_WIRE_FLAG]
 
 
+def preview_mode(ob):
+    """The smooth mesh preview ``ob`` shows: 1 (none), 2 (the cage around the smooth surface) or 3 (the smooth
+    surface only)."""
+    mod = ob.modifiers.get(PREVIEW_MOD_NAME) if ob.type == 'MESH' else None
+    if mod is None or mod.type != 'SUBSURF' or not mod.show_viewport:
+        return 1
+    return 3 if mod.show_on_cage else 2
+
+
+def preview_cage(ob):
+    """Does ``ob`` get the straight cage of smooth preview 2 from its own mesh? Maya's 2 draws the base mesh's edges
+    as straight lines around the smooth surface (always, selected or not) and the same edges as curves on it
+    (``cage_edge_count``). The cage is the mesh the preview smooths: the object's own mesh when no modifier before
+    the preview (other than the kit's display ones) is shown and no shape key moves it."""
+    if preview_mode(ob) != 2:
+        return False
+    for m in ob.modifiers:
+        if m.name == PREVIEW_MOD_NAME:
+            break
+        if m.show_viewport and not is_preview(m):
+            return False
+    keys = ob.data.shape_keys
+    return keys is None or len(keys.key_blocks) < 2
+
+
 def cage_edge_count(ob, me):
     """How many of the first edges of ``ob``'s evaluated mesh ``me`` are its base mesh's edges, or None to draw them
-    all. Maya's smooth preview 3 draws the wire of the base mesh only, laid on the smooth surface (a smoothed cube
-    shows its 12 edges as curves, not the edges the smoothing adds); in wireframe shading, with Wireframe on Shaded
-    and in component mode as well.
+    all. Maya's smooth preview 2 and 3 draw the wire of the base mesh only, laid on the smooth surface (a smoothed
+    cube shows its 12 edges as curves, not the edges the smoothing adds); in wireframe shading, with Wireframe on
+    Shaded and in component mode as well (2 adds the straight cage, ``preview_cage``).
 
     Blender's subdivision puts the pieces of the input's edges first (2^level per edge, in edge order), then the
     edges inside the faces. The input's edge count follows from the output's counts: a level-L Catmull-Clark step has
     F = C·4^(L-1) faces and E = 2^L·E0 + C·Σ 2^(L-1-k)·4^k edges (C = face corners of the input), so modifiers before the
-    preview that change the topology are covered too. None when the preview is not shown in 3, is not the last
-    modifier shown or the counts don't fit."""
+    preview that change the topology are covered too. None when the preview is not shown, is not the last modifier
+    shown or the counts don't fit."""
     if ob.type != 'MESH':
         return None
     mods = ob.modifiers
     mod = mods.get(PREVIEW_MOD_NAME)
-    if mod is None or mod.type != 'SUBSURF' or not (mod.show_viewport and mod.show_on_cage):
+    if mod is None or mod.type != 'SUBSURF' or not mod.show_viewport:
+        return None
+    if ob.mode == 'EDIT' and not mod.show_in_editmode:
         return None
     after = list(mods)[list(mods).index(mod) + 1:]
     if any(m.show_viewport for m in after):
