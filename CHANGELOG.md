@@ -6,6 +6,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
+  and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
+- **Deformer number fields drag in the Attribute Editor** (#939): Ctrl+middle-drag on ffd1, deltaMush1, wrap1,
+  proximityWrap1, shrinkWrap1, cluster1, softMod1, textureDeformer1 and wire1 fields gives the same value and one
+  undo step as typing it.
 - **Wire and Sculpt on NURBS curves** (#937): on the whole curve or on picked CVs, from the menu, the option box and
   the `wire` / `sculpt` commands (`wire` returns the node and the wire curve; `sculpt` starts at Maximum
   Displacement 1).
