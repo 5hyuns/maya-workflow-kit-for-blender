@@ -173,22 +173,57 @@ def scale_grid(ratio):
 UNIT = "linear_unit"     # in the kept Grid Options: the linear unit their numbers were given in
 
 
+def _grown_defaults(values):
+    """The linear unit in which ``values`` (lengths in centimetres) read as the default 12 / 5, else None."""
+    from . import units
+    d = defaults()
+    size, spacing = values.get("size", d["size"]), values.get("spacing", d["spacing"])
+    for unit, metres in units._LENGTH_M.items():
+        if unit == 'ADAPTIVE':
+            continue
+        ratio = metres / units._LENGTH_M['CENTIMETERS']
+        if abs(size - d["size"] * ratio) <= 1e-6 * size and abs(spacing - d["spacing"] * ratio) <= 1e-6 * spacing:
+            return unit
+    return None
+
+
+def old_kept(values):
+    """Grid Options kept without the unit their numbers were given in (#935): the default numbers grown with a new
+    Linear unit (1200 / 500 = 12 / 5 in metres) read as given in that unit, other numbers as given in centimetres."""
+    if UNIT in values:
+        return values
+    return {**values, UNIT: _grown_defaults(values) or 'CENTIMETERS'}
+
+
 def with_unit(values, before):
     """Grid Options about to be kept, with the unit their numbers were given in: a centimetre scene's, else the one
-    known from ``before`` (the options kept until now; none for a file that came with another unit)."""
+    known from ``before`` (the options kept until now). With nothing kept before, numbers other than the defaults
+    were given in the scene's unit."""
     if UNIT in values:
         return values
     scene = bpy.context.scene
     unit = 'CENTIMETERS' if scene is not None and scene.unit_settings.length_unit == 'CENTIMETERS' \
         else (before or {}).get(UNIT)
-    return {**values, UNIT: unit} if unit else values
+    if not unit:
+        unit = 'CENTIMETERS' if _grown_defaults(values) == 'CENTIMETERS' or scene is None \
+            else scene.unit_settings.length_unit
+    return {**values, UNIT: unit}
 
 
 def new_scene_grid(unit):
     """A new scene in linear unit ``unit`` shows the grid's numbers as they were given, like Maya: 1200 / 100 given in
     centimetres are 1200 / 100 again after a scene worked in metres (#773)."""
     from . import option_windows
+    from .. import preferences
     kept = option_windows.saved(KEY)
     before = 'CENTIMETERS' if kept is None else kept.get(UNIT)
     if before:
         keep_grid_numbers(before, unit)
+    if kept is not None:
+        try:
+            raw = json.loads(preferences.get().option_settings or "{}").get(KEY)
+        except (ValueError, AttributeError, KeyError):
+            raw = None
+        if isinstance(raw, dict) and UNIT not in raw:
+            option_windows.store(KEY, kept)      # older Grid Options: keep the unit read for them (#935)
+            _CACHE.clear()

@@ -228,7 +228,8 @@ _OLD_LOCAL = {"aim_constraint": _old_aim_vectors, "normal_constraint": _old_aim_
 
 
 def _load(prefs):
-    """The saved option values {key: values} (older Y-up values already turned into scene axes)."""
+    """The saved option values {key: values} (older Y-up values already turned into scene axes, older Grid Options
+    with the unit their numbers were given in)."""
     try:
         data = json.loads(prefs.option_settings) if prefs is not None and prefs.option_settings else {}
     except ValueError:
@@ -237,6 +238,10 @@ def _load(prefs):
         return {}
     if data and data.get(AXES_KEY, 1) < scene_axes.VERSION:
         data = migrate(data)
+    from . import option_windows_display
+    grid = data.get(option_windows_display.KEY)
+    if isinstance(grid, dict):
+        data[option_windows_display.KEY] = option_windows_display.old_kept(grid)
     return data
 
 
