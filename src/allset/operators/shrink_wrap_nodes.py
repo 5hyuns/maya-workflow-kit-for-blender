@@ -19,7 +19,8 @@ Like Maya:
 - Closest If No Intersection (every projection but Closest): a point whose ray misses the target moves to the nearest
   point of its surface instead of staying (off: it stays).
 - Offset: the point stays that far from the place it reached, along the target's shading normal there (a flat face:
-  its face normal; smooth faces: the face corner normals blended across the face).
+  its face normal; smooth faces: the face corner normals blended across the face). A place on an edge or a corner of
+  flat faces takes the normal of one of them, the same face every time.
 - Target Inflation: the target is grown by that much along its normals before the points are moved onto it.
 
 A Shrinkwrap modifier named like the node (made by earlier versions) stays a kit shrinkWrap with its own rows.
@@ -31,7 +32,7 @@ from .wire_deformer import _B
 
 GROUP = ".Allset ShrinkWrap"      # leading dot: hidden in node menus
 VERSION_PROP = "allset_shrink_wrap_version"
-VERSION = 4
+VERSION = 5
 PROJECTIONS = ("Toward Inner Object", "Toward Center", "Parallel To Axes", "Vertex Normals", "Closest")
 FAR = 1.0e6                       # a ray with no end
 
@@ -142,10 +143,11 @@ def build_group():
     b.link(_shading_normal(b), _value_input(sn))
     b.link(p, sn.inputs["Sample Position"])
     valid = prox.outputs.get("Is Valid") or b.math('LESS_THAN', prox.outputs["Distance"], FAR)
+    spot = _nearest_place(b, surface, p, prox.outputs["Distance"])
     nearest = b.math('MAXIMUM', closest, b.math('MULTIPLY', I["Closest If No Intersection"],
                                                  b.math('SUBTRACT', 1.0, hit[0])))
-    hit = _pick_hit(b, nearest, (valid, prox.outputs["Position"], b.vmath('NORMALIZE', _value_output(sn)),
-                                 prox.outputs["Distance"]), hit)
+    hit = _pick_hit(b, nearest, (valid, spot, _face_normal_at(b, surface, p, spot, _value_output(sn)),
+                                 b.vmath('DISTANCE', spot, p, out="Value")), hit)
 
     # Offset along the surface normal at the place reached; the weights; back into the object's space
     place = b.vmath('ADD', hit[1], b.vmath('SCALE', hit[2], scale=I["Offset"]))
@@ -218,7 +220,9 @@ def _cast(b, surface, src, way, length, on):
                      b.vmath('NORMALIZE', _value_output(ray, "Attribute")), ray.outputs["Hit Distance"]))
     first, second = rays
     hit = _pick_hit(b, first[0], first, second)
-    return (b.math('MULTIPLY', b.math('MAXIMUM', first[0], second[0]), on),) + hit[1:]
+    # a ray right on an edge: the normal of the same one of its faces every run
+    normal = _face_normal_at(b, surface, src, hit[1], hit[2])
+    return (b.math('MULTIPLY', b.math('MAXIMUM', first[0], second[0]), on), hit[1], normal, hit[3])
 
 
 def _nearer(b, a, other):
@@ -227,6 +231,51 @@ def _nearer(b, a, other):
     take_a = b.math('MULTIPLY', a[0], b.math('SUBTRACT', 1.0, b.math('MULTIPLY', other[0], farther)))
     got = _pick_hit(b, take_a, a, other)
     return (b.math('MAXIMUM', a[0], other[0]),) + got[1:]
+
+
+AIM = (-0.8017837, -0.5345225, 0.2672612)  # (-3, -2, 1) / sqrt 14: the fixed side an edge or a corner is read on
+AIM_SIZE = 1.0e-4                          # how far to that side, for each unit of distance and of distance from 0
+
+
+def _nearest_place(b, surface, src, dist):
+    """The nearest place of the surface to ``src``, the same every run where two faces are as near (a point as far
+    from two faces of a cube inside it): the face is the one nearest to ``src`` moved a hair to the fixed side
+    ``AIM``, and the place is the nearest one on that face."""
+    size = b.math('ADD', b.math('MULTIPLY', b.math('ADD', dist, b.vmath('LENGTH', src, out="Value")), AIM_SIZE),
+                  1.0e-7)
+    shift = b.vmath('SCALE', AIM, scale=size)
+    first = b.node("GeometryNodeProximity", target_element='FACES')
+    b.link(surface, first.inputs[0])
+    b.link(b.vmath('ADD', src, shift), _sample_input(first))
+    back = b.node("GeometryNodeProximity", target_element='FACES')
+    b.link(surface, back.inputs[0])
+    # from the point most of the way toward that place: as near that face as can be, so its nearest place there
+    b.link(b.vmath('ADD', src, b.vmath('SCALE', b.vmath('SUBTRACT', b.vmath('SUBTRACT', first.outputs["Position"],
+                                                                         shift), src), scale=0.99)),
+           _sample_input(back))
+    return back.outputs["Position"]
+
+
+def _face_normal_at(b, surface, src, place, fallback):
+    """The shading normal at ``place`` (the nearest place of the surface to ``src``), the same every run: read with a
+    ray from ``src`` aimed a hair to one fixed side of ``place``, so a place on an edge or a corner always takes the
+    normal of the same face and a place inside a face its own face's. A point right on the surface takes
+    ``fallback``."""
+    to = b.vmath('SUBTRACT', place, src)
+    dist = b.vmath('LENGTH', to, out="Value")
+    k = b.vmath('NORMALIZE', to)
+    side = b.vmath('SUBTRACT', AIM, b.vmath('SCALE', k, scale=b.vmath('DOT_PRODUCT', AIM, k, out="Value")))
+    size = b.math('ADD', b.math('MULTIPLY', b.math('ADD', dist, b.vmath('LENGTH', place, out="Value")), AIM_SIZE),
+                  1.0e-6)
+    aim = b.vmath('SUBTRACT', b.vmath('ADD', place, b.vmath('SCALE', side, scale=size)), src)
+    ray = b.node("GeometryNodeRaycast", data_type='FLOAT_VECTOR')
+    b.link(surface, ray.inputs["Target Geometry"])
+    b.link(_shading_normal(b), _value_input(ray, "Attribute"))
+    b.link(src, ray.inputs["Source Position"])
+    b.link(b.vmath('NORMALIZE', aim), ray.inputs["Ray Direction"])
+    b._in(ray.inputs["Ray Length"], b.math('ADD', b.math('MULTIPLY', b.vmath('LENGTH', aim, out="Value"), 1.01), 1e-6))
+    use = b.math('MULTIPLY', ray.outputs["Is Hit"], b.math('GREATER_THAN', dist, b.math('MULTIPLY', size, 2.0)))
+    return _pick_v(b, use, b.vmath('NORMALIZE', _value_output(ray, "Attribute")), b.vmath('NORMALIZE', fallback))
 
 
 def _sample_input(node):

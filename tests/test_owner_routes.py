@@ -2528,3 +2528,30 @@ def test_deformer_node_one_curve_rows():
             }),
         ])
     _clean()
+
+
+def test_shrink_wrap_offset_on_a_node_rows():
+    """ShrinkWrap's Offset typed on a node in the Channel Box INPUTS row or the Attribute Editor field goes through
+    shrink_wrap_nodes.set_ (the node then puts a place on an edge on the same face every run)."""
+    import types
+    ae_rows = _mod("ui.ae_rows")
+
+    def cb_row(ob):
+        md = ob.modifiers["shrinkWrap1"]
+        row = types.SimpleNamespace(kind="INPUT", name="maya:offset", mod_type=md.type,
+                                    nth=_mod("ui.cb_inputs")._nth_of_type(ob, md))
+        assert cb.apply_row_entry(row, "0.2") == 1
+
+    def ae_field(ob):
+        i = next(i for i, (_k, a) in enumerate(ae_rows.tab_inputs(ob)) if a.key == "offset")
+        setattr(ob, ae_rows.INPUT_TEXT.format(i), "0.2")
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("ShrinkWrap Offset on a node", "operators.shrink_wrap_nodes.set_", _shrink_wrapped, {
+                "Channel Box INPUTS row": cb_row,
+                "Attribute Editor field": ae_field,
+            }),
+        ])
+    _clean()
