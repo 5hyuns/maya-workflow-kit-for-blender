@@ -19,6 +19,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   script commands (`en`, `fcx` / `fcy` / `fcz`).
 - **shrinkWrap Target Smooth Level and Axis Reference rows** (#948): the target is smoothed that many times before
   the points are wrapped; Axis Reference picks the axes Parallel To Axes uses.
+- **cluster and softMod Envelope from -2 to 2** (#948): points move by Envelope times the full offset; softMod Falloff
+  Radius takes negative values (acting as their size) and 0 moves no point.
 - **Shape nodes in the selection** (#949): `select cameraShape1` selects the shape; the Channel Box shows its rows,
   the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
 - **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
