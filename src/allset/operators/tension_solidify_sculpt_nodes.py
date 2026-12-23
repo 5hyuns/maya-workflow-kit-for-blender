@@ -11,7 +11,7 @@ import bpy
 from . import wire_deformer
 
 VERSION_PROP = "allset_205a_version"
-VERSION = 1
+VERSION = 2
 GROUPS = {"tension": ".Allset Tension", "solidify": ".Allset Solidify", "sculpt": ".Allset Sculpt"}
 SLOT = ".allset_tension_p"          # + k: partner * 8 + flags, -1 = none
 SLOT_COUNT = ".allset_tension_n"     # partners per vertex
@@ -272,7 +272,8 @@ def build_tension():
 
 
 def build_sculpt():
-    """Maya sculpt (the kit's sculpt model)."""
+    """Maya sculpt. Stretch (Mode 2) follows Maya's rule (see ``sculpt_points``, the same rule in Python); Flip and
+    Project are the kit's model."""
     ng, b, I, gout = _new_group(GROUPS["sculpt"], SCULPT_INPUTS)
     info = b.node("GeometryNodeObjectInfo", transform_space='RELATIVE')
     b.link(I["Sculptor"], info.inputs["Object"])
@@ -282,6 +283,10 @@ def build_sculpt():
     Minv = inv.outputs["Matrix"]
     oinfo = b.node("GeometryNodeObjectInfo", transform_space='RELATIVE')
     b.link(I["Stretch Origin"], oinfo.inputs["Object"])
+    winfo = b.node("GeometryNodeObjectInfo", transform_space='ORIGINAL')
+    b.link(I["Sculptor"], winfo.inputs["Object"])
+    winv = b.node("FunctionNodeInvertMatrix")
+    b.link(winfo.outputs["Transform"], winv.inputs["Matrix"])
 
     def tp(v, m):
         n = b.node("FunctionNodeTransformPoint")
@@ -302,10 +307,9 @@ def build_sculpt():
     q = tp(p, Minv)
     rq = b.vlen(q)
     inside = b.math('LESS_THAN', rq, 1.0)
-    # stretch (origin = the stretch origin) / flip (origin = the sculptor centre): rays from the origin
+    # flip: rays from the sculptor centre
     centre = tp((0.0, 0.0, 0.0), M)
-    src = b.switch('VECTOR', b.cmp(I["Mode"], 2.0, 0.25), centre, oinfo.outputs["Location"])
-    sq = tp(src, Minv)
+    sq = tp(centre, Minv)
     dvec = b.vmath('SUBTRACT', q, sq)
     tiny = b.math('LESS_THAN', b.vlen(dvec), 1e-12)
     fallback = b.switch('VECTOR', b.math('GREATER_THAN', b.vlen(sq), 1e-12), (1.0, 0.0, 0.0),
@@ -325,7 +329,9 @@ def build_sculpt():
     w = b.mix(linear, w_none, w_lin)
     np_in = b.vmath('ADD', s, b.vmath('SCALE', dw, scale=md_len))
     np_out = b.vmath('ADD', p, b.vmath('SCALE', dw, scale=b.math('MULTIPLY', md_len, w)))
-    np_s = b.switch('VECTOR', inside, np_out, np_in)
+    np_f = b.switch('VECTOR', inside, np_out, np_in)
+    np_s = _stretch_nodes(b, I, q, tp(oinfo.outputs["Location"], Minv), winfo.outputs["Transform"],
+                          td((1.0, 0.0, 0.0), winv.outputs["Matrix"]), md_len, dd, linear, M, tp)
     # project: towards the radial surface point by Maximum Displacement (a fraction)
     nq = b.switch('VECTOR', b.math('GREATER_THAN', rq, 0.0), (1.0, 0.0, 0.0),
                   b.vmath('SCALE', q, scale=b.math('DIVIDE', 1.0, rq)))
@@ -335,11 +341,83 @@ def build_sculpt():
                   linear)
     np_p = b.vmath('ADD', p, b.vmath('SCALE', b.vmath('SUBTRACT', sw, p),
                                      scale=b.math('MULTIPLY', I["Maximum Displacement"], b.math('SUBTRACT', 1.0, skip))))
-    target = b.switch('VECTOR', b.cmp(I["Mode"], 1.0, 0.25), np_s, np_p)
+    target = b.switch('VECTOR', b.cmp(I["Mode"], 1.0, 0.25),
+                      b.switch('VECTOR', b.cmp(I["Mode"], 2.0, 0.25), np_f, np_s), np_p)
     wt = b.math('MULTIPLY', I["Envelope"], I["Weight"])
     out = b.set_position(I["Geometry"], offset=b.vmath('SCALE', b.vmath('SUBTRACT', target, p), scale=wt))
     b.link(out, gout.inputs[0])
     return ng
+
+
+def _stretch_nodes(b, I, q, oq, world, xdir, md_len, dd, linear, M, tp):
+    """The nodes of ``stretch_local``: ``q`` / ``oq`` = the point / the stretch origin in the sculptor's space,
+    ``world`` = the sculptor's world matrix (its size), ``xdir`` = world +X in the sculptor's space."""
+    det = b.node("FunctionNodeMatrixDeterminant")
+    b.link(world, det.inputs[0])
+    size = b.math('POWER', b.math('ABSOLUTE', det.outputs[0]), 1.0 / 3.0)
+    dl = b.math('DIVIDE', dd, size)                                   # Math DIVIDE by 0 = 0
+    ml = b.math('DIVIDE', md_len, size)
+    h = b.vlen(oq)
+    m = b.vmath('NORMALIZE', b.vmath('SCALE', oq, scale=-1.0))        # zero when the origin is at the centre
+    a = b.dot(q, m)
+    lat = b.vmath('SUBTRACT', q, b.vmath('SCALE', m, scale=a))
+    bl = b.vlen(lat)
+    # influence: within 1 + dropoff of the segment origin -> centre
+    tc = b.math('MINIMUM', b.math('MAXIMUM', a, b.math('MULTIPLY', h, -1.0)), 0.0)
+    seg = b.vlen(b.vmath('SUBTRACT', q, b.vmath('SCALE', m, scale=tc)))
+    reach = b.math('GREATER_THAN', seg, b.math('ADD', 1.0, dl))
+    # behind the sculptor: pulled towards its plane, less from 1 to 1 + dropoff sideways
+    w = b.math('SUBTRACT', 1.0, b.math('DIVIDE', b.math('SUBTRACT', bl, 1.0), dl), clamp=True)
+    behind = b.math('LESS_THAN', a, 0.0)
+    a2 = b.math('MULTIPLY', a, b.math('SUBTRACT', 1.0, b.math('MULTIPLY', behind, w)))
+    v = b.vmath('ADD', lat, b.vmath('SCALE', m, scale=a2))
+    d = b.vlen(v)
+    even = b.cmp(I["Inside Mode"], 1.0, 0.25)
+    shift = b.math('MULTIPLY', b.math('MULTIPLY', h, b.math('SUBTRACT', 1.0, d)), b.math('MULTIPLY', even, 0.5))
+    v2 = b.vmath('ADD', v, b.vmath('SCALE', m, scale=shift))
+    zero = b.math('LESS_THAN', b.vlen(v2), 1e-6)
+    dir_in = b.switch('VECTOR', zero, b.vmath('NORMALIZE', v2), b.vmath('NORMALIZE', xdir))
+    res_in = b.vmath('SCALE', dir_in, scale=b.math('ADD', 1.0, ml))
+    f = b.mix(linear, 1.0, b.math('SUBTRACT', 1.0, b.math('DIVIDE', b.math('SUBTRACT', d, 1.0), dl)))
+    band = b.vmath('ADD', v, b.vmath('SCALE', b.vmath('NORMALIZE', v), scale=b.math('MULTIPLY', ml, f)))
+    res = b.switch('VECTOR', b.math('LESS_THAN', d, b.math('ADD', 1.0, dl)), v, band)
+    res = b.switch('VECTOR', b.math('LESS_THAN', d, 1.0), res, res_in)
+    res = b.switch('VECTOR', reach, res, q)
+    return tp(res, M)
+
+
+def stretch_local(q, oq, dl, ml, even, linear, xdir=(1.0, 0.0, 0.0)):
+    """Maya sculpt Stretch for one point, in the sculptor's space (the sculptor a unit sphere at the origin): ``q``
+    the point, ``oq`` the stretch origin, ``dl`` / ``ml`` Dropoff Distance / Maximum Displacement in that space,
+    ``even`` Inside Mode Even, ``linear`` Dropoff Type Linear, ``xdir`` world +X there.
+    Points farther than 1 + dropoff from the segment origin -> centre keep their place. Behind the sculptor (on the
+    origin's side) a point is pulled towards the sculptor's plane: fully within 1 sideways, less up to 1 + dropoff.
+    A point then inside the sphere goes to its surface + Maximum Displacement (Even first shifts it along the stretch
+    by distance-to-origin · (1 - its distance) / 2); between 1 and 1 + dropoff it moves out by Maximum Displacement
+    (Linear: falling to 0 at 1 + dropoff)."""
+    from mathutils import Vector
+    q, oq = Vector(q), Vector(oq)
+    h = oq.length
+    m = -oq / h if h > 0.0 else Vector()
+    a = q.dot(m)
+    lat = q - m * a
+    bl = lat.length
+    tc = min(max(a, -h), 0.0)
+    if (q - m * tc).length > 1.0 + dl:
+        return q
+    if a < 0.0:
+        w = min(max(1.0 - (bl - 1.0) / dl, 0.0), 1.0) if dl != 0.0 else 1.0
+        a *= 1.0 - w
+    v = lat + m * a
+    d = v.length
+    if d < 1.0:
+        v2 = v + m * (h * (1.0 - d) * 0.5) if even else v
+        u = v2.normalized() if v2.length >= 1e-6 else Vector(xdir).normalized()
+        return u * (1.0 + ml)
+    if d < 1.0 + dl:
+        f = (1.0 - (d - 1.0) / dl) if linear else 1.0
+        return v + v.normalized() * (ml * f)
+    return v
 
 
 def sculpt_points(ob, md, pts, weights):
@@ -361,9 +439,13 @@ def sculpt_points(ob, md, pts, weights):
     md_len, dd = maxd * unit, float(get(md, "Dropoff Distance")) * unit
     linear = abs(float(get(md, "Dropoff Type")) - 1.0) <= 0.25
     centre = M @ Vector()
-    src = (inv @ origin.matrix_world.translation) if (mode == 2 and origin is not None) else (
-        centre if mode != 2 else Vector())
-    sq = Minv @ src
+    sq = Minv @ centre
+    if mode == 2:
+        size = abs(sculptor.matrix_world.to_3x3().determinant()) ** (1.0 / 3.0)
+        dl, ml = (dd / size, md_len / size) if size > 0.0 else (0.0, 0.0)
+        oq = Minv @ ((inv @ origin.matrix_world.translation) if origin is not None else Vector())
+        xdir = sculptor.matrix_world.inverted_safe().to_3x3() @ Vector((1.0, 0.0, 0.0))
+        even = abs(float(get(md, "Inside Mode")) - 1.0) <= 0.25
     out = []
     for p, wt in zip(pts, weights):
         p = Vector(p)
@@ -373,20 +455,22 @@ def sculpt_points(ob, md, pts, weights):
         q = Minv @ p
         rq = q.length
         inside = rq < 1.0
-        if mode == 1:                                          # project
+        if mode == 2:                                          # stretch: Maya's rule
+            target = M @ stretch_local(q, oq, dl, ml, even, linear, xdir)
+        elif mode == 1:                                        # project
             nq = q / rq if rq > 0.0 else Vector((1.0, 0.0, 0.0))
             sw = M @ nq
             skip = (not inside) and (p - sw).length > dd and linear
             target = p + (sw - p) * (0.0 if skip else maxd)
-        else:                                                  # stretch / flip: rays from the origin
+        else:                                                  # flip: rays from the sculptor centre
             dvec = q - sq
             if dvec.length < 1e-12:
                 dvec = -sq if sq.length > 1e-12 else Vector((1.0, 0.0, 0.0))
-            dl = dvec.normalized()
-            bb = sq.dot(dl)
+            dl_ = dvec.normalized()
+            bb = sq.dot(dl_)
             t = -bb + math.sqrt(max(bb * bb - (sq.dot(sq) - 1.0), 0.0))
-            s = M @ (sq + dl * t)
-            dw = (M3 @ dl).normalized()
+            s = M @ (sq + dl_ * t)
+            dw = (M3 @ dl_).normalized()
             if inside:
                 target = s + dw * md_len
             else:
