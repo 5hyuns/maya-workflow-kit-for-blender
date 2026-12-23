@@ -2302,3 +2302,76 @@ def test_shrink_wrap_axes_reverse_offset_rows():
             }),
         ])
         _clean()
+
+
+# --- one lattice on two objects: one ffd node ------------------------------------------------------------------------
+
+def test_lattice_on_two_objects_rows():
+    """Deform > Lattice on pCube1 + pCube2 is one ffd1 (operators.deformers._lattice); a value typed for ffd1 and its
+    Attribute Editor Delete reach every modifier of the node through operators.deformers.node_modifiers."""
+    import types
+    ae_nodes = _mod("ui.ae_nodes")
+    ae_rows = _mod("ui.ae_rows")
+    cb_inputs = _mod("ui.cb_inputs")
+    ow = _mod("operators.option_windows")
+
+    def _data_cube(name, x):
+        me = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=2.0)
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(name, me)
+        ob.location.x = x
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+    def two_cubes():
+        _clean()
+        a, b = _data_cube("pCube1", 0.0), _data_cube("pCube2", 3.0)
+        _pick(a, b)
+        return a, b
+
+    def two_cubes_lattice():
+        a, b = two_cubes()
+        _ok(bpy.ops.allset.deformer(kind='LATTICE'))
+        return a, b, bpy.data.objects["ffd1Lattice"]
+
+    def cb_row(s):
+        a, _b, _lat = s
+        _pick(a)
+        md = a.modifiers["ffd1"]
+        row = types.SimpleNamespace(kind="INPUT", name="maya:envelope", mod_type=md.type,
+                                    nth=cb_inputs._nth_of_type(a, md))
+        assert cb.apply_row_entry(row, "0.5") == 1
+
+    def _tab(ob):
+        _pick(ob)
+        key = next(k for k, label, _t in ae_nodes.tabs(ob) if label == "ffd1")
+        wm = bpy.context.window_manager
+        wm.allset_ae_tab, wm.allset_ae_kind = key, key.split(":", 1)[0]
+        return key
+
+    def ae_field(s):
+        _tab(s[2])
+        setattr(s[2], ae_rows.INPUT_TEXT.format(0), "0.5")
+
+    def ae_delete(s):
+        lat = s[2]
+        _ok(bpy.ops.allset.ae_modifier(modifier=_tab(lat), action='REMOVE'))
+
+    # the window context the other deformer rows run in (a headless test run can leave none behind)
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Lattice on two objects", "operators.deformers._lattice", two_cubes, {
+                "Deform > Lattice": _menu("Deform/Lattice"),
+                "Deform > Lattice option box": lambda _s: ow.run(ow.find_path("Deform/Lattice"), bpy.context, {}),
+                "script lattice": lambda _s: cmds.lattice("pCube1", "pCube2", oc=True),
+            }),
+            ("Deformer node on two objects", "operators.deformers.node_modifiers", two_cubes_lattice, {
+                "Channel Box INPUTS row on pCube1": cb_row,
+                "Attribute Editor field on ffd1Lattice": ae_field,
+                "Attribute Editor Delete on ffd1Lattice": ae_delete,
+            }),
+        ])

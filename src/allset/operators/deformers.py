@@ -497,6 +497,31 @@ def driven_modifiers(ob):
     return [md for o in bpy.data.objects for md in getattr(o, "modifiers", ()) if drives(md, ob)]
 
 
+def node_modifiers(md):
+    """Every modifier that is the same Maya deformer node as ``md``: one deformer made on several objects (Deform >
+    Lattice on pCube1 and pCube2 = one ffd1) is a modifier of that name on each object, all driven by the same lattice /
+    handle. ``md`` first; a modifier with no lattice / handle is a node of its own."""
+    handle = handle_of(md) if base_of(md) is not None else None
+    if handle is None:
+        return [md]
+    return [md] + [m for m in driven_modifiers(handle) if m.name == md.name and m != md]
+
+
+def one_per_node(mods):
+    """``mods`` with each Maya deformer node once (its first modifier): a lattice driving ffd1 on two objects lists
+    ffd1 once, like Maya."""
+    out, seen = [], set()
+    for md in mods:
+        handle = handle_of(md) if base_of(md) is not None else None
+        key = (md.name, handle.as_pointer()) if handle is not None else None
+        if key is not None and key in seen:
+            continue
+        if key is not None:
+            seen.add(key)
+        out.append(md)
+    return out
+
+
 # --- selection -------------------------------------------------------------------------------------------
 
 _DEFORMABLE = {'MESH', 'LATTICE', 'CURVE', 'SURFACE'}

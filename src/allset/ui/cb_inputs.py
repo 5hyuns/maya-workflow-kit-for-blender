@@ -66,7 +66,7 @@ def _inputs(ob):
     from ..operators import deformers, skin_method, skin_tools_199, type_manip
     return [m for m in getattr(ob, "modifiers", ()) if not display.is_preview(m) and not deformers.is_base(m)
             and not skin_tools_199.is_part(m) and not skin_method.is_part(m) and not type_manip.is_part(m)] \
-        + driven_modifiers(ob)
+        + deformers.one_per_node(driven_modifiers(ob))
 
 
 def shown_inputs(ob):
@@ -413,11 +413,17 @@ def _row_write(owner, kind, name, value):
     if kind == "BLEND":
         owner.value = value
         return
-    v = _virtual(owner, name)
-    if v is not None:
-        v.set(owner, value)
-    else:
-        setattr(owner, name, value)
+    owners = [owner]
+    if kind == "INPUT" and isinstance(owner, bpy.types.Modifier):
+        # one deformer node on several objects (ffd1 on pCube1 and pCube2): its attribute is one value, like Maya
+        from ..operators import deformers
+        owners = deformers.node_modifiers(owner)
+    for o in owners:
+        v = _virtual(o, name)
+        if v is not None:
+            v.set(o, value)
+        else:
+            setattr(o, name, value)
 
 
 def _modifier_props(mod, limit=10):
