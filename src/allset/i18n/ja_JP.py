@@ -7606,7 +7606,7 @@ STRINGS = {
     'Unparent method: Remove instance': 'ペアレント化解除の方法: インスタンスの除去',
     'Use Component Lookup (points pair by index)': 'コンポーネントルックアップを使用 (ポイントはインデックスで対応)',
     'Use Equal Multiplier (always on)': '均等な乗数を使用 (常にオン)',
-    'Use local mode / Local divisions (B-spline over all points)': 'ローカルモードを使用 / ローカル分割数 (すべてのポイントに B スプライン)',
+    'Use local mode off / Local divisions (made local, 2 2 2)': 'ローカルモードを使用 オフ / ローカル分割数 (ローカル 2 2 2 で作成)',
     'Use max distance / Max distance': '最大距離を使用 / 最大距離',
     'Use secondary NURBS or polygon object (the sculptor is a sphere)': '2 番目の NURBS またはポリゴンオブジェクトを使用 (スカルプタは球)',
     'Use surface isoparm: U / V axis': 'サーフェスのアイソパラムを使用: U / V 軸',

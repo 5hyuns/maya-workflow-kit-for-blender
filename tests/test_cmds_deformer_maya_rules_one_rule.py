@@ -21,7 +21,7 @@ compat = import_module(kit.MODULE + ".compat")
 
 # the Maya short names of the attributes the kit has rows for, per node
 SHORT = {
-    "ffd": {"en": "envelope"},
+    "ffd": {"en": "envelope", "lis": "localInfluenceS", "lit": "localInfluenceT", "liu": "localInfluenceU"},
     "cluster": {"en": "envelope"},
     "softMod": {"en": "envelope", "fr": "falloffRadius", "fcx": "falloffCenterX", "fcy": "falloffCenterY",
                 "fcz": "falloffCenterZ"},
@@ -35,7 +35,7 @@ SHORT = {
 
 # listAttr -k: Maya's keyable attributes of the node, in Maya's order, that the kit has rows for
 KEYABLE = {
-    "ffd": ["envelope"],
+    "ffd": ["envelope", "localInfluenceS", "localInfluenceT", "localInfluenceU"],
     "cluster": ["envelope"],
     "softMod": ["envelope", "falloffRadius", "falloffCenterX", "falloffCenterY", "falloffCenterZ"],
     "bend": ["envelope", "curvature", "lowBound", "highBound"],
@@ -61,7 +61,8 @@ def _value_of(base, long):
                 "alongZ"}:
         return True
     return {"projection": 2, "targetSmoothLevel": 1, "axisReference": 3, "smoothingIterations": 3, "lowBound": -0.5, "highBound": 0.5, "curvature": 30.0,
-            "falloffRadius": 2.5, "offset": 0.5, "targetInflation": 0.25, "dropoffDistance[0]": 0.75}.get(long, 0.5)
+            "falloffRadius": 2.5, "offset": 0.5, "targetInflation": 0.25, "dropoffDistance[0]": 0.75,
+            "localInfluenceS": 3, "localInfluenceT": 4, "localInfluenceU": 5}.get(long, 0.5)
 
 
 def _same(a, b):
@@ -191,7 +192,7 @@ def test_set_keyframe_with_a_deformer_node_selected():
     cubes, _lat, _key = nk._scene()
     cmds.select("ffd1")
     bpy.context.scene.frame_set(5)
-    assert cmds.setKeyframe() == 1
+    assert cmds.setKeyframe() == 4                 # envelope, localInfluenceS / T / U
     got = nk._same_on_both(cubes, "select ffd1; setKeyframe")
     assert [k[:2] for k in got] == [(5.0, 1.0)], got
     assert _curve_paths(cubes[0]) == [f"{nk.PATH}[0]"], _curve_paths(cubes[0])

@@ -148,6 +148,7 @@ from . import anim_layers_204  # noqa: E402  animation layers 4
 classes += anim_layers_204.classes
 from . import pins_205  # noqa: E402  UV / Proximity Pin, intermediate objects, wrap influences
 from . import bend_deformer  # noqa: E402  a lattice / surface bend follows its handle (#379)
+from . import ffd_local  # noqa: E402  ffd Local Influence S / T / U: the lattice's interpolation follows them
 from . import node_curves  # noqa: E402  one curve per attribute of a deformer node on several objects
 from . import skin_follow  # noqa: E402  a skin moves with its skeleton object; older files get it on load
 classes += pins_205.classes
@@ -396,6 +397,7 @@ def register():
     graph_curves_203.register_handlers()
     pins_205.register_handlers()
     bend_deformer.register_handlers()
+    ffd_local.register_handlers()
     node_curves.register_handlers()
     skin_follow.register_handlers()
     deformers_205b.register_handlers()
@@ -436,6 +438,7 @@ def unregister():
     deformers_205b.unregister_handlers()
     skin_follow.unregister_handlers()
     node_curves.unregister_handlers()
+    ffd_local.unregister_handlers()
     bend_deformer.unregister_handlers()
     pins_205.unregister_handlers()
     graph_curves_203.unregister_handlers()

@@ -445,8 +445,14 @@ _SW_NODE = _sw_node_rows()
 
 
 # Maya deformers made with default options: their Channel Box rows (only those Blender can hold)
+def _ffd_rows():
+    from . import ffd_local
+    return ffd_local.rows()
+
+
 ATTRS = {
-    "ffd": [_ENVELOPE],
+    # Maya: Envelope, Local Influence S / T / U (operators/ffd_local.py)
+    "ffd": [_ENVELOPE, *_ffd_rows()],
     "deltaMush": [_prop("smoothingIterations", "Smoothing Iterations", "INT", "iterations"),
                   _prop("smoothingStep", "Smoothing Step", "NONE", "factor"),
                   _prop("pinBorderVertices", "Pin Border Vertices", "BOOL", "use_pin_boundary")],
@@ -512,7 +518,8 @@ def _nl_maya(kind):
 
 
 MAYA_ATTRS = {
-    "ffd": (_EN,),
+    "ffd": (_EN, ("localInfluenceS", "lis", 2, 30), ("localInfluenceT", "lit", 2, 30),
+            ("localInfluenceU", "liu", 2, 30)),
     "cluster": (_EN,),
     "softMod": (_EN, ("falloffRadius", "fr", None, None), ("falloffCenterX", "fcx", None, None),
                 ("falloffCenterY", "fcy", None, None), ("falloffCenterZ", "fcz", None, None)),
@@ -781,6 +788,8 @@ def _lattice(context, v):
     # to (points - 1) units
     lob = _link(context, bpy.data.objects.new(f"{name}Lattice", lat))
     lat.points_u, lat.points_v, lat.points_w = s, u, t           # Maya S T U along X Y Z; Maya Y = Blender Z
+    from . import ffd_local
+    ffd_local.adopt(lob)                                         # Maya: Local mode, Local Influence 2 2 2
     size = hi - lo
     big = max(size.x, size.y, size.z, 1e-6)
     # Maya's ffd1Lattice Scale = the box size in Maya units (#95): the cm factor goes in

@@ -571,4 +571,7 @@ def rows(md):
         out.append(Attr(p[len(PREFIX):], name, "ROTATION" if subtype == 'ANGLE' else "NONE",
                         lambda m, n=name: values(m)[n], lambda m, v, n=name: set_value(m, n, v),
                         ((f'{field}["{p}"]', -1),)))
+    if kind == "ffd":                       # Local Influence S / T / U, held on the lattice like a whole-object ffd
+        from . import ffd_local
+        out.extend(ffd_local.rows())
     return out

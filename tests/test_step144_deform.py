@@ -204,8 +204,9 @@ def test_lattice_fits_selection_with_maya_divisions():
     after = _evaluated(cube)
     assert all(abs((q - p).z - 1.25) < 1e-4 for p, q in zip(before, after)), "points deform in lattice space"
     assert [m.name for m in cb._inputs(cube)] == ["ffd1"]            # ffd1Base (the hook) is part of ffd1
-    # INPUTS: the deformed mesh and the lattice both show ffd1 with Envelope 1
-    assert _rows(cube, md) == [("Envelope", "1")], _rows(cube, md)
+    # INPUTS: the deformed mesh and the lattice both show ffd1 with Envelope 1, Local Influence S / T / U 2
+    assert _rows(cube, md) == [("Envelope", "1"), ("Local Influence S", "2"), ("Local Influence T", "2"),
+                               ("Local Influence U", "2")], _rows(cube, md)
     assert cb.mod_node(md) in {cb.mod_node(m) for m in cb._inputs(lat)}
     assert ae.modifier_node(cube, md) == ("ffd1", "ffd")
     # ffd1LatticeShape: S / T / U Divisions 2 5 2
