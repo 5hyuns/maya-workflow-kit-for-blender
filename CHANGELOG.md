@@ -8,6 +8,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Changed
 - **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
   and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
+- **Keys on a deformer node on two objects** (#940): Key Selected, Breakdown, Key All, S, Set Key on Animated and
+  Auto Key key the node's attribute on every object it deforms, and Mute / Delete / Break Connections act on all of
+  them; a value typed in a Channel Box INPUTS row is auto-keyed.
 - **Deformer number fields drag in the Attribute Editor** (#939): Ctrl+middle-drag on ffd1, deltaMush1, wrap1,
   proximityWrap1, shrinkWrap1, cluster1, softMod1, textureDeformer1 and wire1 fields gives the same value and one
   undo step as typing it.
