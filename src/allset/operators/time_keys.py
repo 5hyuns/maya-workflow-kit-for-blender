@@ -119,13 +119,20 @@ def lead_node_keys(context=None):
     return hit[0], _node_keyable(hit[0], hit[1])
 
 
-def picked_node_keys(ob, context=None):
+def picked_node_keys(ob, context=None, shown_only=False):
     """Channel keys on ``ob`` of the deformer nodes picked beside the selected objects (a click opening ffd1 in
     pCube1's INPUTS = select -addFirst ffd1, or select -add ffd1): their keyable attributes, which S, Key > Set Key
-    and Key All Keyable key along with the object's own channels, like Maya (pCube1's 10 and ffd1's)."""
+    and Key All Keyable key along with the object's own channels, like Maya (pCube1's 10 and ffd1's). ``ob``'s
+    creation node picked the same way (polyCube1): its keyable attributes (``creation_keys.channel_keys``; S keys
+    Axis X / Y / Z too, Key All Keyable, ``shown_only``, only the rows the Channel Box shows)."""
     from ..ui import cb_nodes
+    from . import creation_keys, prim_history
     out = []
+    _owner, creation = prim_history.node_of(ob) if isinstance(ob, bpy.types.Object) else (None, None)
     for name in cb_nodes.picked_nodes(context):
+        if creation is not None and name == creation["name"]:
+            out += [k for k in creation_keys.channel_keys(ob, shown_only) if k not in out]
+            continue
         hit = cb_nodes.deformer_node(name)
         if hit is None:
             continue

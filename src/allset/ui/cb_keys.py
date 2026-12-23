@@ -74,6 +74,10 @@ def is_keyable(ob, key):
         return False
     if key == "v" and is_bone(ob):
         return False   # Bone.hide lives on the armature data, not in the object's action
+    if key.startswith(HISTORY_PREFIX):
+        from ..operators import creation_keys
+        if not creation_keys.is_keyable_name(ob, key):
+            return False     # like Maya: Create UVs (and a NURBS creation node here) is not keyable
     # like Maya, a hidden channel is never keyable
     return key not in _flag_list(ob, NONKEYABLE_PROP) and key not in _flag_list(ob, HIDDEN_PROP)
 

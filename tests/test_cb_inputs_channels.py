@@ -137,7 +137,8 @@ def test_creation_node_attributes_are_channels():
         assert ph.attrs(ph.node_of(ob)[0])["subdivisionsHeight"] == 3, ph.attrs(ph.node_of(ob)[0])
     assert len(a.data.vertices) > n0
     assert cb.field_drag_starts(bpy.context, key)
-    assert not cb.keyframe(a, key) and cb.channel_state(a, key) is None
+    # like Maya, a creation node attribute is keyable: a curve on the mesh (operators/creation_keys.py)
+    assert cb.keyframe(a, key) and cb.channel_state(a, key) == 'KEYED'
     cb.set_selected_channels([])
 
 

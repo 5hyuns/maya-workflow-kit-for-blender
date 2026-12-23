@@ -34,6 +34,7 @@ from . import component_local  # Ctrl+middle-drag with the Rotate / Scale tool (
 from . import live
 from . import live_translate
 from . import point_keys  # S on selected points keys their positions
+from . import creation_keys  # keys on creation node attributes (polyCube1 Width), played back by a rebuild
 from . import point_key_guard  # vertex keys follow their vertices when these are renumbered
 from . import lattice_pick  # lattice points picked where a deformer draws them
 from . import camera_overscan  # Maya camera Overscan (#313)
@@ -405,6 +406,7 @@ def register():
     curves_207.register_handlers()
     sweep_mesh.register()
     point_keys.register_handlers()
+    creation_keys.register_handlers()
     point_key_guard.register_handlers()
     type_manip.register_handlers()
     motion_trail_edit.register_handlers()
@@ -425,6 +427,7 @@ def unregister():
     type_manip.unregister_handlers()
     point_key_guard.unregister_handlers()
     point_keys.unregister_handlers()
+    creation_keys.unregister_handlers()
     autosave.unregister()
     sweep_mesh.unregister()
     ik_rp.unregister_handlers()
