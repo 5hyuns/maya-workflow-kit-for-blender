@@ -2776,7 +2776,7 @@ STRINGS = {
     'Maya adjustEdgeFlow: 1 follows the curvature, 0 is straight': 'Maya adjustEdgeFlow：1 跟隨曲率，0 為直線',
     'Maya axis triad in the bottom left of the view': '視圖左下角的 Maya 座標軸指示器',
     'Maya camera name (persp, top -Y, ...) at the bottom of the view': '視圖底部的 Maya 攝影機名稱 (persp、top -Y 等)',
-    "Maya cluster envelope = the Hook's strength": 'Maya 簇包絡 = 鉤掛的強度',
+    "Maya cluster envelope (-2 to 2)": 'Maya 簇包絡 (-2 到 2)',
     'Maya crease value (Absolute) or the change (Relative)': 'Maya 折痕值 (絕對) 或變化量 (相對)',
     'Maya diffuse of a material made by an older kit version: the share of the colour reflected (Base Color = Color x Diffuse through its Maya Diffuse node)': 'Maya 漫反射 (舊版套件建立的材質)：顏色被反射的比例 (基礎色 = 顏色 x 漫反射，經由其 Maya Diffuse 節點)',
     'Maya joint display scale': 'Maya 關節顯示比例',

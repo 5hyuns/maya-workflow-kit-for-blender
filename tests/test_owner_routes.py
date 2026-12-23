@@ -3170,3 +3170,26 @@ def test_shrink_wrap_smooth_axis():
             ("shrinkWrap Axis Reference", "operators.shrink_wrap_nodes.set_", make,
              entries("axisReference", "ar", 3)),
         ])
+
+
+# --- cluster1 / softMod1 Envelope -2..2, softMod1 Falloff Radius -----------------------------------------------------
+
+def test_envelope_range():
+    """cluster1 / softMod1 Envelope is written by hook_envelope.set_ and softMod1 Falloff Radius by
+    hook_envelope.radius_set, from the Channel Box row, the Attribute Editor field and setAttr."""
+    import test_deformer_rows_more_one_rule as more
+    import test_envelope_range_one_rule as env
+
+    def entries(node, key, short, value):
+        return {how: (lambda s, run=run: run(*s, value)) for how, run in more._entries(node, key, short).items()}
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("cluster Envelope", "operators.hook_envelope.set_", env._cluster,
+             entries("cluster1", "envelope", "en", 1.5)),
+            ("softMod Envelope", "operators.hook_envelope.set_", env._soft_mod,
+             entries("softMod1", "envelope", "en", -0.5)),
+            ("softMod Falloff Radius", "operators.hook_envelope.radius_set", env._soft_mod,
+             entries("softMod1", "falloffRadius", "fr", -1.0)),
+        ])

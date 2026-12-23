@@ -5868,7 +5868,7 @@
    "Cluster": "Cluster",
    "Envelope": "Envelope",
    "Falloff Radius": "Falloff Radius",
-   "Maya cluster envelope = the Hook's strength": "Maya cluster envelope = the Hook's strength",
+   "Maya cluster envelope (-2 to 2)": "Maya cluster envelope (-2 to 2)",
    "Maya units (softMod falloffRadius)": "Maya units (softMod falloffRadius)",
    "Soft Modification": "Soft Modification"
   },

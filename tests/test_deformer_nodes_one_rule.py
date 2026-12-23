@@ -111,7 +111,8 @@ def test_an_object_of_its_own_keeps_the_others_nodes():
     a, b = _cube(), _cube(5.0)
     keep, gone = _made("cluster", a), _made("cluster", b)
     assert history.release_handles(bpy.context.scene, [gone]) == 1
-    assert len(a.modifiers) == 1 and a.modifiers[0].object == keep and not b.modifiers
+    hooks = [m for m in a.modifiers if m.type == 'HOOK']         # a cluster on a mesh: its Envelope modifiers too
+    assert len(hooks) == 1 and hooks[0].object == keep and not b.modifiers, [m.name for m in b.modifiers]
 
 
 # --- one cluster ------------------------------------------------------------------------------------------------------
@@ -124,8 +125,9 @@ def test_one_cluster_for_every_object():
     assert bpy.ops.allset.cluster() == {'FINISHED'}
     handle = bpy.context.view_layer.objects.active
     assert len(bpy.data.objects) == before + 1
-    assert [m.name for m in a.modifiers] == [m.name for m in b.modifiers] and a.modifiers[0].object == handle
-    assert b.modifiers[0].object == handle and (handle.location - Vector((1.5, 0, 0))).length < 1e-5
+    assert [m.name for m in a.modifiers] == [m.name for m in b.modifiers]
+    assert a.modifiers["cluster1"].object == handle
+    assert b.modifiers["cluster1"].object == handle and (handle.location - Vector((1.5, 0, 0))).length < 1e-5
     was = _world(a) + _world(b)
     handle.location.z += 1.0
     assert all(((q - p) - Vector((0, 0, 1))).length < 1e-5 for p, q in zip(was, _world(a) + _world(b)))

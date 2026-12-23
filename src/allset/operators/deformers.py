@@ -64,7 +64,11 @@ def node_type(md):
 def is_base(md):
     """The Hook that carries a kit lattice's / wrap influence's transform (``ffd1Base``, ``wrap1Base``, see
     ``_base_hook``), or a wrap's extra influence ``wrap1Influence2`` + its Hook ``wrap1Influence2Base`` (
-    operators/wrap_influence.py): part of that node, not an INPUTS node of its own."""
+    operators/wrap_influence.py), or a cluster's / softMod's Envelope modifiers ``cluster1Rest`` / ``cluster1Envelope``
+    (operators/hook_envelope.py): part of that node, not an INPUTS node of its own."""
+    if md.type == 'NODES':
+        from . import hook_envelope
+        return hook_envelope.is_part(md)
     if md.type == 'SURFACE_DEFORM':
         return re.match(r"^wrap\d+Influence\d+$", md.name) is not None
     return md.type == 'HOOK' and re.match(r"^((ffd|wrap|proximityWrap)\d+|wrap\d+Influence\d+)Base$",
@@ -175,6 +179,21 @@ def _falloff_center(i):
         world[i] = float(v)
         md.center = mw.inverted_safe() @ world
     return get, set_, (("center", i),)
+
+
+def _soft_mod_radius():
+    """softMod Falloff Radius: any value, a negative one acts as its size, 0 moves no point (hook_envelope)."""
+    from . import hook_envelope
+    return (lambda md: hook_envelope.radius_get(md)), (lambda md, v: hook_envelope.radius_set(md, v)), \
+        (("falloff_radius", -1),)
+
+
+def _hook_rows(md, base):
+    """cluster / softMod rows of Hook ``md``: Envelope -2..2 on a mesh (hook_envelope), held where ``md`` keeps it."""
+    from . import hook_envelope
+    env = Attr("envelope", "Envelope", "NONE", hook_envelope.get, hook_envelope.set_,
+               ((hook_envelope.path(md), -1),))
+    return [env] + ATTRS[base][1:]
 
 
 def _wire_input(name):
@@ -440,7 +459,7 @@ ATTRS = {
                    _prop("alongY", "Along Y", "BOOL", "use_project_y"),
                    _prop("alongZ", "Along Z", "BOOL", "use_project_z")],
     "cluster": [_ENVELOPE],
-    "softMod": [_ENVELOPE, _prop("falloffRadius", "Falloff Radius", "LENGTH", "falloff_radius"),
+    "softMod": [_ENVELOPE, Attr("falloffRadius", "Falloff Radius", "LENGTH", *_soft_mod_radius()),
                 Attr("falloffCenterX", "Falloff Center X", "LENGTH", *_falloff_center(0)),
                 Attr("falloffCenterY", "Falloff Center Y", "LENGTH", *_falloff_center(1)),
                 Attr("falloffCenterZ", "Falloff Center Z", "LENGTH", *_falloff_center(2))],
@@ -574,6 +593,8 @@ def attrs(md):
         from . import shrink_wrap_nodes
         # a node made before its group had an input (Envelope) shows the rows it has
         return [a for a in _SW_NODE if shrink_wrap_nodes.ident(md, a.socket) is not None]
+    if base in ("cluster", "softMod") and md.type == 'HOOK':
+        return _hook_rows(md, base)
     return ATTRS.get(base) if base else None
 
 

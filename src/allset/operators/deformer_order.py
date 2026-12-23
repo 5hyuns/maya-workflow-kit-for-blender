@@ -48,6 +48,11 @@ def apply_order(ob, names):
         if cur != slot:
             with bpy.context.temp_override(object=ob):
                 bpy.ops.object.modifier_move_to_index(modifier=name, index=slot)
+    from . import hook_envelope           # a cluster's / softMod's Envelope modifiers go with it
+    for name in names:
+        md = mods.get(name)
+        if md is not None and md.type == 'HOOK':
+            hook_envelope.place_parts(md)
 
 
 def reorder_deformers(ob, a, b):
