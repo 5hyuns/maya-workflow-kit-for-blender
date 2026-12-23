@@ -631,8 +631,10 @@ def _bind(ob, md):
         raise RuntimeError(f"{md.name}: Blender couldn't bind {ob.name} to {md.target.name}.")
 
 
-def _surface(context, base, render_influence=True, select_driver=True):
-    items, drv = _driver(context)
+def _surface(context, base, render_influence=True, select_driver=True, components=False):
+    """Wrap / Proximity Wrap: Surface Deform to the influence (selected last). ``components``: in Edit Mode only the
+    picked points follow it (their vertex group; the other points keep their place, like Maya's Wrap)."""
+    items, drv = _driver(context, components=components)
     items = [(ob, idx) for ob, idx in items if ob.type == 'MESH']
     if drv is None or drv.type != 'MESH' or not items:
         raise RuntimeError("Select the object(s) to deform, then the influence object (a mesh).")
@@ -660,7 +662,8 @@ PROJECTIONS = {
 
 
 def _shrink_wrap(context, v):
-    items, drv = _driver(context)
+    # like Maya: in Edit Mode only the picked points (their vertex group) are wrapped
+    items, drv = _driver(context, components=True)
     if drv is None or drv.type != 'MESH' or not items:
         raise RuntimeError("Select the object(s) to deform, then the target object (a mesh).")
     method, pos, neg = PROJECTIONS[v["projection"]]
@@ -682,8 +685,24 @@ def _shrink_wrap(context, v):
     return items[0][0]
 
 
+def _picked_in_edit(context, drv):
+    """Meshes other than ``drv`` left in Edit Mode with picked vertices (the curve picked after them)."""
+    import bmesh
+    out = []
+    for ob in context.view_layer.objects:
+        if ob is drv or ob.type != 'MESH' or ob.mode != 'EDIT':
+            continue
+        if any(vt.select for vt in bmesh.from_edit_mesh(ob.data).verts):
+            out.append(ob)
+    return out
+
+
 def _curve_warp(context, v):
-    items, drv = _driver(context)
+    # Maya's Curve Warp deforms whole objects: picked components (then the curve) make no node
+    partial = bool(_picked_in_edit(context, context.active_object))
+    items, drv = _driver(context, components=True)
+    if partial or any(idx is not None for _ob, idx in items):
+        raise RuntimeError("No deformable objects selected.")
     if drv is None or drv.type != 'CURVE' or not items:
         raise RuntimeError("Select the object(s) to deform, then the curve.")
     name = new_name("curveWarp")
@@ -843,7 +862,8 @@ def create(context, kind, values=None):
     if kind == 'DELTA_MUSH':
         return _delta_mush(context, v)
     if kind == 'WRAP':
-        return _surface(context, "wrap", render_influence=v["render_influence"], select_driver=False)
+        return _surface(context, "wrap", render_influence=v["render_influence"], select_driver=False,
+                        components=True)
     if kind == 'PROXIMITY_WRAP':
         return _surface(context, "proximityWrap")
     if kind == 'SHRINK_WRAP':

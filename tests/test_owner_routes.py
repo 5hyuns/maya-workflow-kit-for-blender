@@ -2006,3 +2006,71 @@ def test_wire_sculpt_curve_rows():
              entries),
         ])
         _clean()
+
+
+def _cube_points_and_sphere():
+    """pCube1 with four points picked, then pSphere1 (the influence / target, active), both in Edit Mode."""
+    _clean()
+    ob = _cube()
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1.5)
+    sph = bpy.context.active_object
+    sph.name = "pSphere1"
+    for o, picked in ((ob, (0, 1, 2, 3)), (sph, ())):
+        for v in o.data.vertices:
+            v.select = v.index in picked
+        for e in o.data.edges:
+            e.select = False
+        for f in o.data.polygons:
+            f.select = False
+    _pick(ob, sph)
+    bpy.ops.object.mode_set(mode='EDIT')
+    return ob
+
+
+def _cube_and_curve():
+    _clean()
+    ob = _cube()
+    data = bpy.data.curves.new("curveShape1", 'CURVE')
+    sp = data.splines.new('POLY')
+    sp.points.add(1)
+    sp.points[1].co = (2.0, 0.0, 0.0, 1.0)
+    curve = bpy.data.objects.new("curve1", data)
+    bpy.context.scene.collection.objects.link(curve)
+    _pick(ob, curve)
+    return ob
+
+
+def test_wrap_shrink_wrap_curve_warp_sculpt_rows():
+    """Wrap / ShrinkWrap take the picked vertices from deform_points.points (Edit Mode); Curve Warp reads its points
+    there too (picked ones make no node); a sculpt in Stretch mode on curve CVs moves them by stretch_local, the
+    rule the Geometry Nodes sculpt on a mesh is built from."""
+    ow = _mod("operators.option_windows")
+
+    def box(path):
+        return lambda _s: _ok(ow.run(ow.find_path(path), bpy.context, {}))
+
+    def script(f):
+        def run(_s):
+            bpy.ops.object.mode_set(mode='OBJECT')
+            f()
+        return run
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):        # a New Scene row before leaves no window
+        run_rows([
+            ("Points a new deformer takes (picked vertices, Wrap / ShrinkWrap)", "operators.deform_points.points",
+             _cube_points_and_sphere, {
+                 "Deform > Wrap": _menu("Deform/Wrap"),
+                 "Deform > Wrap option box": box("Deform/Wrap"),
+                 "Deform > ShrinkWrap": _menu("Deform/ShrinkWrap"),
+                 "Deform > ShrinkWrap option box": box("Deform/ShrinkWrap"),
+             }),
+            ("Points a new deformer takes (Curve Warp)", "operators.deform_points.points", _cube_and_curve, {
+                "Deform > Curve Warp": _menu("Deform/Curve Warp"),
+            }),
+            ("Sculpt Stretch point rule", "operators.tension_solidify_sculpt_nodes.stretch_local", _curve_cvs_picked, {
+                "Deform > Sculpt": _menu("Deform/Sculpt"),
+                "Deform > Sculpt option box": box("Deform/Sculpt"),
+                "script sculpt": script(lambda: cmds.sculpt("curve1.cv[1:2]")),
+            }),
+        ])
+        _clean()
