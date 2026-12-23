@@ -1887,3 +1887,72 @@ def test_move_rotate_step_snap_rows():
         ])
     finally:
         fresh()
+
+
+def test_step_snap_modes_rows():
+    """Rotate steps (Relative = the turn, Absolute = the value reached) go through manip_rotate.step_angle; the
+    options marking menus' Relative items flip only the snap relative through snap_align.toggle_relative; the Move
+    axis leaving World turns its snap relative on through snap_align.follow_move_axis; the extrude manipulator's move
+    reads the Move tool's mode from snap_align.step_kind."""
+    hold = _mod("operators.hold")
+    snap_align = _mod("operators.snap_align")
+    settings_follow = _mod("operators.settings_follow")
+    manip_rotate = _mod("operators.manip_rotate")
+    extrude_manipulator = _mod("ui.extrude_manipulator")
+
+    def fresh():
+        ts = bpy.context.scene.tool_settings
+        hold.end_all(ts)
+        bpy.context.scene.pop(snap_align.STEP_PROP, None)
+        bpy.context.scene.transform_orientation_slots[1].type = 'GLOBAL'
+        ts.use_snap = False
+        return ts
+
+    def object_axis():
+        ts = fresh()
+        bpy.context.scene.transform_orientation_slots[1].type = 'LOCAL'
+        return ts
+
+    def in_window(entry):
+        def run(ts):
+            with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+                return entry(ts)
+        return run
+
+    def move_relative_mode(_ts):
+        action = next(i[1] for i in menus.OPT_MOVE.radial["E"][1].items if i[0] == "Relative Mode")
+        assert modal.run_action(bpy.context, action) & {'FINISHED'}
+
+    def button(mode):
+        return lambda _ts: bpy.ops.allset.step_snap('EXEC_DEFAULT', True, kind='TRANSLATE', mode=mode)
+    try:
+        run_rows([
+            ("Rotate tool step (Relative / Absolute)", "operators.manip_rotate.step_angle", fresh, {
+                "Rotate manipulator ring drag (LMB / MMB)": Static(manip_rotate.ALLSET_OT_manip_rotate._value),
+            }),
+            ("Step Snap Relative item", "operators.snap_align.toggle_relative", fresh, {
+                "Move options marking menu > Snap > Relative Mode": in_window(move_relative_mode),
+                "Rotate options marking menu > Relative": in_window(_marking("OPT_ROTATE", "Relative")),
+                "Scale options marking menu > Relative": in_window(_marking("OPT_SCALE", "SE")),
+            }),
+            ("Move axis other than World: snap relative on", "operators.snap_align.follow_move_axis", object_axis, {
+                "axis orientation changed (message bus)": lambda _ts: settings_follow._move_axis(),
+                "Move Tool Settings > Step Snap buttons": button('ABSOLUTE'),
+                "Move options marking menu > Snap > Discrete Move": in_window(_marking_sub("OPT_MOVE", "E", "E")),
+                "transform start (tool change, manipulator press)": lambda ts: snap_align.apply_tool(ts, 'TRANSLATE'),
+            }),
+            ("Move tool Step Snap mode (extrude manipulator)", "operators.snap_align.step_kind", fresh, {
+                "extrude manipulator move drag": Static(extrude_manipulator.ALLSET_OT_extrude_drag._snap),
+            }),
+        ])
+    finally:
+        fresh()
+
+
+def _marking_sub(menu_name, where, sub_where):
+    """A radial item of a radial submenu of a marking menu, run the way the marking menu runs it."""
+    def run(_state):
+        action = getattr(menus, menu_name).radial[where][1].radial[sub_where][1]
+        res = modal.run_action(bpy.context, action)
+        assert res & {'FINISHED', 'RUNNING_MODAL'}, (menu_name, where, sub_where, res)
+    return run

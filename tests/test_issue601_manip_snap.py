@@ -73,10 +73,10 @@ def test_step_and_grid_rounding_on_a_turned_frame():
     axis = turn.col[0]
     # 2.3 along the turned X axis -> 2 whole steps along it
     assert close(mm.step_offset(axis * 2.3, Vector(), turn, 1.0, False), axis * 2.0)
-    # absolute: the move in whole steps, the pivot (0.4 along) put onto that grid as well: 0.4 + 2 - 0.4
+    # absolute: like Maya, the place reached (0.4 + 2.3 along) rounded to a whole step: 3
     centre = turn @ Vector((0.4, 0.0, 0.0))
     got = mm.step_offset(axis * 2.3, centre, turn, 1.0, True, lambda v: axis * v.dot(axis))
-    assert close(turn.inverted() @ (centre + got), (2.0, 0.0, 0.0))
+    assert close(turn.inverted() @ (centre + got), (3.0, 0.0, 0.0))
     # grid (X): the pivot onto the world grid point nearest where it goes, kept on the axis
     got = mm.grid_offset(axis * 2.3, Vector(), 1.0, lambda v: axis * v.dot(axis))
     want = Vector((round(axis.x * 2.3), round(axis.y * 2.3), 0)).dot(axis) * axis

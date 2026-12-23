@@ -389,15 +389,14 @@ def round_in(vec, frame, step):
 
 
 def step_offset(delta, center, frame, step, absolute, constrain=None):
-    """``delta`` rounded the way Blender's increment snap (J) rounds a move: in whole steps along the axes of
-    ``frame``; ``absolute`` puts the pivot ``center`` on that grid as well, and ``constrain`` (vector -> vector) then
-    keeps the sum on the handle's axis or plane."""
-    out = round_in(delta, frame, step)
-    if absolute:
-        out = out + round_in(center, frame, step) - center
-        if constrain is not None:
-            out = constrain(out)
-    return out
+    """``delta`` of a stepped move (J, Step Snap), the one rule for every Move step: like Maya, relative rounds the
+    move to whole steps along the axes of ``frame``; ``absolute`` rounds the place reached, ``center + delta``, to
+    whole steps and returns the move that gets the pivot ``center`` there; ``constrain`` (vector -> vector) then keeps
+    it on the handle's axis or plane."""
+    if not absolute:
+        return round_in(delta, frame, step)
+    out = round_in(center + delta, frame, step) - center
+    return constrain(out) if constrain is not None else out
 
 
 def grid_offset(delta, center, step, project=None):

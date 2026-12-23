@@ -27,7 +27,8 @@ def _settings(sc, axis, rotate_axis, snap, radius, sym_on, axis_sym, pin):
     ts = sc.tool_settings
     sc.transform_orientation_slots[1].type = axis
     sc.transform_orientation_slots[2].type = rotate_axis
-    snap_align.set_step_snap(ts, 'TRANSLATE', 'ABSOLUTE' if snap else 'OFF')
+    # Relative: like Maya, Move has Absolute only with World axes (A's axis is Normal)
+    snap_align.set_step_snap(ts, 'TRANSLATE', 'RELATIVE' if snap else 'OFF')
     sc.allset_soft_radius = radius
     ts.proportional_edit_falloff = 'SPHERE' if sym_on else 'SMOOTH'
     ts.use_transform_correct_face_attributes = sym_on
@@ -43,7 +44,7 @@ def _assert_settings(sc, axis, rotate_axis, snap, radius, sym_on, axis_sym, pin,
            snap_align.step_snap_mode(ts, 'TRANSLATE'), round(sc.allset_soft_radius, 4), ts.proportional_edit_falloff,
            ts.use_transform_correct_face_attributes, sc.allset_symmetry.on, sc.allset_symmetry.axis,
            sc.allset_mesh_tools.weld_preserve_uvs, bpy.context.window_manager.allset_pin_pivot)
-    want = (axis, rotate_axis, 'ABSOLUTE' if snap else 'OFF', round(radius, 4), 'SPHERE' if sym_on else 'SMOOTH',
+    want = (axis, rotate_axis, 'RELATIVE' if snap else 'OFF', round(radius, 4), 'SPHERE' if sym_on else 'SMOOTH',
             sym_on, sym_on, axis_sym, not sym_on, pin)
     assert got == want, f"{where}: {got} != {want}"
 

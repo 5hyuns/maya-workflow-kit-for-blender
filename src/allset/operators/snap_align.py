@@ -512,6 +512,8 @@ def _put(rec, kind, mode):
 def step_kind(ts, kind):
     """'RELATIVE' / 'ABSOLUTE': how the tool ``kind`` steps when it steps, whether its Step Snap is on or off (its
     snap relative, else ``START_MODE``). Like Maya, Relative, then Off, then on again steps relative."""
+    if not absolute_offered(ts.id_data, kind):
+        return 'RELATIVE'               # Move with another axis than World: like Maya, it has only Relative
     rec = _record(ts)
     relative = rec.get(RELATIVE_KEY + kind)
     if relative is not None:
@@ -541,10 +543,27 @@ TOOL_KINDS = {"builtin.move": 'TRANSLATE', "builtin.rotate": 'ROTATE', "builtin.
 def absolute_offered(scene, kind):
     """Maya offers Move's Absolute step snap only while its axis orientation is World (Move Tool Settings);
     Rotate and Scale always offer it."""
-    if kind != 'TRANSLATE':
+    if kind != 'TRANSLATE' or scene is None:
         return True
     from ..ui import manipulator
     return manipulator.slot_type(scene, kind) == 'GLOBAL'
+
+
+def follow_move_axis(scene):
+    """The Move tool's axis orientation set to another than World (any entry: Tool Settings, the options marking
+    menu, the pivot menus): like Maya, the tool's snap relative turns on and stays on when World comes back. True
+    when it changed."""
+    if scene is None or absolute_offered(scene, 'TRANSLATE'):
+        return False
+    ts = scene.tool_settings
+    rec = _record(ts)
+    if rec.get(RELATIVE_KEY + 'TRANSLATE') is True and rec.get('TRANSLATE') != 'ABSOLUTE':
+        return False
+    rec[RELATIVE_KEY + 'TRANSLATE'] = True
+    if rec.get('TRANSLATE') == 'ABSOLUTE':
+        rec['TRANSLATE'] = 'RELATIVE'
+    _store(ts, rec)
+    return True
 
 
 # scene -> Blender's Absolute Grid Snap flag as the kit last knew it: another value is the user's, set in Blender's
@@ -576,6 +595,11 @@ def take_absolute(context):
     kind = active_kind(context)
     # the active tool's snap relative (on or off); without one, every tool whose Step Snap is on
     kinds = (kind,) if kind else [k for k in STEP_FLAGS if rec.get(k) in ('RELATIVE', 'ABSOLUTE')]
+    if mode == 'ABSOLUTE' and not absolute_offered(scene, 'TRANSLATE'):
+        kinds = [k for k in kinds if k != 'TRANSLATE']     # Move stays Relative with another axis than World
+        if kind == 'TRANSLATE':
+            ts.use_snap_grid_absolute = False
+            note_absolute(ts)
     changed = [k for k in kinds if step_kind(ts, k) != mode]
     if not changed:
         return False
@@ -602,6 +626,8 @@ def apply_tool(ts, kind):
         return False
     if kind == 'ROTATE':
         start_rotate_step(ts)
+    if kind == 'TRANSLATE':
+        follow_move_axis(ts.id_data)
     want = step_kind(ts, kind) == 'ABSOLUTE'
     if ts.use_snap_grid_absolute != want:
         ts.use_snap_grid_absolute = want
@@ -698,9 +724,35 @@ def settle_affect(ts):
     return n
 
 
+def toggle_relative(ts, kind):
+    """The options marking menu's Relative item (Relative Mode for Move): like Maya, it flips only the tool's snap
+    relative, whether its Step Snap is on or off. Move with another axis than World stays Relative. Returns the
+    mode the tool steps in now."""
+    if kind == 'TRANSLATE':
+        follow_move_axis(ts.id_data)
+    mode = 'ABSOLUTE' if step_kind(ts, kind) == 'RELATIVE' else 'RELATIVE'
+    if mode == 'ABSOLUTE' and not absolute_offered(ts.id_data, kind):
+        return 'RELATIVE'
+    rec = _record(ts)
+    rec[RELATIVE_KEY + kind] = mode == 'RELATIVE'
+    if rec.get(kind) in ('RELATIVE', 'ABSOLUTE'):
+        rec[kind] = mode
+    _store(ts, rec)
+    if own_step_on(ts, kind):
+        ts.use_snap_grid_absolute = mode == 'ABSOLUTE'
+        note_absolute(ts)
+    return mode
+
+
 def set_step_snap(ts, kind, mode):
+    if mode == 'TOGGLE_RELATIVE':
+        return toggle_relative(ts, kind)
+    if kind == 'TRANSLATE':
+        follow_move_axis(ts.id_data)
     if mode == 'TOGGLE':
         mode = 'OFF' if step_snap_mode(ts, kind) != 'OFF' else step_kind(ts, kind)
+    if mode == 'ABSOLUTE' and not absolute_offered(ts.id_data, kind):
+        mode = 'RELATIVE'               # like Maya, Move offers Absolute only with World axes
     rec = _record(ts)
     _put(rec, kind, mode)
     _store(ts, rec)
@@ -751,7 +803,7 @@ class ALLSET_OT_step_snap(bpy.types.Operator):
 
     kind: EnumProperty(items=(('TRANSLATE', "Move", ""), ('ROTATE', "Rotate", ""), ('RESIZE', "Scale", "")))
     mode: EnumProperty(items=(('OFF', "Off", ""), ('RELATIVE', "Relative", ""), ('ABSOLUTE', "Absolute", ""),
-                              ('TOGGLE', "Toggle", "")))
+                              ('TOGGLE', "Toggle", ""), ('TOGGLE_RELATIVE', "Toggle Relative", "")))
 
     def execute(self, context):
         got = set_step_snap(context.scene.tool_settings, self.kind, self.mode)

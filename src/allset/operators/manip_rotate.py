@@ -58,11 +58,34 @@ def snap_kinds(ts, ctrl=False):
     return snap_align.tool_snap_kinds(ts, 'ROTATE', ctrl)
 
 
-def step_angle(angle, step):
-    """``angle`` rounded to whole ``step``s (Blender's increment snap of a rotation)."""
+def step_angle(angle, step, mode='RELATIVE', start=0.0):
+    """The turn ``angle`` of a stepped Rotate drag, the one rule for every Rotate step: like Maya, Relative (the
+    Rotate tool's snap relative on) rounds the turn to whole ``step``s; Absolute rounds the value reached,
+    ``start + angle``, to a whole step and returns the turn that gets there."""
     if step <= 0.0:
         return angle
+    if mode == 'ABSOLUTE':
+        return round((start + angle) / step) * step - start
     return round(angle / step) * step
+
+
+def start_angle(context, axis):
+    """The value an Absolute step puts on whole steps for a turn about the world ``axis``: the active object's Euler
+    rotation channel that turns about that axis (signed like the turn), else 0 (the turn itself is stepped)."""
+    if context.mode != 'OBJECT':
+        return 0.0
+    ob = context.active_object
+    if ob is None or ob.rotation_mode not in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX') or not ob.select_get():
+        return 0.0
+    from ..ui import manipulator
+    gimbal = manipulator.gimbal_axes(ob)
+    axis = axis.normalized()
+    for i in range(3):
+        col = gimbal.col[i].normalized()
+        d = col.dot(axis)
+        if abs(abs(d) - 1.0) < 1e-5:
+            return ob.rotation_euler[i] if d > 0.0 else -ob.rotation_euler[i]
+    return 0.0
 
 
 class ALLSET_OT_manip_rotate(bpy.types.Operator):
@@ -147,6 +170,7 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
             return self._blender(context)
         self._center2d = (c2d.x + region.x, c2d.y + region.y)
         self._flip = facing(rv3d, center, axis.normalized())
+        self._start = start_angle(context, axis)
         self._prev = (event.mouse_x, event.mouse_y)
         self._turn = 0.0
         self._precise = False
@@ -165,7 +189,8 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
         if "step" in kinds:
             ts = context.scene.tool_settings
             step = ts.snap_angle_increment_3d_precision if self._precise else ts.snap_angle_increment_3d
-            angle = step_angle(angle, step)
+            from .snap_align import step_kind
+            angle = step_angle(angle, step, step_kind(ts, 'ROTATE'), self._start)
         return angle
 
     def _apply(self, context, angle, final=False):

@@ -4728,6 +4728,7 @@ STRINGS = {
     'Toggle Pivot Edit': '切换枢轴编辑',
     'Toggle Proxy Display': '切换代理显示',
     'Toggle Reflection': '切换反射',
+    'Toggle Relative': '切换相对',
     'Toggle Selected Labels': '切换选定标签',
     'Toggle Shell Borders': '切换壳边界',
     'Toggle Show': '切换显示',

@@ -51,6 +51,8 @@ def _orient(kind, slot=0):
 
 
 def _step(kind, mode='TOGGLE'):
+    # like Maya, the snap items (Discrete Move / Rotate, Snap Scale) flip only the tool's Step Snap and the Relative
+    # items only its snap relative ('TOGGLE_RELATIVE'); each is a check box of that state
     return ("allset.step_snap", {"kind": kind, "mode": mode})
 
 
@@ -922,7 +924,7 @@ OPT_MOVE = MarkingMenu(
             "E": ("Discrete Move", _step('TRANSLATE')),
             "SE": ("Vertex", ("allset.snap_toggle", {"snap": 'POINT'})),
             "SW": ("Face Center", None),
-        }, items=[("Relative Mode", _step('TRANSLATE', 'RELATIVE'))])),
+        }, items=[("Relative Mode", _step('TRANSLATE', 'TOGGLE_RELATIVE'))])),
         "SW": ("Axis", Sub(radial={
             "NW": ("Normal", _orient('NORMAL', 1)),
             "W": ("Parent", _orient('PARENT', 1)),
@@ -966,7 +968,7 @@ OPT_ROTATE = MarkingMenu(
         ("Preserve UVs", PRESERVE_UVS),
         ("Preserve Children", PRESERVE_CHILDREN),
         ("Tweak Mode", TWEAK_MODE),
-        ("Relative", _step('ROTATE', 'RELATIVE')),
+        ("Relative", _step('ROTATE', 'TOGGLE_RELATIVE')),
         DIVIDER,
         ("Rotate Options", TOOL_SETTINGS),
     ])
@@ -985,7 +987,7 @@ OPT_SCALE = MarkingMenu(
             "SW": ("Custom", _custom_axis(3)),
         })),
         "E": ("Snap Scale", _step('RESIZE')),
-        "SE": ("Relative", _step('RESIZE', 'RELATIVE')),
+        "SE": ("Relative", _step('RESIZE', 'TOGGLE_RELATIVE')),
         "N": SYMMETRY,
         "S": _select_prefs(),
     },

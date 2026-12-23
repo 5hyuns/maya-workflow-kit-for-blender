@@ -575,7 +575,9 @@ class ALLSET_OT_extrude_drag(bpy.types.Operator):
             under = self._under_mouse(context, event)
             return raw if under is None else manip_move.grid_offset(under, self._c, step, self._project)
         frame = self._frame3 if self._role != 'FREE' else Matrix.Identity(3)
-        return manip_move.step_offset(raw, self._c, frame, step, ts.use_snap_grid_absolute, self._project)
+        from ..operators.snap_align import step_kind
+        return manip_move.step_offset(raw, self._c, frame, step, step_kind(ts, 'TRANSLATE') == 'ABSOLUTE',
+                                      self._project)
 
     def _screen_dir(self, context, axis):
         region, rv3d = context.region, context.region_data

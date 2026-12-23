@@ -252,6 +252,12 @@ def checked(action):
         if op == "allset.mm_camera_based":        # Camera-Based Selection = select-through off
             from .. import preferences
             return not preferences.get(bpy.context).select_through
+        if op == "allset.step_snap":               # Move / Rotate / Scale options: snap, snap relative
+            from ..operators import snap_align
+            ts = bpy.context.scene.tool_settings
+            if props.get("mode") == 'TOGGLE_RELATIVE':
+                return snap_align.step_kind(ts, props["kind"]) == 'RELATIVE'
+            return snap_align.own_step_on(ts, props["kind"])
         if op == "allset.uv_step_snap":            # UV Editor tool option menus
             from ..operators import snap_align
             return snap_align.uv_step_snap_on(bpy.context.scene.tool_settings, props["kind"])

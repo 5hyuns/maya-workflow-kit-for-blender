@@ -4728,6 +4728,7 @@ STRINGS = {
     'Toggle Pivot Edit': 'ピボット編集の切り替え',
     'Toggle Proxy Display': 'プロキシ表示を切り替え',
     'Toggle Reflection': '反射の切り替え',
+    'Toggle Relative': '相対の切り替え',
     'Toggle Selected Labels': '選択したラベルを切り替え',
     'Toggle Shell Borders': 'シェル境界の切り替え',
     'Toggle Show': '表示の切り替え',

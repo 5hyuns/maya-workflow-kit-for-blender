@@ -6,7 +6,8 @@
 - Auto Keying -> the kit's Auto Key, and Blender's goes off, so only one of them keys
   (``auto_key.take_blender_switch``);
 - the Viewport Overlays' Grid Scale -> the Maya grid (``units.take_grid_scale``);
-- Absolute Grid Snap -> Step Snap Relative / Absolute of the active tool (``snap_align.take_absolute``).
+- Absolute Grid Snap -> Step Snap Relative / Absolute of the active tool (``snap_align.take_absolute``);
+- the Move tool's axis orientation leaving World -> its snap relative on (``snap_align.follow_move_axis``).
 
 Blender tells about such a change through the message bus. A file load drops those subscriptions, and an undo / redo
 puts values back without telling anyone: both start the comparison again.
@@ -36,12 +37,18 @@ def _absolute():
     snap_align.take_absolute(bpy.context)
 
 
+def _move_axis():
+    if snap_align.follow_move_axis(bpy.context.scene):
+        snap_align.apply_active(bpy.context)
+
+
 WATCHED = (
     ("Mesh", "use_mirror_x", _mirror), ("Mesh", "use_mirror_y", _mirror), ("Mesh", "use_mirror_z", _mirror),
     ("Mesh", "use_mirror_topology", _mirror),
     ("ToolSettings", "use_keyframe_insert_auto", _auto_keying),
     ("View3DOverlay", "grid_scale", _grid_scale),
     ("ToolSettings", "use_snap_grid_absolute", _absolute),
+    ("TransformOrientationSlot", "type", _move_axis),
 )
 
 
