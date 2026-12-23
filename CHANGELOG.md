@@ -6,6 +6,18 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Wire and Sculpt on NURBS curves** (#937): on the whole curve or on picked CVs, from the menu, the option box and
+  the `wire` / `sculpt` commands (`wire` returns the node and the wire curve; `sculpt` starts at Maximum
+  Displacement 1).
+- **Sculpt Stretch** (#937): points follow the sculptor moved off its stretch origin as in Maya, on meshes and curves.
+- **Wrap, ShrinkWrap and Proximity Wrap on picked vertices** (#937) deform only the picked points, also with the
+  driver picked outside Edit Mode; Curve Warp refuses picked points with "No deformable objects selected.".
+- **Proximity Wrap drivers** (#937): the Attribute Editor's Manage Drivers adds or removes the selected object as a
+  driver, an added driver moves the points at once, and one object alone makes a node with no driver.
+- **ShrinkWrap projections** (#937): one node for every projection, with a Projection row that changes the points at
+  once. Toward Inner Object and Toward Center aim at the world origin (Bounding Box Center: the target's box
+  centre), Vertex Normals casts along minus the normal, Parallel To Axes casts along the sum of the Along axes,
+  Offset follows the target's shading normal, and Target Inflation is new.
 - **Grid Options saved by older versions** (#935): a saved grid with no unit is read in the unit its numbers were
   given in, so a new centimetre scene shows the 12 / 5 / 5 grid again, and the unit is now always saved with it.
 - **Step Snap Relative / Absolute** (#936): Move, Rotate and Scale start Absolute, and Rotate snaps by 15 degrees at first;
