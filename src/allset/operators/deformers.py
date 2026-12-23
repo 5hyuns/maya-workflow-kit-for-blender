@@ -28,7 +28,7 @@ from .. import i18n
 BASES = {
     "ffd": ('LATTICE', "ffd"), "deltaMush": ('CORRECTIVE_SMOOTH', "deltaMush"), "wrap": ('SURFACE_DEFORM', "wrap"),
     "proximityWrap": ('SURFACE_DEFORM', "proximityWrap"),
-    "shrinkWrap": ('SHRINKWRAP', "shrinkWrap"),  # toward the centre: Geometry Nodes, operators/shrink_wrap_nodes.py
+    "shrinkWrap": ('NODES', "shrinkWrap"),  # Geometry Nodes, operators/shrink_wrap_nodes.py
     "cluster": ('HOOK', "cluster"), "softMod": ('HOOK', "softMod"),
     "bend": ('NODES', "nonLinear"),       # on a mesh: Geometry Nodes, operators/bend_deformer.py
     # on a mesh / curve: Geometry Nodes, operators/nonlinear_nodes.py
@@ -39,10 +39,10 @@ BASES = {
 }
 # a node that can also be another modifier type: a nonlinear on a lattice / surface (no Geometry Nodes there: a
 # Simple Deform / Wave modifier with no effect of its own + a shape key, operators/nonlinear_math.py), and every one
-# made by earlier versions, is a Simple Deform (Sine / Wave: a Wave modifier); a shrinkWrap toward the centre is
-# Geometry Nodes (operators/shrink_wrap_nodes.py)
+# made by earlier versions, is a Simple Deform (Sine / Wave: a Wave modifier); a shrinkWrap made by earlier versions
+# is a Shrinkwrap modifier
 OTHER_TYPES = {"bend": 'SIMPLE_DEFORM', "twist": 'SIMPLE_DEFORM', "squash": 'SIMPLE_DEFORM',
-               "flare": 'SIMPLE_DEFORM', "sine": 'WAVE', "wave": 'WAVE', "shrinkWrap": 'NODES'}
+               "flare": 'SIMPLE_DEFORM', "sine": 'WAVE', "wave": 'WAVE', "shrinkWrap": 'SHRINKWRAP'}
 _NAME = re.compile(r"^([A-Za-z]+?)(\d+)$")
 
 
@@ -364,20 +364,23 @@ def _nl_rows(kind):
 
 
 class _SwNodeInput(Attr):
-    """A Maya shrinkWrap attribute on the kit's toward-centre node: the input ``socket`` of its node group
-    (operators/shrink_wrap_nodes.py)."""
+    """A Maya shrinkWrap attribute on the kit's node: the input ``socket`` of its node group
+    (operators/shrink_wrap_nodes.py); ``choices``: an enum attribute (Projection)."""
 
-    def __init__(self, key, label, kind, socket):
+    def __init__(self, key, label, kind, socket, choices=()):
         self.key, self.label, self.kind, self.socket = key, label, kind, socket
+        self.choices = tuple(choices)
 
     def get(self, md):
         from . import shrink_wrap_nodes
         v = shrink_wrap_nodes.get(md, self.socket)
-        return bool(v) if self.kind == "BOOL" else float(v or 0.0)
+        if self.kind == "BOOL":
+            return bool(v)
+        return int(v or 0) if self.kind == "ENUM" else float(v or 0.0)
 
     def set(self, md, v):
         from . import shrink_wrap_nodes
-        shrink_wrap_nodes.set_(md, self.socket, bool(v) if self.kind == "BOOL" else float(v))
+        shrink_wrap_nodes.set_(md, self.socket, v)
 
     @property
     def paths(self):
@@ -386,13 +389,21 @@ class _SwNodeInput(Attr):
         return ((p, -1),) if p is not None else ()
 
 
-# the same rows as a Shrinkwrap modifier's (ATTRS["shrinkWrap"])
-_SW_NODE = [_SwNodeInput("offset", "Offset", "LENGTH", "Offset"),
-            _SwNodeInput("bidirectional", "Bidirectional", "BOOL", "Bidirectional"),
+def _sw_node_rows():
+    from .shrink_wrap_nodes import PROJECTIONS
+    return [_SwNodeInput("projection", "Projection", "ENUM", "Projection", PROJECTIONS),
             _SwNodeInput("reverse", "Reverse", "BOOL", "Reverse"),
+            _SwNodeInput("bidirectional", "Bidirectional", "BOOL", "Bidirectional"),
+            _SwNodeInput("boundingBoxCenter", "Bounding Box Center", "BOOL", "Bounding Box Center"),
             _SwNodeInput("alongX", "Along X", "BOOL", "Along X"),
             _SwNodeInput("alongY", "Along Y", "BOOL", "Along Y"),
-            _SwNodeInput("alongZ", "Along Z", "BOOL", "Along Z")]
+            _SwNodeInput("alongZ", "Along Z", "BOOL", "Along Z"),
+            _SwNodeInput("offset", "Offset", "LENGTH", "Offset"),
+            _SwNodeInput("targetInflation", "Target Inflation", "LENGTH", "Target Inflation")]
+
+
+# the kit shrinkWrap node's rows, in Maya's order
+_SW_NODE = _sw_node_rows()
 
 
 # Maya deformers made with default options: their Channel Box rows (only those Blender can hold)
@@ -670,14 +681,27 @@ def _bind(ob, md):
 def _surface(context, base, render_influence=True, select_driver=True, components=False):
     """Wrap / Proximity Wrap: Surface Deform to the influence / driver (selected last). ``components``: in Edit Mode
     only the picked points follow it (their vertex group; the other points keep their place, like Maya's Wrap, and
-    like Maya's Proximity Wrap made on the picked points and then given the driver)."""
+    like Maya's Proximity Wrap made on the picked points and then given the driver). A Proximity Wrap on one object
+    (no driver picked after it) has no driver yet, like Maya's: the Attribute Editor's Manage Drivers adds one."""
     items, drv = _driver(context, components=components)
     items = [(ob, idx) for ob, idx in items if ob.type == 'MESH']
+    if base == "proximityWrap" and not items and drv is not None and drv.type == 'MESH':
+        items, drv = [(ob, idx) for ob, idx in _deformed(context) if ob.type == 'MESH'], None
+        if items:
+            name = new_name(base)
+            for ob, idx in items:
+                _add(ob, name, 'SURFACE_DEFORM', idx)
+            deformed = [ob for ob, _i in items]
+            _select_only(context, deformed, deformed[0])
+            return deformed[0]
     if drv is None or drv.type != 'MESH' or not items:
         raise RuntimeError("Select the object(s) to deform, then the influence object (a mesh).")
     name = new_name(base)
     for ob, idx in items:
         md = _add(ob, name, 'SURFACE_DEFORM', idx)
+        if base == "proximityWrap":
+            proximity_add_driver(md, drv)
+            continue
         md.target = drv
         _bind(ob, md)
         # Surface Deform follows the influence's shape but not its transform; Maya's wrap follows both.
@@ -690,44 +714,54 @@ def _surface(context, base, render_influence=True, select_driver=True, component
     return deformed[0]
 
 
-# Maya projection -> (wrap_method, positive, negative) of Blender's Shrinkwrap modifier; Toward Inner Object (no inner
-# object), Toward Center and Parallel To Axes with no axis on are the kit's own node (operators/shrink_wrap_nodes.py)
-PROJECTIONS = {
-    "Parallel To Axes": ('PROJECT', False, True), "Vertex Normals": ('PROJECT', True, True),
-    "Closest": ('NEAREST_SURFACEPOINT', False, True),
-}
+def proximity_add_driver(md, drv):
+    """Give the kit proximityWrap ``md`` the driver ``drv`` (Deform > Proximity Wrap with the driver picked last, the
+    Attribute Editor's Manage Drivers > Add Selected as Driver). Like Maya, the points are bound to the driver's own
+    shape without its transform, so they move by the driver's transform right away and follow it from then on.
+    Blender's Surface Deform holds one driver: a new one replaces the old."""
+    ob = md.id_data
+    proximity_remove_driver(md)
+    md.target = drv
+    _bind(ob, md)
+    # Surface Deform follows the driver's shape; a Hook to it after the node carries the points by its whole
+    # transform (rest = no transform)
+    hk = _base_hook(ob, md.name, drv, md.vertex_group)
+    hk.center = ob.matrix_world.inverted_safe() @ Vector()
+    hk.matrix_inverse = ob.matrix_world.copy()
+    ob.update_tag()
+
+
+def proximity_remove_driver(md):
+    """Take the driver off the kit proximityWrap ``md`` (Manage Drivers > Remove Selected as Driver): its points go
+    back to their own place."""
+    ob = md.id_data
+    if md.is_bound:
+        with bpy.context.temp_override(object=ob, active_object=ob):
+            bpy.ops.object.surfacedeform_bind(modifier=md.name)       # bound: the same operator unbinds
+    md.target = None
+    hk = ob.modifiers.get(f"{md.name}Base")
+    if hk is not None and hk.type == 'HOOK':
+        ob.modifiers.remove(hk)
+    ob.update_tag()
 
 
 def _shrink_wrap(context, v):
+    """Deform > ShrinkWrap: the kit's shrinkWrap node (operators/shrink_wrap_nodes.py) with the option values, every
+    Projection."""
     from . import shrink_wrap_nodes
     # like Maya: in Edit Mode only the picked points (their vertex group) are wrapped
     items, drv = _driver(context, components=True)
     if drv is None or drv.type != 'MESH' or not items:
         raise RuntimeError("Select the object(s) to deform, then the target object (a mesh).")
-    along = (bool(v["along_x"]), bool(v["along_y"]), bool(v["along_z"]))
+    u = units.maya_unit(context.scene)
+    values = {"Projection": shrink_wrap_nodes.PROJECTIONS.index(v["projection"]),
+              "Reverse": v["reverse"], "Bidirectional": v["bidirectional"],
+              "Bounding Box Center": v.get("bounding_box_center", False),
+              "Along X": v["along_x"], "Along Y": v["along_y"], "Along Z": v["along_z"],
+              "Offset": float(v["offset"]) * u, "Target Inflation": float(v.get("target_inflation", 0.0)) * u}
     name = new_name("shrinkWrap")
-    offset = float(v["offset"]) * units.maya_unit(context.scene)
-    if shrink_wrap_nodes.wants_node(v["projection"], along):
-        flags = {"Bidirectional": v["bidirectional"], "Reverse": v["reverse"], "Along X": along[0],
-                 "Along Y": along[1], "Along Z": along[2]}
-        for ob, idx in items:
-            shrink_wrap_nodes.add(ob, name, _weights(ob, name, idx), drv, offset, flags)
-        _select_only(context, [ob for ob, _i in items] + [drv], items[0][0])
-        return items[0][0]
-    method, pos, neg = PROJECTIONS[v["projection"]]
-    if v["bidirectional"]:
-        pos, neg = True, True
-    elif v["reverse"]:
-        pos, neg = neg, pos
     for ob, idx in items:
-        md = _add(ob, name, 'SHRINKWRAP', idx)
-        md.target = drv
-        md.wrap_method = method
-        if method == 'PROJECT':
-            md.use_positive_direction, md.use_negative_direction = pos, neg
-            if v["projection"] == "Parallel To Axes":
-                md.use_project_x, md.use_project_y, md.use_project_z = along
-        md.offset = offset
+        shrink_wrap_nodes.add(ob, name, _weights(ob, name, idx), drv, values)
     _select_only(context, [ob for ob, _i in items] + [drv], items[0][0])   # Maya: pCube1, pCube2
     return items[0][0]
 
@@ -873,6 +907,7 @@ DEFAULTS = {
     'WRAP': {"render_influence": False},
     'PROXIMITY_WRAP': {},
     'SHRINK_WRAP': {"projection": "Toward Inner Object", "bidirectional": False, "reverse": False, "offset": 0.0,
+                    "target_inflation": 0.0, "bounding_box_center": False,
                     "along_x": False, "along_y": False, "along_z": False},
     'BEND': {"low": -1.0, "high": 1.0, "curvature": 0.0},
     'TWIST': {"low": -1.0, "high": 1.0, "end_angle": 0.0},

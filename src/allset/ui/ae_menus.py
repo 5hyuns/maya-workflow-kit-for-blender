@@ -199,9 +199,35 @@ class ALLSET_MT_ae_presets(bpy.types.Menu):
             _greyed(self.layout, "Presets", text)
 
 
+def proximity_wrap_node(context):
+    """The proximityWrap modifier of the Attribute Editor's tab shown (Manage Drivers), or None."""
+    from ..operators import deformers
+    from .ae_nodes import tab_target
+    md = getattr(context, "allset_proximity_wrap", None)
+    if md is None:
+        ob = ae_node(context)
+        md = tab_target(ob, current_tab(context, ob)) if isinstance(ob, bpy.types.Object) else None
+    if isinstance(md, bpy.types.Modifier) and deformers.base_of(md) == "proximityWrap":
+        return md
+    return None
+
+
+class ALLSET_MT_ae_proximity_drivers(bpy.types.Menu):
+    """Maya's proximityWrap tab > Manage Drivers: Add Selected as Driver, Remove Selected as Driver (Edit New Driver
+    Defaults has no Blender setting: Surface Deform has no per-driver values)"""
+    bl_label = "Manage Drivers"
+
+    def draw(self, context):
+        md = proximity_wrap_node(context)
+        lay = self.layout
+        for action, text in (('ADD', "Add Selected as Driver"), ('REMOVE', "Remove Selected as Driver")):
+            op = lay.operator("allset.proximity_wrap_driver", text=text)
+            op.node, op.action = (md.name if md is not None else ""), action
+
+
 MENU_BAR = (("List", "ALLSET_MT_ae_list"), ("Selected", "ALLSET_MT_ae_selected"), ("Focus", "ALLSET_MT_ae_focus"),
             ("Attributes", "ALLSET_MT_ae_attributes"), ("Display", "ALLSET_MT_ae_display"),
             ("Show", "ALLSET_MT_ae_show"), ("Help", "ALLSET_MT_ae_help"))
 MENUS = (*LIST_TYPE_MENUS, ALLSET_MT_ae_list, ALLSET_MT_ae_selected, ALLSET_MT_ae_focus, ALLSET_MT_ae_attributes,
          ALLSET_MT_ae_attribute_names, ALLSET_MT_ae_display, ALLSET_MT_ae_node_types, ALLSET_MT_ae_show,
-         ALLSET_MT_ae_help, ALLSET_MT_ae_presets)
+         ALLSET_MT_ae_help, ALLSET_MT_ae_presets, ALLSET_MT_ae_proximity_drivers)

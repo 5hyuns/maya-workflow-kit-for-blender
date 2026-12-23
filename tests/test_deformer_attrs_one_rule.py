@@ -106,7 +106,7 @@ MAKE = {
 }
 
 # a value typed for each attribute kind (the Channel Box's units: lengths in display units)
-TYPED = {"NONE": "0.25", "LENGTH": "0.5", "INT": "3", "ROTATION": "30", "BOOL": "on"}
+TYPED = {"NONE": "0.25", "LENGTH": "0.5", "INT": "3", "ROTATION": "30", "BOOL": "on", "ENUM": "2"}
 
 
 def _scene(base):
@@ -133,7 +133,8 @@ def _cb_rows(md):
     for name in cb_inputs._modifier_props(md):
         kind = cb_inputs._row_kind(md, "INPUT", name)
         out.append((cb_inputs.input_label(md, name), kind,
-                    cb_entry.format_value(cb_inputs._row_read(md, "INPUT", name), kind, scene)))
+                    cb_entry.format_value(cb_inputs._row_read(md, "INPUT", name), kind, scene,
+                                          cb_inputs.row_choices(md, name))))
     return out
 
 

@@ -2118,8 +2118,8 @@ def _points_left_in_edit():
 
 
 def test_shrink_wrap_proximity_wrap_rows():
-    """ShrinkWrap toward the centre (Toward Inner Object, Toward Center, Parallel To Axes with no axis on) is made by
-    shrink_wrap_nodes.add from the menu, the option box and Add surfaces; Proximity Wrap takes the picked vertices
+    """ShrinkWrap (every projection; here the toward-centre ones) is made by shrink_wrap_nodes.add from the menu, the
+    option box and Add surfaces; Proximity Wrap takes the picked vertices
     from deform_points.points; picked vertices left in Edit Mode while the target is picked in Object Mode are read
     by deform_points._picked_left_in_edit for Wrap, ShrinkWrap and Proximity Wrap."""
     ow = _mod("operators.option_windows")
@@ -2150,5 +2150,113 @@ def test_shrink_wrap_proximity_wrap_rows():
                  "Deform > ShrinkWrap": _menu("Deform/ShrinkWrap"),
                  "Deform > Proximity Wrap": _menu("Deform/Proximity Wrap"),
              }),
+        ])
+        _clean()
+
+
+def _shrink_wrapped():
+    """pCube1 shrink-wrapped onto pSphere1 (Toward Inner Object), pCube1 picked, its shrinkWrap1 tab in the AE."""
+    ob = _cube_and_sphere()
+    _ok(bpy.ops.allset.menu_item(item="Deform/ShrinkWrap"))
+    _pick(ob)
+    md = ob.modifiers["shrinkWrap1"]
+    wm = bpy.context.window_manager
+    wm.allset_ae_tab = _mod("ui.ae_nodes").modifier_tab_key(ob, md)
+    wm.allset_ae_kind = wm.allset_ae_tab.split(":", 1)[0]
+    return ob
+
+
+def _sw_projection_by_channel_box(ob):
+    import types
+    md = ob.modifiers["shrinkWrap1"]
+    row = types.SimpleNamespace(kind="INPUT", name="maya:projection", mod_type=md.type,
+                                nth=_mod("ui.cb_inputs")._nth_of_type(ob, md))
+    assert cb.apply_row_entry(row, "Vertex Normals") == 1
+
+
+def _sw_projection_by_ae(ob):
+    ae_rows = _mod("ui.ae_rows")
+    i = next(i for i, (_k, a) in enumerate(ae_rows.tab_inputs(ob)) if a.key == "projection")
+    setattr(ob, ae_rows.INPUT_TEXT.format(i), "Vertex Normals")
+
+
+def _proximity_driverless():
+    """pCube1 with a Proximity Wrap made on it alone (no driver), then pCube1 and pSphere1 at x 0.2 picked."""
+    _clean()
+    ob = _cube()
+    _pick(ob)
+    _ok(bpy.ops.allset.menu_item(item="Deform/Proximity Wrap"))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1.5, location=(0.2, 0.0, 0.0))
+    sph = bpy.context.active_object
+    sph.name = "pSphere1"
+    _pick(ob, sph)
+    return ob
+
+
+def _proximity_driven():
+    """pCube1's proximityWrap1 driven by pSphere1, pSphere1 picked."""
+    ob = _proximity_driverless()
+    _manage_drivers("Add Selected as Driver")(ob)
+    _pick(bpy.data.objects["pSphere1"])
+    return ob
+
+
+def _manage_drivers(text):
+    """The AE proximityWrap1 tab's Manage Drivers > ``text``, as its menu draws it."""
+    import types
+
+    def run(ob):
+        ops = []
+
+        class _Lay:
+            def operator(self, idname, text="", **_k):
+                props = types.SimpleNamespace()
+                ops.append((idname, text, props))
+                return props
+
+            def separator(self, **_k):
+                pass
+        menu = _mod("ui.ae_menus").ALLSET_MT_ae_proximity_drivers
+        menu.draw(types.SimpleNamespace(layout=_Lay()),
+                  types.SimpleNamespace(allset_proximity_wrap=ob.modifiers["proximityWrap1"]))
+        idname, _t, props = next(e for e in ops if e[1] == text)
+        mod, name = idname.split(".")
+        _ok(getattr(getattr(bpy.ops, mod), name)(**vars(props)))
+    return run
+
+
+def test_shrink_wrap_projection_and_proximity_driver_rows():
+    """Every ShrinkWrap projection is the one node shrink_wrap_nodes.add makes (Vertex Normals, Closest and Parallel
+    To Axes with an axis on too); a Projection typed on a node in the Channel Box or the Attribute Editor goes through
+    shrink_wrap_nodes.set_; a Proximity Wrap's driver is given by deformers.proximity_add_driver from Deform > Proximity
+    Wrap (driver picked last), its option box and the Attribute Editor's Manage Drivers > Add Selected as Driver, and
+    taken off by deformers.proximity_remove_driver (Remove Selected as Driver)."""
+    ow = _mod("operators.option_windows")
+
+    def box(path, values=None):
+        return lambda _s: _ok(ow.run(ow.find_path(path), bpy.context, values or {}))
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("ShrinkWrap point rule, every projection", "operators.shrink_wrap_nodes.add", _cube_and_sphere, {
+                "option box Vertex Normals": box("Deform/ShrinkWrap", {"projection": "Vertex Normals"}),
+                "option box Closest": box("Deform/ShrinkWrap", {"projection": "Closest"}),
+                "option box Parallel To Axes, Along Z": box("Deform/ShrinkWrap", {"projection": "Parallel To Axes",
+                                                                                  "along_z": True}),
+                "option box Toward Center, Bounding Box Center": box("Deform/ShrinkWrap", {
+                    "projection": "Toward Center", "bounding_box_center": True}),
+            }),
+            ("ShrinkWrap attribute change on a node", "operators.shrink_wrap_nodes.set_", _shrink_wrapped, {
+                "Channel Box Projection": _sw_projection_by_channel_box,
+                "Attribute Editor Projection": _sw_projection_by_ae,
+            }),
+            ("Proximity Wrap driver", "operators.deformers.proximity_add_driver", _proximity_driverless, {
+                "Deform > Proximity Wrap (driver picked last)": _menu("Deform/Proximity Wrap"),
+                "Deform > Proximity Wrap option box": box("Deform/Proximity Wrap"),
+                "AE Manage Drivers > Add Selected as Driver": _manage_drivers("Add Selected as Driver"),
+            }),
+            ("Proximity Wrap driver taken off", "operators.deformers.proximity_remove_driver", _proximity_driven, {
+                "AE Manage Drivers > Remove Selected as Driver": _manage_drivers("Remove Selected as Driver"),
+            }),
         ])
         _clean()

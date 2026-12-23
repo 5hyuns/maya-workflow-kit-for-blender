@@ -162,7 +162,8 @@ def test_window_titles_buttons_defaults_are_maya():
                                       ("wavelength", "Wavelength:", 1.0)]
     assert _fields("deform_shrink_wrap") == [
         ("projection", "Projection:", "Toward Inner Object"), ("bidirectional", "", False), ("reverse", "", False),
-        ("offset", "Offset:", 0.0), ("along_x", "", False), ("along_y", "", False), ("along_z", "", False)]
+        ("offset", "Offset:", 0.0), ("target_inflation", "Target Inflation:", 0.0), ("bounding_box_center", "", False),
+        ("along_x", "", False), ("along_y", "", False), ("along_z", "", False)]
     assert _fields("deform_wrap") == [("render_influence", "", False)]
     assert _fields("deform_proximity_wrap") == []
     assert _fields("deform_texture") == [("point_space", "Point Space:", "UV"), ("direction", "Direction:", "Handle"),
@@ -397,11 +398,13 @@ def test_proximity_wrap_and_shrink_wrap():
     _select(cube, drv)
     _run("deform_shrink_wrap", projection="Closest", offset=0.1)
     sw2 = cube.modifiers["shrinkWrap2"]
-    assert sw2.wrap_method == 'NEAREST_SURFACEPOINT' and abs(sw2.offset - 0.1) < 1e-6
+    u = import_module(kit.MODULE + ".operators.units").maya_unit(bpy.context.scene)
+    assert sw_nodes.get(sw2, "Projection") == 4 and abs(sw_nodes.get(sw2, "Offset") - 0.1 * u) < 1e-6
     _select(cube, drv)
     _run("deform_shrink_wrap", projection="Parallel To Axes", along_y=True)
     sw3 = cube.modifiers["shrinkWrap3"]
-    assert sw3.wrap_method == 'PROJECT' and sw3.use_project_y and not sw3.use_project_z   # Along Y = the scene's Y
+    assert sw_nodes.get(sw3, "Projection") == 2 and sw_nodes.get(sw3, "Along Y")      # Along Y = the scene's Y
+    assert not sw_nodes.get(sw3, "Along Z")
     assert dict(_rows(cube, sw3))["Along Y"] == "on" and dict(_rows(cube, sw3))["Along Z"] == "off"
 
 

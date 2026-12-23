@@ -4,8 +4,8 @@ deformer takes in operators/deform_points.points):
 - the ShrinkWrap Options start values and Projection list: Toward Inner Object, Toward Center, Parallel To Axes,
   Vertex Normals, Closest; Closest If No Intersection, Bidirectional and Reverse off, Offset 0, no axis on.
 - Projection Toward Inner Object (no inner object), Toward Center and Parallel To Axes with no axis on give the same
-  points: each point moves to the first place where the segment from the point to the deformed object's pivot meets
-  the target's surface; a point whose segment misses it stays, and a point inside the target moves when its segment
+  points: each point moves to the first place where the segment from the point to the world origin meets the
+  target's surface; a point whose segment misses it stays, and a point inside the target moves when its segment
   leaves it. The node follows the target when it moves; on picked vertices only those points move.
 - Closest moves every point to the nearest point of the target.
 - Proximity Wrap on picked vertices (then the driver): only the picked vertices follow the driver.
@@ -132,7 +132,7 @@ def test_option_box_start_values():
 
 def test_toward_center_projections_give_the_same_points():
     """A cube of side 3 around a unit sphere, from the menu (Toward Inner Object) and the option box with each of the
-    three projections: every point lands on the sphere toward the pivot, the same points each time."""
+    three projections: every point lands on the sphere toward the world origin, the same points each time."""
     results = []
     for what, run in (("Deform > ShrinkWrap", lambda: bpy.ops.allset.menu_item(item="Deform/ShrinkWrap")),
                       ("option box Toward Inner Object", lambda: _run_box({"projection": "Toward Inner Object"})),
@@ -153,8 +153,8 @@ def test_toward_center_projections_give_the_same_points():
 
 
 def test_toward_center_follows_the_target():
-    """A unit cube, the unit sphere moved up: points whose segment to the pivot meets the sphere land there, the
-    others stay; far enough up nothing moves. The pivot stays where it is when the target moves."""
+    """A unit cube, the unit sphere moved up: points whose segment to the world origin meets the sphere land there,
+    the others stay; far enough up nothing moves. The centre stays where it is when the target moves."""
     _fresh()
     ob, sph = _cube(1.0), _sphere()
     rest = _world(ob)
@@ -174,7 +174,7 @@ def test_toward_center_follows_the_target():
 
 def test_point_inside_the_target_moves_when_its_segment_leaves_it():
     _fresh()
-    ob, sph = _cube(3.0), _sphere(1.0, 1.2)            # the pivot outside the sphere, the top centre inside it
+    ob, sph = _cube(3.0), _sphere(1.0, 1.2)            # the origin outside the sphere, the top centre inside it
     rest = _world(ob)
     _pick(ob, sph)
     assert bpy.ops.allset.menu_item(item="Deform/ShrinkWrap") == {'FINISHED'}
@@ -210,7 +210,7 @@ def test_closest():
     _pick(ob, sph)
     _run_box({"projection": "Closest"})
     md = ob.modifiers["shrinkWrap1"]
-    assert md.type == 'SHRINKWRAP' and md.wrap_method == 'NEAREST_SURFACEPOINT'
+    assert sw_nodes.is_node(md) and sw_nodes.get(md, "Projection") == 4
     _check(_world(ob), [_closest(p, Vector(), 1.0) for p in rest], "closest", 2 * FACETS)
 
 

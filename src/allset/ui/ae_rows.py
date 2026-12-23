@@ -444,7 +444,7 @@ def modifier_props(md):
 
 # --- a kit deformer's Maya attributes: the Channel Box INPUTS rows of the node ------------------------------------
 
-INPUT_SLOTS = 8                       # more than any kit deformer has (operators/deformers.ATTRS)
+INPUT_SLOTS = 10                      # more than any kit deformer has (operators/deformers.ATTRS)
 INPUT_TEXT = "allset_ae_input{}_text"  # the n-th Maya attribute of the deformer tab the AE shows for this object
 INPUT_ON = "allset_ae_input{}_on"      # the same attribute as a check box (a BOOL attribute)
 
@@ -477,7 +477,7 @@ def _input_text_get(i):
         if key is None or not channel_box.has_channel(ob, key):
             return ""
         return cb_entry.format_value(channel_box.get_value(ob, key), channel_box.entry_kind(ob, key),
-                                     bpy.context.scene)
+                                     bpy.context.scene, channel_box.entry_choices(ob, key))
     return get
 
 
@@ -542,11 +542,15 @@ def draw_history(layout, context, ob, md):
     if body is not None:
         col = section_body(body)
         col.prop(md, "show_viewport", text="Enabled (Node State)")
-        from ..operators import bend_deformer, deformers_205a, deformers_205b, nonlinear_nodes, sweep_mesh
+        from ..operators import bend_deformer, deformers, deformers_205a, deformers_205b, nonlinear_nodes, sweep_mesh
         # Tension / Solidify / Sculpt, Morph / Jiggle, a mesh's nonlinears and sweepMeshCreator draw their Maya
         # attributes; the other kit deformers the Channel Box INPUTS rows
         drawn = (deformers_205a.draw_ae(col, md) or deformers_205b.draw_ae(col, md) or bend_deformer.draw_ae(col, md)
                  or nonlinear_nodes.draw_ae(col, md) or sweep_mesh.draw_ae(col, md) or draw_inputs(col, ob))
+        if deformers.base_of(md) == "proximityWrap":
+            row = col.row()                     # Maya: the proximityWrap tab's Manage Drivers button
+            row.context_pointer_set("allset_proximity_wrap", md)
+            row.menu("ALLSET_MT_ae_proximity_drivers", text="Manage Drivers")
         if md.type == 'ARMATURE' and hasattr(owner, "allset_skinning_method"):
             col.prop(owner, "allset_skinning_method")       # Maya skinCluster Skinning Method
         for ident in ([] if drawn else modifier_props(md)):

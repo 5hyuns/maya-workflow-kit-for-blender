@@ -6112,13 +6112,16 @@
    "Isolate Select": "Isolate Select"
   },
   "Labels/operators/deform_edit": {
+   "Add Selected as Driver": "Add Selected as Driver",
    "Envelope": "Envelope",
    "Lattice Edit": "Lattice Edit",
+   "Manage Drivers": "Manage Drivers",
    "Percent": "Percent",
    "Point On Curve": "Point On Curve",
    "Point weight": "Point weight",
    "Prune Membership": "Prune Membership",
    "Remove Lattice Tweaks": "Remove Lattice Tweaks",
+   "Remove Selected as Driver": "Remove Selected as Driver",
    "Reset Lattice": "Reset Lattice",
    "ShrinkWrap Edit": "ShrinkWrap Edit",
    "Wire Dropoff Locator": "Wire Dropoff Locator",
@@ -7258,6 +7261,7 @@
    "Along Z": "Along Z",
    "Auto parent to selection": "Auto parent to selection",
    "Bidirectional": "Bidirectional",
+   "Bounding Box Center": "Bounding Box Center",
    "Center around selection": "Center around selection",
    "Pin border vertices": "Pin border vertices",
    "Render influence objects": "Render influence objects",
@@ -9247,6 +9251,7 @@
    "Help": "Help",
    "List": "List",
    "Load Selected Attributes": "Load Selected Attributes",
+   "Manage Drivers": "Manage Drivers",
    "No nodes yet": "No nodes yet",
    "Nothing selected": "Nothing selected",
    "Presets": "Presets",
@@ -9290,6 +9295,7 @@
    "Harden Edge": "Harden Edge",
    "Joint Orient": "Joint Orient",
    "Light Group": "Light Group",
+   "Manage Drivers": "Manage Drivers",
    "Render Levels": "Render Levels",
    "Reset All": "Reset All",
    "Reset Character": "Reset Character",
@@ -13169,6 +13175,7 @@
    "Maya Deform > Lattice > Reset Lattice / Remove Lattice Tweaks": "Maya Deform > Lattice > Reset Lattice / Remove Lattice Tweaks",
    "Maya Deform > ShrinkWrap > Set Target / Remove Target / Add surfaces / Remove surfaces: surfaces first, the\ntarget object last": "Maya Deform > ShrinkWrap > Set Target / Remove Target / Add surfaces / Remove surfaces: surfaces first, the\ntarget object last",
    "Maya Deform > Wire > Add / Remove / Reset / Show Base Wire / Parent Base Wire on the selected wire curves": "Maya Deform > Wire > Add / Remove / Reset / Show Base Wire / Parent Base Wire on the selected wire curves",
+   "Maya proximityWrap Manage Drivers: add the selected object as the node's driver, or take it off": "Maya proximityWrap Manage Drivers: add the selected object as the node's driver, or take it off",
    "Remove the points this deformer doesn't move (weight 0) from it (Maya Deform > Prune Membership)": "Remove the points this deformer doesn't move (weight 0) from it (Maya Deform > Prune Membership)"
   },
   "Tooltips/operators/deformer_order": {
@@ -14163,6 +14170,9 @@
    "Open the folder for your translation files (<language code>.json, for example de_DE.json) in your system's\nfile browser": "Open the folder for your translation files (<language code>.json, for example de_DE.json) in your system's\nfile browser",
    "Read your translation files again. The kit's texts follow Blender's interface language (Preferences >\nInterface > Language) and its Translate switches": "Read your translation files again. The kit's texts follow Blender's interface language (Preferences >\nInterface > Language) and its Translate switches",
    "Write template_en.json, every text of the kit grouped by menu and window, into the translations folder: copy\nit to <language code>.json and replace the English values": "Write template_en.json, every text of the kit grouped by menu and window, into the translations folder: copy\nit to <language code>.json and replace the English values"
+  },
+  "Tooltips/ui/ae_menus": {
+   "Maya's proximityWrap tab > Manage Drivers: Add Selected as Driver, Remove Selected as Driver (Edit New Driver\nDefaults has no Blender setting: Surface Deform has no per-driver values)": "Maya's proximityWrap tab > Manage Drivers: Add Selected as Driver, Remove Selected as Driver (Edit New Driver\nDefaults has no Blender setting: Surface Deform has no per-driver values)"
   },
   "Tooltips/ui/ae_operators": {
    "Add a limit constraint (Maya Limit Information)": "Add a limit constraint (Maya Limit Information)",

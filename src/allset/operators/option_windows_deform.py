@@ -145,10 +145,12 @@ WINDOWS = [
         F("bidirectional", "", "bool", False, text="Bidirectional"),
         F("reverse", "", "bool", False, text="Reverse"),
         F("offset", "Offset:", "float", 0.0, lo=-10.0, hi=10.0),
+        F("target_inflation", "Target Inflation:", "float", 0.0, lo=0.0, hi=1.0),
+        F("bounding_box_center", "", "bool", False, text="Bounding Box Center"),
         F("along_x", "", "bool", False, text="Along X"), F("along_y", "", "bool", False, text="Along Y"),
         F("along_z", "", "bool", False, text="Along Z")], _create('SHRINK_WRAP'), paths=("Deform/ShrinkWrap",),
         old_axes=lambda v: scene_axes.old_swap(v, "along_y", "along_z"),
-        missing=("Closest If No Intersection", "Target Inflation", "Bounding Box Center", "Axis Reference",
+        missing=("Closest If No Intersection", "Axis Reference",
                  "Single ShrinkWrap Node (one modifier per object)", ENVELOPE)),
     # Cluster Options: Relative mode off, Envelope 1
     Window("deform_cluster", "Cluster Options", "Create", ("allset.cluster", {}), [

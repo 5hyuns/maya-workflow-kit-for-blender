@@ -166,8 +166,9 @@ def test_shrink_wrap_along_y_is_the_scene_y():
     drv = bpy.context.active_object
     _select(cube, drv)
     _run("deform_shrink_wrap", {"projection": "Parallel To Axes", "along_y": True})
-    md = [m for m in cube.modifiers if m.type == 'SHRINKWRAP'][-1]
-    assert md.use_project_y and not md.use_project_z and not md.use_project_x
+    sw = import_module(kit.MODULE + ".operators.shrink_wrap_nodes")
+    md = [m for m in cube.modifiers if sw.is_node(m)][-1]
+    assert sw.get(md, "Along Y") and not sw.get(md, "Along Z") and not sw.get(md, "Along X")
 
 
 def test_orient_joint_and_joint_tool_world_orientation():

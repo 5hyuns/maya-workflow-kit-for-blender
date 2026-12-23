@@ -268,6 +268,59 @@ class ALLSET_OT_shrink_wrap_edit(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# --- Proximity Wrap: Manage Drivers (Attribute Editor) -------------------------------------------------------------
+
+def proximity_wrap_drivers(context, node, action):
+    """Maya's proximityWrap Attribute Editor > Manage Drivers > Add Selected as Driver / Remove Selected as Driver on
+    the node ``node`` (its modifiers on every object it wraps): the selected objects it wraps are skipped. Returns
+    (added or removed driver names, skipped names)."""
+    mods = [md for o in context.scene.objects for md in getattr(o, "modifiers", ())
+            if md.name == node and deformers.base_of(md) == "proximityWrap"]
+    wrapped = {md.id_data for md in mods}
+    picked = [o for o in context.selected_objects if o.type == 'MESH']
+    active = context.view_layer.objects.active
+    if active in picked:                                  # the last picked first
+        picked.remove(active)
+        picked.insert(0, active)
+    skipped = [o.name for o in picked if o in wrapped]
+    picked = [o for o in picked if o not in wrapped]
+    done = []
+    if action == 'ADD' and picked:
+        for md in mods:
+            deformers.proximity_add_driver(md, picked[0])
+        done.append(picked[0].name)
+    elif action == 'REMOVE':
+        for md in mods:
+            if md.target is not None and md.target in picked:
+                done.append(md.target.name)
+                deformers.proximity_remove_driver(md)
+    return sorted(set(done)), skipped
+
+
+@undo_steps.no_redo_panel
+class ALLSET_OT_proximity_wrap_driver(bpy.types.Operator):
+    """Maya proximityWrap Manage Drivers: add the selected object as the node's driver, or take it off"""
+    bl_idname = "allset.proximity_wrap_driver"
+    bl_label = "Manage Drivers"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    node: StringProperty(options={'SKIP_SAVE'})
+    action: EnumProperty(items=(('ADD', "Add Selected as Driver", ""), ('REMOVE', "Remove Selected as Driver", "")),
+                         options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        if context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        done, skipped = proximity_wrap_drivers(context, self.node, self.action)
+        if skipped:
+            self.report({'INFO'}, f"Skipped drivers: {', '.join(skipped)}.")      # Maya's Info lines
+        if not done:
+            return {'CANCELLED'}
+        verb = "Added" if self.action == 'ADD' else "Removed"
+        self.report({'INFO'}, f"{verb} drivers: {', '.join(done)}.")
+        return {'FINISHED'}
+
+
 # --- Lattice -------------------------------------------------------------------------------------------------------
 
 def _kit_lattices(context):
@@ -427,4 +480,4 @@ class ALLSET_OT_point_on_curve(bpy.types.Operator):
 
 
 classes = (ALLSET_OT_wire_edit, ALLSET_OT_wire_dropoff_locator, ALLSET_OT_shrink_wrap_edit, ALLSET_OT_lattice_edit,
-           ALLSET_OT_prune_membership, ALLSET_OT_point_on_curve)
+           ALLSET_OT_prune_membership, ALLSET_OT_point_on_curve, ALLSET_OT_proximity_wrap_driver)
