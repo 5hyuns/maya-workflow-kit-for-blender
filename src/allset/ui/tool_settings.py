@@ -91,7 +91,7 @@ def reset_maya_options(context, kind):
     ts = scene.tool_settings
     scene.transform_orientation_slots[SLOT[kind]].type = MAYA_AXIS[kind]
     ts.transform_pivot_point = MAYA_PIVOT
-    snap_align.set_step_snap(ts, kind, 'OFF')
+    snap_align.reset_step_snap(ts, kind)
     if kind == 'ROTATE':
         ts.snap_angle_increment_3d = MAYA_ROTATE_STEP
     if kind == 'RESIZE':

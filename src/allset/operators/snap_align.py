@@ -493,20 +493,41 @@ def step_snap_mode(ts, kind):
     return step_kind(ts, kind)
 
 
-# the Step Snap mode a tool starts with: like Maya, the Scale tool's snap relative is off (Absolute); Move and Rotate
-# follow Blender's Absolute Grid Snap flag
-START_MODE = {'RESIZE': 'ABSOLUTE'}
+# the Step Snap mode a tool starts with: like Maya, the Move, Rotate and Scale tools start with snap relative off
+# (Absolute)
+START_MODE = dict.fromkeys(STEP_FLAGS, 'ABSOLUTE')
+# Like Maya, a tool keeps its snap on / off and its snap relative apart: STEP_PROP[kind] is 'OFF' or the mode it was
+# turned on in (on), STEP_PROP[RELATIVE_KEY + kind] the tool's snap relative, kept while its Step Snap is off
+RELATIVE_KEY = "relative:"
+
+
+def _put(rec, kind, mode):
+    """Store Step Snap ``mode`` ('OFF' / 'RELATIVE' / 'ABSOLUTE') of tool ``kind`` in ``rec``: Off leaves the tool's
+    snap relative as it is."""
+    rec[kind] = mode
+    if mode != 'OFF':
+        rec[RELATIVE_KEY + kind] = mode == 'RELATIVE'
 
 
 def step_kind(ts, kind):
-    """'RELATIVE' / 'ABSOLUTE': how the tool ``kind`` steps when it steps (its Step Snap mode, else the mode it starts
-    with: ``START_MODE``, or Blender's Absolute Grid Snap flag)."""
-    own = _record(ts).get(kind)
-    if own in ('RELATIVE', 'ABSOLUTE'):
+    """'RELATIVE' / 'ABSOLUTE': how the tool ``kind`` steps when it steps, whether its Step Snap is on or off (its
+    snap relative, else ``START_MODE``). Like Maya, Relative, then Off, then on again steps relative."""
+    rec = _record(ts)
+    relative = rec.get(RELATIVE_KEY + kind)
+    if relative is not None:
+        return 'RELATIVE' if relative else 'ABSOLUTE'
+    own = rec.get(kind)
+    if own in ('RELATIVE', 'ABSOLUTE'):         # stored before the snap relative was kept on its own
         return own
-    if kind in START_MODE:
-        return START_MODE[kind]
-    return 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'
+    return START_MODE[kind]
+
+
+def reset_step_snap(ts, kind):
+    """Reset Tool: the tool's Step Snap off and its snap relative back to the start (Absolute)."""
+    set_step_snap(ts, kind, 'OFF')
+    rec = _record(ts)
+    rec.pop(RELATIVE_KEY + kind, None)
+    _store(ts, rec)
 
 
 # Issue #153: Maya keeps Relative / Absolute per tool (Move / Rotate /
@@ -553,24 +574,35 @@ def take_absolute(context):
     mode = 'ABSOLUTE' if ts.use_snap_grid_absolute else 'RELATIVE'
     rec = _record(ts)
     kind = active_kind(context)
-    # the active tool with its own start mode (Scale) and no mode picked yet follows the switch too
-    changed = [k for k in ((kind,) if kind else STEP_FLAGS)
-               if (rec.get(k) in ('RELATIVE', 'ABSOLUTE') or (k == kind and k in START_MODE and k not in rec))
-               and step_kind(ts, k) != mode]
+    # the active tool's snap relative (on or off); without one, every tool whose Step Snap is on
+    kinds = (kind,) if kind else [k for k in STEP_FLAGS if rec.get(k) in ('RELATIVE', 'ABSOLUTE')]
+    changed = [k for k in kinds if step_kind(ts, k) != mode]
     if not changed:
         return False
-    _store(ts, {**rec, **dict.fromkeys(changed, mode)})
+    for k in changed:
+        rec[RELATIVE_KEY + k] = mode == 'RELATIVE'
+        if rec.get(k) in ('RELATIVE', 'ABSOLUTE'):
+            rec[k] = mode
+    _store(ts, rec)
     return True
 
 
+def start_rotate_step(ts):
+    """Blender's rotation increment still at its own start value: the kit's Rotate tool step (15 degrees) instead."""
+    if abs(ts.snap_angle_increment_3d - 0.0872664600610733) < 1e-6:
+        ts.snap_angle_increment_3d = MAYA_ROTATE_STEP
+        return True
+    return False
+
+
 def apply_tool(ts, kind):
-    """Blender's shared Absolute Grid Snap flag = the stored mode of tool ``kind`` (no change without one)."""
+    """Blender's shared Absolute Grid Snap flag = the mode of tool ``kind`` (``step_kind``); the Rotate tool's step
+    starts at 15 degrees. True when Blender's flag changed."""
     if kind not in STEP_FLAGS:
         return False
-    own = _record(ts).get(kind)
-    if own not in ('RELATIVE', 'ABSOLUTE'):
-        return False
-    want = own == 'ABSOLUTE'
+    if kind == 'ROTATE':
+        start_rotate_step(ts)
+    want = step_kind(ts, kind) == 'ABSOLUTE'
     if ts.use_snap_grid_absolute != want:
         ts.use_snap_grid_absolute = want
         note_absolute(ts)
@@ -668,10 +700,9 @@ def settle_affect(ts):
 
 def set_step_snap(ts, kind, mode):
     if mode == 'TOGGLE':
-        mode = 'OFF' if step_snap_mode(ts, kind) != 'OFF' else (step_kind(ts, kind) if kind in START_MODE
-                                                                else 'RELATIVE')
+        mode = 'OFF' if step_snap_mode(ts, kind) != 'OFF' else step_kind(ts, kind)
     rec = _record(ts)
-    rec[kind] = mode
+    _put(rec, kind, mode)
     _store(ts, rec)
     if mode == 'OFF':
         # tools whose Step Snap the user turned on (Blender's Affect flags are on by default for all three)
@@ -706,8 +737,8 @@ def set_step_snap(ts, kind, mode):
     # this tool's own mode; Blender's shared flag follows it until another tool's transform starts
     ts.use_snap_grid_absolute = mode == 'ABSOLUTE'
     note_absolute(ts)
-    if kind == 'ROTATE' and abs(ts.snap_angle_increment_3d - 0.0872664600610733) < 1e-6:
-        ts.snap_angle_increment_3d = MAYA_ROTATE_STEP     # Blender's 5 degrees -> the kit's 15
+    if kind == 'ROTATE':
+        start_rotate_step(ts)
     return mode
 
 

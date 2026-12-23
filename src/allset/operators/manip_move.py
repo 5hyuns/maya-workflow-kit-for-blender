@@ -516,8 +516,9 @@ class DragOffset:
             return grid_offset(self._mouse_offset(context, x, y, from_pivot=True), self._center, step,
                                self._project)
         # J: whole steps along the handle's axes (world axes for the centre)
+        from .snap_align import step_kind
         return step_offset(delta, self._center, self._step_frame, step,
-                           context.scene.tool_settings.use_snap_grid_absolute,
+                           step_kind(context.scene.tool_settings, 'TRANSLATE') == 'ABSOLUTE',
                            lambda v: self._constrain(context, v))
 
     def _mouse_offset(self, context, x, y, from_pivot=False):

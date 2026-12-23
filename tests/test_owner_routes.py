@@ -1798,3 +1798,61 @@ def test_group_component_and_new_scene_rows():
     run_rows(_rows_more())
 
 
+
+
+def test_move_rotate_step_snap_rows():
+    """The Move and Rotate tools' Step Snap mode (Absolute until one is picked, kept through Off): every toggle, J
+    held and the Move manipulator drag read it from snap_align.step_kind; Reset Tool sets it back through
+    snap_align.reset_step_snap."""
+    hold = _mod("operators.hold")
+    snap_align = _mod("operators.snap_align")
+    manip_move = _mod("operators.manip_move")
+    tool_settings = _mod("ui.tool_settings")
+
+    def fresh():
+        ts = bpy.context.scene.tool_settings
+        hold.end_all(ts)
+        bpy.context.scene.pop(snap_align.STEP_PROP, None)
+        ts.use_snap = False
+        return ts
+
+    def j_held(kind):
+        def run(ts):
+            hold.begin(ts, "step")
+            try:
+                return snap_align.step_snap_mode(ts, kind)
+            finally:
+                hold.end(ts, "step")
+        return run
+
+    def in_window(entry):
+        # a test before this one opened a new file: a headless context has no window then
+        def run(ts):
+            with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+                return entry(ts)
+        return run
+
+    def discrete_move(_ts):
+        action = menus.OPT_MOVE.radial["E"][1].radial["E"][1]
+        assert modal.run_action(bpy.context, action) & {'FINISHED'}
+
+    def reset(kind):
+        return lambda _ts: tool_settings.reset_maya_options(bpy.context, kind)
+    try:
+        run_rows([
+            ("Move / Rotate tool Step Snap mode", "operators.snap_align.step_kind", fresh, {
+                "Move options marking menu > Snap > Discrete Move": in_window(discrete_move),
+                "Rotate options marking menu > Discrete Rotate": in_window(_marking("OPT_ROTATE", "SE")),
+                "J held (Move manipulator drag)": j_held('TRANSLATE'),
+                "J held (Rotate manipulator drag)": j_held('ROTATE'),
+                "Move manipulator drag (step offset)": Static(manip_move.DragOffset._offset),
+                "transform start (tool change, manipulator press)": lambda ts: snap_align.apply_tool(ts, 'ROTATE'),
+            }),
+            ("Step Snap back to the start mode", "operators.snap_align.reset_step_snap", fresh, {
+                "Move Tool Settings > Reset Tool": reset('TRANSLATE'),
+                "Rotate Tool Settings > Reset Tool": reset('ROTATE'),
+                "Scale Tool Settings > Reset Tool": reset('RESIZE'),
+            }),
+        ])
+    finally:
+        fresh()

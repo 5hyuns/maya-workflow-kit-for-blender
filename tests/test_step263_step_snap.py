@@ -49,9 +49,9 @@ def test_transform_start_applies_that_tools_mode():
     assert snap.apply_tool(ts, 'TRANSLATE') and ts.use_snap_grid_absolute is True
     assert snap.apply_tool(ts, 'RESIZE') and ts.use_snap_grid_absolute is False
     assert not snap.apply_tool(ts, 'RESIZE')                     # already right: no write
-    # a tool without its own mode leaves the flag alone
-    ts.use_snap_grid_absolute = True
-    assert not snap.apply_tool(ts, 'ROTATE') and ts.use_snap_grid_absolute is True
+    # a tool without its own mode applies the mode it starts with (Absolute, like Maya)
+    ts.use_snap_grid_absolute = False
+    assert snap.apply_tool(ts, 'ROTATE') and ts.use_snap_grid_absolute is True
     # Off keeps the other tools' modes
     _click('TRANSLATE', 'OFF')
     assert snap.step_snap_mode(ts, 'TRANSLATE') == 'OFF' and snap.step_snap_mode(ts, 'RESIZE') == 'RELATIVE'
