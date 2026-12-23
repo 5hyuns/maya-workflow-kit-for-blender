@@ -2,7 +2,7 @@
 """Channel Box nodes: the objects or pose bones the Channel Box shows and edits (the lead first, then the other
 selected nodes), the nodes picked by name beside the object selection, and the scene facts kept between redraws.
 Entry points: lead, targets, target_count, selected_bones, field_lead, component_mode, picked_nodes,
-set_picked_nodes, lead_deformer.
+set_picked_nodes, lead_deformer, shape_only, lead_shape, pick_transform.
 Related: cb_values.py, channel_box.py."""
 
 import bpy
@@ -222,7 +222,11 @@ def region_drawn():
 # is the one they were picked with: a click on an object in the viewport or the Outliner replaces Maya's selection,
 # so it drops them.
 
-_picked_nodes = {"items": [], "first": False, "sig": None}
+# A shape picked by name (select cameraShape1) is one of these nodes too: its object is selected in Blender (the view
+# draws it picked, W puts the manipulator on it) while the transform itself is not in Maya's selection list
+# ("shapes" holds those objects' names).
+
+_picked_nodes = {"items": [], "first": False, "sig": None, "shapes": ()}
 
 
 def _object_signature(context=None):
@@ -240,12 +244,14 @@ def _object_signature(context=None):
     return tuple(o.name for o in sel)
 
 
-def set_picked_nodes(names, first=False, context=None):
+def set_picked_nodes(names, first=False, context=None, shapes=()):
     """Make ``names`` the nodes picked beside the object selection (``first``: before the objects, like Maya's
-    select -addFirst and a click on a deformer node's name in the Channel Box INPUTS)."""
+    select -addFirst and a click on a deformer node's name in the Channel Box INPUTS). ``shapes``: the selected
+    objects whose shape is among ``names`` without the transform (select cameraShape1)."""
     _picked_nodes["items"] = list(names)
     _picked_nodes["first"] = bool(first) and bool(names)
     _picked_nodes["sig"] = _object_signature(context) if names else None
+    _picked_nodes["shapes"] = tuple(shapes) if names else ()
 
 
 def picked_nodes(context=None):
@@ -261,6 +267,45 @@ def picked_nodes(context=None):
 def picked_first(context=None):
     """True when the picked nodes come before the selected objects in the selection list."""
     return bool(picked_nodes(context)) and _picked_nodes["first"]
+
+
+def shape_of(ob):
+    """The Maya shape name under ``ob`` (``cmds_shim.shape_of``), None for a plain transform."""
+    from ..command_line.cmds_shim import shape_of as name_of
+    return name_of(ob)
+
+
+def shape_only(context=None):
+    """Names of the selected objects that stand for their shape alone: the shape picked by name, the transform not
+    in the selection list (select cameraShape1 selects cameraShape1 only, like Maya)."""
+    if not _picked_nodes["shapes"] or not picked_nodes(context):
+        return ()
+    return _picked_nodes["shapes"]
+
+
+def lead_shape(context=None):
+    """(object, shape name) when the lead is a shape picked by name without its transform (select cameraShape1):
+    Maya's Channel Box then shows that shape where the object's name goes, its attribute rows, then INPUTS; the
+    Attribute Editor has no transform tab; S keys nothing. None otherwise."""
+    if not _picked_nodes["shapes"]:
+        return None
+    context = context or bpy.context
+    ob = active_object(context)
+    if ob is None or ob.mode != 'OBJECT' or ob.name not in shape_only(context):
+        return None
+    return ob, shape_of(ob)
+
+
+def pick_transform(context, ob):
+    """The transform of ``ob`` joins the selection list after its shape picked by name (a Shift+click on the object
+    or select -add camera1 after select cameraShape1 = [cameraShape1, camera1], like Maya). False when ``ob`` does
+    not stand for its shape alone."""
+    shapes = shape_only(context)
+    if ob is None or ob.name not in shapes:
+        return False
+    items = picked_nodes(context)
+    set_picked_nodes(items, True, context, [n for n in shapes if n != ob.name])
+    return True
 
 
 _node_found = {}     # node name -> (_generation, object): lead() asks on every call

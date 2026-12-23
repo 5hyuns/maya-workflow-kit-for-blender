@@ -255,6 +255,13 @@ def apply(context, ob, shift, ctrl):
     """Maya click modifiers: none = replace, Shift = toggle,
     Ctrl = deselect, Ctrl+Shift = add. Selecting makes ``ob`` the lead (active)."""
     view_layer = context.view_layer
+    if shift:
+        from ..ui import cb_nodes
+        if cb_nodes.pick_transform(context, ob):
+            # its shape picked by name (select cameraShape1): the transform joins the selection after it, like
+            # Maya ([cameraShape1, camera1])
+            view_layer.objects.active = ob
+            return
     if ctrl and not shift:
         ob.select_set(False)
         return

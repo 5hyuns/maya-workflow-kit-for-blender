@@ -162,6 +162,15 @@ def animated(node, key):
                for layer in tracks(node.id_data) for fc in layer_curves(node.id_data, layer))
 
 
+def shape_key_nodes(context):
+    """The nodes S and Key > Set Key key (``setKeyframe -shape 0``): the selection's nodes without the objects that
+    stand for a shape picked by name (select cameraShape1, ``cb_nodes.shape_only``). A shape keys nothing then, like
+    Maya: Set Key does not key the selected shapes themselves."""
+    from ..ui import cb_nodes
+    alone = cb_nodes.shape_only(context)
+    return [n for n in nodes(context) if not (alone and isinstance(n, bpy.types.Object) and n.name in alone)]
+
+
 def set_key(context, breakdown=False, channels="", animated_only=False):
     """S: key every keyable channel of every node (or the active keying set); ``channels`` = one of CHANNEL_SETS
     (Shift+W / E / R) keys only those. ``animated_only`` (Key > Set Key on Animated): only the selected nodes'
@@ -172,7 +181,7 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
     if animated_only:
         cb = _cb()
         count = 0
-        for node in nodes(context):
+        for node in shape_key_nodes(context):
             opened = [k for k in cb.shown_weight_keys(context) + cb.shown_deformer_keys(context)
                       if cb.has_channel(node, k) and not cb.is_hidden(node, k)]
             for key in keyable_channels(node) + opened:
@@ -205,7 +214,7 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
     # value)
     opened = cb.shown_weight_keys(context) + cb.shown_deformer_keys(context) if only is None else []
     count = 0
-    for node in nodes(context):
+    for node in shape_key_nodes(context):
         # Channel Box Sync Selection in Graph Editor on: S keys the selected channels (as in Maya)
         synced = None if only is not None else cb_channels.synced_keys(context, node)
         if synced is not None:
