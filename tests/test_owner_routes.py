@@ -2704,3 +2704,57 @@ def test_script_deformer_maya_rule_rows():
             }),
         ])
     _clean()
+
+
+def test_script_more_deformer_maya_rule_rows():
+    """The same owners for the nonlinear, wrap, proximityWrap and textureDeformer nodes and for bool / enum
+    attributes: the short name (deformers.long_name), the hard limit setAttr refuses, bool 0..1 and enum ranges
+    included (deformers.hard_limits: cmds and the Command Line), and listAttr -k in Maya's order
+    (cmds_node_attrs.keyable)."""
+    import test_cmds_deformer_attrs_more_one_rule as mo
+    runner = _mod("command_line.runner")
+
+    def scene(base):
+        def make():
+            _clean()
+            return mo._scene(base)
+        return make
+
+    def refused(run, text):
+        def entry(_s):
+            try:
+                run()
+            except RuntimeError as e:
+                assert text in str(e), e
+            else:
+                raise AssertionError("no error")
+        return entry
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Nonlinear attribute short name (script)", "operators.deformers.long_name", scene("squash"), {
+                "setAttr squash1.mp": lambda _s: cmds.setAttr("squash1.mp", 0.4),
+                "getAttr squash1.mp": lambda _s: cmds.getAttr("squash1.mp"),
+                "objExists squash1.mp": lambda _s: cmds.objExists("squash1.mp"),
+                "setKeyframe -at mp squash1": lambda _s: cmds.setKeyframe("squash1", at="mp"),
+            }),
+            ("Nonlinear attribute hard limit (script)", "operators.deformers.hard_limits", scene("sine"), {
+                "setAttr sine1.wav 0": refused(lambda: cmds.setAttr("sine1.wav", 0), "below its minimum"),
+                "setAttr sine1.dropoff 0.5": lambda _s: cmds.setAttr("sine1.dropoff", 0.5),
+                "Command Line setAttr": lambda _s: runner.run('cmds.setAttr("sine1.dr", 0.5)', remember=False),
+            }),
+            ("Bool / enum attribute range (script)", "operators.deformers.hard_limits", scene("shrinkWrap"), {
+                "setAttr shrinkWrap1.rev 2": refused(lambda: cmds.setAttr("shrinkWrap1.rev", 2),
+                                                     "'shrinkWrap1.reverse' past its maximum value of 1."),
+                "setAttr shrinkWrap1.projection 7": refused(lambda: cmds.setAttr("shrinkWrap1.projection", 7),
+                                                            "past its maximum value of 4."),
+                "Command Line setAttr": lambda _s: runner.run('cmds.setAttr("shrinkWrap1.prj", 2)', remember=False),
+            }),
+            ("Nonlinear / wrap / texture keyable attributes (script)", "command_line.cmds_node_attrs.keyable",
+             scene("wave"), {
+                 "listAttr -k wave1": lambda _s: cmds.listAttr("wave1", k=True),
+                 "setKeyframe wave1": lambda _s: cmds.setKeyframe("wave1"),
+             }),
+        ])
+    _clean()

@@ -444,21 +444,51 @@ PREFIX = "maya:"
 # The Maya definitions of the rows above that the script commands need, per node: (long name, short name, hard
 # minimum, hard maximum), in the order Maya's listAttr -k gives the node's keyable attributes. setAttr past a hard
 # limit is an error and keeps the value; a soft limit (Envelope 0..1, Curvature +-180) doesn't stop it. None = no
-# hard limit (a bool or an enum row: not checked). A node missing here takes the short name "en" for Envelope and
-# lists its rows in Channel Box order.
+# hard limit on that side. A bool is 0..1 and an enum 0..(last value as Maya numbers it). A node missing here takes
+# the short name "en" for Envelope and lists its rows in Channel Box order.
 _EN = ("envelope", "en", -2.0, 2.0)
+_BOOL = (0, 1)
+
+# the Maya short names of the nonlinear attributes (operators/nonlinear_nodes.KINDS), per kind where they differ
+_NL_SHORT = {"Start Angle": "sa", "End Angle": "ea", "Low Bound": "lb", "High Bound": "hb", "Factor": "fac",
+             "Expand": "exp", "Max Expand Pos": "mp", "Start Smoothness": "ss", "End Smoothness": "es",
+             "Start Flare X": "sfx", "Start Flare Z": "sfz", "End Flare X": "efx", "End Flare Z": "efz",
+             "Curve": "crv", "Amplitude": "amp", "Wavelength": "wav", "Offset": "off", "Dropoff": "dr",
+             "Dropoff Position": "dp", "Min Radius": "mnr", "Max Radius": "mxr"}
+
+
+def _nl_maya(kind):
+    """The MAYA_ATTRS rows of nonlinear node ``kind``: Envelope, then its inputs in their (Maya's) order, with the
+    hard limits the kit node keeps (nonlinear_nodes.LIMITS / WAVELENGTH_MIN)."""
+    from . import nonlinear_nodes as nl
+    out = [_EN]
+    for name, _default, _subtype in nl.KINDS[kind][1]:
+        words = name.split()
+        lo, hi = nl.LIMITS.get(name, (None, None))
+        if name == "Wavelength":
+            lo = nl.WAVELENGTH_MIN[kind]
+        out.append((words[0].lower() + "".join(words[1:]), _NL_SHORT[name], lo, hi))
+    return tuple(out)
+
+
 MAYA_ATTRS = {
     "ffd": (_EN,),
     "cluster": (_EN,),
     "softMod": (_EN, ("falloffRadius", "fr", None, None)),
     "bend": (_EN, ("curvature", "cur", None, None), ("lowBound", "lb", None, 0.0), ("highBound", "hb", 0.0, None)),
     "deltaMush": (("smoothingIterations", "si", 0, None), ("smoothingStep", "ss", 0.0, 1.0)),
-    "shrinkWrap": (("projection", "prj", None, None), ("closestIfNoIntersection", "cni", None, None),
-                   ("reverse", "rev", None, None), ("bidirectional", "bi", None, None),
-                   ("boundingBoxCenter", "bbc", None, None), ("alongX", "ax", None, None),
-                   ("alongY", "ay", None, None), ("alongZ", "az", None, None), ("offset", "o", None, None),
+    # Projection: Toward Inner Object 0, Toward Center 1, Parallel To Axes 2, Vertex Normals 3, Closest 4
+    "shrinkWrap": (("projection", "prj", 0, 4), ("closestIfNoIntersection", "cni", *_BOOL),
+                   ("reverse", "rev", *_BOOL), ("bidirectional", "bi", *_BOOL),
+                   ("boundingBoxCenter", "bbc", *_BOOL), ("alongX", "ax", *_BOOL),
+                   ("alongY", "ay", *_BOOL), ("alongZ", "az", *_BOOL), ("offset", "o", None, None),
                    ("targetInflation", "ti", None, None)),
     "wire": (_EN, ("rotation", "ro", 0.0, 1.0), ("dropoffDistance", "dds", 0.0, None)),
+    "twist": _nl_maya("twist"), "squash": _nl_maya("squash"), "flare": _nl_maya("flare"),
+    "sine": _nl_maya("sine"), "wave": _nl_maya("wave"),
+    "wrap": (_EN,),
+    "proximityWrap": (_EN,),
+    "textureDeformer": (("strength", "s", None, None), ("offset", "o", None, None)),
 }
 
 
