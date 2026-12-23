@@ -6,6 +6,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Grid Options saved by older versions** (#935): a saved grid with no unit is read in the unit its numbers were
+  given in, so a new centimetre scene shows the 12 / 5 / 5 grid again, and the unit is now always saved with it.
 - **Step Snap Relative / Absolute** (#936): Move, Rotate and Scale start Absolute, and Rotate snaps by 15 degrees at first;
   Off keeps each tool's Relative; Rotate Absolute lands the ring's rotate channel on a whole step on any axis and on
   components; Move Absolute ends on the step nearest where the pivot lands and is offered only with the World axis
