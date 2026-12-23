@@ -29,7 +29,7 @@ def _scan(view_layer):
         for md in getattr(ob, "modifiers", ()):
             if deformers.base_of(md) != "bend":
                 continue
-            if md.type == 'SIMPLE_DEFORM' and md.deform_axis != 'Y':
+            if md.type == 'SIMPLE_DEFORM' and md.deform_axis != 'Y' and not _held_bend(md):
                 continue                            # a bend of earlier versions: Blender's own angle, no Maya lines
             h = deformers.handle_of(md)
             if h is not None and h.type == 'EMPTY':
@@ -50,9 +50,19 @@ def bends(view_layer):
     return got[1]
 
 
+def _held_bend(md):
+    """A bend on some CVs of a curve / surface (its values on the handle, its shape a shape key)."""
+    from ..operators import nonlinear_math
+    return nonlinear_math.kind_of(md) == "bend"
+
+
 def values(md):
     """(Curvature in radians, Low Bound, High Bound) of kit bend modifier ``md``."""
     from ..operators import bend_deformer, deformers
+    if md.type == 'SIMPLE_DEFORM' and _held_bend(md):
+        from ..operators import nonlinear_math
+        v = nonlinear_math.values(md)
+        return v["Curvature"], v["Low Bound"], v["High Bound"]
     if md.type == 'SIMPLE_DEFORM':
         return deformers.sd_bend_values(md)
     c, lo, hi = (bend_deformer.get(md, n) for n in ("Curvature", "Low Bound", "High Bound"))

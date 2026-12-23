@@ -399,6 +399,10 @@ PREFIX = "maya:"
 def attrs(md):
     """The Maya attributes of a kit deformer modifier, or None (not a kit deformer)."""
     base = base_of(md)
+    if md.type in ('SIMPLE_DEFORM', 'WAVE', 'LATTICE'):
+        from . import nonlinear_math
+        if nonlinear_math.kind_of(md):
+            return nonlinear_math.rows(md)
     if base == "bend" and md.type == 'SIMPLE_DEFORM':
         return _SD_BEND if md.deform_axis == 'Y' else _OLD_BEND
     if base in _OLD_NONLINEAR and md.type != 'NODES':
@@ -457,30 +461,11 @@ def _object_mode(context):
 
 
 def _deformed(context, exclude=None):
-    """[(object, selected vertex / lattice point indices or None = every point)] Maya deforms: the selected
-    components in edit mode, else the selected deformable objects. Leaves object mode. A curve / surface gives every
-    point: Blender keeps no weights on its CVs."""
-    out = []
-    if context.mode == 'EDIT_MESH':
-        for ob in context.objects_in_mode:
-            if ob.type != 'MESH' or ob == exclude:
-                continue
-            bm = bmesh.from_edit_mesh(ob.data)
-            idx = [v.index for v in bm.verts if v.select]
-            if idx:
-                out.append((ob, idx))
-        _object_mode(context)
-    elif context.mode == 'EDIT_LATTICE':
-        obs = [ob for ob in context.objects_in_mode_unique_data if ob != exclude]
-        _object_mode(context)                  # leaving Edit Mode writes the picked points to the data
-        for ob in obs:
-            idx = [i for i, p in enumerate(ob.data.points) if p.select]
-            if idx:
-                out.append((ob, idx))
-    else:
-        _object_mode(context)
-        out = [(ob, None) for ob in context.selected_objects if ob.type in _DEFORMABLE and ob != exclude]
-    return out
+    """[(object, point indices or None = every point)] a new deformer deforms: ``deform_points.points`` (the picked
+    components in Edit Mode, mesh vertices, lattice points or curve / surface CVs, else the selected deformable
+    objects). Leaves object mode."""
+    from . import deform_points
+    return deform_points.points(context, exclude)
 
 
 def _points(items):
@@ -494,6 +479,9 @@ def _points(items):
         elif ob.type == 'LATTICE':
             ps = ob.data.points
             pts.extend(mw @ ps[i].co for i in (idx if idx is not None else range(len(ps))))
+        elif idx is not None:                              # picked CVs
+            from . import deform_points
+            pts.extend(mw @ co for co in deform_points.places(ob, idx))
         else:
             pts.extend(mw @ Vector(c) for c in ob.bound_box)
     return pts
@@ -526,15 +514,17 @@ def _add(ob, name, mtype, idx):
     return md
 
 
-def _base_hook(ob, name, driver, group):
-    """Hook ``<name>Base``: moves ``ob``'s points of ``group`` by ``driver``'s transform since now (rest = none)."""
+def _base_hook(ob, name, driver, group, idx=None):
+    """Hook ``<name>Base``: moves ``ob``'s points of ``group`` (or its CVs at places ``idx``, None = every one) by
+    ``driver``'s transform since now (rest = none)."""
     hk = ob.modifiers.new(f"{name}Base", 'HOOK')
     hk.object = driver
     if group:
         hk.vertex_group = group
     else:
-        from .cluster_soft_mod import _control_places
-        hk.vertex_indices_set(list(range(len(ob.data.vertices))) if ob.type == 'MESH' else _control_places(ob, False)[1])
+        from . import deform_points
+        hk.vertex_indices_set(list(range(len(ob.data.vertices))) if ob.type == 'MESH'
+                              else deform_points.hook_indices(ob, idx))
     hk.center = ob.matrix_world.inverted_safe() @ driver.matrix_world.translation     # scale 0
     hk.matrix_inverse = driver.matrix_world.inverted() @ ob.matrix_world
     return hk
@@ -584,6 +574,7 @@ def _lattice(context, v):
     lob.scale = tuple(max(c, big * 1e-3) / u for c in size)
     lob.location = (lo + hi) / 2 if v["center"] else Vector()
     context.view_layer.update()
+    from . import deform_points
     for ob, idx in items:
         group = _weights(ob, name, idx)
         if group or ob.type in ('CURVE', 'SURFACE'):
@@ -591,13 +582,17 @@ def _lattice(context, v):
             # Blender's lattice space moves with the lattice object (moving it changes nothing), so a Hook to the
             # lattice in front of the Lattice modifier is that base: it applies the lattice's transform since
             # creation, then the lattice deforms the points in its own (rest) space.
-            _base_hook(ob, name, lob, group)
+            _base_hook(ob, name, lob, group, idx)
         md = ob.modifiers.new(name, 'LATTICE')
         md.object = lob
         if ob.type in ('CURVE', 'SURFACE'):
             md.use_apply_on_spline = True          # Maya deforms the CVs, not the finished curve
         if group:
             md.vertex_group = group
+        if deform_points.is_partial(ob, idx):
+            # Maya: only the picked CVs; Blender's Lattice modifier takes a curve whole (no weights on CVs)
+            from . import nonlinear_math
+            nonlinear_math.add_lattice(ob, md, idx)
     if v["auto_parent"]:
         from .parenting import set_parent_maya
         set_parent_maya(lob, items[0][0])
@@ -746,7 +741,16 @@ def _nonlinear(context, kind, v):
     s = max(max(hi - lo) / 2, 1e-6)
     handle.scale = (s, s, s)
     context.view_layer.update()
+    from . import deform_points
     for ob, idx in items:
+        if deform_points.is_partial(ob, idx):
+            # Maya: only the picked CVs; Blender keeps no weights on CVs, so the shape is a shape key on them
+            from . import nonlinear_math
+            vals = _nl_values(kind, v) if kind != 'BEND' else {
+                "Curvature": math.radians(float(v.get("curvature", 0.0))), "Low Bound": float(v.get("low", -1.0)),
+                "High Bound": float(v.get("high", 1.0))}
+            nonlinear_math.add(ob, name, base, handle, "", vals, points=idx)
+            continue
         if kind == 'BEND':
             c = math.radians(float(v.get("curvature", 0.0)))           # the option window's degrees
             low, high = float(v.get("low", -1.0)), float(v.get("high", 1.0))

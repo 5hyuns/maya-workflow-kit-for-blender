@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Maya's Twist, Squash, Flare, Sine and Wave shapes on a lattice or a NURBS surface (#493).
+"""Maya's Twist, Squash, Flare, Sine and Wave shapes on a lattice or a NURBS surface (#493), and every deformer that
+takes only some CVs of a curve / surface (Lattice, Bend and the other nonlinears: Blender keeps no weights on CVs).
 
 The same shapes as the Geometry Nodes groups in operators/nonlinear_nodes.py (see its docstring for each one), worked
-out here in Python for the objects that can't take Geometry Nodes. Such a node keeps its modifier (no effect of its own:
+out here in Python for the objects that can't take Geometry Nodes (bend: bend_deformer.bent; a lattice: Blender's
+lattice deform worked out the same way, after its ``<name>Base`` hook). The CVs such a node takes are listed on the
+object (``MASK_PROP``: node name -> CV places, operators/deform_points.py); the others keep their place. Such a node keeps its modifier (no effect of its own:
 Simple Deform angle / factor 0, Wave height 0) for the node's name, rows and history, and its Maya values on the handle
 (``allset_nl_<attribute>``, keyable like the node's attributes). The shape itself is a shape key of the node's name
 on the object, relative to its Basis: the handler below works it out again whenever the handle, the object, the
@@ -16,11 +19,24 @@ import bpy
 from . import nonlinear_nodes as nl
 
 KIND_PROP = "allset_nl_kind"      # on the handle: the node type its Maya values are for
+MASK_PROP = "allset_cv_points"    # on a curve / surface: {node name: places of the CVs it takes}
 PREFIX = "allset_nl_"
 KEY_PROP = "allset_nl_keys"       # on a Key datablock: the names of its kit nonlinear shape keys
 BASIS_PROP = "allset_nl_basis"    # on a Key datablock: the kit made its Basis
 _MODIFIER = {"twist": ('SIMPLE_DEFORM', 'TWIST'), "squash": ('SIMPLE_DEFORM', 'STRETCH'),
-             "flare": ('SIMPLE_DEFORM', 'TAPER'), "sine": ('WAVE', None), "wave": ('WAVE', None)}
+             "flare": ('SIMPLE_DEFORM', 'TAPER'), "sine": ('WAVE', None), "wave": ('WAVE', None),
+             "bend": ('SIMPLE_DEFORM', 'BEND')}
+# Maya bend: Curvature (radians), Low / High Bound (handle units)
+BEND_INPUTS = (("Curvature", 0.0, 'ANGLE'), ("Low Bound", -1.0, None), ("High Bound", 1.0, None))
+
+
+def inputs(kind):
+    """((Maya attribute, default, subtype), ...) of node type ``kind`` after its Envelope."""
+    if kind == "bend":
+        return BEND_INPUTS
+    if kind == "ffd":
+        return ()
+    return nl.KINDS[kind][1]
 
 
 def prop(name):
@@ -30,11 +46,11 @@ def prop(name):
 
 
 def names(kind):
-    return ("Envelope",) + tuple(n for n, _d, _s in nl.KINDS[kind][1])
+    return ("Envelope",) + tuple(n for n, _d, _s in inputs(kind))
 
 
 def defaults(kind):
-    return {"Envelope": 1.0, **{n: d for n, d, _s in nl.KINDS[kind][1]}}
+    return {"Envelope": 1.0, **{n: d for n, d, _s in inputs(kind)}}
 
 
 # --- the shapes (Maya handle space: y along the handle) ------------------------------------------------------
@@ -110,7 +126,12 @@ def _wave(v, x, y, z):
     return x, y + v["Amplitude"] * k * math.cos(2.0 * math.pi * (rc - lo + v["Offset"]) / wl), z
 
 
-SHAPES = {"twist": _twist, "flare": _flare, "squash": _squash, "sine": _sine, "wave": _wave}
+def _bend(v, x, y, z):
+    from .bend_deformer import bent
+    return (*bent(x, y, v["Curvature"], v["Low Bound"], v["High Bound"]), z)
+
+
+SHAPES = {"twist": _twist, "flare": _flare, "squash": _squash, "sine": _sine, "wave": _wave, "bend": _bend}
 
 
 def deform(kind, values, x, y, z):
@@ -121,11 +142,39 @@ def deform(kind, values, x, y, z):
 # --- the node on a lattice / surface ----------------------------------------------------------------------------
 
 def handle(md):
+    if md.type == 'LATTICE':
+        return md.object
     return getattr(md, "origin", None) or getattr(md, "start_position_object", None)
 
 
+def mask(ob, name):
+    """The CV places node ``name`` takes on curve / surface ``ob``, or None (every point)."""
+    got = ob.get(MASK_PROP) if ob is not None and ob.type in ('CURVE', 'SURFACE') else None
+    if got is None or name not in got:
+        return None
+    try:
+        return set(int(i) for i in got[name])
+    except (TypeError, ValueError):
+        return None
+
+
+def set_mask(ob, name, idx):
+    """Node ``name`` takes only the CVs at places ``idx`` of ``ob``."""
+    from .. import update_summary
+    update_summary.wrote()
+    got = ob.get(MASK_PROP)
+    if got is None:
+        ob[MASK_PROP] = {}
+        got = ob[MASK_PROP]
+    got[name] = list(idx)
+
+
 def kind_of(md):
-    """The node type of a kit nonlinear node made this way on a lattice / surface, else None."""
+    """The node type of a kit node made this way (a nonlinear on a lattice / surface or on some CVs, a lattice on
+    some CVs), else None."""
+    if md.type == 'LATTICE':
+        from . import deformers
+        return "ffd" if deformers.base_of(md) == "ffd" and mask(md.id_data, md.name) is not None else None
     if md.type not in ('SIMPLE_DEFORM', 'WAVE'):
         return None
     from . import deformers
@@ -160,8 +209,9 @@ def set_value(md, name, value):
     sync(md.id_data)
 
 
-def add(ob, name, kind, h, group_name, vals):
-    """The node on lattice / surface ``ob``: its no-effect modifier, its Maya values on handle ``h``, its shape key."""
+def add(ob, name, kind, h, group_name, vals, points=None):
+    """The node on lattice / surface ``ob`` (or on the CVs at places ``points`` of a curve / surface): its no-effect
+    modifier, its Maya values on handle ``h``, its shape key."""
     mtype, method = _MODIFIER[kind]
     md = ob.modifiers.new(name, mtype)
     if mtype == 'SIMPLE_DEFORM':
@@ -180,11 +230,34 @@ def add(ob, name, kind, h, group_name, vals):
     h[KIND_PROP] = kind
     for n, d in defaults(kind).items():
         h[prop(n)] = nl.limited(kind, n, vals[n]) if n in vals else d
+    if points is not None:
+        set_mask(ob, name, points)
+    sync(ob)
+    return md
+
+
+def add_lattice(ob, md, points, envelope=1.0):
+    """Lattice node ``md`` on curve / surface ``ob`` takes only the CVs at places ``points``: the modifier keeps the
+    lattice but has no effect of its own (its strength 0), the Envelope is held on the lattice, the shape is a shape
+    key (the ``<name>Base`` hook takes the same CVs)."""
+    md.strength = 0.0
+    md.object[prop("Envelope")] = float(envelope)
+    set_mask(ob, md.name, points)
     sync(ob)
     return md
 
 
 # --- the shape keys ---------------------------------------------------------------------------------------------
+
+def _carry_handles(basis, kb, rest, want):
+    """A Bezier point of a curve's key takes its handles along with it."""
+    from mathutils import Vector
+    for i, (b, k) in enumerate(zip(basis.data, kb.data)):
+        if hasattr(k, "handle_left"):
+            d = Vector(want[3 * i:3 * i + 3]) - Vector(rest[i])
+            k.handle_left = Vector(b.handle_left) + d
+            k.handle_right = Vector(b.handle_right) + d
+
 
 def _co_list(block):
     n = len(block.data)
@@ -193,7 +266,11 @@ def _co_list(block):
     return [(flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]) for i in range(n)]
 
 
-def _weights(ob, group_name, n):
+def _weights(ob, md, n):
+    picked = mask(ob, md.name)
+    if picked is not None:
+        return [1.0 if i in picked else 0.0 for i in range(n)]
+    group_name = getattr(md, "vertex_group", "")
     if ob.type != 'LATTICE' or not group_name:
         return [1.0] * n
     vg = ob.vertex_groups.get(group_name)
@@ -212,16 +289,101 @@ def _nodes(ob):
     return [(md, k) for md in ob.modifiers for k in [kind_of(md)] if k is not None]
 
 
+def _lattice_weights(t, kind):
+    """Blender's weights of the four lattice points around ``t`` (0..1) along one axis."""
+    if kind == 'KEY_LINEAR':
+        return 0.0, 1.0 - t, t, 0.0
+    t2, t3 = t * t, t * t * t
+    if kind in ('KEY_CARDINAL', 'KEY_CATMULL_ROM'):
+        fc = 0.71 if kind == 'KEY_CARDINAL' else 0.5
+        return (-fc * t3 + 2.0 * fc * t2 - fc * t, (2.0 - fc) * t3 + (fc - 3.0) * t2 + 1.0,
+                (fc - 2.0) * t3 + (3.0 - 2.0 * fc) * t2 + fc * t, fc * t3 - fc * t2)
+    return (-t3 / 6.0 + 0.5 * t2 - 0.5 * t + 1.0 / 6.0, 0.5 * t3 - t2 + 2.0 / 3.0,
+            -0.5 * t3 + 0.5 * t2 + 0.5 * t + 1.0 / 6.0, t3 / 6.0)
+
+
+def _hook_matrix(ob, md):
+    """The affine move of lattice node ``md``'s ``<name>Base`` hook on ``ob`` (object space), or the identity."""
+    from mathutils import Matrix
+    hk = ob.modifiers.get(md.name + "Base")
+    if hk is None or hk.type != 'HOOK' or hk.object is None or not hk.show_viewport:
+        return Matrix.Identity(4)
+    m = ob.matrix_world.inverted_safe() @ hk.object.matrix_world @ hk.matrix_inverse
+    s = hk.strength
+    eye = Matrix.Identity(4)
+    return Matrix([[eye[r][c] + (m[r][c] - eye[r][c]) * s for c in range(4)] for r in range(4)])
+
+
+def _lattice_shape(ob, md, pts, w, env):
+    """``pts`` (object space, before the hook) moved by lattice node ``md`` like Blender's Lattice modifier after the
+    ``<name>Base`` hook, given back before the hook (the hook moves the same CVs afterwards)."""
+    from mathutils import Vector
+    lat = md.object
+    if lat is None or lat.type != 'LATTICE':
+        return pts
+    ld = lat.data
+    nu, nv, nw = ld.points_u, ld.points_v, ld.points_w
+    lp = ld.points
+    if len(lp) != nu * nv * nw:
+        return pts
+    hook = _hook_matrix(ob, md)
+    unhook = hook.inverted_safe()
+    latmat = lat.matrix_world.inverted_safe() @ ob.matrix_world
+    rot = latmat.inverted_safe().to_3x3()
+    off = [rot @ (Vector(p.co_deform) - Vector(p.co)) for p in lp]
+    f0 = Vector(lp[0].co)
+    du = lp[1].co[0] - f0.x if nu > 1 else 1.0
+    dv = lp[nu].co[1] - f0.y if nv > 1 else 1.0
+    dw = lp[nu * nv].co[2] - f0.z if nw > 1 else 1.0
+
+    def axis(c, f, d, n, kind):
+        if n > 1 and d != 0.0:
+            u = (c - f) / d
+            i = math.floor(u)
+            return i, _lattice_weights(u - i, kind)
+        return 0, (0.0, 1.0, 0.0, 0.0)
+
+    out = []
+    for p, wt in zip(pts, w):
+        a = env * wt
+        if a == 0.0:
+            out.append(p)
+            continue
+        q = hook @ Vector(p)
+        v = latmat @ q
+        ui, tu = axis(v.x, f0.x, du, nu, ld.interpolation_type_u)
+        vi, tv = axis(v.y, f0.y, dv, nv, ld.interpolation_type_v)
+        wi, tw = axis(v.z, f0.z, dw, nw, ld.interpolation_type_w)
+        acc = Vector()
+        for k in range(4):
+            if tw[k] == 0.0:
+                continue
+            iw = min(max(wi - 1 + k, 0), nw - 1) * nu * nv
+            for j in range(4):
+                b = tw[k] * tv[j]
+                if b == 0.0:
+                    continue
+                iv = min(max(vi - 1 + j, 0), nv - 1) * nu
+                for i in range(4):
+                    c = b * tu[i]
+                    if c != 0.0:
+                        acc += off[iw + iv + min(max(ui - 1 + i, 0), nu - 1)] * c
+        out.append(tuple(unhook @ (q + acc * a)))
+    return out
+
+
 def _shape(ob, md, kind, pts):
     """``pts`` (object space) moved by node ``md``, Envelope and weights applied."""
     h = handle(md)
     v = values(md)
     env = _clamp(v["Envelope"], -1.0, 1.0) if kind == "squash" else v["Envelope"]
-    if not md.show_viewport or env == 0.0:
+    if not md.show_viewport or env == 0.0 or h is None:
         return pts
+    w = _weights(ob, md, len(pts))
+    if kind == "ffd":
+        return _lattice_shape(ob, md, pts, w, env)
     to_h = h.matrix_world.inverted_safe() @ ob.matrix_world
     back = to_h.inverted_safe()
-    w = _weights(ob, md.vertex_group, len(pts))
     out = []
     from mathutils import Vector
     for p, wt in zip(pts, w):
@@ -337,6 +499,8 @@ def sync(ob):
         if any(abs(a - b) > 1e-7 for a, b in zip(want, have)):
             update_summary.wrote()
             kb.data.foreach_set("co", want)
+            if ob.type == 'CURVE':
+                _carry_handles(basis, kb, rest, want)
             ob.data.update_tag()
             done = True
         pts = moved
@@ -356,7 +520,7 @@ def sync_all():
         return
     _busy[0] = True
     try:
-        for ob in [o for o in bpy.data.objects if o.type in ('LATTICE', 'SURFACE') and o.data in users]:
+        for ob in [o for o in bpy.data.objects if o.type in ('LATTICE', 'SURFACE', 'CURVE') and o.data in users]:
             sync(ob)
     except ReferenceError:
         pass
@@ -368,9 +532,9 @@ def rows(md):
     """The Channel Box rows of such a node (Envelope first like Maya), held on its handle."""
     from .deformers import Attr
     kind = kind_of(md)
-    field = "origin" if md.type == 'SIMPLE_DEFORM' else "start_position_object"
+    field = {'SIMPLE_DEFORM': "origin", 'LATTICE': "object"}.get(md.type, "start_position_object")
     out = []
-    for name, subtype in (("Envelope", None),) + tuple((n, s) for n, _d, s in nl.KINDS[kind][1]):
+    for name, subtype in (("Envelope", None),) + tuple((n, s) for n, _d, s in inputs(kind)):
         p = prop(name)
         out.append(Attr(p[len(PREFIX):], name, "ROTATION" if subtype == 'ANGLE' else "NONE",
                         lambda m, n=name: values(m)[n], lambda m, v, n=name: set_value(m, n, v),
