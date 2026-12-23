@@ -32,6 +32,9 @@ class _ChannelAction:
             # Key All Keyable: what the script command setKeyframe keys on the node (its shape's keyable attributes
             # too, like Maya)
             from ..operators import time_keys
+            led = time_keys.lead_node_keys(context)
+            if led is not None and led[0] == ob:    # a deformer node picked by name: its keyable attributes
+                return led[1]
             return time_keys.keyable_attributes(ob)
         return [k for k in sel if has_channel(ob, k)]
 

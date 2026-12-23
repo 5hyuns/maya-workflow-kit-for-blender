@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Channel Box nodes: the objects or pose bones the Channel Box shows and edits (the lead first, then the other
-selected nodes), and the scene facts kept between redraws.
-Entry points: lead, targets, target_count, selected_bones, field_lead, component_mode.
+selected nodes), the nodes picked by name beside the object selection, and the scene facts kept between redraws.
+Entry points: lead, targets, target_count, selected_bones, field_lead, component_mode, picked_nodes,
+set_picked_nodes, lead_deformer.
 Related: cb_values.py, channel_box.py."""
 
 import bpy
@@ -215,11 +216,111 @@ def region_drawn():
     _end_field_reads()
 
 
+# --- nodes picked by name -------------------------------------------------------------------------------------------
+# Maya's selection list holds nodes the kit keeps outside Blender's object selection: a deformer node picked by name
+# (select ffd1), a material made by shadingNode, a polyExtrudeFace node. They stay picked while the object selection
+# is the one they were picked with: a click on an object in the viewport or the Outliner replaces Maya's selection,
+# so it drops them.
+
+_picked_nodes = {"items": [], "first": False, "sig": None}
+
+
+def _object_signature(context=None):
+    """The picked objects' names (``dag.picked``, the active one last when picked)."""
+    from ..operators import dag
+    context = context or bpy.context
+    view_layer = getattr(context, "view_layer", None)
+    if view_layer is None:
+        return None
+    sel = [o for o in dag.picked(context) if o is not None]
+    active = view_layer.objects.active
+    if active in sel:
+        sel.remove(active)
+        sel.append(active)
+    return tuple(o.name for o in sel)
+
+
+def set_picked_nodes(names, first=False, context=None):
+    """Make ``names`` the nodes picked beside the object selection (``first``: before the objects, like Maya's
+    select -addFirst and a click on a deformer node's name in the Channel Box INPUTS)."""
+    _picked_nodes["items"] = list(names)
+    _picked_nodes["first"] = bool(first) and bool(names)
+    _picked_nodes["sig"] = _object_signature(context) if names else None
+
+
+def picked_nodes(context=None):
+    """The nodes picked beside the object selection, in pick order ([] once the object selection changed)."""
+    if not _picked_nodes["items"]:
+        return []
+    if _picked_nodes["sig"] != _object_signature(context):
+        set_picked_nodes([])
+        return []
+    return list(_picked_nodes["items"])
+
+
+def picked_first(context=None):
+    """True when the picked nodes come before the selected objects in the selection list."""
+    return bool(picked_nodes(context)) and _picked_nodes["first"]
+
+
+_node_found = {}     # node name -> (_generation, object): lead() asks on every call
+
+
+def _deformer_node(name):
+    """``cb_inputs.input_node(name)``: its object kept until the scene changes (``_generation``), the modifier looked
+    up on it again on use (a kept modifier could be gone)."""
+    got = _node_found.get(name)
+    if got is not None and got[0] == _generation[0]:
+        try:
+            md = got[1].modifiers.get(name)
+        except ReferenceError:
+            md = None
+        if md is not None:
+            return got[1], md
+    from .cb_inputs import input_node
+    hit = input_node(name)
+    if hit is not None:
+        if len(_node_found) > 16:
+            _node_found.clear()
+        _node_found[name] = (_generation[0], hit[0])
+    return hit
+
+
+def lead_deformer(context=None):
+    """(object, modifier, node name) of the deformer node that is the whole selection's lead: a deformer picked by
+    name with no object selected (select ffd1 with pCube1 selected selects ffd1 only, like Maya). The object is the
+    active one when the node deforms it, else the first object the node deforms; it stands for the node in the
+    Channel Box. None otherwise."""
+    if not _picked_nodes["items"] or _picked_nodes["first"]:
+        return None
+    context = context or bpy.context
+    ob = active_object(context)
+    if ob is not None and ob.mode != 'OBJECT':
+        return None
+    items = picked_nodes(context)
+    if not items or _picked_nodes["sig"]:
+        return None
+    name = items[-1]
+    hit = _deformer_node(name)
+    if hit is None:
+        return None
+    from ..operators import deformers
+    for md in deformers.node_modifiers(hit[1]):
+        if md.id_data == ob:
+            return ob, md, name
+    return hit[0], hit[1], name
+
+
 def lead(context=None):
-    """The Maya lead: the active object, or in pose mode the active (selected) pose bone."""
+    """The Maya lead: the active object, or in pose mode the active (selected) pose bone; with a deformer node picked
+    by name and no object selected, the object standing for that node (``lead_deformer``)."""
     if context is None and _drawing_lead:
         return _drawing_lead[0]
     context = context or bpy.context
+    if _picked_nodes["items"]:
+        hit = lead_deformer(context)
+        if hit is not None:
+            return hit[0]
     arm = pose_armature(context)
     if arm is None:
         return active_object(context)

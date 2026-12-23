@@ -17,8 +17,8 @@ from .cb_pane import (Lines, ROW_SCALE, _last, _redraw, _reveal, _scroll, bar_sp
 from .cb_keys import CUSTOM_PREFIX, MAIN, MAIN_BY_KEY, custom_keys, is_hidden, is_locked, row_key
 from .cb_inputs import (SHAPE_PROPS, _drawing_sigs, _inputs, shown_inputs, _modifier_props, _nth_constraint, _nth_of_type, _virtual,
                         blend_shape_key, blend_shape_node, blend_shape_targets, con_node, constrained_keys,
-                        constraint_enabled, constraint_node_name, constraints, is_open, mod_node, pick_node,
-                        rebuild_rows, row_for, shape_data, shape_label, weight_name)
+                        constraint_enabled, constraint_node_name, constraints, is_open, mod_node, node_block,
+                        pick_node, rebuild_rows, row_for, shape_data, shape_label, weight_name)
 from .cb_values import (_held_states, _holding, _holds_states, channel_label, entry_kind, get_value, has_channel,
                         row_state)
 from .cb_selection import sel_toggle, selected_channels, selection_column, value_cell
@@ -229,10 +229,51 @@ class ALLSET_OT_cb_node_toggle(bpy.types.Operator):
         ob = lead(context)
         if ob is None or not self.node:
             return {'CANCELLED'}
-        pick_node(ob, self.node, not is_open(ob, self.node))
+        opening = not is_open(ob, self.node)
+        pick_node(ob, self.node, opening)
+        if opening and self.node.startswith("mod:"):
+            pick_deformer_node(context, self.node[4:])
         rebuild_rows(context)
         _redraw(context.window)
         return {'FINISHED'}
+
+
+def pick_deformer_node(context, name):
+    """A click that opens deformer node ``name`` in the INPUTS adds it to the front of the selection, like Maya
+    (select -addFirst ffd1): ``ls -sl`` lists ffd1, then pCube1; the Channel Box keeps showing pCube1."""
+    from .cb_inputs import input_node
+    from .cb_nodes import picked_nodes, set_picked_nodes
+    if bpy.data.objects.get(name) is not None or input_node(name) is None:
+        return
+    names = [n for n in picked_nodes(context) if n != name]
+    set_picked_nodes([name] + names, first=True, context=context)
+
+
+def _draw_node_lines(lines, context, ob, block):
+    """A deformer node leading the selection (``cb_inputs.node_block``): its attribute rows (the INPUTS rows of the
+    node), then INPUTS with the creation nodes of the objects it deforms; no SHAPES."""
+    md = block["modifier"]
+    nth = _nth_of_type(ob, md)
+    for prop, label in block["rows"]:
+        r = lines.row()
+        if r is not None:
+            _draw_text_row(r, context, ob, md, prop, "INPUT", md.type, nth, label=label)
+    if not block["inputs"]:
+        return
+    r = lines.row()
+    if r is not None:
+        r.label(text="INPUTS")
+    from . import creation_inputs
+    for other, node_name in block["inputs"]:
+        if other == ob:
+            creation_inputs.draw_cb(lines, context, ob)
+            continue
+        r = lines.row()
+        if r is not None:
+            name = r.row(align=True)
+            name.alignment = 'LEFT'
+            name.separator(factor=1.5)
+            name.label(text=node_name, translate=False)
 
 
 def _draw_component_lines(lines, context, ob):
@@ -552,7 +593,13 @@ class ALLSET_PT_channel_box(bpy.types.Panel):
         # double-click)
         name = head.row(align=True)
         name.alignment = 'LEFT'
-        if comp:
+        block = None if comp else node_block(ob)
+        if block is not None:
+            # Maya: a deformer node picked by name (select ffd1) is the Channel Box's main node
+            name.label(text=block["name"], translate=False)
+            args = (context, ob, block)
+            draw = _draw_node_lines
+        elif comp:
             # Maya component mode: the shape node, then INPUTS — no transform channels, no SHAPES header
             # (as Maya)
             name.operator(ALLSET_OT_cb_rename.bl_idname, text=ob.data.name, emboss=False, translate=False)
@@ -565,7 +612,7 @@ class ALLSET_PT_channel_box(bpy.types.Panel):
         n = target_count(context)
         if n > 1:
             head.label(text=f"+{n - 1}")
-        if not is_bone(ob) and ob.type == 'ARMATURE' and ob.mode == 'OBJECT':
+        if block is None and not is_bone(ob) and ob.type == 'ARMATURE' and ob.mode == 'OBJECT':
             hint = layout.row()
             hint.active = False
             hint.label(text=POSE_HINT)
