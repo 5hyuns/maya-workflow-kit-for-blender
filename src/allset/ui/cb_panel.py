@@ -11,7 +11,7 @@ from .. import i18n
 from . import cb_entry, cb_points, chrome
 
 from .cb_nodes import (_drawing_lead, _field_lead, _field_texts, _generation, component_mode, is_bone, lead,
-                       placing_joints, target_count)
+                       lead_shape, placing_joints, target_count)
 from .cb_pane import (Lines, ROW_SCALE, _last, _redraw, _reveal, _scroll, bar_split, draw_bar, fill_pane, pane_room,
                       window_lines)
 from .cb_keys import CUSTOM_PREFIX, MAIN, MAIN_BY_KEY, custom_keys, is_hidden, is_locked, row_key
@@ -327,12 +327,26 @@ def _draw_lines(lines, context, ob, cb, sel, blue):
                 r.label(text=cmds_shim.shape_of(ob) or "")
             else:
                 r.prop(data, "name", text="")
-        for prop in SHAPE_PROPS.get(ob.type, ()):
-            if hasattr(data, prop) or _virtual(data, prop) is not None:
-                r = lines.row()
-                if r is not None:
-                    _draw_text_row(r, context, ob, data, prop, "SHAPE", label=shape_label(ob, prop))
+        _draw_shape_rows(lines, context, ob, data)
 
+    draw_inputs(lines, context, ob)
+
+
+def _draw_shape_rows(lines, context, ob, data):
+    """The shape's attribute rows (a camera's Film Aperture .. Locator Scale, a light's Color .. Dmap Bias)."""
+    for prop in SHAPE_PROPS.get(ob.type, ()):
+        if hasattr(data, prop) or _virtual(data, prop) is not None:
+            r = lines.row()
+            if r is not None:
+                _draw_text_row(r, context, ob, data, prop, "SHAPE", label=shape_label(ob, prop))
+
+
+def _draw_shape_lines(lines, context, ob):
+    """A shape picked by name leading the selection (select cameraShape1, ``cb_nodes.lead_shape``): its attribute
+    rows, then INPUTS; no transform channels, no SHAPES block, like Maya."""
+    data = shape_data(ob)
+    if data is not None:
+        _draw_shape_rows(lines, context, ob, data)
     draw_inputs(lines, context, ob)
 
 
@@ -580,7 +594,13 @@ class ALLSET_PT_channel_box(bpy.types.Panel):
         name = head.row(align=True)
         name.alignment = 'LEFT'
         block = None if comp else node_block(ob)
-        if block is not None:
+        alone = None if comp or block is not None else lead_shape(context)
+        if alone is not None:
+            # Maya: a shape picked by name (select cameraShape1) is the Channel Box's main node
+            name.label(text=alone[1] or "", translate=False)
+            args = (context, ob)
+            draw = _draw_shape_lines
+        elif block is not None:
             # Maya: a deformer node picked by name (select ffd1) is the Channel Box's main node
             name.label(text=block["name"], translate=False)
             args = (context, ob, block)

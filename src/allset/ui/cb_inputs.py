@@ -314,7 +314,8 @@ def pick_input_node(context, ob, node):
         from ..operators import model_history
         model_history.activate(ob, name)
     _open["picked"] = node
-    set_picked_nodes([name] + rest, first=True, context=context)
+    from .cb_nodes import shape_only
+    set_picked_nodes([name] + rest, first=True, context=context, shapes=shape_only(context))
     return True
 
 

@@ -3090,3 +3090,59 @@ def test_deformer_rows_more():
             ("softMod Falloff Center", "ui.cb_inputs._row_write", more._soft_mod,
              entries("softMod1", "falloffCenterX", "fcx")),
         ])
+
+
+# --- shape nodes in the selection (select cameraShape1) ------------------------------------------------------------
+
+def test_picked_shape_rows():
+    """A shape picked by name without its transform (select cameraShape1) has one owner (cb_nodes.shape_only): ls -sl,
+    the Channel Box lead block, the Attribute Editor tabs, the Outliner's band, S / Key > Set Key (nothing keyed),
+    setKeyframe and Key All Keyable (the shape's attributes) read it; the transform joining after it (Shift+click,
+    Outliner Ctrl+click) has one owner (cb_nodes.pick_transform)."""
+    from types import SimpleNamespace
+    cb_nodes = _mod("ui.cb_nodes")
+    ae_nodes = _mod("ui.ae_nodes")
+    sp = _mod("operators.select_priority")
+    rows_select = _mod("ui.outliner_tree_select")
+    outliner_tree = _mod("ui.outliner_tree")
+
+    def camera_shape():
+        _clean()
+        _ok(bpy.ops.allset.create(kind='CAMERA'))
+        ob = bpy.context.active_object
+        _pick(ob)
+        cmds.select(ob.data.name)
+        assert cmds.ls(sl=True) == [ob.data.name], cmds.ls(sl=True)
+        return ob
+
+    def row_click(mode):
+        return lambda ob: rows_select._select_row(
+            bpy.context, [SimpleNamespace(kind='OBJECT', ob=ob.name, sub="", label=ob.name)], 0, mode)
+
+    def set_key(_ob):
+        bpy.ops.allset.set_key()
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Shape picked by name stands alone", "ui.cb_nodes.shape_only", camera_shape, {
+                "ls -sl": lambda _ob: cmds.ls(sl=True),
+                "Channel Box lead block": lambda _ob: cb_nodes.lead_shape(bpy.context),
+                "Attribute Editor tabs": lambda ob: ae_nodes.tabs(ob),
+                "S / Key > Set Key": set_key,
+                "setKeyframe": lambda _ob: cmds.setKeyframe(),
+                "Channel Box Key All Keyable": lambda _ob: bpy.ops.allset.cb_key_all(),
+                "Outliner row band": Static(outliner_tree._draw_rows),
+                "Outliner click": row_click('REPLACE'),
+            }),
+            ("Transform joins after its picked shape", "ui.cb_nodes.pick_transform", camera_shape, {
+                "Shift+click on the object": lambda ob: sp.apply(bpy.context, ob, True, False),
+                "Outliner Ctrl+click": row_click('TOGGLE'),
+            }),
+            ("Shape picked by name", "ui.cb_nodes.set_picked_nodes", lambda: (_clean(), _ok(
+                bpy.ops.allset.create(kind='CAMERA')), bpy.context.active_object)[-1], {
+                "select cameraShape1": lambda ob: cmds.select(ob.data.name),
+                "select -add cameraShape1": lambda ob: cmds.select(ob.data.name, add=True),
+            }),
+        ])
+    _clean()

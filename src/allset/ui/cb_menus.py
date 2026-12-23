@@ -34,6 +34,10 @@ class _ChannelAction:
             led = time_keys.lead_node_keys(context)
             if led is not None and led[0] == ob:    # a deformer node picked by name: its keyable attributes
                 return led[1]
+            from .cb_nodes import shape_only
+            if isinstance(ob, bpy.types.Object) and ob.name in shape_only(context):
+                # a shape picked by name (select cameraShape1): its keyable attributes, like setKeyframe
+                return time_keys.keyable_shape_channels(ob)
             keys = time_keys.keyable_attributes(ob)
             # a deformer node picked beside the object (its INPUTS name clicked open): its keyable attributes too
             return keys + [k for k in time_keys.picked_node_keys(ob, context) if k not in keys]

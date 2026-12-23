@@ -146,6 +146,73 @@ def _picked_first():
     return cb_nodes.picked_first()
 
 
+_LIST_FLAGS = {"replace", "r", "add", "af", "addFirst", "toggle", "tgl", "deselect", "d"}
+
+
+def _is_shape(name):
+    return isinstance(name, str) and not any(c in name for c in "*?") and _shim._is_shape_name(name)
+
+
+def _picked_shapes():
+    """The shape names among the nodes picked beside the object selection."""
+    return [n for n in extra_selection() if _is_shape(n)]
+
+
+def _short(name):
+    """The selection list name of ``name``: a DAG node's short name, a non-DAG node's own name."""
+    hit = _dag(name)
+    if hit is None:
+        found = _node(name)
+        if found is None:
+            raise ValueError(f"No object matches name: {name}")
+        return found.name
+    kind, ob = hit
+    return _shim.shape_of(ob) if kind == 'S' else ob.name
+
+
+def _select_list(names, on, now):
+    """``select`` once a shape is named or picked: Maya's selection list (``now``, ``ls -sl``) changed by the flags,
+    transforms and shapes as separate entries (select cameraShape1 = [cameraShape1]; select -add cameraShape1 with
+    camera1 = [camera1, cameraShape1]). A shape's object is selected in Blender, the transform stays out of the list
+    (``cb_nodes.set_picked_nodes`` shapes)."""
+    named = list(dict.fromkeys(_short(n) for n in names))
+    rest = [n for n in now if n not in named]
+    if on & {"deselect", "d"}:
+        out = rest
+    elif on & {"toggle", "tgl"}:
+        out = rest + [n for n in named if n not in now]
+    elif on & {"addFirst", "af"}:
+        out = named + rest
+    elif on & {"add"}:
+        out = rest + named
+    else:
+        out = named
+    objects, nodes, transforms, first = [], [], set(), None
+    for n in out:
+        ob = bpy.data.objects.get(n)
+        if ob is not None:
+            transforms.add(ob)
+            first = False if first is None else first
+        else:
+            hit = _dag(n)
+            ob = hit[1] if hit is not None else None
+            nodes.append(n)
+            first = True if first is None else first
+        if ob is not None:
+            if ob in objects:
+                objects.remove(ob)
+            objects.append(ob)
+    lead = ([o for o in objects if o in transforms] or objects)[-1:]
+    if lead:                                  # the last transform leads (Blender's active object)
+        objects.remove(lead[0])
+        objects.append(lead[0])
+    from ..operators import dag
+    dag.set_picked(bpy.context, objects)
+    shapes = [o.name for o in objects if o not in transforms]
+    set_extra_selection(nodes, first=bool(first) and bool(transforms), shapes=shapes)
+    return None
+
+
 def _extend_shim():
     """Teach the shim's ls / select / getAttr / setAttr / objExists the non-DAG nodes above (they stay the shim's
     for DAG objects)."""
@@ -172,6 +239,8 @@ def _extend_shim():
         extra = []
         if kw.get("selection") or kw.get("sl"):
             extra = extra_selection() if not names else []
+            if extra and (kw.get("long") or kw.get("l")):
+                extra = [ls0(n, long=True)[0] if _is_shape(n) else n for n in extra]
             if extra and _picked_first():
                 return extra + [n for n in out if n not in extra]
         elif types:
@@ -198,7 +267,11 @@ def _extend_shim():
             else:
                 dag.append(n)
         on = {k for k, v in kwargs.items() if v}
-        now = extra_selection()
+        if (names and set(kwargs) <= _LIST_FLAGS and not any(any(c in str(n) for c in "*?") for n in names)
+                and (any(_is_shape(n) for n in names) or _picked_shapes())
+                and not any(_dag(n) is None and getattr(_node(n), "kind", None) == 'SET' for n in names)):
+            return _select_list(names, on, ls(sl=True))
+        now = [n for n in extra_selection() if not _is_shape(n)]
         if names and not dag and nodes and not on - {"r", "replace"}:
             result = select0(clear=True)        # select ffd1: the node replaces the selection, like Maya
         else:

@@ -450,6 +450,8 @@ def _draw_rows(context, space, region, area):
     back = tuple(th.space.back)[:3]
     child_rgba = (*(b + (c - b) * CHILD_SELECTED for b, c in zip(back, sel_rgba[:3])), 1.0)
     above = selected_ancestors(context)
+    from .cb_nodes import shape_only
+    alone = shape_only(context)       # objects selected for their shape picked by name (select cameraShape1)
     from .. import preferences
     # instance copies purple with a chain-link badge: an add-on preference (Maya draws them like other objects)
     instances = instance_keys(context) if preferences.get(context).outliner_instance_marks else ()
@@ -466,9 +468,13 @@ def _draw_rows(context, space, region, area):
         y0 = y1 - u
         cy = (y0 + y1) / 2.0
         sel, act, hidden, is_live = row_state(context, row, live_objects, selected_set, signature, by_name)
+        below = row.key is not None and row.key in above
+        if sel and alone and row.kind == 'OBJECT' and row.ob in alone:
+            sel = act = False           # Maya: the shape below is selected, not the transform (the dim band)
+            below = True
         if sel:
             _quad(tris, tcol, 0, y0, region.width, y1, act_rgba if act else sel_rgba)
-        elif row.key is not None and row.key in above:
+        elif below:
             _quad(tris, tcol, 0, y0, region.width, y1, child_rgba)
         if HOVER.get(area.as_pointer()) == k:
             _quad(tris, tcol, 0, y0, region.width, y1, (*text_hi, 0.05))

@@ -241,6 +241,13 @@ def _select_row(context, rows, index, mode, anchor=None):
         return
     _object_mode(context, mode in ('REPLACE', 'RANGE'))
     hidden = unselectable(ob)
+    from . import cb_nodes
+    if mode != 'RANGE_ADD' and kind == 'OBJECT' and cb_nodes.shape_only(context):
+        if mode == 'TOGGLE' and cb_nodes.pick_transform(context, ob):
+            vl.objects.active = ob      # its shape picked by name: the transform joins the selection after it
+            return
+        if mode != 'TOGGLE':
+            cb_nodes.set_picked_nodes([])       # a click replaces the selection: the shape picked by name too
     if mode == 'TOGGLE':
         if hidden:          # a hidden / locked row: picked / unpicked through the kept mark
             if is_picked(ob, visible_signature(context)):

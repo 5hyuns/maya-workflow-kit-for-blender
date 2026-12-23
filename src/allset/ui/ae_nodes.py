@@ -156,6 +156,9 @@ def tabs(ob):
             out.append((f"SG:{i}", material_ops.shading_group_name(slot.material), "shadingEngine"))
             out.append((f"MAT:{i}", slot.material.name, material_type(slot.material)))
     out += _constraint_tabs(ob)
+    from .cb_nodes import shape_only
+    if ob.name in shape_only() and len(out) > 1 and out[1][0] == "S":
+        out = out[1:]                 # a shape picked by name (select cameraShape1): no transform tab, like Maya
     hide = hidden_types()             # AE Hide button: nodes of these types get no tab (the node itself stays)
     return [t for t in out if t[0] in ("T", "S") or t[2] not in hide]
 

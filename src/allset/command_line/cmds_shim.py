@@ -281,7 +281,9 @@ def ls(*args, **kwargs):
     if args:
         items = [it for n in _flatten(args) for it in _match(n)]
     elif sl:
-        items = [('T', o) for o in _selection()]
+        from ..ui import cb_nodes
+        alone = cb_nodes.shape_only()      # selected for a shape picked by name (select cameraShape1)
+        items = [('T', o) for o in _selection() if o.name not in alone]
     else:
         items = [it for o in bpy.context.scene.objects for it in ([('T', o)] + ([('S', o)] if shape_of(o) else []))]
     if transforms:

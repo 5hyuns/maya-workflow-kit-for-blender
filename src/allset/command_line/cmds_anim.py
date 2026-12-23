@@ -67,6 +67,12 @@ def _targets(args, at, mode, shape=True):
         names = [n for n in extra_selection() if cmds_node_attrs.node(n) is not None]
         if names:
             nodes = [n for n in nodes if not hasattr(n, "select_get") or n.select_get()]
+        from ..ui import cb_nodes
+        alone = cb_nodes.shape_only()
+        if alone:
+            # a shape picked by name (select cameraShape1): the shape's keyable attributes, not the transform's
+            names += [cb_nodes.shape_of(bpy.data.objects[n]) for n in alone if n in bpy.data.objects]
+            nodes = [n for n in nodes if getattr(n, "name", None) not in alone or not isinstance(n, bpy.types.Object)]
         if not nodes and not names:
             raise RuntimeError("Nothing selected")
         for node in nodes:
@@ -101,9 +107,12 @@ def _targets(args, at, mode, shape=True):
         elif mode == "keyable":
             from ..operators import time_keys
             from .cmds_shim import _is_shape_name
-            # a shape named (cameraShape1): its keyable attributes only, like Maya
-            keys = time_keys.keyable_shape_channels(ob) if _is_shape_name(n) else \
-                time_keys.keyable_attributes(ob, shape)
+            # a shape named (cameraShape1): its keyable attributes only, like Maya; none with -shape 0 (what the S key
+            # runs on a selected shape)
+            if _is_shape_name(n):
+                keys = time_keys.keyable_shape_channels(ob) if shape else []
+            else:
+                keys = time_keys.keyable_attributes(ob, shape)
         else:
             keys = [k for k in _all_keys(ob) if _cb().fcurve(ob, k) is not None]
         out.append((ob, keys))

@@ -296,9 +296,10 @@ def select_nodes(items, keep_objects=False):
     _picked().set_picked_nodes(extra)
 
 
-def set_extra_selection(names, first=False):
-    """The nodes picked beside the object selection (``cb_nodes.set_picked_nodes``)."""
-    _picked().set_picked_nodes(names, first)
+def set_extra_selection(names, first=False, shapes=()):
+    """The nodes picked beside the object selection (``cb_nodes.set_picked_nodes``; ``shapes``: the selected objects
+    standing for their shape alone)."""
+    _picked().set_picked_nodes(names, first, shapes=shapes)
 
 
 def extra_selection():
