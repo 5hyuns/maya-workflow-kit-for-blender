@@ -818,6 +818,12 @@ def _idle_writer(key, scene, count):
     if key == "operators.playback_maya:_on_frame_stepped":
         from ..operators import playback_maya
         return not playback_maya.active(scene)
+    if key == "operators.creation_keys:_on_frame":
+        from ..operators import prim_history
+        return not any(me.animation_data is not None and prim_history.KEY in me for me in bpy.data.meshes)
+    if key == "operators.ffd_local:_on_update":
+        from ..operators import ffd_local
+        return not any(ffd_local.MARK in lat for lat in bpy.data.lattices)
     if key == "operators.constrain_interp:_on_update":
         from ..operators import constrain_interp
         return not constrain_interp._state["armed"]
