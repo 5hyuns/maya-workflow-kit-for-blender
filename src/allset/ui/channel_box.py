@@ -214,7 +214,8 @@ def apply_entry(key, text, context=None, nodes=None):
             continue
         written.append((ob, k))
     for ob, k in written:
-        auto_key.key_channels(ob, [k], scene)       # Maya Auto Key: the changed channels that have keys
+        if not is_history_key(k):
+            auto_key.key_channels(ob, [k], scene)       # Maya Auto Key: the changed channels that have keys
     for node, params in (*models.values(), *histories.values()):
         try:
             node.commit(context, params)
@@ -224,6 +225,9 @@ def apply_entry(key, text, context=None, nodes=None):
             return 0
         finally:
             node.finish()
+    for ob, k in written:
+        if is_history_key(k):       # a creation node attribute holds its new value once the node is rebuilt
+            auto_key.key_channels(ob, [k], scene)
     return len(written)
 
 

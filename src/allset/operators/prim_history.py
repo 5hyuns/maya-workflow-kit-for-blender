@@ -213,6 +213,8 @@ def drop(ob):
     owner = owner_of(ob)
     if owner is None:
         return False
+    from . import creation_keys
+    creation_keys.remove_curves(owner)       # like Maya: the node's animation curves go with it
     del owner[KEY]
     if isinstance(owner, bpy.types.Object):
         for c in owner.children:
@@ -340,7 +342,9 @@ def _swap_curve(context, ob, patch, k):
 
 
 def _store(owner, node_type, name, values, k, extra=None):
-    node = {"type": node_type, "name": name, "unit": k, "attrs": values}
+    # "built": the values the shape was built from (a keyed attribute rebuilds when its curve differs,
+    # operators/creation_keys.py)
+    node = {"type": node_type, "name": name, "unit": k, "attrs": values, "built": dict(values)}
     if extra:
         node.update(extra)
     owner[KEY] = node

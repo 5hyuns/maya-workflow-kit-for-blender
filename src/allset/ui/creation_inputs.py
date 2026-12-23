@@ -152,6 +152,8 @@ def draw_cb(layout, context, ob):
         channel_box.sel_toggle(split, props, f"{name}_sel", selected, prim_shapes.spec(node["type"], name)[1])
         cell = split.row()
         cell.enabled = not channel_box.is_locked(ob, channel_box.HISTORY_PREFIX+name)
+        # a keyed attribute's value cell in the key colour, like the other rows
+        cell.alert = channel_box.state_alert(channel_box.row_state(ob, channel_box.HISTORY_PREFIX+name))
         channel_box.value_cell(cell, props, f"{name}_text", selected)
     return True
 

@@ -58,6 +58,7 @@ def _targets(args, at, mode, shape=True):
     attrs = list(_flatten([at])) if at is not None else None
     out = []
     from . import cmds_node_attrs, cmds_rig_common
+    from ..operators import creation_keys
     if not names:
         from ..operators import key_nodes
         from .cmds_nodes import extra_selection
@@ -65,6 +66,9 @@ def _targets(args, at, mode, shape=True):
         # a deformer node selected by name (select ffd1): its attributes, like Maya; the object left active is not
         # selected then
         names = [n for n in extra_selection() if cmds_node_attrs.node(n) is not None]
+        # a creation node picked beside its object (polyCube1 clicked open in the Channel Box INPUTS): its keyable
+        # attributes too, like the S key
+        names += [n for n in extra_selection() if n not in names and creation_keys.node_object(n) is not None]
         if names:
             nodes = [n for n in nodes if not hasattr(n, "select_get") or n.select_get()]
         from ..ui import cb_nodes
@@ -81,6 +85,20 @@ def _targets(args, at, mode, shape=True):
         found = cmds_node_attrs.plug(n)
         if found is not None:                 # ffd1.envelope: the Channel Box INPUTS row of the deformer node
             out.append((found[0], [found[1]]))
+            continue
+        found = creation_keys.plug(n)
+        if found is not None:                 # polyCube1.width: the creation node's attribute
+            out.append((found[0], [found[1]]))
+            continue
+        cob = creation_keys.node_object(n) if isinstance(n, str) and "." not in n else None
+        if cob is not None and bpy.data.objects.get(n) is None:     # -at width polyCube1, or the whole node
+            if attrs:
+                keys = [creation_keys.plug(f"{n}.{a}")[1] for a in attrs]
+            elif mode == "keyable":
+                keys = creation_keys.channel_keys(cob)
+            else:
+                keys = [k for k in creation_keys.channel_keys(cob) if creation_keys.fcurve(cob, k) is not None]
+            out.append((cob, keys))
             continue
         node = cmds_node_attrs.node(n)
         if node is not None:                  # -at envelope ffd1, or every attribute of ffd1
@@ -169,6 +187,12 @@ def refresh(touched):
         if kind in ("SHAPE", "INPUT"):  # a shape's or a deformer node's attribute: the row's own curves
             _refresh_node_row(ob, key, frame)
             continue
+        if kind == "HISTORY":           # a creation node's attribute: the shape is rebuilt from the curves
+            from ..operators import creation_keys, prim_history
+            owner = prim_history.owner_of(ob)
+            if owner is not None:
+                creation_keys.sync_owner(owner, frame)
+            continue
         value = fc.evaluate(frame)
         if kind == "VIS":
             ob.hide_viewport = value >= 0.5
@@ -240,6 +264,11 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
     scene = bpy.context.scene
     if value is None and abs(frame - scene.frame_current - scene.frame_subframe) <= EPS:
         return bool(cb.keyframe(ob, key, keytype))     # the S key's owner (bones, rotation modes, layers, characters)
+    if kind == "HISTORY":
+        # a creation node's attribute: its own keying, at ``frame`` with the value now or ``value``
+        from ..operators import creation_keys
+        now = abs(frame - scene.frame_current - scene.frame_subframe) <= EPS
+        return creation_keys.key(ob, key, keytype, frame=None if now else frame, value=value)
     if anim_layers.has_layers(ob.id_data):
         if value is not None or abs(frame - scene.frame_current) > EPS:
             raise RuntimeError(f"{ob.name} is in an animation layer: key it at the current time without -value")

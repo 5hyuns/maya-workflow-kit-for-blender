@@ -1,0 +1,293 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Keys on the attributes of a polygon creation node (polyCube1 Width, Subdivisions Height ...), like Maya.
+
+Maya's creation node attributes are keyable: with polyCube1 open in the Channel Box INPUTS (it joins the selection),
+S and Key > Set Key key its keyable attributes with the object's (Axis X / Y / Z, Height Baseline, Width, Height,
+Depth, Subdivisions Width / Height / Depth), Channels > Key All Keyable keys the rows the Channel Box shows (no Axis),
+Key Selected keys the selected rows, and the script command setKeyframe polyCube1.width keys one attribute. Create
+UVs is not keyable. Playback rebuilds the shape from the keyed values.
+
+The node is an ID property on the mesh (``prim_history.KEY``); a key is a real F-curve on the mesh's own animation at
+``["allset_history"]["attrs"]["<attribute>"]``, in the node's units (lengths in Maya units, angles in degrees), in a
+group named after the node, so the Graph Editor shows the curve under polyCube1. The curve keeps the node's stored
+attribute: Axis Y / Z rows show the scene axes (``prim_history.SCENE_VIEW``) and key the stored Y-up attribute
+behind them. After every frame change (and after an animation edit) ``sync`` rebuilds each mesh whose keyed values
+differ from the values it was built from (``node["built"]``).
+
+Every entry keys through ``key`` (cb_values.keyframe: S, Set Key, Key Selected, Key All Keyable, Breakdown, Auto Key;
+the script commands setKeyframe / keyframe / cutKey / getAttr -time through cb_values and the plug helpers here).
+Only polygon nodes: a NURBS creation node is rebuilt into new curve data with edit-mode operators, which a frame
+change cannot run, so its attributes are not keyed. A mesh edited after creation has no live node any more
+(``prim_history.node_of``): its curves stay but rebuild nothing.
+"""
+
+import math
+
+import bpy
+from bpy.app.handlers import persistent
+
+from .. import compat
+from . import prim_history, prim_shapes
+
+PREFIX = "ph:"      # ui/cb_keys.HISTORY_PREFIX
+
+
+def _name(key):
+    return key[len(PREFIX):]
+
+
+def stored_name(name):
+    """(stored attribute, sign) behind a Channel Box row name (Axis Y shows the stored axisZ, negated)."""
+    return prim_history.SCENE_VIEW.get(name, (name, 1.0))
+
+
+def row_name(stored):
+    """The Channel Box row name of a stored attribute (inverse of ``stored_name``)."""
+    for shown, (s, _sign) in prim_history.SCENE_VIEW.items():
+        if s == stored:
+            return shown
+    return stored
+
+
+def data_path(stored):
+    return f'["{prim_history.KEY}"]["attrs"]["{stored}"]'
+
+
+PATH_HEAD = f'["{prim_history.KEY}"]["attrs"]["'
+
+
+def supported(node_type):
+    return node_type in prim_shapes.POLY
+
+
+def keyable_names(node_type, shown_only=False):
+    """The node's keyable attributes in Maya's listAttr -k order: every number attribute (not Create UVs or another
+    choice). ``shown_only``: the rows the Channel Box shows (Key All Keyable leaves Axis out)."""
+    if not supported(node_type):
+        return []
+    names = [a[0] for a in prim_shapes.NODES[node_type] if a[0] != "createUVs" and not isinstance(a[3], tuple)]
+    if shown_only:
+        from ..ui import creation_inputs
+        rows = set(creation_inputs.cb_rows(node_type))
+        names = [n for n in names if n in rows]
+    return names
+
+
+def is_keyable_name(ob, key):
+    """The creation node row ``key`` is a keyable attribute of ``ob``'s live node."""
+    _owner, node = prim_history.node_of(ob)
+    return node is not None and _name(key) in keyable_names(node["type"])
+
+
+def channel_keys(ob, shown_only=False):
+    """Channel keys of the keyable attributes of ``ob``'s creation node (what S keys with the node picked; with
+    ``shown_only`` what Key All Keyable keys), a row made not keyable left out."""
+    if not isinstance(ob, bpy.types.Object):
+        return []
+    _owner, node = prim_history.node_of(ob)
+    if node is None:
+        return []
+    from ..ui import cb_keys
+    return [PREFIX + n for n in keyable_names(node["type"], shown_only) if cb_keys.is_keyable(ob, PREFIX + n)]
+
+
+def node_object(name):
+    """The object whose live creation node is called ``name`` (polyCube1), or None."""
+    for ob in bpy.context.scene.objects:
+        _owner, node = prim_history.node_of(ob)
+        if node is not None and node.get("name") == name:
+            return ob
+    return None
+
+
+def plug(text):
+    """(object, channel key) of ``polyCube1.width`` (a stored attribute name, as getAttr reads it), None when the
+    text names no creation node; an unknown attribute raises like setAttr."""
+    if not isinstance(text, str):
+        return None
+    node_name, dot, attr = text.rsplit("|", 1)[-1].partition(".")
+    if not dot or bpy.data.objects.get(node_name) is not None:
+        return None
+    ob = node_object(node_name)
+    if ob is None:
+        return None
+    _owner, node = prim_history.node_of(ob)
+    if attr not in {a[0] for a in prim_shapes.NODES[node["type"]]}:
+        raise ValueError(f"No attribute '{attr}' on {node_name}")
+    return ob, PREFIX + row_name(attr)
+
+
+# --- curves --------------------------------------------------------------------------------------------------------
+
+def fcurve(ob, key):
+    owner = prim_history.owner_of(ob)
+    fcs = compat.id_fcurve_collection(owner) if owner is not None else None
+    if fcs is None:
+        return None
+    return fcs.find(data_path(stored_name(_name(key))[0]))
+
+
+def curve_owner(ob, key):
+    return prim_history.owner_of(ob)
+
+
+def node_curves(owner):
+    return [fc for fc in compat.id_fcurves(owner) if fc.data_path.startswith(PATH_HEAD)]
+
+
+def remove_curves(owner):
+    """Delete History: the node's curves go with it (Maya deletes polyCube1 and its animation curves)."""
+    fcs = compat.id_fcurve_collection(owner)
+    for fc in node_curves(owner) if fcs is not None else ():
+        fcs.remove(fc)
+
+
+def _stored_of(fc):
+    return fc.data_path[len(PATH_HEAD):-2]
+
+
+def _cast(node_type, stored, value):
+    """A curve value -> the attribute's value: integer attributes round (half up), lengths and numbers stay."""
+    if prim_history.entry_kind(node_type, stored) in ("INT", "BOOL"):
+        return int(math.floor(value + 0.5))
+    return float(value)
+
+
+def key(ob, key, keytype='KEYFRAME', frame=None, value=None):
+    """Key creation node row ``key`` of ``ob`` at the current frame (``frame``: at that time with the value now;
+    ``value``: that stored value instead). True when a key was set. The one owner of these keys."""
+    owner, node = prim_history.node_of(ob)
+    if node is None or _name(key) not in keyable_names(node["type"]):
+        return False
+    stored = stored_name(_name(key))[0]
+    group = owner[prim_history.KEY]
+    attrs = group["attrs"]
+    if stored not in attrs:
+        attrs[stored] = prim_history.attrs(owner)[stored]
+    if "built" not in group:
+        group["built"] = dict(prim_history.attrs(owner))      # the values the shape stands for now
+    from ..ui import cb_values
+    path = data_path(stored)
+    if not cb_values.insert_key(owner, path, -1, keytype, frame, group=node["name"]):
+        return False
+    if value is not None:
+        fcs = compat.id_fcurve_collection(owner)
+        fc = fcs.find(path) if fcs is not None else None
+        at = bpy.context.scene.frame_current if frame is None else frame
+        kp = next((k for k in fc.keyframe_points if abs(k.co.x - at) < 1e-4), None) if fc is not None else None
+        if kp is not None:
+            dy = float(value) - kp.co.y
+            kp.co.y += dy
+            kp.handle_left.y += dy
+            kp.handle_right.y += dy
+            fc.update()
+    return True
+
+
+def key_path(owner, path, keytype='KEYFRAME'):
+    """``key`` for the curve at ``path`` on mesh ``owner`` (Auto Key finds the changed curves by path)."""
+    ob = next((o for o in _users(owner) if prim_history.node_of(o)[1] is not None), None)
+    if ob is None or not path.startswith(PATH_HEAD):
+        return False
+    return key(ob, PREFIX + row_name(path[len(PATH_HEAD):-2]), keytype)
+
+
+def value_at(ob, key, time=None):
+    """The stored value of row ``key`` at ``time`` (its curve there), or its value now."""
+    fc = fcurve(ob, key)
+    owner, node = prim_history.node_of(ob)
+    stored = stored_name(_name(key))[0]
+    if fc is not None and len(fc.keyframe_points) and time is not None:
+        return _cast(node["type"], stored, fc.evaluate(float(time))) if node is not None else fc.evaluate(float(time))
+    return prim_history.attrs(owner)[stored] if node is not None else None
+
+
+# --- playback ----------------------------------------------------------------------------------------------------
+
+def _users(owner):
+    return [o for o in bpy.data.objects if o.data is owner]
+
+
+def sync_owner(owner, frame):
+    """Rebuild ``owner``'s shape from its keyed values at ``frame`` when they differ from the values it was built
+    from. True when it was rebuilt."""
+    curves = [fc for fc in node_curves(owner) if not fc.mute and len(fc.keyframe_points)]
+    if not curves:
+        return False
+    obs = _users(owner)
+    ob = next((o for o in obs if prim_history.node_of(o)[1] is not None), None)
+    if ob is None:
+        return False            # edited after creation: no live node, nothing to rebuild
+    group = owner[prim_history.KEY]
+    ntype = group["type"]
+    values = {}
+    for fc in curves:
+        stored = _stored_of(fc)
+        if any(a[0] == stored for a in prim_shapes.NODES[ntype]):
+            values[stored] = prim_shapes.clamp(ntype, stored, _cast(ntype, stored, fc.evaluate(frame)))
+    built = group.get("built")
+    built = built.to_dict() if hasattr(built, "to_dict") else dict(prim_history.attrs(owner))
+    from .. import update_summary
+    if all(built.get(k) == v for k, v in values.items()):
+        attrs = group["attrs"]
+        for k, v in values.items():      # the animation system's own write may have truncated an integer
+            if attrs.get(k) != v:
+                update_summary.wrote()
+                attrs[k] = v
+        return False
+    update_summary.wrote()          # the handlers after this one in a depsgraph round see the rebuilt mesh
+    done = prim_history.rebuild(bpy.context, ob, values)
+    if done is None:
+        return False
+    owner[prim_history.KEY]["built"] = dict(done)
+    return True
+
+
+def sync(scene):
+    """Every keyed creation node of the file takes its values at the scene's current time."""
+    frame = scene.frame_current + scene.frame_subframe
+    n = 0
+    for me in bpy.data.meshes:
+        if me.animation_data is None or prim_history.KEY not in me:
+            continue
+        try:
+            n += sync_owner(me, frame)
+        except (ReferenceError, KeyError, TypeError, ValueError, RuntimeError):
+            continue
+    return n
+
+
+_busy = []
+
+
+@persistent
+def _on_frame(scene, _depsgraph=None):
+    if _busy:
+        return
+    _busy.append(True)
+    try:
+        sync(scene)
+    finally:
+        _busy.clear()
+
+
+@persistent
+def _on_depsgraph(scene, depsgraph=None):
+    # a curve edited in the Graph Editor (or keys moved) at the same time: the shape follows
+    if depsgraph is None or not depsgraph.id_type_updated('ACTION'):
+        return
+    _on_frame(scene)
+
+
+def register_handlers():
+    if _on_frame not in bpy.app.handlers.frame_change_post:
+        bpy.app.handlers.frame_change_post.append(_on_frame)
+    if _on_depsgraph not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
+
+
+def unregister_handlers():
+    if _on_frame in bpy.app.handlers.frame_change_post:
+        bpy.app.handlers.frame_change_post.remove(_on_frame)
+    if _on_depsgraph in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_on_depsgraph)

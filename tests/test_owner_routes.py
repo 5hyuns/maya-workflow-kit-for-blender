@@ -3323,3 +3323,66 @@ def test_wildcard_order():
             }),
         ])
     _clean()
+
+
+# --- creation node attributes keyed (polyCube1 Width ...) ------------------------------------------------------------
+
+def test_creation_node_keys():
+    """A creation node's attribute (polyCube1 Width) is keyed by creation_keys.key from S, Key > Set Key, the script
+    command setKeyframe (no names, the node, node.attribute), Key All Keyable, Key Selected, Breakdown All and Auto Key;
+    which attributes S, Set Key, setKeyframe and Key All Keyable key with the node picked is creation_keys.channel_keys;
+    the shape follows the keyed values through creation_keys.sync_owner on a frame change and after a script key."""
+    def opened():
+        _clean()
+        cb.reset_open()
+        ob = bpy.data.objects[cmds.polyCube()[0]]
+        _pick(ob)
+        _ok(bpy.ops.allset.cb_node_toggle(node="node:polyCube1"))
+        return ob
+
+    def keyed():
+        ob = opened()
+        cmds.setKeyframe("polyCube1.width", t=1)
+        cmds.setKeyframe("polyCube1.width", t=10, v=3)
+        return ob
+
+    def key_selected(_ob):
+        cb.set_selected_channels(["ph:width"])
+        _ok(bpy.ops.allset.cb_key_selected())
+
+    def auto_key(_ob):
+        bpy.context.scene.allset_auto_key = True
+        try:
+            assert cb.apply_entry("ph:width", "2", bpy.context) >= 1
+        finally:
+            bpy.context.scene.allset_auto_key = False
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Creation node attribute key", "operators.creation_keys.key", opened, {
+                "S": _key("Object Mode", 'S'),
+                "Key > Set Key": _menu("Key/Set Key"),
+                "script setKeyframe": lambda _ob: cmds.setKeyframe(),
+                "script setKeyframe polyCube1": lambda _ob: cmds.setKeyframe("polyCube1"),
+                "script setKeyframe polyCube1.width": lambda _ob: cmds.setKeyframe("polyCube1.width"),
+                "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+                "Channel Box Key Selected": key_selected,
+                "Channel Box Breakdown All": lambda _ob: _ok(bpy.ops.allset.cb_breakdown_all()),
+            }),
+            ("Creation node attribute Auto Key", "operators.creation_keys.key", keyed, {
+                "Channel Box typed value": auto_key,
+            }),
+            ("Creation node keyable attributes", "operators.creation_keys.channel_keys", opened, {
+                "S": _key("Object Mode", 'S'),
+                "Key > Set Key": _menu("Key/Set Key"),
+                "script setKeyframe": lambda _ob: cmds.setKeyframe(),
+                "script setKeyframe polyCube1": lambda _ob: cmds.setKeyframe("polyCube1"),
+                "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+            }),
+            ("Creation node keyed shape", "operators.creation_keys.sync_owner", keyed, {
+                "frame change": lambda _ob: bpy.context.scene.frame_set(10),
+                "script setKeyframe at another time": lambda _ob: cmds.setKeyframe("polyCube1.width", t=20, v=2),
+            }),
+        ])
+    _clean()

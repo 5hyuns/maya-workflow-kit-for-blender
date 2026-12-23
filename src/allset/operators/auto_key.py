@@ -361,8 +361,13 @@ def _channel_writes(node, changed):
     changed), any other animated property keyed by itself."""
     from ..ui import cb_values
     groups = {}     # channel -> [struct, channel key or property name, index set or index, curves, is a channel]
+    from . import creation_keys
     for fc, value in changed:
         path, index = fc.data_path, fc.array_index
+        if path.startswith(creation_keys.PATH_HEAD):
+            # a creation node's attribute (polyCube1 Width): keyed by its owner like the S key keys it
+            groups[(path, index)] = [node, path, -1, [(fc, value)], None]
+            continue
         head, name = split_path(path)
         struct = node.path_resolve(head) if head else node
         key = cb_values.field_channel(struct, name, index)
@@ -379,6 +384,8 @@ def _channel_writes(node, changed):
             group[2].add(index)
 
     def write(struct, name, index, is_channel):
+        if is_channel is None:
+            return lambda: creation_keys.key_path(struct, name)
         if is_channel:
             return lambda: cb_values.keyframe(struct, name, indices=index)
         return lambda: cb_values.insert_key(struct, name, index)

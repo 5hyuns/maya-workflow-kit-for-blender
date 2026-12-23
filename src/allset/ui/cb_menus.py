@@ -39,8 +39,9 @@ class _ChannelAction:
                 # a shape picked by name (select cameraShape1): its keyable attributes, like setKeyframe
                 return time_keys.keyable_shape_channels(ob)
             keys = time_keys.keyable_attributes(ob)
-            # a deformer node picked beside the object (its INPUTS name clicked open): its keyable attributes too
-            return keys + [k for k in time_keys.picked_node_keys(ob, context) if k not in keys]
+            # a deformer or creation node picked beside the object (its INPUTS name clicked open): its keyable
+            # attributes too (of a creation node the shown rows: polyCube1 without Axis, like Maya)
+            return keys + [k for k in time_keys.picked_node_keys(ob, context, shown_only=True) if k not in keys]
         return [k for k in selected_channels(context) if has_channel(ob, k)]
 
     def execute(self, context):

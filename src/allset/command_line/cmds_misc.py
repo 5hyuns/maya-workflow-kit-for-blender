@@ -387,6 +387,11 @@ def _extend_shim():
             if found is not None and found.kind == 'DEFORMER':
                 from . import cmds_node_attrs
                 return cmds_node_attrs.get_attr(found, name, kwargs)
+            if found is not None and found.kind == 'HISTORY' and kwargs.get("time", kwargs.get("t")) is not None:
+                from ..operators import creation_keys
+                hit = creation_keys.plug(text)          # a creation node's attribute at a time: its curve there
+                if hit is not None:
+                    return creation_keys.value_at(hit[0], hit[1], kwargs.get("time", kwargs.get("t")))
             if found is not None:
                 value = _node_attr_value(found, name)
                 if value is not _MISSING:

@@ -234,6 +234,9 @@ def curve_owner(ob, key):
         return kb.id_data if kb is not None else None
     if is_input_key(key):
         return input_curve_id(ob, key)
+    if is_history_key(key):
+        from ..operators import creation_keys
+        return creation_keys.curve_owner(ob, key)
     return shape_owner(ob, key) if is_shape_key(key) else ob.id_data
 
 
@@ -406,13 +409,16 @@ def enter_value(ob, key, value, context=None):
     return True
 
 
-def insert_key(struct, name, index, keytype='KEYFRAME', frame=None):
+def insert_key(struct, name, index, keytype='KEYFRAME', frame=None, group=None):
     """Key property ``name`` of ``struct`` (an ID or a struct inside one) at the current frame (``frame``: at that
-    time, with the property's value now) with the default tangents. True when a key was set."""
+    time, with the property's value now) with the default tangents (``group``: a new curve's channel group). True
+    when a key was set."""
     from ..operators import graph_key_menu, references
     references.editable_action(struct.id_data)     # a referenced node animated in its file (#745)
     at = bpy.context.scene.frame_current if frame is None else frame
     when = {} if frame is None else {"frame": frame}
+    if group:
+        when["group"] = group
     try:
         if not struct.keyframe_insert(name, index=index, keytype=keytype, **when):
             return False
@@ -450,7 +456,11 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None, frame=None):
         path, idx, kind = f'["{bpy.utils.escape_identifier(prop)}"]', -1, "CUSTOM"
     else:
         path, idx, kind = channel_path(key)
-    if kind in {"HISTORY", "MODEL"}:
+    if kind == "HISTORY":
+        # a creation node's attribute (polyCube1 Width): a curve on the mesh, played back by a rebuild
+        from ..operators import creation_keys
+        return creation_keys.key(ob, key, keytype, frame)
+    if kind == "MODEL":
         return False
     if kind == "VIS" and is_bone(ob):
         return False
@@ -567,7 +577,10 @@ def blend_fcurves(ob, key):
 
 
 def fcurve(ob, key):
-    if is_history_key(key) or key.startswith(MODEL_PREFIX):
+    if is_history_key(key):
+        from ..operators import creation_keys
+        return creation_keys.fcurve(ob, key)
+    if key.startswith(MODEL_PREFIX):
         return None
     if is_blend_key(key):
         fcs = blend_fcurves(ob, key)
@@ -598,7 +611,10 @@ def channel_fcurves(ob, key):
         return input_fcurves(ob, key)
     if is_blend_key(key):
         return blend_fcurves(ob, key)
-    if is_history_key(key) or key.startswith(MODEL_PREFIX):
+    if is_history_key(key):
+        fc = fcurve(ob, key)
+        return [fc] if fc is not None else []
+    if key.startswith(MODEL_PREFIX):
         return []
     if _non_euler_rot(ob, MAIN_BY_KEY.get(key, ("", "", "", 0, ""))[4]):
         from .. import rotation_display
