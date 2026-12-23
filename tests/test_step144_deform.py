@@ -161,7 +161,8 @@ def test_window_titles_buttons_defaults_are_maya():
     assert _fields("deform_wave") == [("max_radius", "Max radius:", 1.0), ("amplitude", "Amplitude:", 0.0),
                                       ("wavelength", "Wavelength:", 1.0)]
     assert _fields("deform_shrink_wrap") == [
-        ("projection", "Projection:", "Toward Inner Object"), ("bidirectional", "", False), ("reverse", "", False),
+        ("projection", "Projection:", "Toward Inner Object"), ("closest_if_no_intersection", "", False),
+        ("bidirectional", "", False), ("reverse", "", False),
         ("offset", "Offset:", 0.0), ("target_inflation", "Target Inflation:", 0.0), ("bounding_box_center", "", False),
         ("along_x", "", False), ("along_y", "", False), ("along_z", "", False)]
     assert _fields("deform_wrap") == [("render_influence", "", False)]

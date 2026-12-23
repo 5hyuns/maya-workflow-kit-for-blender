@@ -7263,6 +7263,7 @@
    "Bidirectional": "Bidirectional",
    "Bounding Box Center": "Bounding Box Center",
    "Center around selection": "Center around selection",
+   "Closest If No Intersection": "Closest If No Intersection",
    "Pin border vertices": "Pin border vertices",
    "Render influence objects": "Render influence objects",
    "Reverse": "Reverse"

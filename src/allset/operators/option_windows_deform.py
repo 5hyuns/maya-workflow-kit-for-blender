@@ -142,6 +142,7 @@ WINDOWS = [
     Window("deform_shrink_wrap", "ShrinkWrap Options", "Create", _match('SHRINK_WRAP'), [
         F("projection", "Projection:", "enum", "Toward Inner Object",
           items=("Toward Inner Object", "Toward Center", "Parallel To Axes", "Vertex Normals", "Closest")),
+        F("closest_if_no_intersection", "", "bool", False, text="Closest If No Intersection"),
         F("bidirectional", "", "bool", False, text="Bidirectional"),
         F("reverse", "", "bool", False, text="Reverse"),
         F("offset", "Offset:", "float", 0.0, lo=-10.0, hi=10.0),
@@ -150,7 +151,7 @@ WINDOWS = [
         F("along_x", "", "bool", False, text="Along X"), F("along_y", "", "bool", False, text="Along Y"),
         F("along_z", "", "bool", False, text="Along Z")], _create('SHRINK_WRAP'), paths=("Deform/ShrinkWrap",),
         old_axes=lambda v: scene_axes.old_swap(v, "along_y", "along_z"),
-        missing=("Closest If No Intersection", "Axis Reference",
+        missing=("Axis Reference",
                  "Single ShrinkWrap Node (one modifier per object)", ENVELOPE)),
     # Cluster Options: Relative mode off, Envelope 1
     Window("deform_cluster", "Cluster Options", "Create", ("allset.cluster", {}), [
