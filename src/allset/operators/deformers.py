@@ -440,6 +440,8 @@ ATTRS = {
              Attr("dropoffDistance[0]", "Dropoff Distance[0]", "LENGTH", *_wire_input("Dropoff Distance"))],
 }
 PREFIX = "maya:"
+# Maya short attribute names the script commands take for the rows above: every deformer node's Envelope is "en"
+SHORT_NAMES = {"en": "envelope"}
 
 
 def attrs(md):

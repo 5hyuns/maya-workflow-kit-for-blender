@@ -2555,3 +2555,54 @@ def test_shrink_wrap_offset_on_a_node_rows():
             }),
         ])
     _clean()
+
+
+def test_script_deformer_node_attribute_rows():
+    """The script commands reach a deformer node's attribute (ffd1.envelope on one ffd1 on pCube1 and pCube2) through
+    the Channel Box INPUTS owners: the node by its name (cb_inputs.input_node), a value written like a value typed in
+    the row (cb_values.set_value), a key on every object of the node (cb_values.input_owners), a cut by the cutKey
+    owner (key_scope.cut_channels)."""
+    import test_cmds_deformer_attrs_one_rule as cd
+    import test_node_key_two_objects_one_rule as nk
+
+    def scene():
+        _clean()
+        return nk._scene()[0]
+
+    def keyed():
+        _clean()
+        return cd._keyed(cd._key_by_cb)[0]
+
+    def cb_type(cubes):
+        nk._type_cb(cubes, "0.4")
+
+    script = {
+        "getAttr ffd1.envelope": lambda _c: cmds.getAttr("ffd1.envelope"),
+        "setAttr ffd1.envelope": lambda _c: cmds.setAttr("ffd1.envelope", 0.4),
+        "setKeyframe ffd1.envelope": lambda _c: cmds.setKeyframe("ffd1.envelope"),
+        "setKeyframe -at envelope ffd1": lambda _c: cmds.setKeyframe("ffd1", at="envelope"),
+        "keyframe -q ffd1.envelope": lambda _c: cmds.keyframe("ffd1.envelope", q=True, kc=True),
+        "cutKey ffd1.envelope": lambda _c: cmds.cutKey("ffd1.envelope"),
+        "listAttr ffd1": lambda _c: cmds.listAttr("ffd1"),
+        "select ffd1": lambda _c: cmds.select("ffd1"),
+    }
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Deformer node by name (script)", "ui.cb_inputs.input_node", scene, script),
+            ("Deformer node attribute value", "ui.cb_values.set_value", scene, {
+                "Channel Box typed value": cb_type,
+                "setAttr ffd1.envelope": script["setAttr ffd1.envelope"],
+            }),
+            ("Deformer node attribute key (script)", "ui.cb_values.input_owners", scene, {
+                "Channel Box Key Selected": lambda _c: _ok(bpy.ops.allset.cb_key_selected()),
+                "setKeyframe ffd1.envelope": script["setKeyframe ffd1.envelope"],
+                "setKeyframe -at envelope ffd1": script["setKeyframe -at envelope ffd1"],
+                "setKeyframe -t 5 -v 0.1 ffd1.envelope": lambda _c: cmds.setKeyframe("ffd1.envelope", t=5, v=0.1),
+            }),
+            ("Deformer node attribute cut", "operators.key_scope.cut_channels", keyed, {
+                "Channel Box Delete Selected": lambda _c: _ok(bpy.ops.allset.cb_delete_keys()),
+                "cutKey ffd1.envelope": script["cutKey ffd1.envelope"],
+            }),
+        ])
+    _clean()

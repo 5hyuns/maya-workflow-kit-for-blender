@@ -77,6 +77,38 @@ def shown_inputs(ob):
     return own[::-1] + [m for m in mods if m.id_data != ob]
 
 
+def node_attrs(md):
+    """The Maya attribute names of INPUTS node ``md`` (its ``maya:<key>`` rows: ffd1 envelope, bend1 curvature ...),
+    in Channel Box order; [] for a node shown with Blender's own properties."""
+    from ..operators import deformers
+    return [p[len(deformers.PREFIX):] for p in _modifier_props(md) if p.startswith(deformers.PREFIX)]
+
+
+def input_node(name):
+    """(object, modifier) of the INPUTS node named ``name`` that has Maya attribute rows (a deformer: ffd1, bend1,
+    cluster1, deltaMush1, wire1 ...; a skinCluster), by the node names listHistory and the Attribute Editor tabs
+    give (``ae_nodes.modifier_node``); the first object holding it. None: no such node."""
+    from .ae_nodes import modifier_node
+    for ob in bpy.context.scene.objects:
+        for md in _inputs(ob):
+            if md.id_data == ob and node_attrs(md) and modifier_node(ob, md)[0] == name:
+                return ob, md
+    return None
+
+
+def input_channel(ob, md, attr):
+    """The Channel Box channel key of Maya attribute ``attr`` of INPUTS node ``md`` on ``ob`` (the INPUTS row's key:
+    a value, key or curve on it is the node's on every object it deforms; ``attr`` long or short: envelope / en), or
+    None."""
+    from ..operators import deformers
+    names = node_attrs(md)
+    attr = attr if attr in names else deformers.SHORT_NAMES.get(attr, attr)
+    if attr not in names:
+        return None
+    from .cb_keys import input_key
+    return input_key(md.type, _nth_of_type(ob, md), deformers.PREFIX + attr)
+
+
 def _virtual(owner, name):
     """The Maya attribute behind an INPUTS row ``maya:<key>`` of a kit deformer (operators/deformers.ATTRS), or a
     SHAPES row of a light (Color R / G / B, operators/lights.channel_attrs), a camera (Film Aperture, F Stop,

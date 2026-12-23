@@ -395,17 +395,19 @@ def enter_value(ob, key, value, context=None):
     return True
 
 
-def insert_key(struct, name, index, keytype='KEYFRAME'):
-    """Key property ``name`` of ``struct`` (an ID or a struct inside one) at the current frame with the default
-    tangents. True when a key was set."""
+def insert_key(struct, name, index, keytype='KEYFRAME', frame=None):
+    """Key property ``name`` of ``struct`` (an ID or a struct inside one) at the current frame (``frame``: at that
+    time, with the property's value now) with the default tangents. True when a key was set."""
     from ..operators import graph_key_menu, references
     references.editable_action(struct.id_data)     # a referenced node animated in its file (#745)
+    at = bpy.context.scene.frame_current if frame is None else frame
+    when = {} if frame is None else {"frame": frame}
     try:
-        if not struct.keyframe_insert(name, index=index, keytype=keytype):
+        if not struct.keyframe_insert(name, index=index, keytype=keytype, **when):
             return False
     except (TypeError, RuntimeError, ValueError):
         return False
-    graph_key_menu.after_insert(struct, name, index, bpy.context.scene.frame_current)
+    graph_key_menu.after_insert(struct, name, index, at)
     return True
 
 
@@ -423,10 +425,11 @@ def field_channel(struct, name, index):
     return next((c[0] for c in MAIN if c[4] in {"LOC", "ROT", "SCALE"} and c[2] == name and c[3] == index), None)
 
 
-def keyframe(ob, key, keytype='KEYFRAME', indices=None):
+def keyframe(ob, key, keytype='KEYFRAME', indices=None, frame=None):
     """Key channel ``key`` of ``ob`` at the current frame (the S key, Key Selected, Auto Key). ``indices``: for a
     joint's Translate, only these components of the bone's location (Auto Key keys the ones that changed); without it
-    all three."""
+    all three. ``frame`` (a SHAPES / INPUTS channel: the script command setKeyframe -time): the key goes at that time
+    with the channel's value now."""
     if is_locked(ob, key):
         # like Maya: a locked channel is never keyed (Key Selected, Key All Keyable, S, setKeyframe)
         return False
@@ -466,7 +469,7 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None):
                     sub, name = path_struct(owner, p)
                 except (TypeError, ValueError):
                     continue
-                done = insert_key(sub, name, i, keytype) or done
+                done = insert_key(sub, name, i, keytype, frame) or done
         return done
     return keyframe_index(ob, path, idx, keytype)
 
