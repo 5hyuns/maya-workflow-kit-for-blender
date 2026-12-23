@@ -154,3 +154,22 @@ def test_cancelled_shift_drag_leaves_the_cube():
         ob.update_from_editmode()
         assert (len(ob.data.vertices), len(ob.data.edges), len(ob.data.polygons)) == (8, 12, 6)
         bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def _hard(ob):
+    """Hard (sharp) edges of ``ob`` after the extrusion, by their two point ids."""
+    if ob.mode == 'EDIT':
+        ob.update_from_editmode()
+    return sorted(tuple(sorted(e.vertices)) for e in ob.data.edges if e.use_edge_sharp)
+
+
+def test_shift_drag_hardens_like_the_menu():
+    """Shift+drag goes through the same extrude, so its new side edges get the same Smoothing Angle hardness."""
+    for mode, ids in (('FACE', (1,)), ('FACE', FACES), ('EDGE', EDGES)):
+        ob, _r = _menu(mode, ids)
+        menu = _hard(ob)
+        ob, _r = _shift_drag(mode, ids)
+        drag = _hard(ob)
+        assert menu == drag, (mode, ids, menu, drag)
+        if mode == 'FACE':
+            assert len(menu) >= 12, (ids, menu)     # a cube: its 12 edges plus the new hard sides
