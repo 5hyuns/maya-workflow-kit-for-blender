@@ -8,6 +8,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ### Changed
 - **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
   and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
+- **ShrinkWrap Closest If No Intersection** (#941): in the option box, the Channel Box and the Attribute Editor; with it
+  on, a point whose ray misses the target moves to the nearest place on it.
 - **Keys on a deformer node on two objects** (#940): Key Selected, Breakdown, Key All, S, Set Key on Animated and
   Auto Key key the node's attribute on every object it deforms, and Mute / Delete / Break Connections act on all of
   them; a value typed in a Channel Box INPUTS row is auto-keyed.
