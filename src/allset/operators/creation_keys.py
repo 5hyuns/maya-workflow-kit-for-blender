@@ -219,6 +219,34 @@ def attr_keys(ob, names):
     return out
 
 
+def set_attr(text, values):
+    """The script command setAttr polyCube1.width 3 (long or short name, Maya units / degrees): the Channel Box row's
+    own writer (``channel_box.write_history``: the node rebuilt, Auto Key). False when ``text`` names no creation
+    node."""
+    hit = plug(text)
+    if hit is None:
+        return False
+    ob, key = hit
+    if len(values) != 1:
+        raise ValueError(f"setAttr {text}: expected 1 value(s), got {len(values)}")
+    from ..ui import cb_keys, channel_box
+    if cb_keys.is_locked(ob, key):
+        raise RuntimeError(f"The attribute '{text}' is locked or connected and cannot be modified.")
+    _owner, node = prim_history.node_of(ob)
+    row = _name(key)
+    stored, sign = stored_name(row)
+    kind = prim_history.entry_kind(node["type"], stored)
+    value = values[0]
+    if kind == "BOOL":
+        value = bool(value)
+    elif kind in ("INT", "ENUM"):
+        value = int(math.floor(float(value) + 0.5))
+    else:
+        value = sign * float(value) + 0.0       # the row shows the scene axes (Axis Y = -axisZ)
+    channel_box.write_history(ob, {row: value})
+    return True
+
+
 # --- curves --------------------------------------------------------------------------------------------------------
 
 def fcurve(ob, key):

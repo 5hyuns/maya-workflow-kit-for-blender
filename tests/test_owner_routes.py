@@ -3420,7 +3420,8 @@ def test_creation_node_keys_more():
     """The Disc, Gear, Platonic, Soccer Ball and Super Shape nodes key through the same owners as polyCube1
     (creation_keys.channel_keys / key, from Maya's list per node type in creation_keys.keyable_names); the script
     command setKeyframe -attribute on a creation node names its attributes through creation_keys.attr_keys (an
-    attribute the node lacks is skipped)."""
+    attribute the node lacks is skipped); a creation node attribute takes a value through channel_box.write_history
+    from a typed Channel Box INPUTS row and from the script command setAttr polyCube1.width."""
     def made(kind, node):
         def setup():
             _clean()
@@ -3468,6 +3469,11 @@ def test_creation_node_keys_more():
                 "script setKeyframe -at width": lambda _ob: cmds.setKeyframe(at="width"),
                 "script setKeyframe -at translateX": lambda _ob: cmds.setKeyframe(at="translateX"),
                 "script setKeyframe -at w polyCube1": lambda _ob: cmds.setKeyframe("polyCube1", at="w"),
+            }),
+            ("Creation node attribute value", "ui.channel_box.write_history", cube, {
+                "Channel Box typed value": lambda _ob: cb.apply_entry("ph:width", "3", bpy.context),
+                "script setAttr polyCube1.width": lambda _ob: cmds.setAttr("polyCube1.width", 3),
+                "script setAttr polyCube1.w": lambda _ob: cmds.setAttr("polyCube1.w", 3),
             }),
         ])
     _clean()

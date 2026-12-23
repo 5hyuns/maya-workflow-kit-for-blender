@@ -6,6 +6,9 @@
   Shape is never keyed. Playback rebuilds each shape from its keys.
 - polyCube1 picked alone: setKeyframe -at width (or -at w) keys one curve, polyCube1_width; setKeyframe -at
   translateX keys nothing and returns 0 with no message; pCube1 gets no keys.
+- The script command setAttr polyCube1.width 3 rebuilds the cube the way the Channel Box Width row does (all eight
+  points at x = +-1.5); Height 2 with Subdivisions Width 2 gives 12 points. getAttr reads the value back (long or
+  short name).
 """
 
 from importlib import import_module
@@ -20,6 +23,7 @@ compat = import_module(kit.MODULE + ".compat")
 creation_keys = import_module(kit.MODULE + ".operators.creation_keys")
 dag = import_module(kit.MODULE + ".operators.dag")
 prim_history = import_module(kit.MODULE + ".operators.prim_history")
+units = import_module(kit.MODULE + ".operators.units")
 
 _SUPER = (["radius", "heightBaseline", "ellipse0", "ellipse1"] + [f"harmonics{i}" for i in range(8)]
           + [f"ultra{i}" for i in range(16)]
@@ -204,3 +208,60 @@ def test_node_alone_attribute_flag():
         assert _curves(ob)[0] == []
     _in_window(run)
 
+
+def _points(ob):
+    u = units.maya_unit()
+    # Blender (x, y, z) -> Maya (x, z, -y), in Maya units
+    return [(round(v.co.x / u, 5), round(v.co.z / u, 5), round(-v.co.y / u, 5)) for v in ob.data.vertices]
+
+
+def test_set_attr_rebuilds_like_the_channel_box():
+    want = [(-1.5, -.5, .5), (1.5, -.5, .5), (-1.5, .5, .5), (1.5, .5, .5), (-1.5, .5, -.5), (1.5, .5, -.5),
+            (-1.5, -.5, -.5), (1.5, -.5, -.5)]
+    got = {}
+    for entry in ("script setAttr", "script setAttr short name", "Channel Box Width row"):
+        ob, _name = _make('CUBE')
+        if entry == "script setAttr":
+            assert cmds.setAttr("polyCube1.width", 3) is None
+        elif entry == "script setAttr short name":
+            cmds.setAttr("polyCube1.w", 3)
+        else:
+            assert cb.apply_entry("ph:width", "3", bpy.context) == 1
+        got[entry] = _points(ob)
+        print(entry, got[entry])
+        assert got[entry] == want, (entry, got[entry])      # Maya's point order too
+        assert cmds.getAttr("polyCube1.width") == 3.0 and cmds.getAttr("polyCube1.w") == 3.0
+        assert prim_history.node_of(ob)[1] is not None     # the node stays live
+    assert len({repr(v) for v in got.values()}) == 1, got
+
+    ob, _name = _make('CUBE')
+    cmds.setAttr("polyCube1.width", 3)
+    cmds.setAttr("polyCube1.height", 2)
+    cmds.setAttr("polyCube1.subdivisionsWidth", 2)
+    pts = _points(ob)
+    assert len(pts) == 12, len(pts)
+    assert (0.0, -1.0, 0.5) in pts, pts
+    xs, ys, zs = zip(*pts)
+    assert (min(xs), min(ys), min(zs), max(xs), max(ys), max(zs)) == (-1.5, -1.0, -0.5, 1.5, 1.0, 0.5)
+    assert cmds.getAttr("polyCube1.subdivisionsWidth") == 2
+
+    # an axis attribute is Maya's (Y up): setAttr polyCube1.axisZ 1 lays the cube's Y axis along Maya Z
+    ob, _name = _make('CUBE')
+    cmds.setAttr("polyCube1.axisY", 0)
+    cmds.setAttr("polyCube1.axisZ", 1)
+    assert cmds.getAttr("polyCube1.axisZ") == 1.0 and cmds.getAttr("polyCube1.axisY") == 0.0
+    # the Channel Box shows the scene axes: Axis Y row = -Maya axisZ, Axis Z row = Maya axisY
+    assert abs(cb.get_value(ob, "ph:axisY") + 1.0) < 1e-9 and abs(cb.get_value(ob, "ph:axisZ")) < 1e-9
+
+    # Auto Key: a typed setAttr on a keyed attribute keys it, like the Channel Box row
+    ob, _name = _make('CUBE')
+    cmds.setKeyframe("polyCube1.width", t=1)
+    bpy.context.scene.frame_set(10)
+    bpy.context.scene.allset_auto_key = True
+    try:
+        cmds.setAttr("polyCube1.width", 3)
+    finally:
+        bpy.context.scene.allset_auto_key = False
+    fc = cb.fcurve(ob, "ph:width")
+    assert [(round(k.co.x), round(k.co.y, 6)) for k in fc.keyframe_points] == [(1, 1.0), (10, 3.0)], \
+        list(fc.keyframe_points)

@@ -197,9 +197,7 @@ def apply_entry(key, text, context=None, nodes=None):
                     value = node_attributes.parse_value(node, field, text, scene)
                     if value == node.params[field]:
                         continue
-                    if pair[0] not in histories:
-                        histories[pair[0]] = node, dict(node.params)
-                    histories[pair[0]][1][field] = value
+                    histories.setdefault(pair[0], (ob, {}))[1][field] = value
                 else:
                     value = cb_entry.parse_entry(text, get_value(ob, k), kind, scene, entry_choices(ob, k))
             except (ValueError, TypeError, SyntaxError):
@@ -207,28 +205,52 @@ def apply_entry(key, text, context=None, nodes=None):
             entries.append((ob, k, value))
     written = []
     for ob, k, value in entries:
-        if k.startswith(MODEL_PREFIX) or is_history_key(k):
+        if k.startswith(MODEL_PREFIX):
             for hook in WRITE_HOOKS:
                 hook(ob, k)
-        elif not write_channel(ob, k, value):   # a locked channel keeps its value, with no message
+        elif not is_history_key(k) and not write_channel(ob, k, value):   # a locked channel keeps its value
             continue
         written.append((ob, k))
     for ob, k in written:
         if not is_history_key(k):
             auto_key.key_channels(ob, [k], scene)       # Maya Auto Key: the changed channels that have keys
-    for node, params in (*models.values(), *histories.values()):
-        try:
-            node.commit(context, params)
-        except (ValueError, RuntimeError) as error:
-            from . import notices
-            notices.show(str(error))
-            return 0
-        finally:
-            node.finish()
-    for ob, k in written:
-        if is_history_key(k):       # a creation node attribute holds its new value once the node is rebuilt
-            auto_key.key_channels(ob, [k], scene)
+    try:
+        for node, params in models.values():
+            try:
+                node.commit(context, params)
+            finally:
+                node.finish()
+        for ob, fields in histories.values():
+            write_history(ob, fields, context)
+    except (ValueError, RuntimeError) as error:
+        from . import notices
+        notices.show(str(error))
+        return 0
     return len(written)
+
+
+def write_history(ob, fields, context=None):
+    """Creation node attributes of ``ob`` take new values: ``fields`` = Channel Box row name -> value in the node's
+    units on the scene axes (Axis Y / Z rows), within the row's limits. The node is rebuilt once, then Auto Key keys
+    the changed attributes that have keys. The one writer of a typed Channel Box INPUTS row and of the script command
+    setAttr polyCube1.width. Raises ValueError / RuntimeError when the node cannot be rebuilt."""
+    context = context or bpy.context
+    from . import node_attributes
+    from ..operators import prim_history
+    owner, history = prim_history.node_of(ob)
+    if history is None:
+        raise RuntimeError("The creation node is no longer editable")
+    keys = [HISTORY_PREFIX + name for name in fields]
+    for k in keys:
+        for hook in WRITE_HOOKS:
+            hook(ob, k)
+    node = node_attributes.PrimitiveNode(ob, owner, history)
+    try:
+        node.commit(context, dict(node.params, **fields))
+    finally:
+        node.finish()
+    for k in keys:      # a creation node attribute holds its new value once the node is rebuilt
+        auto_key.key_channels(ob, [k], context.scene)
 
 
 def _text_get(key):

@@ -387,11 +387,13 @@ def _extend_shim():
             if found is not None and found.kind == 'DEFORMER':
                 from . import cmds_node_attrs
                 return cmds_node_attrs.get_attr(found, name, kwargs)
-            if found is not None and found.kind == 'HISTORY' and kwargs.get("time", kwargs.get("t")) is not None:
+            if found is not None and found.kind == 'HISTORY':
                 from ..operators import creation_keys
-                hit = creation_keys.plug(text)          # a creation node's attribute at a time: its curve there
-                if hit is not None:
-                    return creation_keys.value_at(hit[0], hit[1], kwargs.get("time", kwargs.get("t")))
+                name = creation_keys.attribute(found.type, name) or name      # a short name (polyCube1.w)
+                if kwargs.get("time", kwargs.get("t")) is not None:
+                    hit = creation_keys.plug(text)          # a creation node's attribute at a time: its curve there
+                    if hit is not None:
+                        return creation_keys.value_at(hit[0], hit[1], kwargs.get("time", kwargs.get("t")))
             if found is not None:
                 value = _node_attr_value(found, name)
                 if value is not _MISSING:
@@ -409,6 +411,10 @@ def _extend_shim():
             if found is not None and found.kind == 'DEFORMER':
                 from . import cmds_node_attrs
                 return cmds_node_attrs.set_attr(found, name, values, kwargs)
+            if found is not None and found.kind == 'HISTORY' and not kwargs:
+                from ..operators import creation_keys
+                if creation_keys.set_attr(text, list(_flatten(values))):     # the Channel Box row's writer
+                    return None
             if found is not None:
                 kw = {k: v for k, v in kwargs.items() if k not in ("type", "typ")}
                 if not kw and _set_node_attr(found, name, values):
