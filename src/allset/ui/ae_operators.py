@@ -94,6 +94,7 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
         if not isinstance(ob, bpy.types.Object):
             return {'CANCELLED'}
         md = ob.modifiers.get(self.modifier)
+        on_handle = md is None
         if md is None:
             # a deformer node the AE node drives (an ffd1 tab of ffd1Lattice): the node on the object it deforms
             from .ae_nodes import driven_modifier
@@ -105,7 +106,11 @@ class ALLSET_OT_ae_modifier(bpy.types.Operator):
         inputs = mesh_maya.bool_inputs(ob) if md.type == 'BOOLEAN' else []
         inputs = [o for o in inputs if o is md.object]
         if self.action == 'REMOVE':
-            history.remove_nodes(context.scene, [(ob, md)])
+            # the node's one tab on its lattice / handle deletes the node: off every object it deforms (one ffd1 on
+            # pCube1 and pCube2), like Maya; an object's own tab takes it off that object
+            from ..operators import deformers
+            mods = deformers.node_modifiers(md) if on_handle else [md]
+            history.remove_nodes(context.scene, [(m.id_data, m) for m in mods])
             for o in inputs:              # a kit Boolean's hidden input comes back as an ordinary object
                 mesh_maya.release_bool_input(o)
             return {'FINISHED'}
