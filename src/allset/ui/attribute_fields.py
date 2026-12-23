@@ -100,6 +100,46 @@ class NumericField:
         return not isinstance(self.owner.id_data, bpy.types.WindowManager)
 
 
+class ChannelField:
+    """A Channel Box channel of one node shown as an AE text field (a kit deformer's Maya attribute): the drag reads
+    and writes the channel the way typing in the field and the Channel Box do (``channel_box.write_channel``, Auto
+    Key on the changed channel)."""
+
+    def __init__(self, ob, key):
+        from . import channel_box
+        if not channel_box.has_channel(ob, key):
+            raise ValueError('The field is not an editable number')
+        self.kind = channel_box.entry_kind(ob, key)
+        if self.kind not in {'NONE', 'INT', 'LENGTH', 'ROTATION'}:
+            raise ValueError('The field is not an editable number')
+        self.owner, self.key = ob, key
+
+    def read(self):
+        from . import channel_box
+        return channel_box.get_value(self.owner, self.key)
+
+    def writable(self):
+        from . import channel_box
+        return (self.owner.is_editable and channel_box.has_channel(self.owner, self.key)
+                and not channel_box.is_locked(self.owner, self.key)
+                and channel_box.driver(self.owner, self.key) is None)
+
+    def descriptor(self, context):
+        step = 0.1 if self.kind == 'INT' else 0.5 if self.kind == 'ROTATION' else 0.01
+        return attribute_edit.Field(self.kind, step)
+
+    def write(self, value):
+        from . import channel_box
+        channel_box.write_channel(self.owner, self.key, value)
+
+    def confirm(self, context):
+        from ..operators import auto_key
+        auto_key.key_channels(self.owner, [self.key], context.scene)
+
+    def undoable(self):
+        return True
+
+
 class NodeField:
     def __init__(self, context, name):
         self.node = node_attributes.target(context)
@@ -143,7 +183,11 @@ def under_pointer(context):
                 if channel_box.is_locked(ob, key) or channel_box._non_euler_rot(ob, kind):
                     return None
                 return NumericField(ob, data_path, component)
-    from .ae_rows import node_field_key
+    from .ae_rows import input_field_key, node_field_key
+    if isinstance(root, bpy.types.Object):
+        key = input_field_key(root, path)
+        if key is not None:     # an AE row of a kit deformer's Maya attribute: the gesture on its INPUTS channel
+            return ChannelField(root, key)
     key = node_field_key(path)
     if key is not None:         # an AE Translate / Rotate / Scale field of its own node: the gesture on its channel
         node = root.path_resolve(path.rpartition('.')[0]) if '.' in path else root
