@@ -2,7 +2,8 @@
 """A Maya joint's frame on a Blender bone: the axis mapping (``JOINT_AXES``, ``MAYA_WORLD``), the Maya frame a bone
 can't take (``MAYA_FRAME``: ``maya_frame``, ``set_maya_frame``, ``maya_frames``, ``fix_frames``), writing oriented
 frames onto edit bones (``orient_bones``, ``set_bone_frame``), the Joint Tool's finishing orientation (``orient_new``)
-and the joint radius (``RADIUS``, ``set_radius``). Orientation math: joint_orient.py; ``joints`` re-exports these names.
+the joint radius (``RADIUS``, ``set_radius``) and
+the degrees of freedom (``joint_dof``, ``set_joint_dof``). Orientation math: joint_orient.py; ``joints`` re-exports these names.
 """
 
 import bpy
@@ -238,3 +239,33 @@ def _maya_axes(bone):
     from mathutils import Quaternion
     q = bone.get(MAYA_FRAME)
     return JOINT_AXES @ Quaternion(q).to_matrix() if q is not None and len(q) == 4 else JOINT_AXES.copy()
+
+
+def _dof_bone_axes(bone):
+    """{Maya joint axis 'x' / 'y' / 'z': the bone axis (0, 1, 2) it lies along} (``_maya_axes``)."""
+    from itertools import permutations
+    m = _maya_axes(bone)
+    best = max(permutations(range(3)), key=lambda p: sum(abs(m[p[i]][i]) for i in range(3)))
+    return dict(zip("xyz", best))
+
+
+def joint_dof(arm, bone):
+    """Maya's degrees of freedom (``jointType``) of joint ``bone`` of skeleton ``arm``: the Maya axes the joint
+    turns about in IK, in x, y, z order ('xyz' = free, '' = none). Blender keeps them as the pose bone's IK locks
+    (the IK solver skips a locked axis). The one reading of the script commands ``joint -q -dof`` and getAttr
+    ``.jointType``."""
+    pb = arm.pose.bones[bone.name]
+    axes = _dof_bone_axes(bone)
+    return "".join(a for a in "xyz" if not getattr(pb, "lock_ik_" + "xyz"[axes[a]]))
+
+
+def set_joint_dof(arm, bone, dof):
+    """Set joint ``bone``'s degrees of freedom to the Maya axes in ``dof`` ('xz' = no Y turn in IK, '' = none):
+    the one writer of the script command ``joint -dof``."""
+    dof = str(dof).lower()
+    bad = [c for c in dof if c not in "xyz"]
+    if bad:
+        raise ValueError(f"joint: invalid degree of freedom '{dof}' (use x, y and z)")
+    pb = arm.pose.bones[bone.name]
+    for a, r in _dof_bone_axes(bone).items():
+        setattr(pb, "lock_ik_" + "xyz"[r], a not in dof)

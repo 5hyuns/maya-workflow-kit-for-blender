@@ -36,6 +36,10 @@ def _joint_attr(arm, bone, attr, time=None):
         return _from_rad(float(joint_frames.joint_orient(arm, bone)["XYZ".index(attr[-1].upper())]))
     if attr in ("visibility", "v"):
         return not compat.bone_hidden(arm.pose.bones[bone.name])
+    if attr in ("jointType", "jt", "jointTypeX", "jtx", "jointTypeY", "jty", "jointTypeZ", "jtz"):
+        from ..operators import joint_frames         # degrees of freedom: the joint command's -dof (one owner)
+        dof = joint_frames.joint_dof(arm, bone)
+        return dof if attr in ("jointType", "jt") else attr[-1].lower() in dof
     raise ValueError(f"No attribute '{attr}' on {bone.name}")
 
 
@@ -76,7 +80,7 @@ def joint(*args, **kwargs):
     selected joint (a new skeleton when no joint is selected; a selected transform becomes the new skeleton's parent,
     the joint keeping its world position). Maya names (joint1, -n tip), radius 1, jointOrient 0 0 0 (no auto orient);
     the new joint is the selection (pose mode). Returns its name (a string)."""
-    from ..operators import joints, parenting
+    from ..operators import joint_frames, joints, parenting
     f = _Flags("joint", kwargs)
     query = f.get("query", "q", False)
     edit = f.get("edit", "e", False)
@@ -84,6 +88,7 @@ def joint(*args, **kwargs):
     name = f.get("name", "n")
     rad = f.get("radius", "rad")
     relative = f.get("relative", "r", False)
+    dof = f.get("degreeOfFreedom", "dof")
     f.get("absolute", "a", False)
     f.get("zeroScaleOrient", "zso", False)
     f.get("scaleCompensate", "sc", True)
@@ -103,9 +108,13 @@ def joint(*args, **kwargs):
                 return [_from_bu(x) for x in joint_world(arm, bone).translation]
             if name:
                 return bone.name
-            raise TypeError("joint -query needs -position, -radius or -name")
+            if dof:
+                return joint_frames.joint_dof(arm, bone)
+            raise TypeError("joint -query needs -position, -radius, -name or -degreeOfFreedom")
         if rad is not None:
             bone[JOINT_RADIUS] = float(rad)
+        if dof is not None:
+            joint_frames.set_joint_dof(arm, bone, dof)
         return None
     if args:
         raise TypeError("joint takes no objects (it works on the selection)")
@@ -134,7 +143,6 @@ def joint(*args, **kwargs):
     ebs = arm.data.edit_bones
     # jointOrient 0 and rotate 0: the new joint's axes are its parent joint's (the world's for a root joint), and
     # the parent keeps its axes when its bone turns toward the new child
-    from ..operators import joint_frames
     frame = joint_frames.maya_frame(arm, ebs[parent]).copy() if parent is not None else joint_frames.MAYA_WORLD
     made = joints.add_joint(arm, point, parent, length=linear_factor())
     if made == parent:                     # Maya makes a joint on its parent's position too
@@ -153,6 +161,8 @@ def joint(*args, **kwargs):
     if rad is not None:
         bone[JOINT_RADIUS] = float(rad)
     bone[JOINT_ORIENT] = (0.0, 0.0, 0.0)
+    if dof is not None:
+        joint_frames.set_joint_dof(arm, bone, dof)
     if under is not None:
         _view_layer()
         parenting.set_parent_maya(arm, under)

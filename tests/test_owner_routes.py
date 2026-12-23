@@ -3477,3 +3477,43 @@ def test_creation_node_keys_more():
             }),
         ])
     _clean()
+
+
+# --- constraint nodes in name wildcards; joint degrees of freedom --------------------------------------------------
+
+def test_constraint_wildcard_joint_dof():
+    """A name wildcard lists constraint nodes by their Channel Box name (cmds_misc._constraint_names, the matcher's
+    source for them: ls, select, ls -type constraint, the Command Line); a joint's degrees of freedom are read by
+    joint_frames.joint_dof (joint -q -dof, getAttr .jointType) and written by joint_frames.set_joint_dof (joint -e
+    -dof, joint -dof when the joint is made)."""
+    import test_constraint_wildcard_joint_dof_one_rule as cw
+    runner = _mod("command_line.runner")
+
+    def joints():
+        cw._joints()
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Constraint nodes in wildcards", "command_line.cmds_misc._constraint_names", cw._two_nodes, {
+                "ls": lambda _s: cmds.ls("*Constraint*"),
+                "ls -type constraint": lambda _s: cmds.ls("*Constraint*", type="constraint"),
+                "select": lambda _s: cmds.select("*parentConstraint*"),
+                "Command Line ls": lambda _s: runner.run('cmds.ls("pCube2_*")', remember=False),
+                "Command Line select": lambda _s: runner.run('cmds.select("*Constraint*")', remember=False),
+            }),
+            ("Joint degrees of freedom read", "operators.joint_frames.joint_dof", joints, {
+                "joint -q -dof": lambda _s: cmds.joint("joint1", q=True, dof=True),
+                "getAttr jointType": lambda _s: cmds.getAttr("joint1.jointType"),
+                "getAttr jointTypeY": lambda _s: cmds.getAttr("joint1.jointTypeY"),
+                "Command Line joint -q -dof": lambda _s: runner.run('cmds.joint("joint1", q=True, dof=True)',
+                                                                    remember=False),
+            }),
+            ("Joint degrees of freedom set", "operators.joint_frames.set_joint_dof", joints, {
+                "joint -e -dof": lambda _s: cmds.joint("joint1", e=True, dof="xz"),
+                "joint -dof when made": lambda _s: cmds.joint(p=(0, 0, 4), dof="z"),
+                "Command Line joint -e -dof": lambda _s: runner.run('cmds.joint("joint1", e=True, dof="")',
+                                                                    remember=False),
+            }),
+        ])
+    _clean()

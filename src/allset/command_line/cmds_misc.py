@@ -196,7 +196,22 @@ def _node_names():
         for md in cb_inputs._inputs(ob):
             if md.id_data == ob and cb_inputs.node_attrs(md):
                 out.append(modifier_node(ob, md)[0])
+    out += _constraint_names()
     return list(dict.fromkeys(n for n in out if n))
+
+
+def _constraint_names():
+    """Constraint node names (pCube2_parentConstraint1, uvPin1): one per Maya node, named like the Channel Box
+    INPUTS and ``ls -type constraint`` name it (``cb_inputs.constraint_node_name``)."""
+    from ..operators import constrain_multi
+    from ..ui import cb_inputs
+    out = []
+    for ob in bpy.context.scene.objects:
+        for target in [ob, *(ob.pose.bones if ob.pose is not None else ())]:
+            for con in cb_inputs.constraints(target):
+                if constrain_multi.is_head(con, target) and cb_inputs.maya_constraint_type(con) is not None:
+                    out.append(cb_inputs.constraint_node_name(target, con))
+    return out
 
 
 def match_nodes(pattern):
