@@ -312,12 +312,13 @@ class ALLSET_OT_proximity_wrap_driver(bpy.types.Operator):
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
         done, skipped = proximity_wrap_drivers(context, self.node, self.action)
-        if skipped:
-            self.report({'INFO'}, f"Skipped drivers: {', '.join(skipped)}.")      # Maya's Info lines
+        lines = [f"Skipped drivers: {', '.join(skipped)}."] if skipped else []
         if not done:
+            if lines:
+                results.result(self, lines[0])
             return {'CANCELLED'}
         verb = "Added" if self.action == 'ADD' else "Removed"
-        self.report({'INFO'}, f"{verb} drivers: {', '.join(done)}.")
+        results.result(self, " ".join(lines + [f"{verb} drivers: {', '.join(done)}."]))      # Maya's result lines
         return {'FINISHED'}
 
 
