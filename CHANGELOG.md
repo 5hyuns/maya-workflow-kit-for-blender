@@ -6,6 +6,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Deformers on picked curve or surface CVs affect only those CVs**: Lattice (fitted to them), the Nonlinears and Cluster,
+  from the menu, shelf and option box, like Maya (#934).
+- **Paint Skin Weights brush strokes share the rest like the Component Editor and Flood**; a Heat Map skin shares it
+  between the end joints by distance (#934).
+- **The Scale tool's Step Snap starts with relative snapping off and a step value of 1**, editable in its Tool Settings,
+  like Maya (#934).
 - **Key > Set Blend Shape Target Weight Keys sets no key, like Maya**; walk in / out with nothing selected picks the first
   top-level node; the Scale tool's Step Snap adds the stepped factor to the start value unless snapping is relative;
   `keyframe -e` on a locked layer edits BaseAnimation; a skin weight with every other influence held warns, a Heat Map
