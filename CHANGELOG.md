@@ -6,6 +6,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Changed
+- **Step Snap Relative / Absolute** (#936): Move, Rotate and Scale start Absolute, and Rotate snaps by 15 degrees at first;
+  Off keeps each tool's Relative; Rotate Absolute lands the ring's rotate channel on a whole step on any axis and on
+  components; Move Absolute ends on the step nearest where the pivot lands and is offered only with the World axis
+  (another axis turns Relative on); the options marking menu Relative items flip only relative and show check marks.
+- **Deform script commands** (#936): `lattice`, `cluster`, `nonLinear`, `wire` and `sculpt` make the same nodes as
+  the Deform menu, on named vertices or CVs too; a lattice not centered around the selection is a one-unit box at
+  the origin, from the option box as well.
 - **Deformers on picked curve or surface CVs affect only those CVs**: Lattice (fitted to them), the Nonlinears and Cluster,
   from the menu, shelf and option box, like Maya (#934).
 - **Paint Skin Weights brush strokes share the rest like the Component Editor and Flood**; a Heat Map skin shares it
