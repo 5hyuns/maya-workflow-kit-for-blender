@@ -2606,3 +2606,37 @@ def test_script_deformer_node_attribute_rows():
             }),
         ])
     _clean()
+
+
+def test_script_shape_row_key_rows():
+    """The script command setKeyframe on a SHAPES channel (pointLight1.intensity), at the current time or with
+    -time / -value, keys the row like Channel Box Key Selected: the SHAPES row's own keying (cb_values.keyframe on
+    the shape data)."""
+    def light():
+        _clean()
+        for lt in list(bpy.data.lights):
+            bpy.data.lights.remove(lt)
+        _ok(bpy.ops.allset.create(kind='POINT_LIGHT'))
+        ob = bpy.context.view_layer.objects.active
+        cb.set_selected_channels(["sh:energy"])
+        return ob
+
+    def no_rows(entry):
+        def run(ob):
+            cb.set_selected_channels([])
+            entry(ob)
+        return run
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("SHAPES row key (script)", "ui.cb_values.keyframe", light, {
+                "Channel Box Key Selected": lambda _ob: _ok(bpy.ops.allset.cb_key_selected()),
+                "setKeyframe pointLight1.intensity": no_rows(lambda ob: cmds.setKeyframe(f"{ob.name}.intensity")),
+                "setKeyframe -at intensity": no_rows(lambda ob: cmds.setKeyframe(ob.name, at="intensity")),
+                "setKeyframe -v 5": no_rows(lambda ob: cmds.setKeyframe(f"{ob.name}.intensity", v=5)),
+                "setKeyframe -t 10": no_rows(lambda ob: cmds.setKeyframe(f"{ob.name}.intensity", t=10)),
+                "setKeyframe -t 10 -v 5": no_rows(lambda ob: cmds.setKeyframe(f"{ob.name}.intensity", t=10, v=5)),
+            }),
+        ])
+    _clean()

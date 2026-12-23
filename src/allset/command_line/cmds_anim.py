@@ -148,7 +148,7 @@ def refresh(touched):
         if fc is None or not len(fc.keyframe_points):
             continue
         path, idx, kind = cb.channel_path(key)
-        if kind == "INPUT":             # a deformer node's attribute: its curve on every object of the node
+        if kind in ("SHAPE", "INPUT"):  # a shape's or a deformer node's attribute: the row's own curves
             _refresh_node_row(ob, key, frame)
             continue
         value = fc.evaluate(frame)
@@ -162,10 +162,16 @@ def refresh(touched):
 
 
 def _refresh_node_row(ob, key, frame):
-    """A deformer node's attribute takes its curve's value at ``frame`` on every object of the node."""
+    """A SHAPES row's attribute (on the object data) or a deformer node's attribute (on every object of the node)
+    takes its curve's value at ``frame``."""
     from .. import compat
     from ..ui import cb_values
-    for owner, paths in cb_values.input_curve_sets(ob, key):
+    if cb_values.is_shape_key(key):
+        owner = cb_values.shape_owner(ob, key)
+        sets = [] if owner is None else [(owner, cb_values.shape_paths(owner, key))]
+    else:
+        sets = cb_values.input_curve_sets(ob, key)
+    for owner, paths in sets:
         fcs = compat.id_fcurve_collection(owner)
         for path, index in paths if fcs is not None else ():
             fc = fcs.find(path, index=max(index, 0))
@@ -220,7 +226,7 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
         if value is not None or abs(frame - scene.frame_current) > EPS:
             raise RuntimeError(f"{ob.name} is in an animation layer: key it at the current time without -value")
         return bool(cb.keyframe(ob, key, keytype))
-    if kind == "INPUT":
+    if kind in ("SHAPE", "INPUT"):
         return _insert_row_key(ob, key, frame, value, keytype)
     internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     from ..operators import references
@@ -238,8 +244,8 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
 
 
 def _insert_row_key(ob, key, frame, value, keytype):
-    """A key on an INPUTS row (a deformer node's attribute) at ``frame``: the row's own keying
-    (``cb_values.keyframe``: on every object of the node), with ``value`` (Maya units) or the value now. At another
+    """A key on a SHAPES row (on the object data) or an INPUTS row (a deformer node's attribute) at ``frame``: the
+    row's own keying (``cb_values.keyframe``: an INPUTS row on every object of the node), with ``value`` (Maya units) or the value now. At another
     time the attribute keeps its value now."""
     from . import cmds_node_attrs
     cb = _cb()
