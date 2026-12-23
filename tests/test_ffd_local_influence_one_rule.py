@@ -175,6 +175,14 @@ def test_limits():
     assert cmds.getAttr("ffd1.localInfluenceS") == 2
     cmds.setAttr("ffd1.localInfluenceU", 30)
     assert cmds.getAttr("ffd1.liu") == 30
+    more._raises(lambda: cmds.setAttr("ffd1.lit", 1.9),
+                 "setAttr: Cannot set the attribute 'ffd1.localInfluenceT' below its minimum value of 2.")
+    more._raises(lambda: cmds.setAttr("ffd1.lit", 30.7),
+                 "setAttr: Cannot set the attribute 'ffd1.localInfluenceT' past its maximum value of 30.")
+    # a value inside the range is rounded, a half up
+    for value, want in ((3.6, 4), (3.5, 4), (2.5, 3), (4.4, 4), (29.6, 30)):
+        cmds.setAttr("ffd1.lit", value)
+        assert cmds.getAttr("ffd1.lit") == want, (value, cmds.getAttr("ffd1.lit"))
     # a typed value outside 2..30 lands on the nearest end, a fraction on the nearest whole number
     for text, want in (("1", 2), ("45", 30), ("3.4", 3)):
         da._type_cb(ob, md, deformers.attr(md, deformers.PREFIX + "localInfluenceS"), text)
@@ -219,3 +227,14 @@ def test_lattice_made_before_takes_local_influence_2():
     assert _far(_maya_points(ob), _like_maya_influence_2(_rest(ob))) < 1e-5
     cmds.setAttr("ffd1.lit", 3)
     assert cmds.getAttr("ffd1.lit") == 3
+
+
+def test_script_lattice_local_divisions():
+    """``lattice -ldv`` is Local Influence S / T / U; below 2 is refused and nothing is made."""
+    _cube()
+    more._raises(lambda: cmds.lattice("pCube1", dv=(2, 5, 2), oc=True, ldv=(1, 1, 1)),
+                 "Number of divisions cannot be less than 2.")
+    assert "ffd1Lattice" not in bpy.data.objects
+    cmds.lattice("pCube1", dv=(2, 5, 2), oc=True, ldv=(4, 3, 2))
+    got = [cmds.getAttr(f"ffd1.{short}") for _long, short in ATTRS]
+    assert got == [4, 3, 2], got

@@ -82,15 +82,24 @@ def lattice(*args, **kwargs):
     f = _Flags("lattice", kwargs)
     divisions = f.get("divisions", "dv", deformers.DEFAULTS['LATTICE']["divisions"])
     centred = bool(f.get("objectCentered", "oc", False))
-    f.get("ldivisions", "ldv", None)          # Maya reads it only in local mode
+    local = f.get("ldivisions", "ldv", None)  # = Local Influence S / T / U
     f.done()
     divisions = tuple(int(x) for x in _flatten([divisions]))
     if len(divisions) != 3:
         raise RuntimeError("lattice: -divisions needs three numbers")
+    if local is not None:
+        local = tuple(float(x) for x in _flatten([local]))
+        if len(local) != 3:
+            raise RuntimeError("lattice: -ldivisions needs three numbers")
+        if min(local) < 2:
+            raise RuntimeError("Number of divisions cannot be less than 2.")
     items = _items("lattice", args)
     name = deformers.new_name("ffd")
     lob = _make("lattice", items, lambda: deformers.create(
         bpy.context, 'LATTICE', {"divisions": divisions, "center": centred}))
+    if local is not None and lob is not None:
+        from ..operators import ffd_local
+        ffd_local.set_lattice(lob, local)
     return [name, _name(lob), f"{name}Base"]
 
 

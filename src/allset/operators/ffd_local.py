@@ -5,8 +5,9 @@ Maya makes a lattice in Local mode (Deform > Lattice, the script command ``latti
 and each value takes 2..30 (below 2 or past 30 is refused; the script command setAttr gives Maya's error and the
 value stays). In Local mode, along one direction with L lattice points and influence n (m = the smaller of n and L),
 a point at lattice place u (0 .. L - 1) is moved by the m points of a window that starts at
-a = floor(u - (m - 2) / 2), kept inside the lattice, each weighted by its Bernstein polynomial of degree m - 1 at
-t = (u - a) / (m - 1); the three directions multiply. With 2 that is the two lattice points around the point,
+a = floor(u) - floor((m - 1) / 2) (counted from the lattice cell the point is in), kept inside the lattice, each
+weighted by its Bernstein polynomial of degree m - 1 at t = (u - a) / (m - 1); the three directions multiply. An
+influence of L or more on a direction gives the same points as Local off there. With 2 that is the two lattice points around the point,
 linearly: a point on a lattice point follows it all the way, one half way to the next point takes half.
 
 The kit's lattice is Blender's Lattice modifier, and the direction's interpolation decides the weights: Linear is
@@ -21,6 +22,8 @@ entry (Channel Box, Attribute Editor, the script commands setAttr / getAttr / se
 lattice's divisions). A lattice the kit made before keeps working: on load it takes Local Influence 2 2 2 like a
 new one.
 """
+
+import math
 
 import bpy
 
@@ -49,8 +52,9 @@ def _lattice(md):
 
 
 def clamp(value):
+    """A whole number in 2..30; a half rounds up like Maya (2.5 -> 3)."""
     lo, hi = LIMITS
-    return max(lo, min(hi, int(round(float(value)))))
+    return max(lo, min(hi, int(math.floor(float(value) + 0.5))))
 
 
 def get(md, axis):
@@ -70,6 +74,13 @@ def set_(md, axis, value):
     if lob is None:
         return
     lob[prop(axis)] = clamp(value)
+    apply(lob)
+
+
+def set_lattice(lob, values):
+    """Local Influence S / T / U of the lattice object ``lob`` at once (the script command ``lattice -ldv``)."""
+    for axis, value in zip(AXES, values):
+        lob[prop(axis)] = clamp(value)
     apply(lob)
 
 
