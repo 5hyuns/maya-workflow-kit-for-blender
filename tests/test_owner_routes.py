@@ -2676,7 +2676,7 @@ def test_script_deformer_maya_rule_rows():
 
     def selected_then_key(_c):
         cmds.select("ffd1")
-        assert cmds.setKeyframe() == 1
+        assert cmds.setKeyframe() == 4          # envelope, localInfluenceS / T / U
 
     win = bpy.context.window_manager.windows[0]
     with bpy.context.temp_override(window=win, screen=win.screen):
@@ -3237,6 +3237,48 @@ def test_envelope_range():
              entries("softMod1", "envelope", "en", -0.5)),
             ("softMod Falloff Radius", "operators.hook_envelope.radius_set", env._soft_mod,
              entries("softMod1", "falloffRadius", "fr", -1.0)),
+        ])
+
+
+# --- ffd1 Local Influence S / T / U ----------------------------------------------------------------------------------
+
+def test_ffd_local_influence_rows():
+    """ffd1 Local Influence S / T / U are written by ffd_local.set_ from the Channel Box row, the Attribute Editor
+    field and setAttr (long and short name); a new lattice takes Local Influence 2 2 2 by ffd_local.adopt from
+    Deform > Lattice, its option box and the script command lattice, and a lattice made before does on file open."""
+    import test_deformer_rows_more_one_rule as more
+    import test_ffd_local_influence_one_rule as fl
+    ffd_local = _mod("operators.ffd_local")
+    ow = _mod("operators.option_windows")
+
+    def make():
+        ob, md = fl._scene()
+        return ob, md
+
+    def entries(key, short, value):
+        return {how: (lambda s, run=run: run(*s, value)) for how, run in more._entries("ffd1", key, short).items()}
+
+    def made_before():
+        _ob, _md = fl._scene()
+        lob = bpy.data.objects["ffd1Lattice"]
+        for a in ffd_local.AXES:
+            del lob[ffd_local.prop(a)]
+        del lob.data[ffd_local.MARK]
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("ffd Local Influence S", "operators.ffd_local.set_", make, entries("localInfluenceS", "lis", 3)),
+            ("ffd Local Influence T", "operators.ffd_local.set_", make, entries("localInfluenceT", "lit", 4)),
+            ("ffd Local Influence U", "operators.ffd_local.set_", make, entries("localInfluenceU", "liu", 3)),
+            ("New lattice Local Influence 2 2 2", "operators.ffd_local.adopt", fl._cube, {
+                "Deform > Lattice": _menu("Deform/Lattice"),
+                "Deform > Lattice option box": lambda _s: ow.run(ow.find_path("Deform/Lattice"), bpy.context, {}),
+                "script lattice": lambda _s: cmds.lattice("pCube1", dv=(2, 5, 2), oc=True),
+            }),
+            ("Lattice made before: Local Influence 2 2 2", "operators.ffd_local.adopt", made_before, {
+                "file open": lambda _s: ffd_local._on_load(),
+            }),
         ])
 
 

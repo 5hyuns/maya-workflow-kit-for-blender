@@ -114,7 +114,7 @@ WINDOWS = [
         F("center", "", "bool", True, text="Center around selection"),
         F("auto_parent", "", "bool", False, text="Auto parent to selection")], _create('LATTICE'),
         paths=("Deform/Lattice",),
-        missing=("Use local mode / Local divisions (B-spline over all points)",
+        missing=("Use local mode off / Local divisions (made local, 2 2 2)",
                  "Group base and lattice (ffd1Base is a Hook modifier)",
                  "Freeze geometry", "Bind original geometry",
                  "Outside lattice / Falloff distance (all group points move)") + ADVANCED),

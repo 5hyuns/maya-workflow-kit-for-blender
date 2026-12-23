@@ -78,8 +78,9 @@ def test_set_attr_is_the_channel_box_value():
             shown = _shown(md, a)
             got = cmds.getAttr(f"{md.name}.{a.key}")
             assert _same(got, shown), (base, a.key, got, shown)
-            cmds.setAttr(f"{md.name}.{a.key}", _number(a.kind, "0") if a.kind != "BOOL" else False)
             lo, hi = deformers.hard_limits(md, a.key)
+            reset = _number(a.kind, "0") if a.kind != "BOOL" else False
+            cmds.setAttr(f"{md.name}.{a.key}", max(reset, lo) if lo is not None and a.kind != "BOOL" else reset)
             v = _number(a.kind, text)
             if (hi is not None and v > hi) or (lo is not None and v < lo):
                 # past a hard limit (bend1 Low Bound 0.25): setAttr refuses it like Maya, the row clamps it
@@ -151,10 +152,10 @@ def _key_by_time_value(_cubes):
 
 def _key_whole_node(_cubes):
     cmds.setAttr("ffd1.envelope", 0.7)
-    assert cmds.setKeyframe("ffd1") == 1               # every keyable attribute of ffd1: its Envelope
+    assert cmds.setKeyframe("ffd1") == 4               # every keyable attribute of ffd1: Envelope, Local Influence
     bpy.context.scene.frame_set(10)
     cmds.setAttr("ffd1.envelope", 0.2)
-    assert cmds.setKeyframe("ffd1") == 1
+    assert cmds.setKeyframe("ffd1") == 4
 
 
 KEYS = {"Channel Box Key Selected": _key_by_cb, "setKeyframe ffd1.envelope": _key_by_plug,
@@ -221,7 +222,8 @@ def test_select_and_list_attr():
     cubes, _lat, _key = nk._scene()
     cmds.select("ffd1")
     assert cmds.ls(sl=True) == ["ffd1"], cmds.ls(sl=True)
-    assert cmds.listAttr("ffd1") == ["envelope"] and cmds.listAttr(k=True) == ["envelope"]
+    every = ["envelope", "localInfluenceS", "localInfluenceT", "localInfluenceU"]
+    assert cmds.listAttr("ffd1") == every and cmds.listAttr(k=True) == every
     try:
         cmds.listAttr("pCube1")
     except RuntimeError:

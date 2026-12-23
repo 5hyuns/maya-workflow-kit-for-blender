@@ -1,6 +1,7 @@
 """A deformer node picked by name is the selection, like Maya: with pCube1 selected, select ffd1 selects ffd1 only, and
-the Channel Box shows ffd1 where an object's name goes, its attribute rows (Envelope), then INPUTS with the creation
-nodes of the objects it deforms (polyCube1, polyCube2), no SHAPES. bend1, shrinkWrap1 and softMod1 the same way.
+the Channel Box shows ffd1 where an object's name goes, its attribute rows (Envelope, Local Influence S / T / U),
+then INPUTS with the creation nodes of the objects it deforms (polyCube1, polyCube2), no SHAPES. bend1, shrinkWrap1
+and softMod1 the same way.
 Typing, Key Selected, Key All Keyable, S and the script command setKeyframe on that block act on the node (the
 INPUTS row of the node: one value and one curve on both cubes). A click on an object replaces the selection and drops
 the node; a click on ffd1's name in the INPUTS adds ffd1 to the front of the selection (select -addFirst ffd1) and
@@ -70,11 +71,14 @@ def test_select_ffd1_is_the_selection_and_the_channel_box():
         assert ld == cubes[0], ld
         block = cb_inputs.node_block(ld)
         assert block is not None and block["name"] == "ffd1", block
-        assert [label for _p, label in block["rows"]] == ["Envelope"], block["rows"]
+        assert [label for _p, label in block["rows"]] == ["Envelope", "Local Influence S", "Local Influence T",
+                                                          "Local Influence U"], block["rows"]
         assert [n for _o, n in block["inputs"]] == ["polyCube1", "polyCube2"], block["inputs"]
-        assert _lines(ld, block) == 4, _lines(ld, block)             # Envelope, INPUTS, polyCube1, polyCube2
+        assert _lines(ld, block) == 7, _lines(ld, block)             # 4 rows, INPUTS, polyCube1, polyCube2
         md = cubes[0].modifiers["ffd1"]
-        assert cb_inputs.wanted_rows(ld) == [("INPUT", "maya:envelope", md.type, cb_inputs._nth_of_type(ld, md))]
+        nth = cb_inputs._nth_of_type(ld, md)
+        assert cb_inputs.wanted_rows(ld) == [("INPUT", "maya:" + a, md.type, nth) for a in (
+            "envelope", "localInfluenceS", "localInfluenceT", "localInfluenceU")], cb_inputs.wanted_rows(ld)
         assert cb.targets(bpy.context) == [cubes[0]] and cb.target_count(bpy.context) == 1
         # the object left active is not what the node stands for when the node does not deform it
         ro._pick(cubes[1])
@@ -127,8 +131,9 @@ KEYS = {
 
 
 def test_keys_on_the_node_block_key_the_node():
-    """setKeyframe with ffd1 selected keys ffd1's keyable attributes only (the kit's ffd1: Envelope): S, Key > Set
-    Key, Key All Keyable and Key Selected on the block give the same curve, one on both cubes, no transform keys."""
+    """setKeyframe with ffd1 selected keys ffd1's keyable attributes only (Envelope, Local Influence S / T / U; the
+    curves on the cubes: Envelope): S, Key > Set Key, Key All Keyable and Key Selected on the block give the same curve,
+    one on both cubes, no transform keys."""
     with _win():
         got = {}
         for name, entry in KEYS.items():

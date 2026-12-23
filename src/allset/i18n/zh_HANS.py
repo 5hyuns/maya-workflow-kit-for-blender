@@ -7607,7 +7607,7 @@ STRINGS = {
     'Unparent method: Remove instance': '断开父子关系方法: 移除实例',
     'Use Component Lookup (points pair by index)': '使用组件查找 (点按索引配对)',
     'Use Equal Multiplier (always on)': '使用相等乘数 (始终开启)',
-    'Use local mode / Local divisions (B-spline over all points)': '使用局部模式 / 局部细分 (所有点上的 B 样条线)',
+    'Use local mode off / Local divisions (made local, 2 2 2)': '使用局部模式 关闭 / 局部细分 (以局部 2 2 2 创建)',
     'Use max distance / Max distance': '使用最大距离 / 最大距离',
     'Use secondary NURBS or polygon object (the sculptor is a sphere)': '使用辅助 NURBS 或多边形对象 (雕刻器为球体)',
     'Use surface isoparm: U / V axis': '使用曲面等参线: U / V 轴',
