@@ -25,6 +25,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
 - **Picked shapes and nodes through clicks** (#949): Shift+click adds an object and keeps a picked shape or history
   node; an Outliner shape row selects the shape; `select` and `ls` wildcards match transforms, shapes and nodes alike.
+- **Wildcards in `ls` and `select`** (#950): results come in name order within each argument, with objects, shapes,
+  joints and other nodes mixed; matching is case-sensitive; a pattern that matches nothing stops `select` with
+  "No object matches name" and keeps the selection; `select "joint*"` selects joints.
 - **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
   node again keeps it, clicking another history node picks that one instead, and a click on empty space clears picked
   nodes too.
