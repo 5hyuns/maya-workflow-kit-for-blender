@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """maya.cmds look-alike: the Maya nodes the kit keeps outside the object list (materials, file textures, sets,
-shading groups, creation and extrusion nodes, constraints, joints) and their types. ``_node`` finds such a node by
+shading groups, creation and extrusion nodes, constraints, deformer nodes, joints) and their types. ``_node`` finds such a node by
 name, ``nodeType`` / ``objectType`` give a type and its class chain (``CHAINS``), ``unique_node_name`` names new
 nodes like Maya, ``select_nodes`` / ``extra_selection`` keep them selected (loaded through cmds_misc.py)."""
 
@@ -150,6 +150,11 @@ def _node(name):
             for con in _cb().constraints(target):
                 if con.name == name or _cb().constraint_node_name(target, con) == name:
                     return Node('CONSTRAINT', name, _cb().maya_constraint_type(con, "constraint"), con, target)
+    from . import cmds_node_attrs
+    hit = cmds_node_attrs.node(name)       # a deformer node of the Channel Box INPUTS (ffd1, bend1, cluster1 ...)
+    if hit is not None:
+        from ..ui.ae_nodes import modifier_node
+        return Node('DEFORMER', name, modifier_node(*hit)[1], hit[1], hit[0])
     for arm in bpy.data.armatures:
         if arm.users and name in arm.bones:
             return Node('BONE', name, "joint", arm.bones[name], arm)

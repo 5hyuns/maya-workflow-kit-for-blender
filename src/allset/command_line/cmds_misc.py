@@ -204,6 +204,9 @@ def _extend_shim():
         node, name = split_plug(text)
         if name and _dag(node) is None:
             found = _node(node)
+            if found is not None and found.kind == 'DEFORMER':
+                from . import cmds_node_attrs
+                return cmds_node_attrs.get_attr(found, name, kwargs)
             if found is not None:
                 value = _node_attr_value(found, name)
                 if value is not _MISSING:
@@ -218,6 +221,9 @@ def _extend_shim():
         node, name = split_plug(text)
         if name and _dag(node) is None:
             found = _node(node)
+            if found is not None and found.kind == 'DEFORMER':
+                from . import cmds_node_attrs
+                return cmds_node_attrs.set_attr(found, name, values, kwargs)
             if found is not None:
                 kw = {k: v for k, v in kwargs.items() if k not in ("type", "typ")}
                 if not kw and _set_node_attr(found, name, values):

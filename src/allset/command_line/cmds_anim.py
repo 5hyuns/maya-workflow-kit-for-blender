@@ -64,8 +64,23 @@ def _targets(args, at, mode):
         for node in nodes:
             out.append((node, _node_keys(node, attrs, mode)))
         return out
-    from . import cmds_rig_common
+    from . import cmds_node_attrs, cmds_rig_common
     for n in names:
+        found = cmds_node_attrs.plug(n)
+        if found is not None:                 # ffd1.envelope: the Channel Box INPUTS row of the deformer node
+            out.append((found[0], [found[1]]))
+            continue
+        node = cmds_node_attrs.node(n)
+        if node is not None:                  # -at envelope ffd1, or every attribute of ffd1
+            if attrs:
+                keys = [cmds_node_attrs.channel(node, a, n) for a in attrs]
+            elif mode == "keyable":
+                from ..ui import cb_keys
+                keys = [k for k in cmds_node_attrs.channels(node) if cb_keys.is_keyable(node[0], k)]
+            else:
+                keys = [k for k in cmds_node_attrs.channels(node) if _cb().fcurve(node[0], k) is not None]
+            out.append((node[0], keys))
+            continue
         hit = cmds_rig_common.find_joint(n) if isinstance(n, str) and bpy.data.objects.get(n) is None else None
         if hit is not None:
             arm, bone = hit
@@ -132,8 +147,11 @@ def refresh(touched):
         fc = cb.fcurve(ob, key)
         if fc is None or not len(fc.keyframe_points):
             continue
-        value = fc.evaluate(frame)
         path, idx, kind = cb.channel_path(key)
+        if kind == "INPUT":             # a deformer node's attribute: its curve on every object of the node
+            _refresh_node_row(ob, key, frame)
+            continue
+        value = fc.evaluate(frame)
         if kind == "VIS":
             ob.hide_viewport = value >= 0.5
         elif kind == "CUSTOM":
@@ -141,6 +159,39 @@ def refresh(touched):
             ob[name] = type(ob[name])(value) if not isinstance(ob[name], bool) else value >= 0.5
         else:
             getattr(ob, path)[idx] = value
+
+
+def _refresh_node_row(ob, key, frame):
+    """A deformer node's attribute takes its curve's value at ``frame`` on every object of the node."""
+    from .. import compat
+    from ..ui import cb_values
+    for owner, paths in cb_values.input_curve_sets(ob, key):
+        fcs = compat.id_fcurve_collection(owner)
+        for path, index in paths if fcs is not None else ():
+            fc = fcs.find(path, index=max(index, 0))
+            if fc is not None and len(fc.keyframe_points):
+                _write_path(owner, path, index, fc.evaluate(frame))
+
+
+def _write_path(owner, path, index, value):
+    """Write ``value`` into ``path`` of ID ``owner`` (a modifier property, a Geometry Nodes input)."""
+    if path.endswith('"]'):
+        cut = path.rfind('["')
+        head, name = path[:cut], bpy.utils.unescape_identifier(path[cut + 2:-2])
+        struct = owner.path_resolve(head) if head else owner
+        cur = struct[name]
+        if hasattr(cur, "__len__"):
+            cur[max(index, 0)] = value
+        else:
+            struct[name] = (value >= 0.5) if isinstance(cur, bool) else type(cur)(value)
+        return
+    head, _dot, name = path.rpartition(".")
+    struct = owner.path_resolve(head) if head else owner
+    cur = getattr(struct, name)
+    if hasattr(cur, "__len__") and not isinstance(cur, str):
+        cur[max(index, 0)] = value
+    else:
+        setattr(struct, name, (value >= 0.5) if isinstance(cur, bool) else type(cur)(value))
 
 
 def _point_at(fc, frame):
@@ -169,6 +220,8 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
         if value is not None or abs(frame - scene.frame_current) > EPS:
             raise RuntimeError(f"{ob.name} is in an animation layer: key it at the current time without -value")
         return bool(cb.keyframe(ob, key, keytype))
+    if kind == "INPUT":
+        return _insert_row_key(ob, key, frame, value, keytype)
     internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     from ..operators import references
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
@@ -182,6 +235,24 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
     if fc is not None:
         fc.update()
     return True
+
+
+def _insert_row_key(ob, key, frame, value, keytype):
+    """A key on an INPUTS row (a deformer node's attribute) at ``frame``: the row's own keying
+    (``cb_values.keyframe``: on every object of the node), with ``value`` (Maya units) or the value now. At another
+    time the attribute keeps its value now."""
+    from . import cmds_node_attrs
+    cb = _cb()
+    scene = bpy.context.scene
+    now = abs(frame - scene.frame_current - scene.frame_subframe) <= EPS
+    old = cb.get_value(ob, key)
+    if value is not None:
+        cb.set_value(ob, key, cmds_node_attrs.to_blender(ob, key, value))
+    try:
+        return bool(cb.keyframe(ob, key, keytype, frame=None if now else frame))
+    finally:
+        if not now:
+            cb.set_value(ob, key, old)
 
 
 # --- setKeyframe / cutKey / keyframe -------------------------------------------------------------------------------
@@ -221,6 +292,19 @@ def setKeyframe(*args, **kwargs):
     return count
 
 
+def _one_copy(curves):
+    """``curves`` with a deformer node attribute's curve once (its copy on the node's first object): the node's one
+    curve, like the Channel Box's Cut / Delete Selected; ``node_curves.sync`` gives the other copies the result."""
+    from ..operators import node_curves
+    out, seen = [], set()
+    for fc in curves:
+        if fc.as_pointer() in seen:
+            continue
+        seen.update(c.as_pointer() for c in node_curves.copies(fc))
+        out.append(fc)
+    return out
+
+
 def cutKey(*args, **kwargs):
     """Remove keys (all, or in -time); returns the number of curves cut, 0 with -clear. Without -clear the removed
     keys go onto the animation clipboard (like Maya; pasteKey and every Paste Keys entry read it). A channel locked
@@ -236,13 +320,15 @@ def cutKey(*args, **kwargs):
     f.done()
     a, b = _range(t)
     cb = _cb()
-    from ..operators import key_scope
-    channels = [(ob, key, cb.channel_fcurves(ob, key)) for ob, keys in _targets(args, at, "animated") for key in keys]
+    from ..operators import key_scope, node_curves
+    channels = [(ob, key, _one_copy(cb.channel_fcurves(ob, key))) for ob, keys in _targets(args, at, "animated")
+                for key in keys]
     per_node = {}
     for ob, _key, curves in channels:
         per_node.setdefault(ob.as_pointer(), (ob, []))[1].extend(curves)
     ptrs = [[fc.as_pointer() for fc in curves] for _ob, _key, curves in channels]     # read before the cut
     cut = key_scope.cut_channels(bpy.context, list(per_node.values()), a, b, clipboard=not clear)
+    node_curves.sync([ob for ob, _c in per_node.values()])       # a deformer node's curve: its other copies follow
     curves = sum(1 for p in ptrs if cut.intersection(p))
     # Maya: the attributes keep the values they had (a cut curve doesn't re-evaluate them)
     return 0 if clear else curves
@@ -321,6 +407,8 @@ def keyframe(*args, **kwargs):
         if dx:
             # the owner Nudge Keys uses: a key landing on another key's time stays beside it, both kept (Maya)
             key_insert.move_keys(fc, xs, dx, land='BESIDE')
+    from ..operators import node_curves
+    node_curves.sync([ob for ob, _key in touched])       # a deformer node's curve: its other copies follow
     refresh(touched)
     return changed
 

@@ -11,7 +11,8 @@ Supported: ls, select, move, rotate, scale, setAttr, getAttr, addAttr, xform, po
 polyPlane, delete, rename, objExists, listRelatives, parent, group, duplicate, spaceLocator (``cmds_dag.py``),
 currentTime, setKeyframe, cutKey, keyframe, playbackOptions (``cmds_anim.py``), file (``cmds_file.py``), blendShape,
 copySkinWeights, skinPercent (``cmds_deform.py``), lattice, cluster, nonLinear, wire, sculpt
-(``cmds_deformers.py``), and the rest listed in ``__all__``.
+(``cmds_deformers.py``), listAttr and the attributes of deformer nodes (``cmds_node_attrs.py``), and the rest listed
+in ``__all__``.
 Anything else raises AttributeError.
 """
 
@@ -38,7 +39,9 @@ __all__ = ["ls", "select", "move", "rotate", "scale", "setAttr", "getAttr", "add
            # cmds_deform.py
            "blendShape", "copySkinWeights", "skinPercent",
            # cmds_deformers.py
-           "lattice", "cluster", "nonLinear", "wire", "sculpt"]
+           "lattice", "cluster", "nonLinear", "wire", "sculpt",
+           # cmds_node_attrs.py
+           "listAttr"]
 
 
 def __getattr__(name):
@@ -905,6 +908,7 @@ from .cmds_misc import (nodeType, objectType, attributeQuery, currentUnit, sets,
                         polyExtrudeFacet, polyEvaluate, exactWorldBoundingBox, listHistory, camera)
 from .cmds_deform import blendShape, copySkinWeights, skinPercent  # noqa: E402
 from .cmds_deformers import lattice, cluster, nonLinear, wire, sculpt  # noqa: E402
+from .cmds_node_attrs import listAttr  # noqa: E402
 
 
 def _guarded(fn):

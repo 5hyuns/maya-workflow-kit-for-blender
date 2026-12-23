@@ -210,6 +210,11 @@ def _node_attr_value(found, attr):
     if found.kind == 'HISTORY':
         values = prim_history.attrs(found.data)
         return values[attr] if attr in values else _MISSING
+    if found.kind == 'DEFORMER':
+        from . import cmds_node_attrs
+        if not cmds_node_attrs.exists(found, attr):
+            return _MISSING
+        return cmds_node_attrs.get_attr(found, attr, {})
     return _MISSING
 
 
