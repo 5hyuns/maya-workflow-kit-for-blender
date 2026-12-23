@@ -2375,3 +2375,38 @@ def test_lattice_on_two_objects_rows():
                 "Attribute Editor Delete on ffd1Lattice": ae_delete,
             }),
         ])
+
+
+def test_ae_deformer_attribute_drag_rows():
+    """A kit deformer's Maya attribute dragged in the Attribute Editor (Ctrl+drag on its field) is written by
+    cb_inputs._row_write, like the value typed in the field and the Channel Box INPUTS row."""
+    import types
+    import test_ae_deformer_drag_one_rule as dd
+    ae_rows = _mod("ui.ae_rows")
+
+    def cube_ffd():
+        _clean()
+        return dd._scene("ffd")
+
+    def ae_drag(s):
+        ob, _md = s
+        assert dd._drag(dd._field(ob, 0), dd.PIXELS)[0] == {'FINISHED'}
+
+    def ae_typed(s):
+        ob, _md = s
+        setattr(ob, ae_rows.INPUT_TEXT.format(0), "1.3")
+
+    def cb_row(s):
+        _ob, md = s
+        row = types.SimpleNamespace(kind="INPUT", name="maya:envelope", mod_type=md.type, nth=0)
+        assert cb.apply_row_entry(row, "1.3") == 1
+
+    with dd._view3d():
+        run_rows([
+            ("Deformer node attribute drag (AE)", "ui.cb_inputs._row_write", cube_ffd, {
+                "Attribute Editor Ctrl+drag": ae_drag,
+                "Attribute Editor field": ae_typed,
+                "Channel Box INPUTS row": cb_row,
+            }),
+        ])
+        _clean()

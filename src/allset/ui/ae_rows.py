@@ -471,6 +471,15 @@ def _input_slot(ob, i):
     return got[i][0] if i < len(got) else None
 
 
+def input_field_key(ob, path):
+    """The Channel Box INPUTS channel behind an AE deformer attribute field of ``ob`` (``allset_ae_input<n>_text``),
+    or None."""
+    head, tail = INPUT_TEXT.split("{}")
+    if not (path.startswith(head) and path.endswith(tail)) or not path[len(head):-len(tail)].isdigit():
+        return None
+    return _input_slot(ob, int(path[len(head):-len(tail)]))
+
+
 def _input_text_get(i):
     def get(ob):
         key = _input_slot(ob, i)
