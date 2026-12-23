@@ -25,6 +25,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
 - **Picked shapes and nodes through clicks** (#949): Shift+click adds an object and keeps a picked shape or history
   node; an Outliner shape row selects the shape; `select` and `ls` wildcards match transforms, shapes and nodes alike.
+- **Lattice Local Influence** (#951): a lattice works in Maya's Local mode, so a lattice point moves only the points
+  next to it; ffd1 has Local Influence S / T / U rows (2 to 30) in the Channel Box, Attribute Editor, `setAttr` and keys.
+  Lattices in files from before switch to Local Influence 2 when opened.
 - **Wildcards in `ls` and `select`** (#950): results come in name order within each argument, with objects, shapes,
   joints and other nodes mixed; matching is case-sensitive; a pattern that matches nothing stops `select` with
   "No object matches name" and keeps the selection; `select "joint*"` selects joints.
