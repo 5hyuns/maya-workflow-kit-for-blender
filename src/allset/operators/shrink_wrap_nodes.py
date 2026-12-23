@@ -11,12 +11,13 @@ Like Maya (Closest If No Intersection off):
   misses it stays (a point inside the target moves where its segment leaves it). The centre is the world origin;
   Toward Center with Bounding Box Center on: the centre of the target's bounding box.
 - Vertex Normals: along minus the point's normal (across the object), from the point on.
-- Parallel To Axes with axes on: along +X / +Y / +Z of the target, each axis on; the nearest place where one meets
-  the surface.
-- Reverse: the opposite way (away from the centre, along the normal, along -axis); Bidirectional: both ways, the
-  nearer place.
+- Parallel To Axes with axes on: one ray along the sum of the target's axes that are on (X and Y: (1, 1, 0) / sqrt 2).
+- Reverse: the opposite way (from the point away from the centre with no end, along the normal, along minus the
+  axes); Bidirectional: both ways, the nearer place (the same distance: the forward one). Toward the centre the
+  forward way ends at the centre, unless Reverse and Bidirectional are both on: then it goes on through the centre.
 - Closest: the nearest point of the target's surface.
-- Offset: the point stays that far from the place it reached, along the target's surface normal there.
+- Offset: the point stays that far from the place it reached, along the target's shading normal there (a flat face:
+  its face normal; smooth faces: the face corner normals blended across the face).
 - Target Inflation: the target is grown by that much along its normals before the points are moved onto it.
 
 A Shrinkwrap modifier named like the node (made by earlier versions) stays a kit shrinkWrap with its own rows.
@@ -28,7 +29,7 @@ from .wire_deformer import _B
 
 GROUP = ".Allset ShrinkWrap"      # leading dot: hidden in node menus
 VERSION_PROP = "allset_shrink_wrap_version"
-VERSION = 2
+VERSION = 3
 PROJECTIONS = ("Toward Inner Object", "Toward Center", "Parallel To Axes", "Vertex Normals", "Closest")
 FAR = 1.0e6                       # a ray with no end
 
@@ -101,7 +102,9 @@ def build_group():
     to_c = b.vmath('SUBTRACT', centre, p)
     seg = b.vmath('LENGTH', to_c, out="Value")
     way = _pick_v(b, normals, b.vmath('SCALE', normal, scale=-1.0), b.vmath('NORMALIZE', to_c))
-    reach = _pick_f(b, normals, FAR, b.math('ADD', b.math('MULTIPLY', seg, 1.000001), 1e-6))
+    # Reverse and Bidirectional together: the way toward the centre goes on through it
+    unlimited = b.math('MAXIMUM', normals, b.math('MULTIPLY', I["Reverse"], I["Bidirectional"]))
+    reach = _pick_f(b, unlimited, FAR, b.math('ADD', b.math('MULTIPLY', seg, 1.000001), 1e-6))
     fwd = _cast(b, surface, p, way, reach, forward)
     # a segment ending right on the surface (the centre on it) can slip past it: that end is the place
     near = b.node("GeometryNodeProximity")
@@ -112,18 +115,19 @@ def build_group():
     fwd = (b.math('MAXIMUM', fwd[0], on_end), _pick_v(b, fwd[0], fwd[1], centre), fwd[2], _pick_f(b, fwd[0], fwd[3], seg))
     hit = _nearer(b, fwd, _cast(b, surface, p, b.vmath('SCALE', way, scale=-1.0), FAR, backward))
 
-    # Parallel To Axes: +axis / -axis of the target for each axis on
-    axes = None
+    # Parallel To Axes: one ray along the sum of the target's axes that are on (and back along minus it)
+    total = None
     for k, on in enumerate(along):
         v = b.node("FunctionNodeInputVector")
         v.vector = tuple(1.0 if i == k else 0.0 for i in range(3))
         d = b.node("FunctionNodeTransformDirection")
         b.link(v.outputs[0], d.inputs[0])
         b.link(mt, d.inputs[1])
-        a = b.vmath('NORMALIZE', d.outputs[0])
-        for ray in (_cast(b, surface, p, a, FAR, b.math('MULTIPLY', on, forward)),
-                    _cast(b, surface, p, b.vmath('SCALE', a, scale=-1.0), FAR, b.math('MULTIPLY', on, backward))):
-            axes = ray if axes is None else _nearer(b, axes, ray)
+        a = b.vmath('SCALE', b.vmath('NORMALIZE', d.outputs[0]), scale=on)
+        total = a if total is None else b.vmath('ADD', total, a)
+    sum_way = b.vmath('NORMALIZE', total)
+    axes = _nearer(b, _cast(b, surface, p, sum_way, FAR, forward),
+                   _cast(b, surface, p, b.vmath('SCALE', sum_way, scale=-1.0), FAR, backward))
     hit = _pick_hit(b, by_axes, axes, hit)
 
     # Closest: the nearest point of the surface
@@ -132,7 +136,7 @@ def build_group():
     b.link(p, _sample_input(prox))
     sn = b.node("GeometryNodeSampleNearestSurface", data_type='FLOAT_VECTOR')
     b.link(surface, sn.inputs["Mesh"])
-    b.link(_point_normal(b), _value_input(sn))
+    b.link(_shading_normal(b), _value_input(sn))
     b.link(p, sn.inputs["Sample Position"])
     valid = prox.outputs.get("Is Valid") or b.math('LESS_THAN', prox.outputs["Distance"], FAR)
     hit = _pick_hit(b, closest, (valid, prox.outputs["Position"], b.vmath('NORMALIZE', _value_output(sn)),
@@ -157,10 +161,14 @@ def _point(b, vec, matrix):
     return n.outputs[0]
 
 
-def _point_normal(b):
-    """The surface's point normals (smooth, whatever its faces' shading), blended across a face where sampled."""
-    n = b.node("GeometryNodeFieldOnDomain", domain='POINT', data_type='FLOAT_VECTOR')
-    b.link(b.node("GeometryNodeInputNormal").outputs[0], _value_input(n))
+def _shading_normal(b):
+    """The surface's face corner normals (a flat face: its face normal; smooth faces: the points' normals), blended
+    across a face where sampled."""
+    normal = b.node("GeometryNodeInputNormal")
+    if hasattr(normal, "legacy_corner_normals"):
+        normal.legacy_corner_normals = False
+    n = b.node("GeometryNodeFieldOnDomain", domain='CORNER', data_type='FLOAT_VECTOR')
+    b.link(normal.outputs[0], _value_input(n))
     return _value_output(n)
 
 
@@ -186,17 +194,18 @@ def _pick_hit(b, t, a, other):
             _pick_f(b, t, a[3], other[3]))
 
 
+TIE = 1.0e-5                       # two hits closer than this in distance count as the same distance
 JITTER = (1.0e-5, 2.0e-5, 3.0e-5)  # a second ray, turned a hair, for a ray that slips through an edge of the surface
 
 
 def _cast(b, surface, src, way, length, on):
     """(hit 0 / 1, position, surface normal, distance) of a ray, counted only where ``on`` is 1. The normal is the
-    surface's smooth normal at that place (its points' normals blended)."""
+    surface's shading normal at that place."""
     rays = []
     for d in (way, b.vmath('NORMALIZE', b.vmath('ADD', way, JITTER))):
         ray = b.node("GeometryNodeRaycast", data_type='FLOAT_VECTOR')       # attribute mapping: interpolated
         b.link(surface, ray.inputs["Target Geometry"])
-        b.link(_point_normal(b), _value_input(ray, "Attribute"))
+        b.link(_shading_normal(b), _value_input(ray, "Attribute"))
         b.link(src, ray.inputs["Source Position"])
         b.link(d, ray.inputs["Ray Direction"])
         b._in(ray.inputs["Ray Length"], length)
@@ -208,9 +217,9 @@ def _cast(b, surface, src, way, length, on):
 
 
 def _nearer(b, a, other):
-    """The nearer of two hits (a hit over a miss)."""
-    take_a = b.math('MULTIPLY', a[0], b.math('SUBTRACT', 1.0, b.math('MULTIPLY', other[0],
-                                                                     b.math('GREATER_THAN', a[3], other[3]))))
+    """The nearer of two hits (a hit over a miss; the same distance: ``a``)."""
+    farther = b.math('GREATER_THAN', b.math('SUBTRACT', a[3], TIE), other[3])
+    take_a = b.math('MULTIPLY', a[0], b.math('SUBTRACT', 1.0, b.math('MULTIPLY', other[0], farther)))
     got = _pick_hit(b, take_a, a, other)
     return (b.math('MAXIMUM', a[0], other[0]),) + got[1:]
 

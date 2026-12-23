@@ -2260,3 +2260,45 @@ def test_shrink_wrap_projection_and_proximity_driver_rows():
             }),
         ])
         _clean()
+
+
+def _sw_axes_by_channel_box(ob):
+    import types
+    md = ob.modifiers["shrinkWrap1"]
+    for key, text in (("projection", "Parallel To Axes"), ("alongX", "on"), ("alongZ", "on")):
+        row = types.SimpleNamespace(kind="INPUT", name="maya:" + key, mod_type=md.type,
+                                    nth=_mod("ui.cb_inputs")._nth_of_type(ob, md))
+        assert cb.apply_row_entry(row, text) == 1
+
+
+def _sw_reverse_by_ae(ob):
+    ae_rows = _mod("ui.ae_rows")
+    for key in ("reverse", "bidirectional"):
+        i = next(i for i, (_k, a) in enumerate(ae_rows.tab_inputs(ob)) if a.key == key)
+        setattr(ob, ae_rows.INPUT_ON.format(i), True)
+
+
+def test_shrink_wrap_axes_reverse_offset_rows():
+    """Parallel To Axes with several axes on, Reverse with Bidirectional and Offset are the one node
+    shrink_wrap_nodes.add makes from the option box; the same values typed on a node in the Channel Box or the
+    Attribute Editor go through shrink_wrap_nodes.set_."""
+    ow = _mod("operators.option_windows")
+
+    def box(values):
+        return lambda _s: _ok(ow.run(ow.find_path("Deform/ShrinkWrap"), bpy.context, values))
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("ShrinkWrap axes sum, Reverse + Bidirectional, Offset", "operators.shrink_wrap_nodes.add",
+             _cube_and_sphere, {
+                 "option box Parallel To Axes, Along X + Z": box({"projection": "Parallel To Axes", "along_x": True,
+                                                                  "along_z": True}),
+                 "option box Reverse + Bidirectional": box({"reverse": True, "bidirectional": True}),
+                 "option box Closest, Offset": box({"projection": "Closest", "offset": 0.2}),
+             }),
+            ("ShrinkWrap axes / Reverse change on a node", "operators.shrink_wrap_nodes.set_", _shrink_wrapped, {
+                "Channel Box Parallel To Axes, Along X + Z": _sw_axes_by_channel_box,
+                "Attribute Editor Reverse + Bidirectional": _sw_reverse_by_ae,
+            }),
+        ])
+        _clean()
