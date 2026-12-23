@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Giving one skin influence a new weight on some vertices, Maya's way (skinPercent -transformValue): the Component
-Editor's Smooth Skins cells, Paint Skin Weights Flood (Replace, Add, Scale, Smooth ...) and the script command
-skinPercent -tv all come to ``set_weights``; ``share`` is the rule for one vertex.
+Editor's Smooth Skins cells, Paint Skin Weights Flood (Replace, Add, Scale, Smooth ...) and brush strokes (at the
+stroke end) and the script command skinPercent -tv all come to ``set_weights``; ``share`` is the rule for one vertex.
 
 Normalize Weights Interactive (the skin's normalizeWeights 1):
 - held influences (Hold = the vertex group's lock) keep their weight; the new weight is clamped to what they leave;

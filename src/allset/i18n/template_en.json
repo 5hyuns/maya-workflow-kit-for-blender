@@ -8066,6 +8066,9 @@
    "Normalize Weights": "Normalize Weights",
    "Weight Normalization": "Weight Normalization"
   },
+  "Labels/operators/skin_paint_stroke": {
+   "Paint Skin Weights": "Paint Skin Weights"
+  },
   "Labels/operators/skin_substitute_geometry": {
    "Disable non-skin deformers": "Disable non-skin deformers",
    "Maya units: new points farther from the old surface take the nearest old vertex's weights": "Maya units: new points farther from the old surface take the nearest old vertex's weights",
@@ -13869,6 +13872,9 @@
   "Tooltips/operators/skin_normalize_weights": {
    "Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights": "Maya Skin > Normalize Weights > Disable / Enable / Enable Post: how the selected skins keep their weights",
    "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1": "Maya Skin > Normalize Weights: each vertex's joint weights on the selected skins (or vertices) sum to 1"
+  },
+  "Tooltips/operators/skin_paint_stroke": {
+   "Paint the skin weight of the active joint; the other joints share the rest like Maya": "Paint the skin weight of the active joint; the other joints share the rest like Maya"
   },
   "Tooltips/operators/skin_substitute_geometry": {
    "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)": "Maya Skin > Substitute Geometry: the selected skinned mesh takes the other selected mesh's geometry and keeps\nits skin (weights carried over by closest point)"

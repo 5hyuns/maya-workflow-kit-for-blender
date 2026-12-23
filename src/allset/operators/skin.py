@@ -27,6 +27,7 @@ from .paint_skin_weights import (ALLSET_OT_flood_weights, ALLSET_OT_paint_skin_w
                                  apply_paint_settings, _brush_set, first_influence, leave_weight_paint, PAINT_BLEND,
                                  PAINT_FIELDS, PAINT_OPERATIONS, PAINT_PROFILES, PROFILE_CURVE,
                                  set_view_tool)  # noqa: F401
+from .skin_paint_stroke import ALLSET_OT_skin_paint_stroke
 from .skin_copy_mirror import (ALLSET_OT_copy_skin_weights, ALLSET_OT_copy_vertex_weights,
                                ALLSET_OT_mirror_skin_weights, ALLSET_OT_paste_vertex_weights, associate, _edit_bmesh,
                                _hierarchy_order, INFLUENCE_ASSOCIATION, mirror_group_names, MIRROR_INFLUENCE,
@@ -37,5 +38,5 @@ from .skin_copy_mirror import (ALLSET_OT_copy_skin_weights, ALLSET_OT_copy_verte
 
 classes = (ALLSET_OT_move_skinned_joints, ALLSET_OT_reset_skin_weights, ALLSET_OT_ik_handle, ALLSET_OT_pole_vector, ALLSET_OT_skin_cluster_question,
            ALLSET_OT_skin_cluster_answer, ALLSET_OT_bind_skin, ALLSET_OT_unbind_skin,
-           ALLSET_OT_paint_skin_weights, ALLSET_OT_weight_paint_exit, ALLSET_OT_flood_weights, ALLSET_OT_copy_skin_weights, ALLSET_OT_mirror_skin_weights,
+           ALLSET_OT_paint_skin_weights, ALLSET_OT_weight_paint_exit, ALLSET_OT_flood_weights, ALLSET_OT_skin_paint_stroke, ALLSET_OT_copy_skin_weights, ALLSET_OT_mirror_skin_weights,
            ALLSET_OT_copy_vertex_weights, ALLSET_OT_paste_vertex_weights)

@@ -6082,6 +6082,7 @@ STRINGS = {
     'Paint and set this influence on the active layer': 'このインフルエンスをアクティブレイヤでペイント・設定',
     'Paint hair on the selected mesh (Maya nHair > Paint Hair Follicles; Blender: a hair Curves object on that\nsurface, groomed in Sculpt mode)': '選択メッシュにヘアをペイント (Maya nHair > ヘア毛包をペイント。Blender: そのサーフェス上のヘア Curves オブジェクト、\nスカルプトモードで整えます)',
     'Paint the active layer (the picked influence or the mask); click again to stop painting': 'アクティブレイヤ (選んだインフルエンスまたはマスク) をペイント。もう一度クリックでペイントを終了',
+    'Paint the skin weight of the active joint; the other joints share the rest like Maya': 'アクティブなジョイントのスキンウェイトをペイント。残りは Maya と同じく他のジョイントで分け合います',
     "Paint the weights of the selected object's deformer of this kind: Weight Paint on the deformer's vertex\ngroup (Maya Deform > Paint Weights)": '選択オブジェクトのこの種類のデフォーマのウェイトをペイント: デフォーマの頂点\nグループでウェイトペイント (Maya デフォーム > ウェイトをペイント)',
     'Parent / unparent objects keeping them in place (an Outliner drop redone the Maya way)': '位置を保ったままオブジェクトをペアレント / ペアレント解除 (アウトライナへのドロップを Maya 方式でやり直し)',
     'Parent the selected joints to the last selected one, keeping their place (Maya P)': '選択ジョイントを最後に選択したジョイントに位置を保ったままペアレント (Maya P)',

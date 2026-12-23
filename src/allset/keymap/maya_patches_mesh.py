@@ -281,6 +281,13 @@ def patch_key_batch_3(kd):
     # Alt+F = Maya Flood, Ctrl+Alt+C / V = copy /
     # paste vertex weights, Ctrl+. / Ctrl+, = next / previous Skin Paint Mode, Alt+R = reflection (X mirror)
     _add(kd, "Weight Paint", "allset.flood_weights", make_event("F", alt=True))
+    # a brush stroke on a skin normalizes Maya's way at its end (operators/skin_paint_stroke.py): it runs Blender's
+    # stroke (the item it sits before) itself and passes the press on to that item elsewhere, so it keeps the
+    # events Blender's stroke takes from 3D View and Screen
+    for event, props in ((make_event("LEFTMOUSE"), {}), (make_event("LEFTMOUSE", ctrl=True), {"mode": "INVERT"}),
+                         (make_event("LEFTMOUSE", shift=True), {"brush_toggle": "SMOOTH"})):
+        _add(kd, "Weight Paint", "allset.skin_paint_stroke", event, props, first=True,
+             shadows=("Weight Paint", "3D View", "Screen"))
     _add(kd, "Weight Paint", "allset.paint_copy_vertex_weights", make_event("C", ctrl=True, alt=True))
     _add(kd, "Weight Paint", "allset.paint_paste_vertex_weights", make_event("V", ctrl=True, alt=True))
     _add(kd, "Weight Paint", "allset.skin_paint_mode", make_event("PERIOD", ctrl=True), {"step": 1})
