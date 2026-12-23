@@ -7,7 +7,9 @@ Create > Cameras at the origin, pCube1 from the Create menu at x 4):
 - Outliner with shapes shown: a click on the cameraShape1 row gives cameraShape1 (the shape row drawn selected,
   camera1 with the dim band); a Ctrl or Shift click on it with camera1 selected gives camera1, cameraShape1. A
   selected transform alone leaves its shape row unselected.
-- Channel Box Key All Keyable on a selected cameraShape1 keys the camera shape's 8 attributes, nothing on camera1."""
+- Channel Box Key All Keyable on a selected cameraShape1 keys the camera shape's 8 attributes, nothing on camera1.
+- Wildcards: select "camera*" gives camera1, cameraShape1; "*Shape1" cameraShape1, pCubeShape1; "camera1*" camera1;
+  select "<pattern>" selects the list ls "<pattern>" gives, in name order, non-DAG nodes too (polyCube1, ffd1)."""
 
 from importlib import import_module
 from types import SimpleNamespace
@@ -164,3 +166,19 @@ def test_key_all_keyable_on_a_camera_shape():
         assert ss._keyed(ob) == ss.CAMERA_KEYS, ss._keyed(ob)
         assert "locatorScale" not in ss._keyed(ob)
         assert cmds.ls(sl=True) == ["cameraShape1"], cmds.ls(sl=True)
+
+
+def test_wildcards():
+    with ss._win():
+        _two()
+        for pattern, want in (("camera*", ["camera1", "cameraShape1"]), ("*Shape1", ["cameraShape1", "pCubeShape1"]),
+                              ("camera1*", ["camera1"]), ("polyCube*", ["polyCube1"])):
+            assert cmds.ls(pattern) == want, (pattern, cmds.ls(pattern), want)
+            cmds.select(cl=True)
+            cmds.select(pattern)
+            assert cmds.ls(sl=True) == want, (pattern, cmds.ls(sl=True), want)
+        ro._lattice_cube()
+        listed = cmds.ls("ffd*")
+        assert "ffd1" in listed and "ffd1Lattice" in listed, listed
+        cmds.select("ff?1")
+        assert cmds.ls(sl=True) == ["ffd1"] == cmds.ls("ff?1"), cmds.ls(sl=True)

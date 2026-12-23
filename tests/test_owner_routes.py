@@ -3153,7 +3153,8 @@ def test_picked_shape_click_rows():
     """A Shift / Ctrl click on an object with nodes picked by name keeps them (cb_nodes.keep_through_click): the view's
     click, a selection handle / priority pick (select_priority.apply) and an Outliner Ctrl+click. A shape row of the
     Outliner selects the shape node by the script command's rule (cmds_misc.select_names); a plain click drops the
-    picked nodes (cb_nodes.set_picked_nodes)."""
+    picked nodes (cb_nodes.set_picked_nodes). ls and select share one wildcard matcher (cmds_misc.match_nodes for
+    the non-DAG nodes)."""
     import test_shape_pick_clicks_one_rule as pc
     sp = _mod("operators.select_priority")
     rows_select = _mod("ui.outliner_tree_select")
@@ -3183,6 +3184,10 @@ def test_picked_shape_click_rows():
                 "click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'REPLACE'),
                 "Ctrl+click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'TOGGLE'),
                 "Shift+click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'RANGE', 0),
+            }),
+            ("Wildcard names", "command_line.cmds_misc.match_nodes", cube_and_camera, {
+                "ls": lambda _s: cmds.ls("camera*"),
+                "select": lambda _s: cmds.select("camera*"),
             }),
         ])
     _clean()

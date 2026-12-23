@@ -265,6 +265,7 @@ def _match(pattern):
             sh = shape_of(o)
             if sh is not None and fnmatch.fnmatchcase(sh, pattern):
                 out.append(('S', o))
+        out.sort(key=lambda it: _item_name(*it))       # name order, like Maya's ls "pCube*"
         return out
     return [('S' if _is_shape_name(pattern) else 'T', _object(pattern))]
 
