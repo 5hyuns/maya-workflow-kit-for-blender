@@ -15,6 +15,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **A deformer node picked by name leads the Channel Box** (#942): after `select ffd1` the Channel Box shows ffd1's
   rows and the INPUTS of the objects it deforms; clicking a node's INPUTS header adds it to the selection, and S, Set
   Key and Key All Keyable key its attributes too.
+- **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
+  node again keeps it, clicking another history node picks that one instead, and a click on empty space clears picked
+  nodes too.
 - **Key All Keyable ignores picked channels** (#945): it keys every keyable attribute of the selection, as in Maya;
   Key Selected keys the picked ones.
 - **Shape attributes in setKeyframe and Key All Keyable** (#944): with a camera or light selected, `setKeyframe` and
