@@ -78,7 +78,9 @@ def s_wait():
 @step
 def s_rows():
     rows = [(r.name, r.text) for r in bpy.context.scene.allset_cb.rows if r.kind == "INPUT"]
-    check(f"Channel Box INPUTS of ffd1Lattice: ffd1 Envelope 1 ({rows})", rows == [("maya:envelope", "1")])
+    check(f"Channel Box INPUTS of ffd1Lattice: ffd1 Envelope 1, Local Influence S / T / U 2 ({rows})",
+          rows == [("maya:envelope", "1"), ("maya:localInfluenceS", "2"), ("maya:localInfluenceT", "2"),
+                   ("maya:localInfluenceU", "2")])
     shot("gui_step144_lattice.png")
 
 
