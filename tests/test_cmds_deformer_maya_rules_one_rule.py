@@ -27,8 +27,8 @@ SHORT = {
                 "fcz": "falloffCenterZ"},
     "bend": {"en": "envelope", "cur": "curvature", "lb": "lowBound", "hb": "highBound"},
     "deltaMush": {"si": "smoothingIterations", "ss": "smoothingStep"},
-    "shrinkWrap": {"en": "envelope", "prj": "projection", "cni": "closestIfNoIntersection", "rev": "reverse", "bi": "bidirectional",
-                   "bbc": "boundingBoxCenter", "ax": "alongX", "ay": "alongY", "az": "alongZ", "o": "offset",
+    "shrinkWrap": {"en": "envelope", "tsl": "targetSmoothLevel", "prj": "projection", "cni": "closestIfNoIntersection",
+                   "rev": "reverse", "bi": "bidirectional", "bbc": "boundingBoxCenter", "ar": "axisReference", "ax": "alongX", "ay": "alongY", "az": "alongZ", "o": "offset",
                    "ti": "targetInflation"},
     "wire": {"en": "envelope", "ro": "rotation", "dds[0]": "dropoffDistance[0]"},
 }
@@ -40,8 +40,8 @@ KEYABLE = {
     "softMod": ["envelope", "falloffRadius", "falloffCenterX", "falloffCenterY", "falloffCenterZ"],
     "bend": ["envelope", "curvature", "lowBound", "highBound"],
     "deltaMush": ["smoothingIterations", "smoothingStep"],
-    "shrinkWrap": ["envelope", "projection", "closestIfNoIntersection", "reverse", "bidirectional",
-                   "boundingBoxCenter", "alongX", "alongY", "alongZ", "offset", "targetInflation"],
+    "shrinkWrap": ["envelope", "targetSmoothLevel", "projection", "closestIfNoIntersection", "reverse", "bidirectional",
+                   "boundingBoxCenter", "axisReference", "alongX", "alongY", "alongZ", "offset", "targetInflation"],
     "wire": ["envelope", "rotation", "dropoffDistance"],
 }
 
@@ -60,7 +60,7 @@ def _value_of(base, long):
     if long in {"closestIfNoIntersection", "reverse", "bidirectional", "boundingBoxCenter", "alongX", "alongY",
                 "alongZ"}:
         return True
-    return {"projection": 2, "smoothingIterations": 3, "lowBound": -0.5, "highBound": 0.5, "curvature": 30.0,
+    return {"projection": 2, "targetSmoothLevel": 1, "axisReference": 3, "smoothingIterations": 3, "lowBound": -0.5, "highBound": 0.5, "curvature": 30.0,
             "falloffRadius": 2.5, "offset": 0.5, "targetInflation": 0.25, "dropoffDistance[0]": 0.75}.get(long, 0.5)
 
 
