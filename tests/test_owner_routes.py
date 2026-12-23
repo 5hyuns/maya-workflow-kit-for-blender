@@ -2851,3 +2851,58 @@ def test_key_all_keyable_rows():
              }) for kind in ('POINT_LIGHT', 'DIRECTIONAL_LIGHT', 'AREA_LIGHT', 'SPOT_LIGHT')
         ])
     _clean()
+
+
+def test_smooth_preview_cage_rows():
+    """Smooth Mesh Preview 1 / 2 / 3: every entry sets the preview through display.set_smooth_preview; the wire of a
+    mesh in 3 (its base edges only) is decided by display.cage_edge_count for the selection wire, the wireframe
+    shading wire and the edge display wire alike (all read selection_wire_edges.edges_of)."""
+    selection_wire = _mod("ui.selection_wire")
+    edge_display = _mod("ui.edge_display")
+
+    def ae(level):
+        def run(ob):
+            wm = bpy.context.window_manager
+            wm.allset_ae_auto_load = False
+            wm.allset_ae_node = ob.name
+            _ok(bpy.ops.allset.ae_on_node(op="allset.smooth_preview", args=json.dumps({"level": level})))
+        return run
+
+    def in_edit(entry):
+        def run(ob):
+            bpy.ops.object.mode_set(mode='EDIT')
+            try:
+                entry(ob)
+            finally:
+                bpy.ops.object.mode_set(mode='OBJECT')
+        return run
+
+    def smooth_cube():
+        ob = _picked_cube()
+        _ok(bpy.ops.allset.smooth_preview(level=3))
+        return ob
+
+    def wire(ob):
+        bpy.context.view_layer.update()
+        _mod("ui.selection_wire_edges").edges_of(ob, bpy.context.evaluated_depsgraph_get())
+
+    rows = [
+        (f"Smooth Mesh Preview {level}", "operators.display.set_smooth_preview", _picked_cube, {
+            f"{level} key": _key("Object Mode", key),
+            f"numpad {level}": _key("Object Mode", "NUMPAD_" + str(level)),
+            f"{level} key in component mode": in_edit(_key("Mesh", key)),
+            f"Attribute Editor {level}": ae(level),
+        }) for level, key in ((1, 'ONE'), (2, 'TWO'), (3, 'THREE'))
+    ] + [
+        ("Wire of a mesh in Smooth Mesh Preview 3", "operators.display.cage_edge_count", smooth_cube, {
+            "selection wire / wireframe shading wire (edges_of)": wire,
+        }),
+        ("Wire of a mesh in Smooth Mesh Preview 3", "ui.selection_wire_edges.edges_of", smooth_cube, {
+            "selection wire batch": Static(selection_wire._entry),
+            "edge display batch": Static(edge_display._object_batches),
+        }),
+    ]
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows(rows)
+        _clean()

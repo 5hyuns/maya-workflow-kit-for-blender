@@ -272,7 +272,7 @@ def _object_batches(ob, uid, depsgraph):
     got = _cache.get(uid)
     if got is None or got[0] is not entry:
         points, edges = edges_of(ob, depsgraph)
-        hard = hard_edges(ob.evaluated_get(depsgraph).data)
+        hard = hard_edges(ob.evaluated_get(depsgraph).data)[:len(edges)]     # smooth preview 3: base edges only
         got = _cache[uid] = (entry, {'SOFT': _strips(points, edges[~hard]), 'HARD': _strips(points, edges[hard])})
     return got[1]
 

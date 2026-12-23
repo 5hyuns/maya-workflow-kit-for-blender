@@ -4,6 +4,8 @@ lattice's U / V / W grid (``lattice_edges``), and the edges of a mesh that only 
 (``keeps_edges``, ``_edges``) so playback reads only its points. Related: ``selection_wire`` (batches, handlers).
 """
 
+from ..operators.display import cage_edge_count
+
 # Modifiers that only move a mesh's points: an object with no others keeps its edges from frame to frame
 DEFORM_ONLY = frozenset({'ARMATURE', 'CAST', 'CURVE', 'DISPLACE', 'HOOK', 'LAPLACIANDEFORM', 'LATTICE', 'MESH_DEFORM',
                          'SHRINKWRAP', 'SIMPLE_DEFORM', 'SMOOTH', 'CORRECTIVE_SMOOTH', 'LAPLACIANSMOOTH',
@@ -44,7 +46,8 @@ def _edge_indices(me, count):
 
 
 def edges_of(ob, depsgraph):
-    """(vertex positions (N, 3) float32, edge indices (E, 2) 32-bit int) of the evaluated object, object space."""
+    """(vertex positions (N, 3) float32, edge indices (E, 2) 32-bit int) of the evaluated object, object space. A mesh
+    in smooth preview 3 gives only the edges of its base mesh (``display.cage_edge_count``): they are the first ones."""
     ev = ob.evaluated_get(depsgraph)
     if ob.type == 'LATTICE':
         return lattice_edges(ev.data)
@@ -69,6 +72,10 @@ def edges_of(ob, depsgraph):
                 _edges[ob.session_uid] = (size, ed)
             else:
                 _edges.pop(ob.session_uid, None)
+            if not temp:
+                cage = cage_edge_count(ob, me)          # smooth preview 3: the base mesh's edges only
+                if cage is not None:
+                    ed = ed[:cage]
     finally:
         if temp:
             ev.to_mesh_clear()
