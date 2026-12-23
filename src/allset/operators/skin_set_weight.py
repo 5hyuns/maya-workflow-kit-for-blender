@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Giving one skin influence a new weight on some vertices, Maya's way (skinPercent -transformValue): the Component
-Editor's Smooth Skins cells, Paint Skin Weights Flood (Replace, Add, Scale, Smooth ...) and the script command
-skinPercent -tv all come to ``set_weights``; ``share`` is the rule for one vertex.
+Editor's Smooth Skins cells, Paint Skin Weights Flood (Replace, Add, Scale, Smooth ...) and brush strokes (at the
+stroke end) and the script command skinPercent -tv all come to ``set_weights``; ``share`` is the rule for one vertex.
 
 Normalize Weights Interactive (the skin's normalizeWeights 1):
 - held influences (Hold = the vertex group's lock) keep their weight; the new weight is clamped to what they leave;
@@ -10,11 +10,13 @@ Normalize Weights Interactive (the skin's normalizeWeights 1):
   1 / distance from the vertex to each influence's bone (the segment from the joint to each child joint, an end joint
   is a point), both where they were at bind (the mesh's own points, the skeleton's rest pose); with Maintain max
   influences on, only as many of the nearest ones as the skin's max influences leave room for take it (with max 2: all
-  of it to the nearest bone). A skin bound with Heat Map gives all of it to the end joints of the chain (joints with
-  no child joint) among them, or, when none of them is one, to all of them equally;
+  of it to the nearest bone). A skin bound with Heat Map gives it to the end joints of the skeleton (joints with no
+  child joint) among them, in proportion to 1 / distance from the vertex to each end joint at bind, or, when none of
+  them is one, to all of them equally;
 - when every other influence is held (or the skin has one influence), the weight does not change; skinPercent and
   the Component Editor then warn "Specified weights required modification for normalization." (also when the new
-  weight had to be lowered to what the held influences leave).
+  weight had to be lowered to what the held influences leave); Paint Skin Weights Flood and brush strokes say
+  nothing.
 Post and None: only the influence's weight changes.
 """
 
@@ -100,17 +102,25 @@ def _inverse_distances(point, bones):
 
 
 def _end_shares(mesh, groups):
-    """Heat Map binds: {group index: 1 for an end joint (a bone with no child bone), 0 otherwise}; ``share`` gives the
-    rest to the end joints among the other unheld influences, or equally when there is none."""
+    """Heat Map binds: ``shares(others, point)`` gives the rest to the end joints (joints with no child joint, bound
+    or not) among the other unheld influences, in proportion to 1 / distance from the vertex ``point`` to each end
+    joint's position at bind (on one: that one); to all of them equally when none of them is an end joint."""
     md = skin_cluster.armature_modifier(mesh)
     arm = md.object if md is not None else None
     bones = arm.data.bones if arm is not None else {}
-    ends = {g.index: (1.0 if (b := bones.get(g.name)) is not None and not b.children else 0.0) for g in groups}
+    mw = arm.matrix_world if arm is not None else None
+    ends = {g.index: mw @ b.head_local for g in groups
+            if (b := bones.get(g.name)) is not None and not b.children}
 
-    def shares(others):
-        if any(ends.get(k, 0.0) > 0.0 for k in others):
-            return ends
-        return dict.fromkeys(ends, 1.0)
+    def shares(others, point):
+        near = [k for k in others if k in ends]
+        if not near:
+            return dict.fromkeys(others, 1.0)
+        dist = {k: (point - ends[k]).length for k in near}
+        on = [k for k in near if dist[k] <= ON_BONE]
+        if on:
+            return {k: (1.0 if k in on else 0.0) for k in others}
+        return {k: (1.0 / dist[k] if k in dist else 0.0) for k in others}
     return shares
 
 
@@ -187,7 +197,7 @@ def set_weights(mesh, group, values, mode=None, held=(), warn=True, modified=Non
             def inv(vi=vi):
                 nonlocal bones
                 if ends is not None:
-                    return ends([k for k in keys if k != group and k not in locked])
+                    return ends([k for k in keys if k != group and k not in locked], world @ rows.co(vi))
                 if bones is None:
                     bones = _bones(mesh, groups)
                 return _inverse_distances(world @ rows.co(vi), bones)

@@ -6082,6 +6082,7 @@ STRINGS = {
     'Paint and set this influence on the active layer': '在活动层上绘制并设置此影响物',
     'Paint hair on the selected mesh (Maya nHair > Paint Hair Follicles; Blender: a hair Curves object on that\nsurface, groomed in Sculpt mode)': '在选定网格上绘制毛发 (Maya nHair > 绘制毛发毛囊；Blender：在该表面上创建毛发曲线对象，\n在雕刻模式下梳理)',
     'Paint the active layer (the picked influence or the mask); click again to stop painting': '绘制活动层 (拾取的影响物或遮罩)；再次单击停止绘制',
+    'Paint the skin weight of the active joint; the other joints share the rest like Maya': '绘制活动关节的蒙皮权重；其余权重像 Maya 一样由其他关节分配',
     "Paint the weights of the selected object's deformer of this kind: Weight Paint on the deformer's vertex\ngroup (Maya Deform > Paint Weights)": '绘制选定对象上此类变形器的权重：在变形器的顶点组上进行权重绘制\n(Maya 变形 > 绘制权重)',
     'Parent / unparent objects keeping them in place (an Outliner drop redone the Maya way)': '设为父级 / 取消父级并保持对象位置不变 (按 Maya 的方式重做大纲视图中的拖放)',
     'Parent the selected joints to the last selected one, keeping their place (Maya P)': '将选定关节设为最后一个选定关节的子级，保持其位置不变 (Maya P)',

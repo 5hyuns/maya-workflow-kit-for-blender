@@ -1458,13 +1458,10 @@ def test_set_delete_rows():
 
 
 def test_skin_weight_rows():
-    """One vertex's skin weight: Component Editor cell, Paint Skin Weights Flood, script skinPercent -tv."""
+    """One vertex's skin weight: Component Editor cell, Paint Skin Weights Flood and brush stroke end, script
+    skinPercent -tv."""
+    import test_skin_paint_stroke_one_rule as ps
     import test_skin_weight_one_rule as sk
-    paint = _mod("operators.paint_skin_weights")
-    ALLOW[("Skin weight of a vertex", "Paint Skin Weights brush stroke (static)")] = (
-        "KNOWN GAP: a brush stroke is Blender's weight paint with Auto Normalize (the rest in proportion, locks kept, "
-        "Post = off); it differs only when the other influences all weigh 0 (Blender gives the vertex back 1); "
-        "routing needs a pass over the vertices at stroke end")
 
     def entry(fn):
         return lambda ob: fn(ob, 0, "joint1", 0.7)
@@ -1474,7 +1471,7 @@ def test_skin_weight_rows():
             "Paint Skin Weights Flood Replace": entry(sk.flood_replace),
             "Paint Skin Weights Flood Scale": entry(sk.flood_scale),
             "script skinPercent -tv": entry(sk.script),
-            "Paint Skin Weights brush stroke (static)": Static(paint.ALLSET_OT_paint_skin_weights.execute),
+            "Paint Skin Weights brush stroke end": entry(ps.brush_stroke),
         }),
     ])
 
