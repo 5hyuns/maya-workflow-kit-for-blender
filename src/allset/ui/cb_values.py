@@ -62,8 +62,8 @@ def shape_paths(owner, key):
 
 def shape_keyable(ob, key):
     """A Maya keyable attribute behind SHAPES channel ``key``: one the script command setKeyframe (with the
-    transform or the shape) and Key All Keyable key along with the node. Not a camera's Locator Scale
-    (``keyable = False`` on the row's attribute), not a locator's Local Position / Scale (no paths)."""
+    transform or the shape) and Key All Keyable key along with the node. Not a camera's Locator Scale or a light's
+    Light Radius (``keyable = False`` on the row's attribute), not a locator's Local Position / Scale (no paths)."""
     owner = shape_owner(ob, key)
     if owner is None or not shape_paths(owner, key):
         return False
