@@ -63,6 +63,21 @@ def channels(hit):
     return [_inputs().input_channel(ob, md, a) for a in _inputs().node_attrs(md)]
 
 
+def keyable(hit):
+    """[(name as listAttr -k writes it, channel key)] of node ``hit``'s keyable attributes, in Maya's listAttr -k order
+    (``deformers.keyable_order``): what listAttr -k lists and what setKeyframe on the node, or with the node
+    selected, keys. A row made not keyable (setAttr -k 0) is left out."""
+    from ..operators import deformers
+    from ..ui import cb_keys
+    ob, md = hit
+    out = []
+    for text, a in deformers.keyable_order(md, _inputs().node_attrs(md)):
+        key = _inputs().input_channel(ob, md, a)
+        if cb_keys.is_keyable(ob, key):
+            out.append((text, key))
+    return out
+
+
 def attr_names(hit, keys=None):
     out = []
     ob, md = hit
@@ -166,11 +181,26 @@ def set_attr(found, attr, values, kwargs):
         return None
     if len(values) != 1:
         raise ValueError(f"setAttr {found.name}.{attr}: expected 1 value(s), got {len(values)}")
+    _check_limits(found, attr, values[0])
     if not _values().write_channel(ob, key, to_blender(ob, key, values[0])):
         raise RuntimeError(f"The attribute '{found.name}.{attr}' is locked or connected and cannot be modified.")
     from ..operators import auto_key
     auto_key.key_channels(ob, [key], bpy.context.scene)       # Auto Key: like a value typed in the Channel Box
     return None
+
+
+def _check_limits(found, attr, v):
+    """Maya: setAttr past a hard minimum / maximum is an error and the attribute keeps its value (a soft limit doesn't
+    stop it)."""
+    from ..operators import deformers
+    lo, hi = deformers.hard_limits(found.data, str(attr))
+    name = f"{found.name}.{deformers.long_name(found.data, str(attr))}"
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return
+    if hi is not None and v > hi:
+        raise RuntimeError(f"setAttr: Cannot set the attribute '{name}' past its maximum value of {hi:g}.")
+    if lo is not None and v < lo:
+        raise RuntimeError(f"setAttr: Cannot set the attribute '{name}' below its minimum value of {lo:g}.")
 
 
 def exists(found, attr):
@@ -180,12 +210,15 @@ def exists(found, attr):
 # --- listAttr --------------------------------------------------------------------------------------------------------
 
 def listAttr(*args, **kwargs):
-    """``listAttr ffd1`` / ``listAttr -k ffd1``: the deformer node's attributes the Channel Box INPUTS shows, in its
-    order (all of them keyable). Other nodes are not supported."""
+    """``listAttr ffd1`` / ``listAttr -k ffd1`` (-sn: short names): the deformer node's attributes the Channel Box
+    INPUTS shows, in its order; with -k its keyable ones in Maya's order (``keyable``). Other nodes are not
+    supported."""
     f = _Flags("listAttr", kwargs)
-    keyable = f.get("keyable", "k", False)
+    keyable_only = f.get("keyable", "k", False)
+    short = f.get("shortNames", "sn", False)
     f.get("scalar", "s", False)
     f.get("visible", "v", False)
+    f.get("unlocked", "u", False)
     f.done()
     names = [str(n) for n in _flatten(args)]
     if not names:
@@ -193,15 +226,15 @@ def listAttr(*args, **kwargs):
         names = [n for n in extra_selection() if node(n) is not None]
         if not names:
             raise RuntimeError("listAttr: name a deformer node")
+    from ..operators import deformers
     out = []
     for n in names:
         hit = node(n)
         if hit is None:
             raise RuntimeError(f"listAttr: '{n}' is not a deformer node; listAttr lists deformer node attributes in "
                                f"Maya Workflow Kit")
-        keys = channels(hit)
-        if keyable:
-            from ..ui import cb_keys
-            keys = [k for k in keys if cb_keys.is_keyable(hit[0], k)]
-        out += [a for a in attr_names(hit, set(keys)) if a not in out]
+        got = [text for text, _key in keyable(hit)] if keyable_only else attr_names(hit)
+        if short:
+            got = [deformers.short_name(hit[1], a) for a in got]
+        out += [a for a in got if a not in out]
     return out or None

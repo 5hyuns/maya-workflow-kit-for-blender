@@ -98,11 +98,11 @@ def input_node(name):
 
 def input_channel(ob, md, attr):
     """The Channel Box channel key of Maya attribute ``attr`` of INPUTS node ``md`` on ``ob`` (the INPUTS row's key:
-    a value, key or curve on it is the node's on every object it deforms; ``attr`` long or short: envelope / en), or
-    None."""
+    a value, key or curve on it is the node's on every object it deforms; ``attr`` long or short: envelope / en,
+    curvature / cur, ``deformers.MAYA_ATTRS``), or None."""
     from ..operators import deformers
     names = node_attrs(md)
-    attr = attr if attr in names else deformers.SHORT_NAMES.get(attr, attr)
+    attr = attr if attr in names else deformers.long_name(md, attr)
     if attr not in names:
         return None
     from .cb_keys import input_key

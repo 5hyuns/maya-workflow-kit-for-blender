@@ -79,7 +79,16 @@ def test_set_attr_is_the_channel_box_value():
             got = cmds.getAttr(f"{md.name}.{a.key}")
             assert _same(got, shown), (base, a.key, got, shown)
             cmds.setAttr(f"{md.name}.{a.key}", _number(a.kind, "0") if a.kind != "BOOL" else False)
-            cmds.setAttr(f"{md.name}.{a.key}", _number(a.kind, text))
+            lo, hi = deformers.hard_limits(md, a.key)
+            v = _number(a.kind, text)
+            if (hi is not None and v > hi) or (lo is not None and v < lo):
+                # past a hard limit (bend1 Low Bound 0.25): setAttr refuses it like Maya, the row clamps it
+                try:
+                    cmds.setAttr(f"{md.name}.{a.key}", v)
+                except RuntimeError:
+                    continue
+                raise AssertionError((base, a.key, "no error past a hard limit"))
+            cmds.setAttr(f"{md.name}.{a.key}", v)
             by_script = a.get(md)
             assert _same(by_script, by_cb), (base, a.key, by_script, by_cb)
         print(base, [a.key for a in rows])

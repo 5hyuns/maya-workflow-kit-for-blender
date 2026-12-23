@@ -56,15 +56,20 @@ def _targets(args, at, mode):
     names = list(_flatten(args))
     attrs = list(_flatten([at])) if at is not None else None
     out = []
+    from . import cmds_node_attrs, cmds_rig_common
     if not names:
         from ..operators import key_nodes
+        from .cmds_nodes import extra_selection
         nodes = key_nodes.nodes(bpy.context)       # the S key's nodes: picked joints are the joints
-        if not nodes:
+        # a deformer node selected by name (select ffd1): its attributes, like Maya; the object left active is not
+        # selected then
+        names = [n for n in extra_selection() if cmds_node_attrs.node(n) is not None]
+        if names:
+            nodes = [n for n in nodes if not hasattr(n, "select_get") or n.select_get()]
+        if not nodes and not names:
             raise RuntimeError("Nothing selected")
         for node in nodes:
             out.append((node, _node_keys(node, attrs, mode)))
-        return out
-    from . import cmds_node_attrs, cmds_rig_common
     for n in names:
         found = cmds_node_attrs.plug(n)
         if found is not None:                 # ffd1.envelope: the Channel Box INPUTS row of the deformer node
@@ -74,9 +79,8 @@ def _targets(args, at, mode):
         if node is not None:                  # -at envelope ffd1, or every attribute of ffd1
             if attrs:
                 keys = [cmds_node_attrs.channel(node, a, n) for a in attrs]
-            elif mode == "keyable":
-                from ..ui import cb_keys
-                keys = [k for k in cmds_node_attrs.channels(node) if cb_keys.is_keyable(node[0], k)]
+            elif mode == "keyable":             # Maya's keyable attributes of the node the kit has rows for
+                keys = [k for _a, k in cmds_node_attrs.keyable(node)]
             else:
                 keys = [k for k in cmds_node_attrs.channels(node) if _cb().fcurve(node[0], k) is not None]
             out.append((node[0], keys))
@@ -340,6 +344,22 @@ def cutKey(*args, **kwargs):
     return 0 if clear else curves
 
 
+def _maya_value(ob, key, y):
+    """A key value on channel ``key`` -> Maya's value (a deformer node's attribute: the number its INPUTS row shows,
+    Curvature in degrees)."""
+    if _cb().channel_path(key)[2] == "INPUT":
+        from . import cmds_node_attrs
+        return cmds_node_attrs.to_maya(ob, key, y)
+    return from_internal(key, y)
+
+
+def _blender_value(ob, key, v):
+    if _cb().channel_path(key)[2] == "INPUT":
+        from . import cmds_node_attrs
+        return float(cmds_node_attrs.to_blender(ob, key, v))
+    return to_internal(key, v)
+
+
 def keyframe(*args, **kwargs):
     """Query (-q -tc / -vc / -kc, optional -time range) or change (-e: -tc / -vc, -r relative or absolute) keys."""
     f = _Flags("keyframe", kwargs)
@@ -377,7 +397,7 @@ def keyframe(*args, **kwargs):
                 if tc:
                     row.append(float(kp.co.x))
                 if vc or not tc:
-                    v = from_internal(key, kp.co.y)
+                    v = _maya_value(_ob, key, kp.co.y)
                     row.append(float(v) if not isinstance(v, bool) else float(v))
                 out += row
         return out or None
@@ -402,9 +422,9 @@ def keyframe(*args, **kwargs):
         for kp in pts:
             if vc is not None:
                 if relative:
-                    y = kp.co.y + to_internal(key, float(vc)) - to_internal(key, 0.0)
+                    y = kp.co.y + _blender_value(ob, key, float(vc)) - _blender_value(ob, key, 0.0)
                 else:
-                    y = to_internal(key, float(vc))
+                    y = _blender_value(ob, key, float(vc))
                 _move_value(kp, y)
         fc.update()
         changed += 1

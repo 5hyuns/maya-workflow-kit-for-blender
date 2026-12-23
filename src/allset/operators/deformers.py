@@ -440,8 +440,68 @@ ATTRS = {
              Attr("dropoffDistance[0]", "Dropoff Distance[0]", "LENGTH", *_wire_input("Dropoff Distance"))],
 }
 PREFIX = "maya:"
-# Maya short attribute names the script commands take for the rows above: every deformer node's Envelope is "en"
-SHORT_NAMES = {"en": "envelope"}
+
+# The Maya definitions of the rows above that the script commands need, per node: (long name, short name, hard
+# minimum, hard maximum), in the order Maya's listAttr -k gives the node's keyable attributes. setAttr past a hard
+# limit is an error and keeps the value; a soft limit (Envelope 0..1, Curvature +-180) doesn't stop it. None = no
+# hard limit (a bool or an enum row: not checked). A node missing here takes the short name "en" for Envelope and
+# lists its rows in Channel Box order.
+_EN = ("envelope", "en", -2.0, 2.0)
+MAYA_ATTRS = {
+    "ffd": (_EN,),
+    "cluster": (_EN,),
+    "softMod": (_EN, ("falloffRadius", "fr", None, None)),
+    "bend": (_EN, ("curvature", "cur", None, None), ("lowBound", "lb", None, 0.0), ("highBound", "hb", 0.0, None)),
+    "deltaMush": (("smoothingIterations", "si", 0, None), ("smoothingStep", "ss", 0.0, 1.0)),
+    "shrinkWrap": (("projection", "prj", None, None), ("closestIfNoIntersection", "cni", None, None),
+                   ("reverse", "rev", None, None), ("bidirectional", "bi", None, None),
+                   ("boundingBoxCenter", "bbc", None, None), ("alongX", "ax", None, None),
+                   ("alongY", "ay", None, None), ("alongZ", "az", None, None), ("offset", "o", None, None),
+                   ("targetInflation", "ti", None, None)),
+    "wire": (_EN, ("rotation", "ro", 0.0, 1.0), ("dropoffDistance", "dds", 0.0, None)),
+}
+
+
+def _maya_attrs(md):
+    return MAYA_ATTRS.get(base_of(md) or "", (_EN,))
+
+
+def _split_index(name):
+    head, br, tail = name.partition("[")
+    return head, br + tail
+
+
+def long_name(md, name):
+    """The row name of attribute ``name`` (long or short: ``en`` / ``envelope``, ``dds[0]`` / ``dropoffDistance[0]``)
+    on deformer modifier ``md``."""
+    head, index = _split_index(name)
+    for long, short, _lo, _hi in _maya_attrs(md):
+        if head == short:
+            return long + index
+    return name
+
+
+def short_name(md, name):
+    """The short name of attribute ``name`` on ``md`` (``envelope`` -> ``en``); ``name`` when it has none here."""
+    head, index = _split_index(long_name(md, name))
+    return next((short + index for long, short, _lo, _hi in _maya_attrs(md) if long == head), name)
+
+
+def hard_limits(md, name):
+    """(hard minimum, hard maximum) of row ``name`` on ``md`` in Maya's units (None: no limit on that side)."""
+    head = _split_index(long_name(md, name))[0]
+    return next(((lo, hi) for long, _s, lo, hi in _maya_attrs(md) if long == head), (None, None))
+
+
+def keyable_order(md, names):
+    """[(name as listAttr -k writes it, row name)] of the row names ``names`` of ``md`` that are Maya keyable
+    attributes, in Maya's listAttr -k order (a multi attribute without its index: ``dropoffDistance`` for the row
+    ``dropoffDistance[0]``). A node with no Maya order: every row, in ``names`` order."""
+    order = MAYA_ATTRS.get(base_of(md) or "")
+    if order is None:
+        return [(n, n) for n in names]
+    heads = {_split_index(n)[0]: n for n in names}
+    return [(long, heads[long]) for long, *_r in order if long in heads]
 
 
 def attrs(md):

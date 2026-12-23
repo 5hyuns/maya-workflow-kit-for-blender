@@ -2640,3 +2640,67 @@ def test_script_shape_row_key_rows():
             }),
         ])
     _clean()
+
+
+def test_script_deformer_maya_rule_rows():
+    """The script commands' Maya rules for a deformer node's attributes have one owner each: the short name
+    (deformers.long_name: setAttr, getAttr, setKeyframe -at, keyframe, cutKey), the hard limits setAttr refuses
+    (deformers.hard_limits: cmds and the Command Line) and the node's keyable attributes in Maya's order
+    (cmds_node_attrs.keyable: listAttr -k, setKeyframe on the node, setKeyframe with the node selected)."""
+    import test_cmds_deformer_maya_rules_one_rule as mr
+    import test_node_key_two_objects_one_rule as nk
+    runner = _mod("command_line.runner")
+
+    def bend():
+        _clean()
+        return mr._scene("bend")
+
+    def keyed():
+        ob, md = bend()
+        cmds.setKeyframe("bend1.curvature")
+        return ob, md
+
+    def two_cubes():
+        _clean()
+        return nk._scene()[0]
+
+    def past(run):
+        def entry(_s):
+            try:
+                run()
+            except RuntimeError as e:
+                assert "past its maximum value" in str(e), e
+            else:
+                raise AssertionError("no error")
+        return entry
+
+    def selected_then_key(_c):
+        cmds.select("ffd1")
+        assert cmds.setKeyframe() == 1
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Deformer attribute short name (script)", "operators.deformers.long_name", bend, {
+                "setAttr bend1.cur": lambda _s: cmds.setAttr("bend1.cur", 20.0),
+                "getAttr bend1.cur": lambda _s: cmds.getAttr("bend1.cur"),
+                "setKeyframe -at cur bend1": lambda _s: cmds.setKeyframe("bend1", at="cur"),
+                "objExists bend1.cur": lambda _s: cmds.objExists("bend1.cur"),
+            }),
+            ("Deformer attribute short name, keys (script)", "operators.deformers.long_name", keyed, {
+                "keyframe -q bend1.cur": lambda _s: cmds.keyframe("bend1.cur", q=True, kc=True),
+                "cutKey bend1.cur": lambda _s: cmds.cutKey("bend1.cur"),
+            }),
+            ("Deformer attribute hard limit (script)", "operators.deformers.hard_limits", bend, {
+                "setAttr bend1.envelope 3": past(lambda: cmds.setAttr("bend1.envelope", 3)),
+                "setAttr bend1.envelope 0.5": lambda _s: cmds.setAttr("bend1.envelope", 0.5),
+                "Command Line setAttr": lambda _s: runner.run('cmds.setAttr("bend1.envelope", 0.5)',
+                                                              remember=False),
+            }),
+            ("Deformer node keyable attributes (script)", "command_line.cmds_node_attrs.keyable", two_cubes, {
+                "listAttr -k ffd1": lambda _c: cmds.listAttr("ffd1", k=True),
+                "setKeyframe ffd1": lambda _c: cmds.setKeyframe("ffd1"),
+                "select ffd1; setKeyframe": selected_then_key,
+            }),
+        ])
+    _clean()
