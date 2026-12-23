@@ -1,6 +1,6 @@
 """A deformer node on two objects has one animation per attribute, like Maya: Deform > Lattice on pCube1 and pCube2
-makes one ffd1, and a key set on ffd1 Envelope (Channel Box Key Selected / Breakdown Selected / Key All Keyable, the S
-key with the node open, Key > Set Key on Animated, Auto Key after a value typed in the Channel Box or the Attribute
+makes one ffd1, and a key set on ffd1 Envelope (Channel Box Key Selected / Breakdown Selected, the S key with the node
+open, Key > Set Key on Animated, Auto Key after a value typed in the Channel Box or the Attribute
 Editor or a Ctrl+drag on the Attribute Editor field) keys it on both cubes at the same time with the same value and
 tangents. Delete Selected, Mute Selected and Break Connections on the attribute act on both too."""
 
@@ -97,11 +97,11 @@ def _s_key(_cubes):
         _ok(bpy.ops.allset.set_key())
 
 
-# Entries that set a key on the picked attribute at the current time
+# Entries that set a key on the picked attribute at the current time (Key All Keyable is not one: it keys the
+# node's keyable attributes whatever is picked, like Maya)
 KEY_ENTRIES = {
     "Channel Box Key Selected": lambda _c: _ok(bpy.ops.allset.cb_key_selected()),
     "Channel Box Breakdown Selected": lambda _c: _ok(bpy.ops.allset.cb_breakdown_selected()),
-    "Channel Box Key All Keyable": lambda _c: _ok(bpy.ops.allset.cb_key_all()),
     "S with ffd1 open": _s_key,
 }
 
@@ -127,7 +127,7 @@ def test_a_key_lands_on_both_objects():
         shapes[name] = _same_on_both(cubes, name)
         assert [k[:2] for k in shapes[name]] == [(1.0, 0.7), (10.0, 0.2)], (name, shapes[name])
     plain = shapes["Channel Box Key Selected"]
-    for name in ("S with ffd1 open", "Channel Box Key All Keyable"):
+    for name in ("S with ffd1 open",):
         assert shapes[name] == plain, (name, shapes[name], plain)
 
 

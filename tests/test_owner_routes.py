@@ -2813,6 +2813,46 @@ def test_shape_attribute_rows():
     _clean()
 
 
+def test_key_all_keyable_rows():
+    """Key All Keyable keys what the script command setKeyframe keys (time_keys.keyable_attributes), with channels
+    picked or not; every light type's keyable shape attributes have the same owner
+    (time_keys.keyable_shape_channels)."""
+    def picked(kind, keys):
+        def setup():
+            _clean()
+            assert bpy.ops.allset.create(kind=kind) == {'FINISHED'}
+            ob = bpy.context.active_object
+            _pick(ob)
+            cb.set_selected_channels(keys(ob))
+            return ob
+        return setup
+
+    def key_all(_ob):
+        _ok(bpy.ops.allset.cb_key_all())
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Key All Keyable with channels picked", "operators.time_keys.keyable_attributes",
+             picked('CAMERA', lambda _ob: ["tx"]), {
+                 "Channel Box Key All Keyable, Translate X picked": key_all,
+                 "script setKeyframe": lambda _ob: cmds.setKeyframe(),
+             }),
+            ("Key All Keyable with channels picked", "operators.time_keys.keyable_attributes",
+             picked('CAMERA', lambda ob: cb.shape_keys(ob)[:1]), {
+                 "Channel Box Key All Keyable, a SHAPES row picked": key_all,
+             }),
+        ] + [
+            ("Light shape attributes keyed with the node", "operators.time_keys.keyable_shape_channels",
+             picked(kind, lambda _ob: []), {
+                 f"{kind} script setKeyframe": lambda _ob: cmds.setKeyframe(),
+                 f"{kind} script setKeyframe on the shape": lambda ob: cmds.setKeyframe(cmds.shape_of(ob)),
+                 f"{kind} Channel Box Key All Keyable": key_all,
+             }) for kind in ('POINT_LIGHT', 'DIRECTIONAL_LIGHT', 'AREA_LIGHT', 'SPOT_LIGHT')
+        ])
+    _clean()
+
+
 # --- a deformer node picked by name (select ffd1) -------------------------------------------------------------------
 
 def test_picked_deformer_node_rows():
