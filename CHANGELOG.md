@@ -17,6 +17,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Key and Key All Keyable key its attributes too.
 - **shrinkWrap Envelope and softMod Falloff Center rows** (#948): in the Channel Box INPUTS, the Attribute Editor and
   script commands (`en`, `fcx` / `fcy` / `fcz`).
+- **Shape nodes in the selection** (#949): `select cameraShape1` selects the shape; the Channel Box shows its rows,
+  the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
 - **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
   node again keeps it, clicking another history node picks that one instead, and a click on empty space clears picked
   nodes too.
