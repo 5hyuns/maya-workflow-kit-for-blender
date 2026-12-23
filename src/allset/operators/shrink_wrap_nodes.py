@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Maya's shrinkWrap: one Geometry Nodes modifier named like the node (``shrinkWrap1``) on one shared node group, for
 every Projection, with the node's attributes as its inputs (the Channel Box / Attribute Editor rows, keyable). A
-change of Projection, Reverse, Bidirectional, Bounding Box Center or Along X / Y / Z on a node moves its points right
-away, like Maya. Everything is worked out in world space; the weights are the vertex group of the node's name
-(weight 1 on the deformed points), which Deform > Paint Weights > ShrinkWrap paints.
+change of Projection, Closest If No Intersection, Reverse, Bidirectional, Bounding Box Center or Along X / Y / Z on a
+node moves its points right away, like Maya. Everything is worked out in world space; the weights are the vertex
+group of the node's name (weight 1 on the deformed points), which Deform > Paint Weights > ShrinkWrap paints.
 
-Like Maya (Closest If No Intersection off):
+Like Maya:
 - Toward Inner Object (no inner object), Toward Center, and Parallel To Axes with no axis on: each point moves to the
   first place where the segment from the point to the centre meets the target's surface; a point whose segment
   misses it stays (a point inside the target moves where its segment leaves it). The centre is the world origin;
@@ -16,6 +16,8 @@ Like Maya (Closest If No Intersection off):
   axes); Bidirectional: both ways, the nearer place (the same distance: the forward one). Toward the centre the
   forward way ends at the centre, unless Reverse and Bidirectional are both on: then it goes on through the centre.
 - Closest: the nearest point of the target's surface.
+- Closest If No Intersection (every projection but Closest): a point whose ray misses the target moves to the nearest
+  point of its surface instead of staying (off: it stays).
 - Offset: the point stays that far from the place it reached, along the target's shading normal there (a flat face:
   its face normal; smooth faces: the face corner normals blended across the face).
 - Target Inflation: the target is grown by that much along its normals before the points are moved onto it.
@@ -29,11 +31,12 @@ from .wire_deformer import _B
 
 GROUP = ".Allset ShrinkWrap"      # leading dot: hidden in node menus
 VERSION_PROP = "allset_shrink_wrap_version"
-VERSION = 3
+VERSION = 4
 PROJECTIONS = ("Toward Inner Object", "Toward Center", "Parallel To Axes", "Vertex Normals", "Closest")
 FAR = 1.0e6                       # a ray with no end
 
 INPUTS = (("Target", 'NodeSocketObject', None), ("Projection", 'NodeSocketInt', 0),
+          ("Closest If No Intersection", 'NodeSocketBool', False),
           ("Reverse", 'NodeSocketBool', False), ("Bidirectional", 'NodeSocketBool', False),
           ("Bounding Box Center", 'NodeSocketBool', False), ("Along X", 'NodeSocketBool', False),
           ("Along Y", 'NodeSocketBool', False), ("Along Z", 'NodeSocketBool', False),
@@ -130,7 +133,7 @@ def build_group():
                    _cast(b, surface, p, b.vmath('SCALE', sum_way, scale=-1.0), FAR, backward))
     hit = _pick_hit(b, by_axes, axes, hit)
 
-    # Closest: the nearest point of the surface
+    # Closest, and (Closest If No Intersection) a point whose ray missed: the nearest point of the surface
     prox = b.node("GeometryNodeProximity", target_element='FACES')
     b.link(surface, prox.inputs[0])
     b.link(p, _sample_input(prox))
@@ -139,7 +142,9 @@ def build_group():
     b.link(_shading_normal(b), _value_input(sn))
     b.link(p, sn.inputs["Sample Position"])
     valid = prox.outputs.get("Is Valid") or b.math('LESS_THAN', prox.outputs["Distance"], FAR)
-    hit = _pick_hit(b, closest, (valid, prox.outputs["Position"], b.vmath('NORMALIZE', _value_output(sn)),
+    nearest = b.math('MAXIMUM', closest, b.math('MULTIPLY', I["Closest If No Intersection"],
+                                                 b.math('SUBTRACT', 1.0, hit[0])))
+    hit = _pick_hit(b, nearest, (valid, prox.outputs["Position"], b.vmath('NORMALIZE', _value_output(sn)),
                                  prox.outputs["Distance"]), hit)
 
     # Offset along the surface normal at the place reached; the weights; back into the object's space

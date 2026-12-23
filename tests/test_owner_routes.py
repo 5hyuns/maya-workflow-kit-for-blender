@@ -2451,3 +2451,36 @@ def test_deformer_node_key_rows():
             ("Deformer node attribute animation", "ui.cb_values.input_owners", keyed, edits),
         ])
     _clean()
+
+
+def test_shrink_wrap_closest_if_no_intersection_rows():
+    """ShrinkWrap's Closest If No Intersection is set by shrink_wrap_nodes.set_ from the option box (a new node), the
+    Channel Box INPUTS row and the Attribute Editor field (a node made with it off)."""
+    import types
+    ow = _mod("operators.option_windows")
+    ae_rows = _mod("ui.ae_rows")
+
+    def box(_s):
+        _ok(ow.run(ow.find_path("Deform/ShrinkWrap"), bpy.context, {"closest_if_no_intersection": True}))
+
+    def cb_row(ob):
+        md = ob.modifiers["shrinkWrap1"]
+        row = types.SimpleNamespace(kind="INPUT", name="maya:closestIfNoIntersection", mod_type=md.type,
+                                    nth=_mod("ui.cb_inputs")._nth_of_type(ob, md))
+        assert cb.apply_row_entry(row, "on") == 1
+
+    def ae_field(ob):
+        i = next(i for i, (_k, a) in enumerate(ae_rows.tab_inputs(ob)) if a.key == "closestIfNoIntersection")
+        setattr(ob, ae_rows.INPUT_ON.format(i), True)
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("ShrinkWrap Closest If No Intersection", "operators.shrink_wrap_nodes.set_", _cube_and_sphere, {
+                "Deform > ShrinkWrap option box": box,
+            }),
+            ("ShrinkWrap Closest If No Intersection on a node", "operators.shrink_wrap_nodes.set_", _shrink_wrapped, {
+                "Channel Box INPUTS row": cb_row,
+                "Attribute Editor field": ae_field,
+            }),
+        ])

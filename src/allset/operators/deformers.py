@@ -392,6 +392,7 @@ class _SwNodeInput(Attr):
 def _sw_node_rows():
     from .shrink_wrap_nodes import PROJECTIONS
     return [_SwNodeInput("projection", "Projection", "ENUM", "Projection", PROJECTIONS),
+            _SwNodeInput("closestIfNoIntersection", "Closest If No Intersection", "BOOL", "Closest If No Intersection"),
             _SwNodeInput("reverse", "Reverse", "BOOL", "Reverse"),
             _SwNodeInput("bidirectional", "Bidirectional", "BOOL", "Bidirectional"),
             _SwNodeInput("boundingBoxCenter", "Bounding Box Center", "BOOL", "Bounding Box Center"),
@@ -780,6 +781,7 @@ def _shrink_wrap(context, v):
         raise RuntimeError("Select the object(s) to deform, then the target object (a mesh).")
     u = units.maya_unit(context.scene)
     values = {"Projection": shrink_wrap_nodes.PROJECTIONS.index(v["projection"]),
+              "Closest If No Intersection": v.get("closest_if_no_intersection", False),
               "Reverse": v["reverse"], "Bidirectional": v["bidirectional"],
               "Bounding Box Center": v.get("bounding_box_center", False),
               "Along X": v["along_x"], "Along Y": v["along_y"], "Along Z": v["along_z"],
@@ -931,7 +933,8 @@ DEFAULTS = {
     'DELTA_MUSH': {"iterations": 10, "step": 0.5, "pin_border": True},
     'WRAP': {"render_influence": False},
     'PROXIMITY_WRAP': {},
-    'SHRINK_WRAP': {"projection": "Toward Inner Object", "bidirectional": False, "reverse": False, "offset": 0.0,
+    'SHRINK_WRAP': {"projection": "Toward Inner Object", "closest_if_no_intersection": False, "bidirectional": False,
+                    "reverse": False, "offset": 0.0,
                     "target_inflation": 0.0, "bounding_box_center": False,
                     "along_x": False, "along_y": False, "along_z": False},
     'BEND': {"low": -1.0, "high": 1.0, "curvature": 0.0},
