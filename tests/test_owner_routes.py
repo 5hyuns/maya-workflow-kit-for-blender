@@ -1755,6 +1755,37 @@ def test_scale_tool_step_snap_start_rows():
         fresh()
 
 
+def test_deformer_command_points_rows():
+    """The script commands lattice, cluster, nonLinear, sculpt and wire take their points where the Deform menu
+    takes them: deform_points.points (the named components or objects, else the selection)."""
+    def cube_and_curve():
+        _clean()
+        ob = _cube()
+        data = bpy.data.curves.new("curveShape1", 'CURVE')
+        data.dimensions = '3D'
+        sp = data.splines.new('POLY')
+        sp.points.add(1)
+        sp.points[0].co = (-2.0, 0.0, 1.0, 1.0)
+        sp.points[1].co = (2.0, 0.0, 1.0, 1.0)
+        curve = bpy.data.objects.new("curve1", data)
+        bpy.context.scene.collection.objects.link(curve)
+        _pick(ob)
+        return ob
+    run_rows([
+        ("Points a new deformer takes (script commands)", "operators.deform_points.points", cube_and_curve, {
+            "Deform > Lattice": _menu("Deform/Lattice"),
+            "script lattice": lambda _s: cmds.lattice("pCube1.vtx[0:3]", oc=True),
+            "script cluster": lambda _s: cmds.cluster("pCube1.vtx[0:3]"),
+            "script nonLinear -type bend": lambda _s: cmds.nonLinear("pCube1.vtx[0:3]", type="bend"),
+            "script nonLinear -type wave": lambda _s: cmds.nonLinear("pCube1", type="wave"),
+            "script sculpt": lambda _s: cmds.sculpt("pCube1.vtx[0:3]", oc=True),
+            "script wire": lambda _s: cmds.wire("pCube1", w="curve1"),
+            "script lattice (selection)": lambda _s: cmds.lattice(oc=True),
+        }),
+    ])
+    _clean()
+
+
 def _then_timer(entry, timer):
     """``entry``, then the timer it registered, run now (a headless Blender runs no timers): File > New Scene opens
     the new file once the operator has finished."""

@@ -165,22 +165,33 @@ class ALLSET_OT_cluster(bpy.types.Operator):
         return ob is not None and ob.type in CLUSTER_TYPES
 
     def execute(self, context):
-        whole = context.mode == 'OBJECT'
-        members = _members(context)
-        if not members:
+        if make_cluster(context, self.envelope) is None:
             self.report({'WARNING'}, "Select components or an object")
             return {'CANCELLED'}
-        if len(members) == 1:
-            ob, cos, _idx = members[0]
-            centre = ob.matrix_world @ _centre(cos, whole)
-        else:
-            centre = _centre([ob.matrix_world @ c for ob, cos, _idx in members for c in cos], whole)
-        name, handle = _handle(context, "cluster", centre)
-        for ob, _cos, idx in members:
-            _hook(ob, name, handle, idx).strength = self.envelope
-        handle.empty_display_type = 'SPHERE'
-        _select_handle(context, handle)       # Maya: the new handle is selected
         return {'FINISHED'}
+
+
+def make_cluster(context, envelope=1.0):
+    """One cluster of the points every deformer takes (``_members``), Maya Deform > Cluster and the script command
+    cluster: (node name, handle), None without a point."""
+    from . import deform_points
+    named = deform_points.given_items()
+    # the handle: at the centre of the box around whole objects, at the mean of picked / named points
+    whole = context.mode == 'OBJECT' if named is None else all(idx is None for _ob, idx in named)
+    members = _members(context)
+    if not members:
+        return None
+    if len(members) == 1:
+        ob, cos, _idx = members[0]
+        centre = ob.matrix_world @ _centre(cos, whole)
+    else:
+        centre = _centre([ob.matrix_world @ c for ob, cos, _idx in members for c in cos], whole)
+    name, handle = _handle(context, "cluster", centre)
+    for ob, _cos, idx in members:
+        _hook(ob, name, handle, idx).strength = envelope
+    handle.empty_display_type = 'SPHERE'
+    _select_handle(context, handle)       # Maya: the new handle is selected
+    return name, handle
 
 
 def cosine_falloff(curve_mapping, steps=10):
