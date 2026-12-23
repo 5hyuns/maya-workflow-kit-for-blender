@@ -23,6 +23,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Radius takes negative values (acting as their size) and 0 moves no point.
 - **Shape nodes in the selection** (#949): `select cameraShape1` selects the shape; the Channel Box shows its rows,
   the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
+- **Picked shapes and nodes through clicks** (#949): Shift+click adds an object and keeps a picked shape or history
+  node; an Outliner shape row selects the shape; `select` and `ls` wildcards match transforms, shapes and nodes alike.
 - **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
   node again keeps it, clicking another history node picks that one instead, and a click on empty space clears picked
   nodes too.
