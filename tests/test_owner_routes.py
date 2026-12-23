@@ -2833,6 +2833,11 @@ def test_picked_deformer_node_rows():
         cb_inputs.rebuild_rows(bpy.context)
         return ob
 
+    def added():
+        ob = cube_ffd()
+        header(ob)
+        return ob
+
     def header(ob):
         md = ob.modifiers["ffd1"]
         _ok(bpy.ops.allset.cb_node_toggle(node=cb_inputs.mod_node(md)))
@@ -2855,6 +2860,12 @@ def test_picked_deformer_node_rows():
                 "Key > Set Key": _menu("Key/Set Key"),
                 "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
             }),
+            ("Keyable attributes of a deformer node added by its INPUTS name", "operators.time_keys.picked_node_keys",
+             added, {
+                 "S": _key("Object Mode", 'S'),
+                 "Key > Set Key": _menu("Key/Set Key"),
+                 "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+             }),
             ("Picked deformer node attribute value", "ui.cb_inputs._row_write", picked, {
                 "Channel Box row of the node": block_row,
                 "setAttr ffd1.envelope": lambda _ob: cmds.setAttr("ffd1.envelope", 0.5),

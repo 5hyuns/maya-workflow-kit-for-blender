@@ -266,7 +266,7 @@ def picked_first(context=None):
 _node_found = {}     # node name -> (_generation, object): lead() asks on every call
 
 
-def _deformer_node(name):
+def deformer_node(name):
     """``cb_inputs.input_node(name)``: its object kept until the scene changes (``_generation``), the modifier looked
     up on it again on use (a kept modifier could be gone)."""
     got = _node_found.get(name)
@@ -301,7 +301,7 @@ def lead_deformer(context=None):
     if not items or _picked_nodes["sig"]:
         return None
     name = items[-1]
-    hit = _deformer_node(name)
+    hit = deformer_node(name)
     if hit is None:
         return None
     from ..operators import deformers

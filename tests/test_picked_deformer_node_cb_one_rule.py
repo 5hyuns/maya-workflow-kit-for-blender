@@ -192,3 +192,37 @@ def test_select_flags_on_a_picked_node():
         assert cmds.ls(sl=True) == ["pCube2", "ffd1"], cmds.ls(sl=True)
         cmds.select(clear=True)
         assert cmds.ls(sl=True) == [], cmds.ls(sl=True)
+
+
+ADDED_KEYS = {
+    "script setKeyframe": lambda: cmds.setKeyframe(),
+    "S": lambda: ro._key("Object Mode", 'S')(None),
+    "Key > Set Key": lambda: ro._menu("Key/Set Key")(None),
+    "Channel Box Key All Keyable": lambda: ro._ok(bpy.ops.allset.cb_key_all()),
+}
+
+
+def test_keys_with_the_node_added_by_its_inputs_name():
+    """Maya: ffd1 clicked open in pCube1's INPUTS (selection ffd1, pCube1), no channel picked: Key All Keyable, S and
+    Key > Set Key key pCube1's channels and ffd1's keyable attributes; Key Selected with ffd1 Envelope picked keys
+    only Envelope."""
+    with _win():
+        got = {}
+        for name, entry in ADDED_KEYS.items():
+            cubes = _scene()
+            _header_click(cubes)
+            assert cmds.ls(sl=True) == ["ffd1", "pCube1"], (name, cmds.ls(sl=True))
+            entry()
+            got[name] = _curves(cubes)
+        plain = got["Channel Box Key All Keyable"]
+        paths = {p for p, _i, _n in plain[0]}
+        assert PATH in paths and "location" in paths and "rotation_euler" in paths, plain[0]
+        assert plain[1] == [(PATH, 0, 1)], plain[1]
+        for name, curves in got.items():
+            assert curves == plain, (name, curves, plain)
+        cubes = _scene()
+        _header_click(cubes)
+        cb_inputs.rebuild_rows(bpy.context)
+        cb.set_selected_channels([cb.row_key(_env_row())])
+        ro._ok(bpy.ops.allset.cb_key_selected())
+        assert _curves(cubes) == [[(PATH, 0, 1)], [(PATH, 0, 1)]], _curves(cubes)
