@@ -645,10 +645,29 @@ def commit(context, rec, changes):
     """Set ``changes`` on node ``rec`` as one undo step. Returns the operator result."""
     if not is_creation(rec):
         return extrude.set_params(context, **changes)
-    if not rec.apply(context, changes):
+    if not _write_creation(context, rec, changes):
         return {'CANCELLED'}
     undo_steps.push(rec.name)
     return {'FINISHED'}
+
+
+def _write_creation(context, rec, changes):
+    """``changes`` (node attributes, Y-up frame) on creation node ``rec`` through the Channel Box row's writer
+    (``channel_box.write_history``: write hooks, Auto Key on the keyed attributes), also when a drag already shows
+    them. True when the node was still there."""
+    from . import channel_box
+    owner, node = prim_history.node_of(rec.ob)
+    if node is None:
+        return False
+    shown = {stored: name for name, (stored, _sign) in prim_history.SCENE_VIEW.items()}
+    values = prim_history.to_scene(dict(prim_history.attrs(owner), **changes))
+    try:
+        channel_box.write_history(rec.ob, {shown.get(n, n): values[shown.get(n, n)] for n in changes}, context)
+    except (ValueError, RuntimeError):
+        return False
+    rec.owner, rec.node = prim_history.node_of(rec.ob)
+    rec.params = prim_history.attrs(rec.owner)
+    return True
 
 
 def _cursor(context, shape):

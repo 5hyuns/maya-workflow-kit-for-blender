@@ -11,8 +11,8 @@ import bpy
 from ..operators import auto_key
 
 from .cb_nodes import targets
-from .cb_keys import (MAIN_BY_KEY, MODEL_PREFIX, channel_path, input_parts, is_constraint_key, is_hidden, is_input_key,
-                      is_locked)
+from .cb_keys import (MAIN_BY_KEY, MODEL_PREFIX, channel_path, input_parts, is_constraint_key, is_hidden,
+                      is_history_key, is_input_key, is_locked)
 from .cb_values import (_non_euler_rot, channel_label, entry_kind, get_value, has_channel, input_owner,
                         model_node, set_value)
 from .cb_selection import _slider, _view3d_tool, selected_channels, slider_armed
@@ -215,6 +215,7 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
             return {'CANCELLED'}
         self._finished = True
         changed = False
+        histories = {}
         try:
             for ob, node in self._nodes.items():
                 if node.valid():
@@ -233,8 +234,17 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
                     if cancel:
                         set_value(ob, key, start)
                     elif get_value(ob, key) != start:
-                        auto_key.key_channels(ob, [key], context.scene)
+                        if is_history_key(key):
+                            histories.setdefault(ob, []).append(key)
+                        else:
+                            auto_key.key_channels(ob, [key], context.scene)
                 except (ReferenceError, RuntimeError, AttributeError):
+                    pass
+            from . import channel_box
+            for ob, keys in histories.items():      # the creation node's writer: write hooks, Auto Key
+                try:
+                    channel_box.write_history_keys(ob, keys, context)
+                except (ReferenceError, RuntimeError, ValueError):
                     pass
         finally:
             self._header(context, None)

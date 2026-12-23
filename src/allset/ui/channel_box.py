@@ -232,8 +232,12 @@ def apply_entry(key, text, context=None, nodes=None):
 def write_history(ob, fields, context=None):
     """Creation node attributes of ``ob`` take new values: ``fields`` = Channel Box row name -> value in the node's
     units on the scene axes (Axis Y / Z rows), within the row's limits. The node is rebuilt once, then Auto Key keys
-    the changed attributes that have keys. The one writer of a typed Channel Box INPUTS row and of the script command
-    setAttr polyCube1.width. Raises ValueError / RuntimeError when the node cannot be rebuilt."""
+    the changed attributes that have keys (like Maya: a keyed attribute gets a key at the current frame, one with no
+    keys gets none). The one writer of a typed Channel Box INPUTS row, the script command setAttr polyCube1.width,
+    the Attribute Editor field and the In-View Editor row; a drag (the Channel Box virtual slider and row drag, the
+    Attribute Editor field drag, the In-View Editor row drag) rebuilds the shape while the mouse moves and calls this
+    once on release with the values it left (``fields_now``: no second rebuild). Raises ValueError / RuntimeError
+    when the node cannot be rebuilt."""
     context = context or bpy.context
     from . import node_attributes
     from ..operators import prim_history
@@ -251,6 +255,22 @@ def write_history(ob, fields, context=None):
         node.finish()
     for k in keys:      # a creation node attribute holds its new value once the node is rebuilt
         auto_key.key_channels(ob, [k], context.scene)
+
+
+def fields_now(ob, names):
+    """The ``write_history`` fields of ``ob``'s creation node rows ``names`` as the node holds them now (a drag's
+    values on release)."""
+    from ..operators import prim_history
+    shown = prim_history.shown_attrs(prim_history.owner_of(ob))
+    return {name: shown[name] for name in names if name in shown}
+
+
+def write_history_keys(ob, keys, context=None):
+    """``write_history`` for the Channel Box history keys ``keys`` (``ph:<attribute>``) of ``ob`` with the values the
+    node holds now: a Channel Box drag's release."""
+    names = [k[len(HISTORY_PREFIX):] for k in keys if is_history_key(k)]
+    if names:
+        write_history(ob, fields_now(ob, names), context)
 
 
 def _text_get(key):

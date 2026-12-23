@@ -216,8 +216,15 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
                    if get_value(ob, key) != start]
         if not changed:
             return {'CANCELLED'}
+        histories = {}
         for ob, key in changed:
-            auto_key.key_channels(ob, [key], self._scene)
+            if is_history_key(key):
+                histories.setdefault(ob, []).append(key)
+            else:
+                auto_key.key_channels(ob, [key], self._scene)
+        from . import channel_box
+        for ob, keys in histories.items():      # the creation node's writer: write hooks, Auto Key
+            channel_box.write_history_keys(ob, keys, context)
         return {'FINISHED'}
 
     def modal(self, context, event):

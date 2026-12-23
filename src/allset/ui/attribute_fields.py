@@ -161,6 +161,15 @@ class NodeField:
         value = self.node.from_entry(self.name, value)
         self.node.preview(bpy.context, dict(self.node.params, **{self.name: value}))
 
+    def confirm(self, context):
+        """The drag's release: a creation node attribute (polyCube1 Width) through the Channel Box row's writer
+        (``channel_box.write_history``: write hooks, Auto Key), another node through its own commit."""
+        if type(self.node) is node_attributes.PrimitiveNode:
+            from . import channel_box
+            channel_box.write_history(self.node.ob, channel_box.fields_now(self.node.ob, [self.name]), context)
+        else:
+            self.node.commit(context, self.node.params)
+
 
 def under_pointer(context):
     prop = getattr(context, 'property', None)
@@ -326,7 +335,7 @@ class ALLSET_OT_attribute_field_drag(bpy.types.Operator):
                 self._field.write(self._start)
             if isinstance(self._field, NodeField):
                 if not cancel and value != self._start:
-                    self._field.node.commit(context, self._field.node.params)
+                    self._field.confirm(context)
                 self._field.node.finish()
             elif not cancel and value != self._start:
                 self._field.confirm(context)

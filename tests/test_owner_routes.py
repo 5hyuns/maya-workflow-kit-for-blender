@@ -3517,3 +3517,32 @@ def test_constraint_wildcard_joint_dof():
             }),
         ])
     _clean()
+
+
+# --- creation node attribute value from every entry (polyCube1 Width) ----------------------------------------------
+
+def test_creation_node_writer():
+    """A creation node attribute (polyCube1 Width) is written by channel_box.write_history (the node rebuilt, write
+    hooks, Auto Key) from the typed Channel Box row, the script command setAttr, the Channel Box virtual slider and row
+    drag (on release), the Attribute Editor field drag (on release) and node attribute apply, and the In-View Editor
+    row (typed and dragged)."""
+    import test_creation_node_writer_one_rule as cw
+
+    def keyed():
+        return cw._cube(keyed=True, auto=True)
+
+    def entry(name):
+        def run(ob):
+            try:
+                cw.ENTRIES[name](ob)
+            finally:
+                cw.attribute_edit.clear()
+        return run
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Creation node attribute value, every entry", "ui.channel_box.write_history", keyed,
+             {name: entry(name) for name in cw.ENTRIES}),
+        ])
+    cw._clean()

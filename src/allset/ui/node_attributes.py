@@ -283,7 +283,14 @@ class ALLSET_OT_node_attribute_apply(bpy.types.Operator):
             return {'CANCELLED'}
         params = json.loads(self.values)
         try:
-            node.commit(context, params)
+            if type(node) is PrimitiveNode:     # a creation node attribute: the Channel Box row's writer (Auto Key)
+                from . import channel_box
+                current = node.params
+                changes = {k: v for k, v in params.items() if k in current and current[k] != v}
+                if changes:
+                    channel_box.write_history(ob, changes, context)
+            else:
+                node.commit(context, params)
         except (ValueError, RuntimeError) as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
