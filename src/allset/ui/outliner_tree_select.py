@@ -235,19 +235,31 @@ def _select_row(context, rows, index, mode, anchor=None):
             return
         _pick_joint(context, ob, row.sub, mode == 'RANGE_ADD')
         return
-    # OBJECT / SHAPE / MEMBER rows pick their object
+    if kind == 'SHAPE' or (ranged and any(r.kind == 'SHAPE' for r in span)):
+        # a shape row picks the shape node, like select cameraShape1 (the script command's selection list rule:
+        # cmds_misc.select_names); a range over a shape row picks each row's node
+        _object_mode(context, mode in ('REPLACE', 'RANGE'))
+        from ..command_line import cmds_misc
+        names = [r.label if r.kind == 'SHAPE' else r.ob for r in (span or (row,))
+                 if r.kind in ('OBJECT', 'SHAPE', 'MEMBER', 'JOINT') and bpy.data.objects.get(r.ob) is not None]
+        flags = {'TOGGLE': {"tgl"}, 'RANGE_ADD': {"add"}}.get(mode, set())
+        if names:
+            cmds_misc.select_names(names, flags)
+        return
+    # OBJECT / MEMBER rows pick their object
     ob = bpy.data.objects.get(row.ob)
     if ob is None:
         return
     _object_mode(context, mode in ('REPLACE', 'RANGE'))
-    hidden = unselectable(ob)
     from . import cb_nodes
-    if mode != 'RANGE_ADD' and kind == 'OBJECT' and cb_nodes.shape_only(context):
-        if mode == 'TOGGLE' and cb_nodes.pick_transform(context, ob):
-            vl.objects.active = ob      # its shape picked by name: the transform joins the selection after it
-            return
-        if mode != 'TOGGLE':
-            cb_nodes.set_picked_nodes([])       # a click replaces the selection: the shape picked by name too
+    if mode in ('TOGGLE', 'RANGE_ADD') and not cb_nodes.in_kept_click() and cb_nodes.picked_nodes(context):
+        # the nodes picked by name stay picked (select cameraShape1, then Ctrl+click on camera1 = [cameraShape1,
+        # camera1]), like Maya
+        cb_nodes.keep_through_click(context, lambda: _select_row(context, rows, index, mode, anchor))
+        return
+    hidden = unselectable(ob)
+    if mode in ('REPLACE', 'RANGE'):
+        cb_nodes.set_picked_nodes([])       # a click replaces the selection: the nodes picked by name too
     if mode == 'TOGGLE':
         if hidden:          # a hidden / locked row: picked / unpicked through the kept mark
             if is_picked(ob, visible_signature(context)):

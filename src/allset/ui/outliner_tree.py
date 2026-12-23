@@ -246,6 +246,9 @@ def row_state(context, row, live_objects, selected_set=None, signature=None, nam
             hidden = not ob.visible_get()
         except RuntimeError:            # not in the view layer
             sel, hidden = False, True
+        if sel and kind == 'SHAPE':
+            from .cb_nodes import shape_picked
+            sel = shape_picked(context, ob)     # Maya: a shape row is selected when the shape node is
         if not sel and kind != 'SHAPE' and unselectable(ob):
             if signature is None:
                 signature = visible_signature(context)

@@ -253,15 +253,17 @@ def hits(context, region, rv3d, mouse):
 
 def apply(context, ob, shift, ctrl):
     """Maya click modifiers: none = replace, Shift = toggle,
-    Ctrl = deselect, Ctrl+Shift = add. Selecting makes ``ob`` the lead (active)."""
-    view_layer = context.view_layer
-    if shift:
+    Ctrl = deselect, Ctrl+Shift = add. Selecting makes ``ob`` the lead (active). A Shift / Ctrl click keeps the nodes
+    picked by name (``cb_nodes.keep_through_click``: select cameraShape1, then Shift+click = [cameraShape1, ob])."""
+    if shift or ctrl:
         from ..ui import cb_nodes
-        if cb_nodes.pick_transform(context, ob):
-            # its shape picked by name (select cameraShape1): the transform joins the selection after it, like
-            # Maya ([cameraShape1, camera1])
-            view_layer.objects.active = ob
-            return
+        cb_nodes.keep_through_click(context, lambda: _apply(context, ob, shift, ctrl))
+        return
+    _apply(context, ob, shift, ctrl)
+
+
+def _apply(context, ob, shift, ctrl):
+    view_layer = context.view_layer
     if ctrl and not shift:
         ob.select_set(False)
         return
@@ -274,6 +276,21 @@ def apply(context, ob, shift, ctrl):
                 other.select_set(False)
     ob.select_set(True)
     view_layer.objects.active = ob
+
+
+def _view_click(context):
+    """A click in a 3D View's main region outside the Tool Box column (where Blender's object pick runs)."""
+    from ..ui import toolbox
+    space, region = getattr(context, "space_data", None), getattr(context, "region", None)
+    return (space is not None and space.type == 'VIEW_3D' and region is not None and region.type == 'WINDOW'
+            and getattr(context, "region_data", None) is not None and not toolbox.is_toolbox(space))
+
+
+def native_pick(context, mouse, shift, ctrl):
+    """Blender's object pick at ``mouse`` with Maya's click modifiers (Shift = toggle, Ctrl = deselect,
+    Ctrl+Shift = add)."""
+    return bpy.ops.view3d.select(location=tuple(map(int, mouse)), deselect_all=not (shift or ctrl),
+                                 toggle=shift and not ctrl, deselect=ctrl and not shift, extend=shift and ctrl)
 
 
 def _enabled(context):
@@ -406,6 +423,26 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
             return ALLSET_OT_select_priority._invoke(self, context, event)
 
     def _invoke(self, context, event):
+        if getattr(context, "mode", None) == 'OBJECT' and (event.shift or event.ctrl) and _view_click(context):
+            from ..ui import cb_nodes
+            if cb_nodes.picked_nodes(context):
+                # nodes picked by name (select cameraShape1, select ffd1) stay picked through the click, like Maya
+                return cb_nodes.keep_through_click(context, lambda: ALLSET_OT_select_priority._kept_click(
+                    self, context, event))
+        return ALLSET_OT_select_priority._click(self, context, event)
+
+    def _kept_click(self, context, event):
+        """A Shift / Ctrl click with nodes picked by name: the kit's pick, else Blender's object pick run here (not
+        passed through) so the picked nodes can be kept after it."""
+        res = ALLSET_OT_select_priority._click(self, context, event)
+        if 'PASS_THROUGH' not in res:
+            return res
+        native_pick(context, (event.mouse_region_x, event.mouse_region_y), event.shift, event.ctrl)
+        active = context.view_layer.objects.active
+        return ALLSET_OT_select_priority._finish_pick(self, context, event,
+                                                      active is not None and active.select_get())
+
+    def _click(self, context, event):
         from ..ui import maya_joints, toolbox
         space, region = context.space_data, context.region
         if context.mode == 'EDIT_LATTICE' and space is not None and not toolbox.is_toolbox(space):

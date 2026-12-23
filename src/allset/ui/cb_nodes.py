@@ -2,7 +2,7 @@
 """Channel Box nodes: the objects or pose bones the Channel Box shows and edits (the lead first, then the other
 selected nodes), the nodes picked by name beside the object selection, and the scene facts kept between redraws.
 Entry points: lead, targets, target_count, selected_bones, field_lead, component_mode, picked_nodes,
-set_picked_nodes, lead_deformer, shape_only, lead_shape, pick_transform.
+set_picked_nodes, lead_deformer, shape_only, lead_shape, shape_picked, keep_through_click.
 Related: cb_values.py, channel_box.py."""
 
 import bpy
@@ -296,16 +296,55 @@ def lead_shape(context=None):
     return ob, shape_of(ob)
 
 
-def pick_transform(context, ob):
-    """The transform of ``ob`` joins the selection list after its shape picked by name (a Shift+click on the object
-    or select -add camera1 after select cameraShape1 = [cameraShape1, camera1], like Maya). False when ``ob`` does
-    not stand for its shape alone."""
-    shapes = shape_only(context)
-    if ob is None or ob.name not in shapes:
+def shape_picked(context, ob):
+    """True when the shape of ``ob`` is in the selection list (select cameraShape1, an Outliner click on its row): the
+    Outliner draws that shape row selected; a selected transform alone leaves its shape row unselected, like Maya."""
+    if not _picked_nodes["items"]:
         return False
+    name = shape_of(ob)
+    return name is not None and name in picked_nodes(context)
+
+
+_keeping = []
+
+
+def in_kept_click():
+    """True while ``keep_through_click`` runs its click."""
+    return bool(_keeping)
+
+
+def keep_through_click(context, pick):
+    """A Shift, Ctrl or Ctrl+Shift click on an object (``pick`` changes Blender's object selection: the view's click,
+    an Outliner row's Ctrl+click) keeps the nodes picked by name, like Maya: after select cameraShape1 a Shift+click
+    on pCube1 gives cameraShape1, pCube1; after select ffd1 a Shift+click on pCube2 gives ffd1, pCube2; a Ctrl+click
+    on an object not selected changes nothing. An object selected for its shape alone is out of Blender's selection
+    while ``pick`` runs: when the click selects it, its transform joins the list after the shape (cameraShape1,
+    camera1), else it stays its shape's. Returns what ``pick`` returned."""
     items = picked_nodes(context)
-    set_picked_nodes(items, True, context, [n for n in shapes if n != ob.name])
-    return True
+    if not items or _keeping:
+        return pick()
+    from ..operators import dag
+    alone = [o for o in (bpy.data.objects.get(n) for n in shape_only(context)) if o is not None]
+    before = [o for o in dag.picked(context) if o not in alone]
+    first = _picked_nodes["first"]
+    for o in alone:
+        o.select_set(False)
+    _keeping.append(True)
+    try:
+        return pick()
+    finally:
+        _keeping.pop()
+        shapes = []
+        for o in alone:
+            if not o.select_get():
+                try:
+                    o.select_set(True)
+                except RuntimeError:        # gone from the view layer
+                    continue
+                shapes.append(o.name)
+        after = [o for o in dag.picked(context) if o.name not in shapes]
+        # the nodes come first when the click added the first transforms after them ([ffd1, pCube2])
+        set_picked_nodes(items, first if (before or not after) else True, context, shapes)
 
 
 _node_found = {}     # node name -> (_generation, object): lead() asks on every call

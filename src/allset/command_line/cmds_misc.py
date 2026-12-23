@@ -170,6 +170,43 @@ def _short(name):
     return _shim.shape_of(ob) if kind == 'S' else ob.name
 
 
+def _wild(name):
+    """A wildcard name (``*`` / ``?``) of whole nodes (not components: pCube1.vtx[*])."""
+    return isinstance(name, str) and any(c in name for c in "*?") and "." not in name
+
+
+def _node_names():
+    """Every non-DAG node name the kit has: materials, textures, sets, shading groups, creation, extrusion and
+    deformer nodes."""
+    from ..operators import prim_history
+    from ..ui import cb_inputs
+    from ..ui.ae_nodes import modifier_node
+    out = [n for n, _t in _node_list()]
+    for ob in bpy.context.scene.objects:
+        node = prim_history.node_dict(prim_history.owner_of(ob))
+        if node is not None:
+            out.append(node.get("name"))
+        if ob.type == 'MESH':
+            out += [n for n, _t, _v in _extrusion_nodes(ob)]
+        for md in cb_inputs._inputs(ob):
+            if md.id_data == ob and cb_inputs.node_attrs(md):
+                out.append(modifier_node(ob, md)[0])
+    return list(dict.fromkeys(n for n in out if n))
+
+
+def match_nodes(pattern):
+    """The non-DAG node names a wildcard ``pattern`` matches, in name order (ls and select share it, after the DAG
+    nodes the shim's ``_match`` gives)."""
+    import fnmatch
+    return sorted(n for n in _node_names() if fnmatch.fnmatchcase(n, pattern))
+
+
+def select_names(names, flags=()):
+    """Maya's select of node names with the flags ``flags`` (add, tgl, d, af): transforms and shapes as separate
+    entries of the selection list (``_select_list``); an Outliner shape row's click comes here too."""
+    return _select_list(names, set(flags), _shim.ls(sl=True))
+
+
 def _select_list(names, on, now):
     """``select`` once a shape is named or picked: Maya's selection list (``now``, ``ls -sl``) changed by the flags,
     transforms and shapes as separate entries (select cameraShape1 = [cameraShape1]; select -add cameraShape1 with
@@ -226,6 +263,7 @@ def _extend_shim():
         names = list(_flatten(args))
         dag_names = [n for n in names if any(c in str(n) for c in "*?") or _dag(n) is not None]
         node_names = [n for n in names if n not in dag_names]
+        node_names += [m for n in dag_names if _wild(n) for m in match_nodes(n)]     # ls "*Shape*": DG nodes too
         if mats or texs:
             out = [n for n, t in _node_list() if (mats and t in _material_types()) or (texs and t == "file")]
             return [n for n in out if not names or n in node_names]
@@ -253,6 +291,9 @@ def _extend_shim():
 
     def select(*args, **kwargs):
         names = list(_flatten(args))
+        if any(_wild(n) for n in names):
+            # select "camera*" = the nodes ls "camera*" lists (camera1, cameraShape1), like Maya
+            names = list(dict.fromkeys(m for n in names for m in ((ls(n) or [n]) if _wild(n) else [n])))
         found_sets = [_node(n) for n in names if not any(c in str(n) for c in "*?") and _dag(n) is None]
         if names and len(found_sets) == len(names) and all(f is not None and f.kind == 'SET' for f in found_sets) \
                 and set(kwargs) <= _SET_SELECT_FLAGS:
