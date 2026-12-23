@@ -29,6 +29,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the Channel Box Key items, Auto Key and `setKeyframe`, on the attributes Maya keys for that node type (not Round
   Cap or Create UVs); the mesh follows the keys on playback. With only the node selected, S keys the node alone, and
   `setKeyframe -at width` keys only that attribute. Disc, Platonic, Gear, Soccer Ball and Super Shape keys too.
+- **A second constraint on one object** (#955): the Constrain menu and the script commands follow one rule, like Maya:
+  Point or Orient after Parent fails with "Object is already connected.", the same constraint again adds targets to
+  the existing node, and Parent after Point or Orient keeps both with the object following the Parent constraint.
 - **Constraint nodes in wildcards** (#953): `ls "*Constraint*"`, `ls "pCube2_*"` and `select "*parentConstraint*"` find
   constraint nodes, sorted by name like other nodes.
 - **joint -dof** (#954): `joint -q -dof` and `joint -e -dof "xz"` read and set a joint's degrees of freedom; IK leaves a
