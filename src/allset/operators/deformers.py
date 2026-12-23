@@ -379,7 +379,8 @@ def _nl_rows(kind):
 
 class _SwNodeInput(Attr):
     """A Maya shrinkWrap attribute on the kit's node: the input ``socket`` of its node group
-    (operators/shrink_wrap_nodes.py); ``choices``: an enum attribute (Projection)."""
+    (operators/shrink_wrap_nodes.py); ``choices``: an enum attribute (Projection, Axis Reference: the names by
+    value)."""
 
     def __init__(self, key, label, kind, socket, choices=()):
         self.key, self.label, self.kind, self.socket = key, label, kind, socket
@@ -390,7 +391,7 @@ class _SwNodeInput(Attr):
         v = shrink_wrap_nodes.get(md, self.socket)
         if self.kind == "BOOL":
             return bool(v)
-        return int(v or 0) if self.kind == "ENUM" else float(v or 0.0)
+        return int(v or 0) if self.kind in ("ENUM", "INT") else float(v or 0.0)
 
     def set(self, md, v):
         from . import shrink_wrap_nodes
@@ -404,13 +405,15 @@ class _SwNodeInput(Attr):
 
 
 def _sw_node_rows():
-    from .shrink_wrap_nodes import PROJECTIONS
+    from .shrink_wrap_nodes import AXIS_REFERENCES, PROJECTIONS
     return [_SwNodeInput("envelope", "Envelope", "NONE", "Envelope"),
+            _SwNodeInput("targetSmoothLevel", "Target Smooth Level", "INT", "Target Smooth Level"),
             _SwNodeInput("projection", "Projection", "ENUM", "Projection", PROJECTIONS),
             _SwNodeInput("closestIfNoIntersection", "Closest If No Intersection", "BOOL", "Closest If No Intersection"),
             _SwNodeInput("reverse", "Reverse", "BOOL", "Reverse"),
             _SwNodeInput("bidirectional", "Bidirectional", "BOOL", "Bidirectional"),
             _SwNodeInput("boundingBoxCenter", "Bounding Box Center", "BOOL", "Bounding Box Center"),
+            _SwNodeInput("axisReference", "Axis Reference", "ENUM", "Axis Reference", AXIS_REFERENCES),
             _SwNodeInput("alongX", "Along X", "BOOL", "Along X"),
             _SwNodeInput("alongY", "Along Y", "BOOL", "Along Y"),
             _SwNodeInput("alongZ", "Along Z", "BOOL", "Along Z"),
@@ -496,10 +499,12 @@ MAYA_ATTRS = {
                 ("falloffCenterY", "fcy", None, None), ("falloffCenterZ", "fcz", None, None)),
     "bend": (_EN, ("curvature", "cur", None, None), ("lowBound", "lb", None, 0.0), ("highBound", "hb", 0.0, None)),
     "deltaMush": (("smoothingIterations", "si", 0, None), ("smoothingStep", "ss", 0.0, 1.0)),
-    # Projection: Toward Inner Object 0, Toward Center 1, Parallel To Axes 2, Vertex Normals 3, Closest 4
-    "shrinkWrap": (_EN, ("projection", "prj", 0, 4), ("closestIfNoIntersection", "cni", *_BOOL),
+    # Projection: Toward Inner Object 0, Toward Center 1, Parallel To Axes 2, Vertex Normals 3, Closest 4;
+    # Axis Reference: Target Local 0, Deformed Local 1, Global 3 (2 is taken and works like 0)
+    "shrinkWrap": (_EN, ("targetSmoothLevel", "tsl", 0, 7), ("projection", "prj", 0, 4),
+                   ("closestIfNoIntersection", "cni", *_BOOL),
                    ("reverse", "rev", *_BOOL), ("bidirectional", "bi", *_BOOL),
-                   ("boundingBoxCenter", "bbc", *_BOOL), ("alongX", "ax", *_BOOL),
+                   ("boundingBoxCenter", "bbc", *_BOOL), ("axisReference", "ar", 0, 3), ("alongX", "ax", *_BOOL),
                    ("alongY", "ay", *_BOOL), ("alongZ", "az", *_BOOL), ("offset", "o", None, None),
                    ("targetInflation", "ti", None, None)),
     "wire": (_EN, ("rotation", "ro", 0.0, 1.0), ("dropoffDistance", "dds", 0.0, None)),

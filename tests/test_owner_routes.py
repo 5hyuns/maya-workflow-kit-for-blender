@@ -3090,3 +3090,27 @@ def test_deformer_rows_more():
             ("softMod Falloff Center", "ui.cb_inputs._row_write", more._soft_mod,
              entries("softMod1", "falloffCenterX", "fcx")),
         ])
+
+
+# --- shrinkWrap1 Target Smooth Level, Axis Reference ----------------------------------------------------------------
+
+def test_shrink_wrap_smooth_axis():
+    """shrinkWrap1 Target Smooth Level and Axis Reference are written by their node inputs (shrink_wrap_nodes.set_)
+    from the Channel Box row, the Attribute Editor field and setAttr (long and short name)."""
+    import test_shrink_wrap_smooth_axis_one_rule as sa
+
+    def make():
+        ob, md, _tgt, _rest = sa._scene()
+        return ob, md
+
+    def entries(key, short, value):
+        return {how: (lambda s, run=run: run(*s, value)) for how, run in sa._entries(key, short).items()}
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("shrinkWrap Target Smooth Level", "operators.shrink_wrap_nodes.set_", make,
+             entries("targetSmoothLevel", "tsl", 1)),
+            ("shrinkWrap Axis Reference", "operators.shrink_wrap_nodes.set_", make,
+             entries("axisReference", "ar", 3)),
+        ])

@@ -11,7 +11,9 @@ Like Maya:
   misses it stays (a point inside the target moves where its segment leaves it). The centre is the world origin;
   Toward Center with Bounding Box Center on: the centre of the target's bounding box.
 - Vertex Normals: along minus the point's normal (across the object), from the point on.
-- Parallel To Axes with axes on: one ray along the sum of the target's axes that are on (X and Y: (1, 1, 0) / sqrt 2).
+- Parallel To Axes with axes on: one ray along the sum of the axes that are on (X and Y: (1, 1, 0) / sqrt 2). Axis
+  Reference picks whose axes: Target Local (0, and 2, which has no name) the target's, Deformed Local (1) the
+  deformed object's, Global (3) the world's. No other projection reads it.
 - Reverse: the opposite way (from the point away from the centre with no end, along the normal, along minus the
   axes); Bidirectional: both ways, the nearer place (the same distance: the forward one). Toward the centre the
   forward way ends at the centre, unless Reverse and Bidirectional are both on: then it goes on through the centre.
@@ -21,6 +23,9 @@ Like Maya:
 - Offset: the point stays that far from the place it reached, along the target's shading normal there (a flat face:
   its face normal; smooth faces: the face corner normals blended across the face). A place on an edge or a corner of
   flat faces takes the normal of one of them, the same face every time.
+- Target Smooth Level (0..7): the target is smoothed that many times first (Catmull-Clark, like Mesh > Smooth with
+  Divisions that many: borders smooth, their corners kept), and the points are moved onto the smoothed target, each
+  of its quads cut along the shorter diagonal.
 - Target Inflation: the target is grown by that much along its normals before the points are moved onto it.
 - Envelope (-2..2): how far each point goes from where it was toward the place it reached (0: stays, 1: there, 2:
   twice as far), together with its weight.
@@ -34,8 +39,11 @@ from .wire_deformer import _B
 
 GROUP = ".Allset ShrinkWrap"      # leading dot: hidden in node menus
 VERSION_PROP = "allset_shrink_wrap_version"
-VERSION = 6
+VERSION = 7
 PROJECTIONS = ("Toward Inner Object", "Toward Center", "Parallel To Axes", "Vertex Normals", "Closest")
+# Axis Reference by value: 2 has no name (it works like Target Local), Global is 3
+AXIS_REFERENCES = ("Target Local", "Deformed Local", "", "Global")
+SMOOTH_LEVELS = (0, 7)            # Target Smooth Level can hold 0..7
 FAR = 1.0e6                       # a ray with no end
 
 INPUTS = (("Target", 'NodeSocketObject', None), ("Projection", 'NodeSocketInt', 0),
@@ -44,7 +52,10 @@ INPUTS = (("Target", 'NodeSocketObject', None), ("Projection", 'NodeSocketInt', 
           ("Bounding Box Center", 'NodeSocketBool', False), ("Along X", 'NodeSocketBool', False),
           ("Along Y", 'NodeSocketBool', False), ("Along Z", 'NodeSocketBool', False),
           ("Offset", 'NodeSocketFloat', 0.0), ("Target Inflation", 'NodeSocketFloat', 0.0),
-          ("Weight", 'NodeSocketFloat', 1.0), ("Envelope", 'NodeSocketFloat', 1.0))
+          ("Weight", 'NodeSocketFloat', 1.0), ("Envelope", 'NodeSocketFloat', 1.0),
+          ("Target Smooth Level", 'NodeSocketInt', 0), ("Axis Reference", 'NodeSocketInt', 0))
+INTS = {"Projection": (0, len(PROJECTIONS) - 1), "Target Smooth Level": SMOOTH_LEVELS,
+        "Axis Reference": (0, len(AXIS_REFERENCES) - 1)}
 ENVELOPE = (-2.0, 2.0)            # Maya's Envelope can hold -2..2
 # the inputs that hold a Maya attribute (all but Target and Weight)
 VALUES = tuple(name for name, _t, _d in INPUTS if name not in ("Target", "Weight"))
@@ -58,8 +69,8 @@ def build_group():
         s = ng.interface.new_socket(name, in_out='INPUT', socket_type=stype)
         if default is not None:
             s.default_value = default
-        if name == "Projection":
-            s.min_value, s.max_value = 0, len(PROJECTIONS) - 1
+        if name in INTS:
+            s.min_value, s.max_value = INTS[name]
         elif name == "Envelope":
             s.min_value, s.max_value = ENVELOPE
     ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
@@ -77,15 +88,16 @@ def build_group():
     b.link(I["Target"], tgt.inputs["Object"])
     mt = tgt.outputs["Transform"]
 
-    # the target in world space, then grown by Target Inflation
+    # the target in world space, smoothed Target Smooth Level times, then grown by Target Inflation
     world = b.node("GeometryNodeSetPosition")
     b.link(tgt.outputs["Geometry"], world.inputs["Geometry"])
     b.link(_point(b, b.node("GeometryNodeInputPosition").outputs[0], mt), world.inputs["Position"])
+    smooth = _smoothed(b, world.outputs[0], I["Target Smooth Level"])
     grow = b.node("GeometryNodeSetPosition")
-    b.link(world.outputs[0], grow.inputs["Geometry"])
+    b.link(smooth, grow.inputs["Geometry"])
     b.link(b.vmath('SCALE', b.node("GeometryNodeInputNormal").outputs[0], scale=I["Target Inflation"]),
            grow.inputs["Offset"])
-    surface = grow.outputs[0]
+    surface = _split_quads(b, grow.outputs[0], I["Target Smooth Level"])
 
     # the deformed points and their normals in world space
     p = _point(b, b.node("GeometryNodeInputPosition").outputs[0], me.outputs["Transform"])
@@ -124,15 +136,21 @@ def build_group():
     fwd = (b.math('MAXIMUM', fwd[0], on_end), _pick_v(b, fwd[0], fwd[1], centre), fwd[2], _pick_f(b, fwd[0], fwd[3], seg))
     hit = _nearer(b, fwd, _cast(b, surface, p, b.vmath('SCALE', way, scale=-1.0), FAR, backward))
 
-    # Parallel To Axes: one ray along the sum of the target's axes that are on (and back along minus it)
+    # Parallel To Axes: one ray along the sum of the axes that are on (and back along minus it); Axis Reference:
+    # the target's axes (0, 2), the deformed object's (1) or the world's (3)
+    deformed_axes, global_axes = _eq(b, I["Axis Reference"], 1), _eq(b, I["Axis Reference"], 3)
     total = None
     for k, on in enumerate(along):
         v = b.node("FunctionNodeInputVector")
         v.vector = tuple(1.0 if i == k else 0.0 for i in range(3))
-        d = b.node("FunctionNodeTransformDirection")
-        b.link(v.outputs[0], d.inputs[0])
-        b.link(mt, d.inputs[1])
-        a = b.vmath('SCALE', b.vmath('NORMALIZE', d.outputs[0]), scale=on)
+        dirs = []
+        for m in (mt, me.outputs["Transform"]):
+            d = b.node("FunctionNodeTransformDirection")
+            b.link(v.outputs[0], d.inputs[0])
+            b.link(m, d.inputs[1])
+            dirs.append(b.vmath('NORMALIZE', d.outputs[0]))
+        axis = _pick_v(b, global_axes, v.outputs[0], _pick_v(b, deformed_axes, dirs[1], dirs[0]))
+        a = b.vmath('SCALE', axis, scale=on)
         total = a if total is None else b.vmath('ADD', total, a)
     sum_way = b.vmath('NORMALIZE', total)
     axes = _nearer(b, _cast(b, surface, p, sum_way, FAR, forward),
@@ -171,6 +189,38 @@ def _point(b, vec, matrix):
     b.link(vec, n.inputs[0])
     b.link(matrix, n.inputs[1])
     return n.outputs[0]
+
+
+def _smoothed(b, mesh, level):
+    """``mesh`` smoothed ``level`` times: Catmull-Clark points (not the limit surface), mesh borders smooth with
+    their corners kept, like Mesh > Smooth."""
+    n = b.node("GeometryNodeSubdivisionSurface")
+    b.link(mesh, n.inputs["Mesh"])
+    b.link(level, n.inputs["Level"])
+    limit = n.inputs.get("Limit Surface")
+    if limit is not None:
+        limit.default_value = False
+    border = n.inputs.get("Boundary Smooth")
+    if border is not None:
+        border.default_value = "Keep Corners"
+    return n.outputs[0]
+
+
+def _split_quads(b, mesh, level):
+    """The smoothed target's quads (a smoothed quad is seldom flat) cut along their shorter diagonal, like Maya; the
+    target as it is when it isn't smoothed."""
+    tri = b.node("GeometryNodeTriangulate")
+    b.link(mesh, tri.inputs["Mesh"])
+    quads = tri.inputs.get("Quad Method")
+    if quads is not None:
+        quads.default_value = "Shortest Diagonal"
+    else:
+        tri.quad_method = 'SHORTEST_DIAGONAL'
+    sw = b.node("GeometryNodeSwitch", input_type='GEOMETRY')
+    b.link(b.math('GREATER_THAN', level, 0.5), sw.inputs["Switch"])
+    b.link(mesh, sw.inputs["False"])
+    b.link(tri.outputs[0], sw.inputs["True"])
+    return sw.outputs[0]
 
 
 def _shading_normal(b):
@@ -330,8 +380,9 @@ def set_(md, name, value):
     key = ident(md, name)
     if key is None:
         return
-    if name == "Projection":
-        value = max(0, min(len(PROJECTIONS) - 1, int(round(value))))
+    if name in INTS:
+        lo, hi = INTS[name]
+        value = max(lo, min(hi, int(round(value))))
     elif name != "Target":
         if name == "Envelope":
             value = max(ENVELOPE[0], min(ENVELOPE[1], float(value)))

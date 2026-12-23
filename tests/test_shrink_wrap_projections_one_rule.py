@@ -315,8 +315,8 @@ def test_channel_box_rows():
     ob = bpy.data.objects["pCube1"]
     md = ob.modifiers["shrinkWrap1"]
     keys = [a.key for a in deformers.attrs(md)]
-    assert keys == ["envelope", "projection", "closestIfNoIntersection", "reverse", "bidirectional",
-                    "boundingBoxCenter", "alongX", "alongY", "alongZ", "offset", "targetInflation"], keys
+    assert keys == ["envelope", "targetSmoothLevel", "projection", "closestIfNoIntersection", "reverse",
+                    "bidirectional", "boundingBoxCenter", "axisReference", "alongX", "alongY", "alongZ", "offset", "targetInflation"], keys
     a = deformers.attr(md, deformers.PREFIX + "projection")
     assert a.kind == "ENUM" and list(a.choices) == t.PROJECTIONS
     assert cb_inputs.row_choices(md, deformers.PREFIX + "projection") == tuple(t.PROJECTIONS)
