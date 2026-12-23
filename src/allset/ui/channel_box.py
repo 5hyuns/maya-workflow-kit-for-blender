@@ -47,13 +47,14 @@ from .cb_keys import (MAIN, MAIN_BY_KEY, _LOCK_PROP, HIDDEN_PROP, NONKEYABLE_PRO
                       is_shape_key, is_input_key, is_constraint_key, input_key, constraint_key, input_parts,
                       is_blend_key, blend_path, is_history_key, row_key, channel_path, nice_name)
 from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, shown_inputs, _virtual, input_label, SHAPE_LABELS,
-                        shape_label, _open, lead_key, open_nodes, is_open, set_open, pick_node, picked_node, mod_node,
+                        shape_label, shape_row, shape_maya_name, _open, lead_key, open_nodes, is_open, set_open, pick_node, picked_node, mod_node,
                         history_node, con_node, reset_open, MAYA_CONSTRAINT, _AIM, constraints, constraint_enabled,
                         _nth_constraint, maya_constraint_type, constraint_node_name, weight_name, _axes,
                         constrained_keys, _nth_of_type, row_owner, _row_kind, _row_read, _row_write, _modifier_props, row_choices,
                         SHAPE_PROPS, wanted_rows, _drawing_sigs, rows_signature, _rows_signature, _rows_state,
                         rebuild_rows, row_for, blend_shape_key, blend_shape_node, blend_shape_targets)
-from .cb_values import (model_node, shape_owner, shape_paths, input_owner, input_paths, constraint_weight, _own_weight,
+from .cb_values import (model_node, shape_owner, shape_paths, shape_keyable, input_owner, input_paths,
+                        constraint_weight, _own_weight,
                         input_curve_id, input_curve_paths, history_node_of, _history_get, _history_set, curve_owner,
                         channel_label, has_channel, _non_euler_rot, get_value, WRITE_HOOKS, set_value, enter_value,
                         write_channel, insert_key, field_channel, keyframe,
@@ -61,7 +62,7 @@ from .cb_values import (model_node, shape_owner, shape_paths, input_owner, input
                         remove_channel_curves, driver, channel_state, keyed_at, _held_states, _holding, _UNSET,
                         _holds_states, row_state, auto_keys, _KIND_ENTRY, entry_kind, entry_choices)
 from .cb_selection import (selected_channels, set_selected_channels, _slider, _view3d_tool, arm_slider, disarm_slider,
-                           slider_armed, select_channel, drawn_keys, shown_weight_keys, shown_deformer_keys,
+                           slider_armed, select_channel, drawn_keys, shape_keys, shown_weight_keys, shown_deformer_keys,
                            history_keys, channel_range, select_range, cell_key, sel_toggle, entry_keys,
                            SELECTION_EDITORS, redraw_selection, _visible_channels, value_cell, selection_column,
                            set_selection_column)

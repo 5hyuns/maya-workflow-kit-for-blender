@@ -84,6 +84,24 @@ def keyable_channels(node):
     return [k for k in cb._visible_channels(node) if cb.is_keyable(node, k)]
 
 
+def keyable_shape_channels(node):
+    """The keyable attributes of a node's shape: the SHAPES rows the Channel Box shows that are Maya keyable
+    attributes (``cb_values.shape_keyable``), in Channel Box order. A camera: Film Aperture, Focal Length, Lens
+    Squeeze Ratio, F Stop, Focus Distance, Shutter Angle, Center Of Interest; a light: Color, Intensity, shadow
+    rows, a spot light's Cone / Penumbra Angle and Dropoff; a locator or a mesh: none."""
+    if not isinstance(node, bpy.types.Object):
+        return []
+    cb = _cb()
+    return [k for k in cb.shape_keys(node) if cb.is_keyable(node, k) and cb.shape_keyable(node, k)]
+
+
+def keyable_attributes(node, shape=True):
+    """What Maya keys on a node when no attribute is named: its keyable channels and, with ``shape`` (the script
+    command setKeyframe without -shape 0, Channel Box Key All Keyable), its shape's keyable attributes. The S key and
+    Key > Set Key key with -shape 0: the channels only (``set_key``)."""
+    return keyable_channels(node) + (keyable_shape_channels(node) if shape else [])
+
+
 # Maya SetKeyTranslate / SetKeyRotate / SetKeyScale (Shift+W / E / R):
 # setKeyframe on the translate / rotate / scale attributes of the selection only. Channel Box keys.
 CHANNEL_SETS = {"TRANSLATE": ("tx", "ty", "tz"), "ROTATE": ("rx", "ry", "rz"), "SCALE": ("sx", "sy", "sz")}

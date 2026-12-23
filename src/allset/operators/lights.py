@@ -102,6 +102,7 @@ def channel_attrs(light=None):
     a = Attr("lightRadius", "Light Radius", "LENGTH", _radius_get, _radius_set)
     a.paths = (("shadow_soft_size", -1),)
     a.light_types = ("PointLight", "SpotLight")
+    a.keyable = False           # like Maya: not keyed with the node (setKeyframe, Key All Keyable)
     out.append(a)
     return out
 

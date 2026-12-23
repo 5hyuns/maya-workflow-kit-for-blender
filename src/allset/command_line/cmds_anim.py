@@ -50,9 +50,10 @@ def _attr_keys(ob, attrs):
     return out
 
 
-def _targets(args, at, mode):
+def _targets(args, at, mode, shape=True):
     """[(object, [channel keys])]: ``node.attr`` names that attribute, else ``at`` or (``mode``) every keyable
-    channel ("keyable") / every animated channel ("animated")."""
+    attribute ("keyable": with ``shape`` the shape's too, ``time_keys.keyable_attributes``; a shape named: its own
+    only) / every animated channel ("animated")."""
     names = list(_flatten(args))
     attrs = list(_flatten([at])) if at is not None else None
     out = []
@@ -69,7 +70,7 @@ def _targets(args, at, mode):
         if not nodes and not names:
             raise RuntimeError("Nothing selected")
         for node in nodes:
-            out.append((node, _node_keys(node, attrs, mode)))
+            out.append((node, _node_keys(node, attrs, mode, shape)))
     for n in names:
         found = cmds_node_attrs.plug(n)
         if found is not None:                 # ffd1.envelope: the Channel Box INPUTS row of the deformer node
@@ -88,7 +89,7 @@ def _targets(args, at, mode):
         hit = cmds_rig_common.find_joint(n) if isinstance(n, str) and bpy.data.objects.get(n) is None else None
         if hit is not None:
             arm, bone = hit
-            out.append((arm.pose.bones[bone.name], _node_keys(arm.pose.bones[bone.name], attrs, mode)))
+            out.append((arm.pose.bones[bone.name], _node_keys(arm.pose.bones[bone.name], attrs, mode, shape)))
             continue
         if isinstance(n, str) and "." in n.rsplit("|", 1)[-1]:
             ob, attr = _split_attr(n)
@@ -99,20 +100,24 @@ def _targets(args, at, mode):
             keys = _attr_keys(ob, attrs)
         elif mode == "keyable":
             from ..operators import time_keys
-            keys = time_keys.keyable_channels(ob)
+            from .cmds_shim import _is_shape_name
+            # a shape named (cameraShape1): its keyable attributes only, like Maya
+            keys = time_keys.keyable_shape_channels(ob) if _is_shape_name(n) else \
+                time_keys.keyable_attributes(ob, shape)
         else:
             keys = [k for k in _all_keys(ob) if _cb().fcurve(ob, k) is not None]
         out.append((ob, keys))
     return out
 
 
-def _node_keys(node, attrs, mode):
-    """The channel keys of ``node`` a key command acts on: ``attrs``, else every keyable / animated one."""
+def _node_keys(node, attrs, mode, shape=True):
+    """The channel keys of ``node`` a key command acts on: ``attrs``, else every keyable (with ``shape``: the
+    shape's keyable attributes too) / animated one."""
     if attrs:
         return _attr_keys(node, attrs)
     if mode == "keyable":
         from ..operators import time_keys
-        return time_keys.keyable_channels(node)
+        return time_keys.keyable_attributes(node, shape)
     return [k for k in _all_keys(node) if _cb().fcurve(node, k) is not None]
 
 
@@ -277,7 +282,7 @@ def setKeyframe(*args, **kwargs):
     animated = f.get("animated", "an", False)       # only channels that already have animation (Set Key on Animated)
     f.get("inTangentType", "itt")
     f.get("outTangentType", "ott")
-    f.get("shape", "s", True)
+    shape = f.get("shape", "s", True)       # Maya: on, the shape's keyable attributes too (the S key keys with 0)
     f.get("hierarchy", "hi", "none")
     f.get("controlPoints", "cp", False)
     f.done()
@@ -286,7 +291,7 @@ def setKeyframe(*args, **kwargs):
     cb = _cb()
     from ..operators import time_keys
     count, touched = 0, []
-    for ob, keys in _targets(args, at, "keyable"):
+    for ob, keys in _targets(args, at, "keyable", bool(shape)):
         for key in keys:
             if cb.is_locked(ob, key):
                 continue                 # Maya skips locked attributes

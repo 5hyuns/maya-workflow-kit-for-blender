@@ -14,7 +14,7 @@ from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set
 from .cb_keys import HIDDEN_PROP, _flag_list, is_keyable, is_locked, set_channel_flags
 from .cb_values import (LockedChannel, break_connection, channel_fcurves, get_value, has_channel, keyframe,
                         remove_channel_curves, set_value)
-from .cb_selection import _visible_channels, selected_channels
+from .cb_selection import selected_channels
 
 
 class _ChannelAction:
@@ -29,7 +29,10 @@ class _ChannelAction:
     def channel_keys(self, context, ob):
         sel = selected_channels(context)
         if not sel and self.use_all:
-            return _visible_channels(ob)
+            # Key All Keyable: what the script command setKeyframe keys on the node (its shape's keyable attributes
+            # too, like Maya)
+            from ..operators import time_keys
+            return time_keys.keyable_attributes(ob)
         return [k for k in sel if has_channel(ob, k)]
 
     def execute(self, context):

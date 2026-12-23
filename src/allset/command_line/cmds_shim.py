@@ -619,9 +619,23 @@ def channel_keys(ob, name):
         return (_SCALAR[name],)
     if name in ob.keys() and not name.startswith("_"):
         return (_cb().CUSTOM_PREFIX + name,)
-    if name in ("intensity", "in") and ob.type == 'LIGHT':
-        return (_cb().SHAPE_PREFIX + "energy",)      # a light's intensity = Blender's Power (a sun: Strength) as is
-    return None
+    return _shape_keys(ob, "intensity" if name == "in" and ob.type == 'LIGHT' else name)
+
+
+def _shape_keys(ob, name):
+    """The SHAPES row keys behind Maya shape attribute ``name`` (camera1.focalLength, pointLight1.intensity = Blender's
+    Power as is, spotLight1.coneAngle; a compound color / shadColor = its R / G / B rows), or None."""
+    cb = _cb()
+
+    def key(attr):
+        prop = cb.shape_row(ob, attr)
+        k = None if prop is None else cb.SHAPE_PREFIX + prop
+        return k if k is not None and cb.has_channel(ob, k) else None
+    one = key(name)
+    if one is not None:
+        return (one,)
+    parts = [key(name + c) for c in "RGB"]
+    return tuple(parts) if all(parts) else None
 
 
 def to_internal(key, value):
@@ -648,6 +662,8 @@ def from_internal(key, value):
 
 
 def _get_key(ob, key, time=None):
+    if _cb().is_shape_key(key):
+        return _shape_value(ob, key, time)
     if time is not None:
         fc = _cb().fcurve(ob, key)
         if fc is not None:
@@ -662,6 +678,14 @@ def _get_key(ob, key, time=None):
     return bool(value) if kind == "VIS" else value
 
 
+def _shape_value(ob, key, time=None):
+    """A SHAPES row's value as the Channel Box shows it (Maya units), at ``time`` when given."""
+    from . import cmds_node_attrs
+    if time is None:
+        return cmds_node_attrs.value(ob, key)
+    return cmds_node_attrs._value_at(ob, key, time)
+
+
 def _set_key(ob, key, value):
     """setAttr's value write: Maya units to Blender's, then the one channel writer every entry uses (setAttr has
     raised on a locked channel before this, like Maya)."""
@@ -670,6 +694,9 @@ def _set_key(ob, key, value):
         value = _to_bu(value)
     elif kind == "ROT":
         value = _to_rad(value)
+    elif kind == "SHAPE":
+        from . import cmds_node_attrs
+        value = cmds_node_attrs.to_blender(ob, key, value)     # the Channel Box's units (Focus Distance in cm)
     _cb().write_channel(ob, key, value)
 
 

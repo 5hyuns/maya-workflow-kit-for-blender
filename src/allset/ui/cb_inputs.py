@@ -156,6 +156,30 @@ SHAPE_LABELS = {('LATTICE', "points_u"): "S Divisions", ('LATTICE', "points_w"):
                 ('LATTICE', "points_v"): "U Divisions", ('CAMERA', "display_size"): "Locator Scale"}
 
 
+# Maya attribute names of the SHAPES rows that are Blender or kit properties (a ``maya:<name>`` row is named <name>)
+SHAPE_MAYA_NAMES = {
+    ('CAMERA', "lens"): "focalLength", ('CAMERA', "allset_lens_squeeze_ratio"): "lensSqueezeRatio",
+    ('CAMERA', "allset_shutter_angle"): "shutterAngle", ('CAMERA', "allset_center_of_interest"): "centerOfInterest",
+    ('LIGHT', "energy"): "intensity", ('LIGHT', "allset_use_depth_map_shadows"): "useDepthMapShadows",
+    ('LIGHT', "allset_dmap_bias"): "dmapBias", ('LIGHT', "allset_dropoff"): "dropoff",
+    ('LATTICE', "points_u"): "sDivisions", ('LATTICE', "points_w"): "tDivisions",
+    ('LATTICE', "points_v"): "uDivisions",
+}
+
+
+def shape_maya_name(ob, prop):
+    """The Maya attribute name of SHAPES row ``prop`` of ``ob`` (focalLength, colorR, intensity ...), or None."""
+    if prop.startswith("maya:"):
+        return prop[len("maya:"):]
+    return SHAPE_MAYA_NAMES.get((getattr(ob, "type", ""), prop))
+
+
+def shape_row(ob, attr):
+    """The SHAPES row behind Maya attribute ``attr`` of ``ob``'s shape (the script commands' getAttr / setAttr /
+    setKeyframe on camera1.focalLength or cameraShape1.focalLength), or None."""
+    return next((p for p in SHAPE_PROPS.get(getattr(ob, "type", ""), ()) if shape_maya_name(ob, p) == attr), None)
+
+
 def shape_data(ob):
     """The struct holding the SHAPES rows of ``ob``: its object data, a locator's own object (Maya's locator shape
     has no Blender data), else None."""
