@@ -3517,3 +3517,28 @@ def test_constraint_wildcard_joint_dof():
             }),
         ])
     _clean()
+
+
+# --- a second constraint on the same object (menu, option box, script commands) -----------------------------------
+
+def test_constraint_second_node_rows():
+    """Whether a constraint may be added to an object that already has one (busy channels fail, the same type gives
+    the node back, a parent after point / orient wins): constraint_nodes.may_add, from the Constrain menu items, their
+    option boxes and the script commands parentConstraint / pointConstraint / orientConstraint."""
+    import test_constraint_menu_command_one_rule as cm
+
+    def parented():
+        cm._scene()
+        cmds.parentConstraint()
+        return None
+
+    def entries(kinds):
+        return {f"{name} {kind}": (lambda r: lambda _s: r())(make(kind))
+                for name, make in cm.ENTRIES.items() for kind in kinds}
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):        # a New Scene row before leaves no window
+        run_rows([
+            ("May this constraint be added", "operators.constraint_nodes.may_add", parented,
+             entries(("Parent", "Point", "Orient"))),
+        ])
+        cm._clean()
