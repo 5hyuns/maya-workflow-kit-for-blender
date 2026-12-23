@@ -170,6 +170,12 @@ def _short(name):
     return _shim.shape_of(ob) if kind == 'S' else ob.name
 
 
+def select_names(names, flags=()):
+    """Maya's select of node names with the flags ``flags`` (add, tgl, d, af): transforms and shapes as separate
+    entries of the selection list (``_select_list``); an Outliner shape row's click comes here too."""
+    return _select_list(names, set(flags), _shim.ls(sl=True))
+
+
 def _select_list(names, on, now):
     """``select`` once a shape is named or picked: Maya's selection list (``now``, ``ls -sl``) changed by the flags,
     transforms and shapes as separate entries (select cameraShape1 = [cameraShape1]; select -add cameraShape1 with

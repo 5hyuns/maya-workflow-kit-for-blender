@@ -3098,7 +3098,7 @@ def test_picked_shape_rows():
     """A shape picked by name without its transform (select cameraShape1) has one owner (cb_nodes.shape_only): ls -sl,
     the Channel Box lead block, the Attribute Editor tabs, the Outliner's band, S / Key > Set Key (nothing keyed),
     setKeyframe and Key All Keyable (the shape's attributes) read it; the transform joining after it (Shift+click,
-    Outliner Ctrl+click) has one owner (cb_nodes.pick_transform)."""
+    Outliner Ctrl+click) has one owner (cb_nodes.keep_through_click)."""
     from types import SimpleNamespace
     cb_nodes = _mod("ui.cb_nodes")
     ae_nodes = _mod("ui.ae_nodes")
@@ -3133,9 +3133,8 @@ def test_picked_shape_rows():
                 "setKeyframe": lambda _ob: cmds.setKeyframe(),
                 "Channel Box Key All Keyable": lambda _ob: bpy.ops.allset.cb_key_all(),
                 "Outliner row band": Static(outliner_tree._draw_rows),
-                "Outliner click": row_click('REPLACE'),
             }),
-            ("Transform joins after its picked shape", "ui.cb_nodes.pick_transform", camera_shape, {
+            ("Transform joins after its picked shape", "ui.cb_nodes.keep_through_click", camera_shape, {
                 "Shift+click on the object": lambda ob: sp.apply(bpy.context, ob, True, False),
                 "Outliner Ctrl+click": row_click('TOGGLE'),
             }),
@@ -3143,6 +3142,47 @@ def test_picked_shape_rows():
                 bpy.ops.allset.create(kind='CAMERA')), bpy.context.active_object)[-1], {
                 "select cameraShape1": lambda ob: cmds.select(ob.data.name),
                 "select -add cameraShape1": lambda ob: cmds.select(ob.data.name, add=True),
+            }),
+        ])
+    _clean()
+
+
+# --- clicks, Outliner shape rows and wildcards with picked shapes / nodes ---------------------------------------------
+
+def test_picked_shape_click_rows():
+    """A Shift / Ctrl click on an object with nodes picked by name keeps them (cb_nodes.keep_through_click): the view's
+    click, a selection handle / priority pick (select_priority.apply) and an Outliner Ctrl+click. A shape row of the
+    Outliner selects the shape node by the script command's rule (cmds_misc.select_names); a plain click drops the
+    picked nodes (cb_nodes.set_picked_nodes)."""
+    import test_shape_pick_clicks_one_rule as pc
+    sp = _mod("operators.select_priority")
+    rows_select = _mod("ui.outliner_tree_select")
+
+    def shape_and_cube():
+        cam, cube = pc._two()
+        cmds.select("cameraShape1")
+        return cam, cube
+
+    def cube_and_camera():
+        return pc._two()
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Shift / Ctrl click keeps the picked nodes", "ui.cb_nodes.keep_through_click", shape_and_cube, {
+                "view Shift+click": lambda s: pc._click(s[1], True, False),
+                "view Ctrl+click": lambda s: pc._click(s[1], False, True),
+                "priority pick Shift+click": lambda s: sp.apply(bpy.context, s[1], True, False),
+                "Outliner Ctrl+click": lambda s: rows_select.select_row(bpy.context, pc._rows(), 2, 'TOGGLE'),
+            }),
+            ("A plain click replaces the picked nodes", "ui.cb_nodes.set_picked_nodes", shape_and_cube, {
+                "view click": lambda s: pc._click(s[1]),
+                "Outliner click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 2, 'REPLACE'),
+            }),
+            ("Outliner shape row", "command_line.cmds_misc.select_names", cube_and_camera, {
+                "click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'REPLACE'),
+                "Ctrl+click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'TOGGLE'),
+                "Shift+click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'RANGE', 0),
             }),
         ])
     _clean()
