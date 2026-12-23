@@ -25,6 +25,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
 - **Picked shapes and nodes through clicks** (#949): Shift+click adds an object and keeps a picked shape or history
   node; an Outliner shape row selects the shape; `select` and `ls` wildcards match transforms, shapes and nodes alike.
+- **Keys on creation nodes** (#947): polyCube1 and the other polygon creation nodes take keys from S, Key > Set Key,
+  the Channel Box Key items, Auto Key and `setKeyframe`, on the attributes Maya keys for that node type (not Round
+  Cap or Create UVs); the mesh follows the keys on playback. With only the node selected, S keys the node alone.
 - **Lattice Local Influence** (#951): a lattice works in Maya's Local mode, so a lattice point moves only the points
   next to it; ffd1 has Local Influence S / T / U rows (2 to 30) in the Channel Box, Attribute Editor, `setAttr` and keys.
   Lattices in files from before switch to Local Influence 2 when opened.
