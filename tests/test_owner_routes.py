@@ -2851,3 +2851,64 @@ def test_key_all_keyable_rows():
              }) for kind in ('POINT_LIGHT', 'DIRECTIONAL_LIGHT', 'AREA_LIGHT', 'SPOT_LIGHT')
         ])
     _clean()
+
+
+# --- a deformer node picked by name (select ffd1) -------------------------------------------------------------------
+
+def test_picked_deformer_node_rows():
+    """The nodes picked beside the object selection have one owner (cb_nodes.set_picked_nodes: the script command
+    select, a click on a deformer node's name in the Channel Box INPUTS); with a deformer node leading the selection,
+    what the keys key is the node's keyable attributes (cmds_node_attrs.keyable: setKeyframe, S, Key > Set Key, Key All
+    Keyable), and typing on its Channel Box rows writes the INPUTS row's value (cb_inputs._row_write, like setAttr)."""
+    cb_inputs = _mod("ui.cb_inputs")
+
+    def cube_ffd():
+        ob = _lattice_cube()
+        _pick(ob)
+        return ob
+
+    def picked():
+        ob = cube_ffd()
+        cmds.select("ffd1")
+        cb_inputs.rebuild_rows(bpy.context)
+        return ob
+
+    def added():
+        ob = cube_ffd()
+        header(ob)
+        return ob
+
+    def header(ob):
+        md = ob.modifiers["ffd1"]
+        _ok(bpy.ops.allset.cb_node_toggle(node=cb_inputs.mod_node(md)))
+
+    def block_row(_ob):
+        row = next(r for r in bpy.context.scene.allset_cb.rows if r.kind == "INPUT" and r.name == "maya:envelope")
+        assert cb.apply_row_entry(row, "0.5") >= 1
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Deformer node picked by name", "ui.cb_nodes.set_picked_nodes", cube_ffd, {
+                "select ffd1": lambda _ob: cmds.select("ffd1"),
+                "select -addFirst ffd1": lambda _ob: cmds.select("ffd1", addFirst=True),
+                "Channel Box INPUTS header click": header,
+            }),
+            ("Keyable attributes of the picked deformer node", "command_line.cmds_node_attrs.keyable", picked, {
+                "script setKeyframe": lambda _ob: cmds.setKeyframe(),
+                "S": _key("Object Mode", 'S'),
+                "Key > Set Key": _menu("Key/Set Key"),
+                "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+            }),
+            ("Keyable attributes of a deformer node added by its INPUTS name", "operators.time_keys.picked_node_keys",
+             added, {
+                 "S": _key("Object Mode", 'S'),
+                 "Key > Set Key": _menu("Key/Set Key"),
+                 "Channel Box Key All Keyable": lambda _ob: _ok(bpy.ops.allset.cb_key_all()),
+             }),
+            ("Picked deformer node attribute value", "ui.cb_inputs._row_write", picked, {
+                "Channel Box row of the node": block_row,
+                "setAttr ffd1.envelope": lambda _ob: cmds.setAttr("ffd1.envelope", 0.5),
+            }),
+        ])
+    _clean()

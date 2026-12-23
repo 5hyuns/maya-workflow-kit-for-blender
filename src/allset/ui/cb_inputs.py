@@ -528,8 +528,47 @@ SHAPE_PROPS = {
 }
 
 
+def led_node(ob):
+    """(modifier, node name) when ``ob`` stands for the deformer node that leads the selection (select ffd1:
+    ``cb_nodes.lead_deformer``), else None."""
+    if not isinstance(ob, bpy.types.Object):
+        return None
+    from .cb_nodes import lead_deformer
+    hit = lead_deformer()
+    return (hit[1], hit[2]) if hit is not None and hit[0] == ob else None
+
+
+def node_block(ob):
+    """What the Channel Box shows while deformer node ``ob`` stands for leads the selection, or None: the node's name
+    on top where an object's name goes, its attribute rows [(row name, label)] (its INPUTS rows: typing, keying and
+    dragging them is the INPUTS row's), then INPUTS: the creation node of each object the node deforms [(object,
+    node name)] (select ffd1 on pCube1 and pCube2: ffd1, Envelope, INPUTS polyCube1, polyCube2), no SHAPES, like
+    Maya."""
+    led = led_node(ob)
+    if led is None:
+        return None
+    md, name = led
+    from ..operators import deformers, prim_history
+    rows = []
+    for prop in _modifier_props(md):
+        v = _virtual(md, prop)
+        rows.append((prop, v.label if v is not None else md.bl_rna.properties[prop].name))
+    mods = deformers.node_modifiers(md)
+    inputs = []
+    for o in bpy.data.objects:
+        if any(m.id_data == o for m in mods):
+            node = prim_history.node_of(o)[1]
+            if node is not None:
+                inputs.append((o, node["name"]))
+    return {"name": name, "modifier": md, "rows": rows, "inputs": inputs}
+
+
 def wanted_rows(ob):
     """(kind, name, mod_type, nth) for every text row of the lead object."""
+    led = led_node(ob)
+    if led is not None:                     # a deformer node leads: its rows only (``node_block``)
+        md = led[0]
+        return [("INPUT", prop, md.type, _nth_of_type(ob, md)) for prop in _modifier_props(md)]
     out = [("CUSTOM", name, "", 0) for name in custom_keys(ob)]
     data = shape_data(ob)
     if data is not None:
@@ -583,7 +622,8 @@ def _rows_signature(ob):
     mods = [(m.name, m.type) for m in _inputs(ob)]
     bs = blend_shape_key(ob)
     targets_ = [kb.name for kb in blend_shape_targets(bs)] if bs is not None else []
-    return repr((ob.name, ob.type, custom_keys(ob), mods, cons, opened, targets_))
+    led = led_node(ob)
+    return repr((ob.name, ob.type, custom_keys(ob), mods, cons, opened, targets_, led and led[1]))
 
 
 _rows_state = {"busy": False}

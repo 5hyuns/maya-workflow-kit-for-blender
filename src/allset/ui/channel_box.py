@@ -488,6 +488,9 @@ def _nothing_selected(context):
         return False     # a window context without a view layer (File Browser, Preferences)
     if getattr(context.window_manager, "allset_character_nodes", ""):
         return False     # picked character nodes stand in for the selection
+    from .cb_nodes import lead_deformer
+    if lead_deformer(context) is not None:
+        return False     # a deformer node picked by name is the selection (select ffd1)
     if pose_armature(context) is not None:
         return not selected_bones(context)
     return not sel

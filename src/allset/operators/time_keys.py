@@ -102,6 +102,40 @@ def keyable_attributes(node, shape=True):
     return keyable_channels(node) + (keyable_shape_channels(node) if shape else [])
 
 
+def _node_keyable(ob, md):
+    from ..command_line import cmds_shim  # noqa: F401 - loads the script look-alike (cmds_node_attrs is part of it)
+    from ..command_line import cmds_node_attrs
+    return [k for _a, k in cmds_node_attrs.keyable((ob, md))]
+
+
+def lead_node_keys(context=None):
+    """(object, channel keys) of the deformer node picked by name that leads the selection (select ffd1,
+    ``cb_nodes.lead_deformer``): its keyable attributes (``cmds_node_attrs.keyable``), what S, Key All Keyable and the
+    script command setKeyframe key then, like Maya. None when no such node leads."""
+    from ..ui import cb_nodes
+    hit = cb_nodes.lead_deformer(context)
+    if hit is None:
+        return None
+    return hit[0], _node_keyable(hit[0], hit[1])
+
+
+def picked_node_keys(ob, context=None):
+    """Channel keys on ``ob`` of the deformer nodes picked beside the selected objects (a click opening ffd1 in
+    pCube1's INPUTS = select -addFirst ffd1, or select -add ffd1): their keyable attributes, which S, Key > Set Key
+    and Key All Keyable key along with the object's own channels, like Maya (pCube1's 10 and ffd1's)."""
+    from ..ui import cb_nodes
+    out = []
+    for name in cb_nodes.picked_nodes(context):
+        hit = cb_nodes.deformer_node(name)
+        if hit is None:
+            continue
+        from . import deformers
+        md = next((m for m in deformers.node_modifiers(hit[1]) if m.id_data == ob), None)
+        if md is not None:
+            out += [k for k in _node_keyable(ob, md) if k not in out]
+    return out
+
+
 # Maya SetKeyTranslate / SetKeyRotate / SetKeyScale (Shift+W / E / R):
 # setKeyframe on the translate / rotate / scale attributes of the selection only. Channel Box keys.
 CHANNEL_SETS = {"TRANSLATE": ("tx", "ty", "tz"), "ROTATE": ("rx", "ry", "rz"), "SCALE": ("sx", "sy", "sz")}
@@ -157,6 +191,12 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
             return 0
         # Maya component mode: S keys the selected points' X / Y / Z (edges / faces: their vertices)
         return point_keys.key_points(context, keytype)
+    led = lead_node_keys(context)
+    if led is not None:
+        # a deformer node picked by name: its keyable attributes; it has no translate / rotate / scale
+        ob, keys = led
+        cb = _cb()
+        return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for k in keys)
     only = CHANNEL_SETS.get(channels)
     from ..ui import cb_channels
     cb = _cb()
@@ -173,6 +213,8 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
         else:
             keys = keyable_channels(node) + [k for k in opened if cb.has_channel(node, k)
                                              and not cb.is_hidden(node, k) and cb.driver(node, k) is None]
+            if only is None:
+                keys += [k for k in picked_node_keys(node, context) if k not in keys]
         for key in keys:
             if (only is None or key in only) and cb.is_keyable(node, key):
                 count += bool(cb.keyframe(node, key, keytype))

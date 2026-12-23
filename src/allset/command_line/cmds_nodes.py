@@ -280,25 +280,26 @@ def unique_node_name(name, taken=None):
 
 # --- non-DAG selection -----------------------------------------------------------------------------------------------
 
-_EXTRA = {"items": [], "sig": None}
-
-
-def _selection_signature():
-    return tuple(o.name for o in _shim._selection())
+def _picked():
+    from ..ui import cb_nodes
+    return cb_nodes
 
 
 def select_nodes(items, keep_objects=False):
     """Make ``items`` (non-DAG nodes, components; object names when ``keep_objects``) the selection, as Maya's
-    shadingNode / polyExtrudeFacet do. The kit keeps them beside Blender's object selection until it changes."""
+    shadingNode / polyExtrudeFacet do. The kit keeps them beside Blender's object selection until it changes
+    (``cb_nodes.picked_nodes``)."""
     objects = [n for n in items if bpy.data.objects.get(n) is not None]
     extra = [n for n in items if n not in objects]
     if not keep_objects:
         _shim._select_only([bpy.data.objects[n] for n in objects])
-    _EXTRA["items"] = extra
-    _EXTRA["sig"] = _selection_signature()
+    _picked().set_picked_nodes(extra)
+
+
+def set_extra_selection(names, first=False):
+    """The nodes picked beside the object selection (``cb_nodes.set_picked_nodes``)."""
+    _picked().set_picked_nodes(names, first)
 
 
 def extra_selection():
-    if _EXTRA["sig"] is not None and _EXTRA["sig"] != _selection_signature():
-        _EXTRA["items"], _EXTRA["sig"] = [], None
-    return list(_EXTRA["items"])
+    return _picked().picked_nodes()

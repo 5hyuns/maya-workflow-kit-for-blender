@@ -27,8 +27,8 @@ from . import cmds_shim as _shim
 from .cmds_nodes import split_plug
 from .cmds_nodes import (HISTORY_PROP, TEXTURE_PROP, FILE_NAME_PROP, DEFAULT_SETS, DEFAULT_NODES, CHAINS, Node,
                          _chain, _dag, _node, _materials, _material_type, _textures, _shading_groups,
-                         _extrusion_nodes, nodeType, objectType, unique_node_name, _EXTRA, _selection_signature,
-                         select_nodes, extra_selection)  # noqa: F401
+                         _extrusion_nodes, nodeType, objectType, unique_node_name,
+                         select_nodes, extra_selection, set_extra_selection)  # noqa: F401
 from .cmds_attributes import (TRANSFORM_ATTRS, nice_name, attributeQuery, _MISSING, EXTRUDE_ATTRS,
                               _node_attr_value, _set_node_attr)  # noqa: F401
 from .cmds_units import LINEAR, ANGLE, TIME, currentUnit  # noqa: F401
@@ -137,8 +137,13 @@ def _select_sets(colls, kwargs):
         'ADD' if on & {"add", "af", "addFirst"} else 'REPLACE'
     for i, coll in enumerate(colls):
         kit_sets.select_members(bpy.context, coll, 'ADD' if mode == 'REPLACE' and i else mode)
-    _EXTRA["items"], _EXTRA["sig"] = [], None
+    set_extra_selection([])
     return None
+
+
+def _picked_first():
+    from ..ui import cb_nodes
+    return cb_nodes.picked_first()
 
 
 def _extend_shim():
@@ -167,6 +172,8 @@ def _extend_shim():
         extra = []
         if kw.get("selection") or kw.get("sl"):
             extra = extra_selection() if not names else []
+            if extra and _picked_first():
+                return extra + [n for n in out if n not in extra]
         elif types:
             extra = sorted(n for n, t in _node_list() if any(x in _chain(t) for x in types))
         for n in node_names:
@@ -190,13 +197,21 @@ def _extend_shim():
                 nodes.append(found.name)
             else:
                 dag.append(n)
-        if names and not dag and nodes and not kwargs:
-            result = select0(clear=True)
+        on = {k for k, v in kwargs.items() if v}
+        now = extra_selection()
+        if names and not dag and nodes and not on - {"r", "replace"}:
+            result = select0(clear=True)        # select ffd1: the node replaces the selection, like Maya
         else:
             result = select0(*dag, **kwargs) if (dag or not names) else None
-        _EXTRA["items"], _EXTRA["sig"] = [], None
-        if nodes:
-            _EXTRA["items"], _EXTRA["sig"] = nodes, _selection_signature()
+        # the picked nodes by Maya's select flags; -addFirst puts them before the selected objects
+        rest = [n for n in now if n not in nodes]
+        if on & {"deselect", "d"}:
+            nodes = rest
+        elif on & {"toggle", "tgl"}:
+            nodes = rest + [n for n in nodes if n not in now]
+        elif on & {"add", "addFirst", "af"}:
+            nodes = nodes + rest if on & {"addFirst", "af"} else rest + nodes
+        set_extra_selection(nodes, first=bool(on & {"addFirst", "af"}))
         return result
 
     def getAttr(attr, **kwargs):
