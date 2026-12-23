@@ -7576,7 +7576,6 @@ STRINGS = {
     'Tool behavior: picks from the selection (profile = the curve touching both rails)': 'ツールの動作: 選択から取得 (プロファイル = 両方のレールに接するカーブ)',
     'Tool completion: Press enter (the loops are made on release)': 'ツールの完了: Enter キーを押す (ループはリリース時に作成)',
     'Toward Center': '中心に向かって',
-    'Toward Center (Blender: closest point)': '中心に向かって (Blender: 最も近いポイント)',
     'Toward Inner Object': '内側のオブジェクトに向かって',
     'Transform control': 'トランスフォームコントロール',
     'Triangles': '三角形',

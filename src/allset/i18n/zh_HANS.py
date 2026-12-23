@@ -7577,7 +7577,6 @@ STRINGS = {
     'Tool behavior: picks from the selection (profile = the curve touching both rails)': '工具行为: 从选择中拾取 (轮廓 = 与两条轨道接触的曲线)',
     'Tool completion: Press enter (the loops are made on release)': '工具完成: 按 Enter (松开时创建循环)',
     'Toward Center': '朝向中心',
-    'Toward Center (Blender: closest point)': '朝向中心 (Blender: 最近点)',
     'Toward Inner Object': '朝向内部对象',
     'Transform control': '变换控制',
     'Triangles': '三角形',

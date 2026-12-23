@@ -2074,3 +2074,81 @@ def test_wrap_shrink_wrap_curve_warp_sculpt_rows():
             }),
         ])
         _clean()
+
+
+def _cube_and_sphere():
+    """pCube1, then pSphere1 (the target, active), whole objects."""
+    _clean()
+    ob = _cube()
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1.5)
+    sph = bpy.context.active_object
+    sph.name = "pSphere1"
+    _pick(ob, sph)
+    return ob
+
+
+def _shrink_wrapped_and_cube():
+    """pCube1 shrink-wrapped onto pSphere1 (Toward Inner Object), then pCube2 and pSphere1 picked."""
+    ob = _cube_and_sphere()
+    sph = bpy.context.active_object
+    _ok(bpy.ops.allset.menu_item(item="Deform/ShrinkWrap"))
+    other = _cube("pCube2", x=3.0)
+    _pick(other, sph)
+    return ob
+
+
+def _points_left_in_edit():
+    """pCube1 in Edit Mode with four points picked, then pSphere1 picked (active) in Object Mode."""
+    _clean()
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1.5)
+    sph_ob = bpy.context.active_object
+    sph_ob.name = "pSphere1"
+    ob = _cube()
+    for v in ob.data.vertices:
+        v.select = v.index in (0, 1, 2, 3)
+    for e in ob.data.edges:
+        e.select = False
+    for f in ob.data.polygons:
+        f.select = False
+    _pick(ob)
+    bpy.ops.object.mode_set(mode='EDIT')
+    sph_ob.select_set(True)
+    bpy.context.view_layer.objects.active = sph_ob
+    return ob
+
+
+def test_shrink_wrap_proximity_wrap_rows():
+    """ShrinkWrap toward the centre (Toward Inner Object, Toward Center, Parallel To Axes with no axis on) is made by
+    shrink_wrap_nodes.add from the menu, the option box and Add surfaces; Proximity Wrap takes the picked vertices
+    from deform_points.points; picked vertices left in Edit Mode while the target is picked in Object Mode are read
+    by deform_points._picked_left_in_edit for Wrap, ShrinkWrap and Proximity Wrap."""
+    ow = _mod("operators.option_windows")
+
+    def box(path, values=None):
+        return lambda _s: _ok(ow.run(ow.find_path(path), bpy.context, values or {}))
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("ShrinkWrap toward-centre point rule", "operators.shrink_wrap_nodes.add", _cube_and_sphere, {
+                "Deform > ShrinkWrap": _menu("Deform/ShrinkWrap"),
+                "Deform > ShrinkWrap option box": box("Deform/ShrinkWrap"),
+                "option box Toward Center": box("Deform/ShrinkWrap", {"projection": "Toward Center"}),
+                "option box Parallel To Axes, no axis": box("Deform/ShrinkWrap", {"projection": "Parallel To Axes"}),
+            }),
+            ("ShrinkWrap toward-centre point rule (Add surfaces)", "operators.shrink_wrap_nodes.add",
+             _shrink_wrapped_and_cube, {
+                 "Deform > ShrinkWrap > Add surfaces": _menu("Deform/ShrinkWrap#2/Add surfaces"),
+             }),
+            ("Points a new deformer takes (picked vertices, Proximity Wrap)", "operators.deform_points.points",
+             _cube_points_and_sphere, {
+                 "Deform > Proximity Wrap": _menu("Deform/Proximity Wrap"),
+                 "Deform > Proximity Wrap option box": box("Deform/Proximity Wrap"),
+             }),
+            ("Picked vertices left in Edit Mode, then an object", "operators.deform_points._picked_left_in_edit",
+             _points_left_in_edit, {
+                 "Deform > Wrap": _menu("Deform/Wrap"),
+                 "Deform > ShrinkWrap": _menu("Deform/ShrinkWrap"),
+                 "Deform > Proximity Wrap": _menu("Deform/Proximity Wrap"),
+             }),
+        ])
+        _clean()

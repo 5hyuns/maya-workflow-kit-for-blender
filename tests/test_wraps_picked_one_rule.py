@@ -15,6 +15,7 @@ import kit
 deformers = import_module(kit.MODULE + ".operators.deformers")
 ow = import_module(kit.MODULE + ".operators.option_windows")
 dag = import_module(kit.MODULE + ".operators.dag")
+sw_nodes = import_module(kit.MODULE + ".operators.shrink_wrap_nodes")
 menu_map = import_module(kit.MODULE + ".ui.menu_map")
 
 
@@ -138,8 +139,9 @@ def test_shrink_wrap_on_picked_vertices():
         _edit_with(ob, front, sph)
         run()
         md = ob.modifiers.get("shrinkWrap1")
-        assert md is not None and md.type == 'SHRINKWRAP' and md.target == sph, (what, list(ob.modifiers))
-        vg = ob.vertex_groups[md.vertex_group]
+        assert md is not None and deformers.base_of(md) == "shrinkWrap" and sw_nodes.target(md) == sph, (
+            what, list(ob.modifiers))
+        vg = ob.vertex_groups["shrinkWrap1"]
         assert sorted(v.index for v in ob.data.vertices if any(g.group == vg.index for g in v.groups)) == front
         for step in ("made", "moved"):
             if step == "moved":

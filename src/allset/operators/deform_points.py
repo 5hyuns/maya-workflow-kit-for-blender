@@ -90,10 +90,44 @@ def points(context, exclude=None, objects=None):
             if idx is None or idx:
                 out.append((ob, idx))
     else:
+        # another object picked (Outliner Ctrl+click) while a mesh stays in Edit Mode with picked vertices: like
+        # Maya's selection [pCube1.vtx[...], pSphere1], that mesh gives only those vertices
+        picked = _picked_left_in_edit(context, exclude)
         _leave_edit(context)
         obs = context.selected_objects if objects is None else objects
-        out = [(ob, None) for ob in obs if ob.type in DEFORMABLE and ob != exclude]
+        out = [(ob, picked.get(ob)) for ob in obs if ob.type in DEFORMABLE and ob != exclude
+               and (ob in picked or ob.mode != 'EDIT' or ob.type != 'MESH')]
+        out += [(ob, idx) for ob, idx in picked.items() if ob not in obs]
+        _leave_edit_of(context, [ob for ob in context.view_layer.objects if ob.mode == 'EDIT'])
     return out
+
+
+def _picked_left_in_edit(context, exclude):
+    """{mesh: picked vertex indices} of meshes in Edit Mode that aren't the active object (whose mode is Object)."""
+    out = {}
+    for ob in context.view_layer.objects:
+        if ob.type != 'MESH' or ob.mode != 'EDIT' or ob == exclude or ob == context.active_object:
+            continue
+        idx = [v.index for v in bmesh.from_edit_mesh(ob.data).verts if v.select]
+        if idx:
+            out[ob] = idx
+    return out
+
+
+def _leave_edit_of(context, obs):
+    """Object Mode for ``obs`` (not the active object's mode): each becomes active for the switch, then the active
+    object is the same again."""
+    if not obs:
+        return
+    vl = context.view_layer
+    active = vl.objects.active
+    vl.objects.active = obs[0]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for ob in obs[1:]:
+        if ob.mode == 'EDIT':
+            vl.objects.active = ob
+            bpy.ops.object.mode_set(mode='OBJECT')
+    vl.objects.active = active
 
 
 def is_partial(ob, idx):

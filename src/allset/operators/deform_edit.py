@@ -204,6 +204,7 @@ def _shrinkwraps(ob):
 def shrink_wrap_edit(context, action):
     """Maya Deform > Shrink Wrap edit commands: the surfaces are selected first, the target last
     (the active object)."""
+    from .shrink_wrap_nodes import copy, set_target, target as target_of
     target = context.view_layer.objects.active
     surfaces = [o for o in context.selected_objects if o is not target and o.type in deformers._DEFORMABLE]
     if action in ("SET_TARGET", "ADD_SURFACES") and (target is None or target.type != 'MESH' or not surfaces):
@@ -212,32 +213,29 @@ def shrink_wrap_edit(context, action):
     if action == "SET_TARGET":
         for ob in surfaces:
             for md in _shrinkwraps(ob):
-                md.target = target
+                set_target(md, target)
                 n += 1
     elif action == "REMOVE_TARGET":
         for ob in surfaces + ([target] if target is not None else []):
             for md in _shrinkwraps(ob):
-                if md.target is not None:
-                    md.target = None
+                if target_of(md) is not None:
+                    set_target(md, None)
                     n += 1
     elif action == "ADD_SURFACES":
         # the node = a kit shrinkWrap that already wraps onto the target (its settings travel with it)
-        model = next((md for o in context.scene.objects for md in _shrinkwraps(o) if md.target == target), None)
+        model = next((md for o in context.scene.objects for md in _shrinkwraps(o) if target_of(md) == target), None)
         if model is None:
             raise RuntimeError(f"No shrinkwrap deformer is associated with surface {target.name}.")
         for ob in surfaces:
             if any(md.name == model.name for md in ob.modifiers):
                 continue
-            md = deformers._add(ob, model.name, 'SHRINKWRAP', None)
-            for key in ("target", "wrap_method", "wrap_mode", "use_positive_direction", "use_negative_direction",
-                        "use_project_x", "use_project_y", "use_project_z", "offset"):
-                setattr(md, key, getattr(model, key))
+            copy(model, ob, model.name, deformers._weights(ob, model.name, None))
             n += 1
     elif action == "REMOVE_SURFACES":
         names = {md.name for md in _shrinkwraps(target)} if target is not None else set()
         for ob in surfaces:
             for md in _shrinkwraps(ob):
-                if md.target == target or md.name in names:
+                if target_of(md) == target or md.name in names:
                     history.remove_nodes(bpy.context.scene, [(ob, md)])
                     n += 1
     if not n:

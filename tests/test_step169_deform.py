@@ -168,19 +168,20 @@ def test_shrink_wrap_edits():
     _select(a, b, active=b)
     assert bpy.ops.allset.deformer(kind='SHRINK_WRAP') == {'FINISHED'}
     md = a.modifiers["shrinkWrap1"]
+    target = import_module(kit.MODULE + ".operators.shrink_wrap_nodes").target     # either kit shrinkWrap modifier
     _select(a, t2, active=t2)
     assert bpy.ops.allset.shrink_wrap_edit(action='SET_TARGET') == {'FINISHED'}
-    assert md.target == t2
+    assert target(md) == t2
     c = _cube("pCube3")
     _select(c, t2, active=t2)
     assert bpy.ops.allset.shrink_wrap_edit(action='ADD_SURFACES') == {'FINISHED'}
-    assert c.modifiers["shrinkWrap1"].target == t2 and "shrinkWrap1" in c.vertex_groups
+    assert target(c.modifiers["shrinkWrap1"]) == t2 and "shrinkWrap1" in c.vertex_groups
     _select(c, t2, active=t2)
     assert bpy.ops.allset.shrink_wrap_edit(action='REMOVE_SURFACES') == {'FINISHED'}
     assert "shrinkWrap1" not in c.modifiers
     _select(a, t2, active=t2)
     assert bpy.ops.allset.shrink_wrap_edit(action='REMOVE_TARGET') == {'FINISHED'}
-    assert md.target is None
+    assert target(md) is None
 
 
 def test_lattice_reset_and_remove_tweaks():

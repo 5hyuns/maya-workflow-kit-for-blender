@@ -388,8 +388,9 @@ def test_proximity_wrap_and_shrink_wrap():
     _select(cube, drv)
     assert bpy.ops.allset.deformer(kind='SHRINK_WRAP') == {'FINISHED'}
     sw = cube.modifiers["shrinkWrap1"]
-    assert sw.type == 'SHRINKWRAP' and sw.target == drv and sw.wrap_method == 'PROJECT'
-    assert sw.use_negative_direction and not sw.use_positive_direction and sw.vertex_group == "shrinkWrap1"
+    # Toward Inner Object: the kit's toward-centre node (operators/shrink_wrap_nodes.py), weights shrinkWrap1
+    sw_nodes = import_module(kit.MODULE + ".operators.shrink_wrap_nodes")
+    assert sw_nodes.is_node(sw) and sw_nodes.target(sw) == drv and "shrinkWrap1" in cube.vertex_groups
     assert set(bpy.context.selected_objects) == {cube, drv}
     rows = dict(_rows(cube, sw))
     assert rows["Offset"] == "0" and rows["Bidirectional"] == "off" and rows["Along X"] == "off", rows

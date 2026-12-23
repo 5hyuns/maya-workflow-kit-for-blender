@@ -149,8 +149,7 @@ WINDOWS = [
         F("along_z", "", "bool", False, text="Along Z")], _create('SHRINK_WRAP'), paths=("Deform/ShrinkWrap",),
         old_axes=lambda v: scene_axes.old_swap(v, "along_y", "along_z"),
         missing=("Closest If No Intersection", "Target Inflation", "Bounding Box Center", "Axis Reference",
-                 "Single ShrinkWrap Node (one modifier per object)", "Toward Center (Blender: closest point)",
-                 ENVELOPE)),
+                 "Single ShrinkWrap Node (one modifier per object)", ENVELOPE)),
     # Cluster Options: Relative mode off, Envelope 1
     Window("deform_cluster", "Cluster Options", "Create", ("allset.cluster", {}), [
         F("envelope", "Envelope:", "float", 1.0, lo=0.0, hi=1.0)], _cluster, paths=("Deform/Cluster",),

@@ -329,8 +329,9 @@ NOTICES.update({
                     "Maya's wire rule (dropoff, rotation, dropoff locators); select the objects, then the curve."),
     "Deform/Wire#2/Add Holder": ("No holders", "Blender's kit wire has no holder curves: limit the wire with its "
                                  "Dropoff distance or paint its weights (Paint Weights > Wire)."),
-    **{f"Deform/ShrinkWrap#2/{item}": ("No inner object", "Blender's Shrinkwrap has no inner object: Projection "
-                                       "Toward Inner Object projects along the inverted normals.")
+    **{f"Deform/ShrinkWrap#2/{item}": ("No inner object", "Blender has no inner object: "
+                                       "Projection Toward Inner Object moves each point toward the object's pivot, "
+                                       "onto the target.")
        for item in ("Set Inner Object", "Remove Inner Object")},
     "Deform/Point On Curve": ("Hook", "Blender hooks the selected control point to locator1 (Maya fits the curve "
                               "through the point by least squares)."),
