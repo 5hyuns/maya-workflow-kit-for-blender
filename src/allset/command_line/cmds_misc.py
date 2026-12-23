@@ -146,6 +146,11 @@ def _picked_first():
     return cb_nodes.picked_first()
 
 
+def _picked_order():
+    from ..ui import cb_nodes
+    return cb_nodes.picked_order()
+
+
 _LIST_FLAGS = {"replace", "r", "add", "af", "addFirst", "toggle", "tgl", "deselect", "d"}
 
 
@@ -195,10 +200,34 @@ def _node_names():
 
 
 def match_nodes(pattern):
-    """The non-DAG node names a wildcard ``pattern`` matches, in name order (ls and select share it, after the DAG
-    nodes the shim's ``_match`` gives)."""
+    """Every node name a wildcard ``pattern`` matches: transforms, shapes, joints and non-DAG nodes, case-sensitive,
+    in plain byte order of the short name like Maya (capitals before lowercase: pCube1, pSphere1, particle1, persp;
+    DAG and non-DAG nodes mixed: ffd1, ffd1Lattice; the order nodes were made in doesn't count). ls and select both
+    use it."""
     import fnmatch
-    return sorted(n for n in _node_names() if fnmatch.fnmatchcase(n, pattern))
+    from .cmds_rig_common import joint_names
+    names = []
+    for ob in bpy.context.scene.objects:
+        names += [ob.name, _shim.shape_of(ob)]
+    names += joint_names() + _node_names()
+    return sorted({n for n in names if n and fnmatch.fnmatchcase(n, pattern)})
+
+
+def expand_names(names):
+    """``select``'s names with each wildcard replaced by the nodes it matches (``match_nodes``): the arguments in
+    their order, name order only within one argument (select "pS*" "pC*" = pSphere1, pSphereShape1, pCube1,
+    pCubeShape1). A wildcard that matches nothing fails the whole command before the selection changes, like Maya:
+    "No object matches name: <pattern>" (with -add too, and when the other names match)."""
+    out = []
+    for n in names:
+        if _wild(n):
+            hits = match_nodes(n)
+            if not hits:
+                raise ValueError(f"No object matches name: {n}")
+            out += hits
+        else:
+            out.append(n)
+    return list(dict.fromkeys(out))
 
 
 def select_names(names, flags=()):
@@ -246,7 +275,7 @@ def _select_list(names, on, now):
     from ..operators import dag
     dag.set_picked(bpy.context, objects)
     shapes = [o.name for o in objects if o not in transforms]
-    set_extra_selection(nodes, first=bool(first) and bool(transforms), shapes=shapes)
+    set_extra_selection(nodes, first=bool(first) and bool(transforms), shapes=shapes, order=out)
     return None
 
 
@@ -264,6 +293,8 @@ def _extend_shim():
         dag_names = [n for n in names if any(c in str(n) for c in "*?") or _dag(n) is not None]
         node_names = [n for n in names if n not in dag_names]
         node_names += [m for n in dag_names if _wild(n) for m in match_nodes(n)]     # ls "*Shape*": DG nodes too
+        if not (mats or texs or kw.get("selection") or kw.get("sl")) and any(_wild(n) for n in names):
+            return _ls_names(names, kw)
         if mats or texs:
             out = [n for n, t in _node_list() if (mats and t in _material_types()) or (texs and t == "file")]
             return [n for n in out if not names or n in node_names]
@@ -276,6 +307,10 @@ def _extend_shim():
             out = ls0(**kw)
         extra = []
         if kw.get("selection") or kw.get("sl"):
+            order = _picked_order() if not names and not set(kw) - {"selection", "sl", "long", "l"} else None
+            if order is not None:           # the selection list as select made it (pSphere1, pSphereShape1, pCube1)
+                return [ls0(n, long=True)[0] if (kw.get("long") or kw.get("l")) and _dag(n) is not None else n
+                        for n in order]
             extra = extra_selection() if not names else []
             if extra and (kw.get("long") or kw.get("l")):
                 extra = [ls0(n, long=True)[0] if _is_shape(n) else n for n in extra]
@@ -289,11 +324,27 @@ def _extend_shim():
                 extra.append(found.name)
         return out + [n for n in extra if n not in out]
 
+    def _ls_names(names, kw):
+        """ls with wildcards: each argument in its order, a wildcard's nodes in name order (``match_nodes``), the
+        flags (-type, -long) on each node."""
+        types = kw.get("type", kw.get("typ"))
+        types = [] if types is None else list(types) if isinstance(types, (list, tuple)) else [types]
+        out = []
+        for n in names:
+            for m in (match_nodes(n) if _wild(n) else [n]):
+                if _dag(m) is not None:
+                    got = ls0(m, **kw)
+                else:
+                    found = _node(m)
+                    got = [found.name] if found is not None and (
+                        not types or any(x in _chain(found.type) for x in types)) else []
+                out += [x for x in got if x not in out]
+        return out
+
     def select(*args, **kwargs):
         names = list(_flatten(args))
         if any(_wild(n) for n in names):
-            # select "camera*" = the nodes ls "camera*" lists (camera1, cameraShape1), like Maya
-            names = list(dict.fromkeys(m for n in names for m in ((ls(n) or [n]) if _wild(n) else [n])))
+            names = expand_names(names)     # select "camera*" = the nodes ls "camera*" lists, like Maya
         found_sets = [_node(n) for n in names if not any(c in str(n) for c in "*?") and _dag(n) is None]
         if names and len(found_sets) == len(names) and all(f is not None and f.kind == 'SET' for f in found_sets) \
                 and set(kwargs) <= _SET_SELECT_FLAGS:

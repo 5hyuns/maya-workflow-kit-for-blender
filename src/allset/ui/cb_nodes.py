@@ -226,7 +226,7 @@ def region_drawn():
 # draws it picked, W puts the manipulator on it) while the transform itself is not in Maya's selection list
 # ("shapes" holds those objects' names).
 
-_picked_nodes = {"items": [], "first": False, "sig": None, "shapes": ()}
+_picked_nodes = {"items": [], "first": False, "sig": None, "shapes": (), "order": None}
 
 
 def _object_signature(context=None):
@@ -244,14 +244,17 @@ def _object_signature(context=None):
     return tuple(o.name for o in sel)
 
 
-def set_picked_nodes(names, first=False, context=None, shapes=()):
+def set_picked_nodes(names, first=False, context=None, shapes=(), order=None):
     """Make ``names`` the nodes picked beside the object selection (``first``: before the objects, like Maya's
     select -addFirst and a click on a deformer node's name in the Channel Box INPUTS). ``shapes``: the selected
-    objects whose shape is among ``names`` without the transform (select cameraShape1)."""
+    objects whose shape is among ``names`` without the transform (select cameraShape1). ``order``: the whole
+    selection list (objects and nodes) in Maya's order when the nodes sit between the objects (select "p*" =
+    pCube1, pCubeShape1, pSphere1, pSphereShape1)."""
     _picked_nodes["items"] = list(names)
     _picked_nodes["first"] = bool(first) and bool(names)
     _picked_nodes["sig"] = _object_signature(context) if names else None
     _picked_nodes["shapes"] = tuple(shapes) if names else ()
+    _picked_nodes["order"] = tuple(order) if names and order is not None and set(names) <= set(order) else None
 
 
 def picked_nodes(context=None):
@@ -262,6 +265,15 @@ def picked_nodes(context=None):
         set_picked_nodes([])
         return []
     return list(_picked_nodes["items"])
+
+
+def picked_order(context=None):
+    """The whole selection list in the order ``set_picked_nodes`` was given it, None when it gave none or the
+    selection changed since."""
+    if not picked_nodes(context):
+        return None
+    order = _picked_nodes["order"]
+    return None if order is None else list(order)
 
 
 def picked_first(context=None):

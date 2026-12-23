@@ -3238,3 +3238,46 @@ def test_envelope_range():
             ("softMod Falloff Radius", "operators.hook_envelope.radius_set", env._soft_mod,
              entries("softMod1", "falloffRadius", "fr", -1.0)),
         ])
+
+
+# --- ls / select name wildcards: order, case, no match, joints -----------------------------------------------------
+
+def test_wildcard_order():
+    """ls and select with a name wildcard take its nodes from one matcher (cmds_misc.match_nodes: byte order of the
+    short name, DAG and non-DAG nodes mixed, joints too); select's names go through cmds_misc.expand_names (a
+    pattern that matches nothing fails the whole command), from the script commands and the Command Line."""
+    import test_wildcard_order_one_rule as wo
+    runner = _mod("command_line.runner")
+
+    def scene():
+        wo._scene()
+        wo._joints()
+
+    def fails(run):
+        try:
+            run()
+        except ValueError:
+            return
+        raise AssertionError("no error")
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Wildcard match and order", "command_line.cmds_misc.match_nodes", scene, {
+                "ls": lambda _s: cmds.ls("p*"),
+                "ls -long": lambda _s: cmds.ls("p*", long=True),
+                "ls -type joint": lambda _s: cmds.ls("joint*", type="joint"),
+                "select": lambda _s: cmds.select("p*"),
+                "select joints": lambda _s: cmds.select("joint*"),
+                "Command Line ls": lambda _s: runner.run('cmds.ls("p*")', remember=False),
+                "Command Line select": lambda _s: runner.run('cmds.select("p*")', remember=False),
+            }),
+            ("select names with wildcards", "command_line.cmds_misc.expand_names", scene, {
+                "select": lambda _s: cmds.select("pS*", "pC*"),
+                "select -add": lambda _s: cmds.select("pC*", add=True),
+                "select joints": lambda _s: cmds.select("joint*"),
+                "select no match": lambda _s: fails(lambda: cmds.select("nonexistent*")),
+                "Command Line select": lambda _s: runner.run('cmds.select("pS*")', remember=False),
+            }),
+        ])
+    _clean()

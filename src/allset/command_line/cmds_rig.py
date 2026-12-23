@@ -277,7 +277,9 @@ def _ls(fn, args, kwargs):
             if "constraint" in special or n.type in special:
                 out.append(n.name)
         if names:
-            out = [n for n in out if n in names]
+            from . import cmds_misc
+            hits = {m for n in names for m in (cmds_misc.match_nodes(n) if cmds_misc._wild(n) else [n])}
+            out = [n for n in out if n in hits]
         if sl:
             chosen = set(_ls(fn, (), {"sl": True}) or [])
             out = [n for n in out if n in chosen]
@@ -304,7 +306,11 @@ def _ls(fn, args, kwargs):
 
 
 def _select(fn, args, kwargs):
+    from . import cmds_misc
     names = [str(n) for n in _flatten(args)]
+    wild = any(cmds_misc._wild(n) for n in names)
+    if wild:        # select "joint*": the joints and other nodes the pattern matches (cmds_misc.expand_names)
+        names = cmds_misc.expand_names(names)
     joint_hits = [n for n in names if _is_joint(n)]
     if joint_hits:
         _select_joints(joint_hits, add=bool(_flag(kwargs, "add", None, False)))
@@ -315,7 +321,7 @@ def _select(fn, args, kwargs):
     act = bpy.context.view_layer.objects.active
     if act is not None and act.type == 'ARMATURE' and act.mode == 'POSE':
         _object_mode(bpy.context)       # Maya: picking objects leaves joint selection
-    return PASS
+    return fn(*names, **kwargs) if wild else PASS
 
 
 def _delete(fn, args, kwargs):
