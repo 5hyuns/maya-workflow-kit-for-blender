@@ -14268,8 +14268,8 @@
   "Tooltips/ui/cb_panel": {
    "Maya Attribute Editor tab of the dock": "Maya Attribute Editor tab of the dock",
    "Maya Modeling Toolkit tab of the dock": "Maya Modeling Toolkit tab of the dock",
+   "Pick this node and show its attributes (Maya: click the node name in INPUTS)": "Pick this node and show its attributes (Maya: click the node name in INPUTS)",
    "Rename this node (click the name, type, Enter)": "Rename this node (click the name, type, Enter)",
-   "Show or hide this node's attributes (Maya: click the node name in INPUTS)": "Show or hide this node's attributes (Maya: click the node name in INPUTS)",
    "The Channel Box name editor popover (called by allset.cb_rename only)": "The Channel Box name editor popover (called by allset.cb_rename only)"
   },
   "Tooltips/ui/cb_points": {

@@ -6251,7 +6251,7 @@ STRINGS = {
     'Show or hide the weight colours while painting skin weights (Maya Alt+C, Toggle Color Feedback)': 'スキンウェイトのペイント中にウェイトカラーを表示 / 非表示 (Maya Alt+C、カラーフィードバックの切り替え)',
     'Show or hide this Status Line group (Maya collapse handle)': 'このステータスライングループを表示 / 非表示 (Maya の折りたたみハンドル)',
     "Show or hide this blendShape's targets": 'この blendShape のターゲットを表示 / 非表示',
-    "Show or hide this node's attributes (Maya: click the node name in INPUTS)": 'このノードのアトリビュートを表示 / 非表示 (Maya: INPUTS のノード名をクリック)',
+    "Pick this node and show its attributes (Maya: click the node name in INPUTS)": 'このノードを選んでアトリビュートを表示 (Maya: INPUTS のノード名をクリック)',
     "Show the Attribute Editor, the Channel Box / Layer Editor or the Modeling Toolkit: the tab stack's tab, or a\nfloating window when the layout has no tab stack (Maya Windows > General Editors)": 'アトリビュートエディタ、チャンネルボックス / レイヤエディタ、またはモデリングツールキットを表示: タブスタックのタブ、または\nレイアウトにタブスタックがない場合はフローティングウィンドウ (Maya ウィンドウ > 一般エディタ)',
     'Show the camera this view looks through in the Attribute Editor (Maya View > Camera Attribute Editor)': 'このビューが通して見ているカメラをアトリビュートエディタに表示 (Maya ビュー > カメラのアトリビュートエディタ)',
     "Show the object's material in the Attribute Editor (Maya Material Attributes)": 'オブジェクトのマテリアルをアトリビュートエディタに表示 (Maya マテリアルアトリビュート)',

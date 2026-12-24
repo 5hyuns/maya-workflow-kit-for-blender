@@ -6251,7 +6251,7 @@ STRINGS = {
     'Show or hide the weight colours while painting skin weights (Maya Alt+C, Toggle Color Feedback)': '繪製蒙皮權重時顯示或隱藏權重顏色 (Maya Alt+C，切換顏色反饋)',
     'Show or hide this Status Line group (Maya collapse handle)': '顯示或隱藏此狀態行組 (Maya 折疊手柄)',
     "Show or hide this blendShape's targets": '顯示或隱藏此 blendShape 的目標',
-    "Show or hide this node's attributes (Maya: click the node name in INPUTS)": '顯示或隱藏此節點的屬性 (Maya：在 INPUTS 中單擊節點名稱)',
+    "Pick this node and show its attributes (Maya: click the node name in INPUTS)": '選擇此節點並顯示其屬性 (Maya：在 INPUTS 中單擊節點名稱)',
     "Show the Attribute Editor, the Channel Box / Layer Editor or the Modeling Toolkit: the tab stack's tab, or a\nfloating window when the layout has no tab stack (Maya Windows > General Editors)": '顯示屬性編輯器、通道盒 / 層編輯器或建模工具包：選項卡堆棧中的選項卡，若佈局中沒有選項卡堆棧\n則顯示為浮動視窗 (Maya 視窗 > 常規編輯器)',
     'Show the camera this view looks through in the Attribute Editor (Maya View > Camera Attribute Editor)': '在屬性編輯器中顯示此視圖所透過的攝影機 (Maya 視圖 > 攝影機屬性編輯器)',
     "Show the object's material in the Attribute Editor (Maya Material Attributes)": '在屬性編輯器中顯示對象的材質 (Maya 材質屬性)',

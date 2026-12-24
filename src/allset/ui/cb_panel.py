@@ -212,7 +212,7 @@ def node_row(lines, ob, node, label, tip="", active=True):
 
 
 class ALLSET_OT_cb_node_toggle(bpy.types.Operator):
-    """Show or hide this node's attributes (Maya: click the node name in INPUTS)"""
+    """Pick this node and show its attributes (Maya: click the node name in INPUTS)"""
     bl_idname = "allset.cb_node_toggle"
     bl_label = "Expand Node"
     bl_options = {'INTERNAL'}     # no undo step: Maya's expansion is UI state
