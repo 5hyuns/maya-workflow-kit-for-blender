@@ -37,6 +37,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Hotkeys and editor buttons use the option box** (#985): a command with an option box runs with the option box
+  values from every entry, including its hotkey and editor buttons such as the Pose Editor's Create Pose Interpolator.
+- **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
+  last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
 - **Joint Visibility keys** (#983): a joint's Visibility is a keyable channel like Maya's. Set Key (S), Key All
   Keyable and Key Selected key it, the key holds its value until the next one, and the Channel Box row shows it keyed.
 - **Joints under a hidden joint** (#984): the Joint Tool no longer picks a joint whose parent joint is hidden.
