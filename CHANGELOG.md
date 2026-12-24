@@ -33,6 +33,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Point or Orient after Parent fails with "Object is already connected.", the same constraint again adds targets to
   the existing node, and Parent after Point or Orient keeps both with the object following the Parent constraint
   (after both Point and Orient, Parent fails too).
+- **Constraints over keys or drivers** (#956): a constraint on a channel that keys, a Set Driven Key, an expression or a
+  connection drives never fails, from the menu or the script commands; the constraint wins and the keys stay, and
+  Constrain > Parent holds the object where it was at every frame.
 - **Constraint nodes in wildcards** (#953): `ls "*Constraint*"`, `ls "pCube2_*"` and `select "*parentConstraint*"` find
   constraint nodes, sorted by name like other nodes.
 - **joint -dof** (#954): `joint -q -dof` and `joint -e -dof "xz"` read and set a joint's degrees of freedom; IK leaves a
