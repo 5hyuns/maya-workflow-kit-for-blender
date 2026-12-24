@@ -177,11 +177,28 @@ def _shell_count(me):
     return len({find(p.vertices[0]) for p in me.polygons})
 
 
+ORDER = "allset_separate_order"     # face attribute: the face numbers of the mesh Mesh > Separate splits
+PICKED = "allset_separate_picked"   # face attribute: the shells of the faces picked for Mesh > Separate
+
+
 def separate(context, ob, marked=None, numbers=None):
-    """Maya Separate on one mesh object: shells -> ``polySurfaceN`` under a group with the original name. ``marked``
-    (an int face attribute): Separate of the marked faces after Duplicate / Extract (``_split_marked``; ``numbers``
-    = the int face attribute holding the face numbers that order the pieces)."""
-    pieces = (_split_marked(context, ob, marked, numbers) if marked else None) or _split_loose(context, ob)
+    """Maya Separate on one mesh object: shells -> ``polySurfaceN`` under a group with the original name, numbered by
+    their lowest face number, all selected in that order with the last one the lead. ``marked`` (an int face
+    attribute): Separate of the marked faces' shells (picked faces, the copies of Duplicate / Extract:
+    ``_split_marked``); ``numbers``: the int face attribute holding the face numbers that order the pieces (default:
+    the mesh's own)."""
+    own = numbers is None                # Mesh > Separate: the pieces go by the mesh's own face numbers
+    if own:
+        numbers = ORDER
+        attr = ob.data.attributes.get(ORDER) or ob.data.attributes.new(ORDER, 'INT', 'FACE')
+        attr.data.foreach_set("value", range(len(ob.data.polygons)))
+    pieces = (_split_marked(context, ob, marked, numbers) if marked else None) or sorted(
+        _split_loose(context, ob), key=lambda piece: _first_number(piece, numbers))
+    if own:
+        for piece in pieces:
+            attr = piece.data.attributes.get(ORDER)
+            if attr is not None:
+                piece.data.attributes.remove(attr)
     if len(pieces) < 2:
         return None, pieces
     name = ob.name
@@ -220,7 +237,9 @@ def separate(context, ob, marked=None, numbers=None):
         o.select_set(False)
     for piece in pieces:
         piece.select_set(True)
-    context.view_layer.objects.active = pieces[0]
+    context.view_layer.objects.active = pieces[-1]        # Maya: picked in their order, the last one the lead
+    from . import pick_order
+    pick_order.set_order(context, pieces)
     return grp, pieces
 
 
@@ -513,16 +532,62 @@ class ALLSET_OT_separate(bpy.types.Operator):
         return context.mode == 'OBJECT' and bool(_mesh_selection(context))
 
     def execute(self, context):
-        if context.mode == 'EDIT_MESH':      # components selected: Blender's separate by loose parts
-            return bpy.ops.mesh.separate(type='LOOSE')
+        if context.mode == 'EDIT_MESH':
+            return self._picked_faces(context)
         made, single = [], []
-        for ob in _mesh_selection(context):
+        for ob in pick_sequence(context, _mesh_selection(context)):     # Maya: in the order they were picked
             grp, pieces = separate(context, ob)
             (made if grp else single).append(ob.name if grp is None else grp.name)
         if not made:
             self.report({'WARNING'}, "Separate: the mesh has only one piece")
             return {'CANCELLED'}
         results.result(self, f"Separate: {', '.join(made)}")
+        return {'FINISHED'}
+
+    def _picked_faces(self, context):
+        """Maya Separate of picked faces: the shells holding them each become a piece, the other shells one piece
+        (two or more) or a piece too (one); faces of one mesh only, nothing for vertices or edges."""
+        obs = [ob for ob in context.objects_in_mode_unique_data if ob.type == 'MESH'
+               and any(f.select and not f.hide for f in bmesh.from_edit_mesh(ob.data).faces)]
+        if len(obs) != 1:
+            self.report({'WARNING'}, "Separate works on selected objects or on faces from one single object")
+            return {'CANCELLED'}
+        ob = obs[0]
+        bm = bmesh.from_edit_mesh(ob.data)
+        layer = bm.faces.layers.int.get(PICKED) or bm.faces.layers.int.new(PICKED)
+        todo = {f for f in bm.faces if f.select and not f.hide}
+        shells = 0
+        seen = set()
+        for f in bm.faces:
+            f[layer] = 0
+        for start in bm.faces:            # every face of a picked face's shell (faces sharing a vertex)
+            if start in seen:
+                continue
+            shells += 1
+            shell, stack = {start}, [start]
+            while stack:
+                for v in stack.pop().verts:
+                    for g in v.link_faces:
+                        if g not in shell:
+                            shell.add(g)
+                            stack.append(g)
+            seen |= shell
+            if shell & todo:
+                for g in shell:
+                    g[layer] = 1
+        if shells < 2:
+            bm.faces.layers.int.remove(layer)
+            bmesh.update_edit_mesh(ob.data)
+            self.report({'WARNING'}, "Separate: the mesh has only one piece")
+            return {'CANCELLED'}
+        bmesh.update_edit_mesh(ob.data)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        grp, pieces = separate(context, ob, PICKED)
+        for piece in pieces:
+            attr = piece.data.attributes.get(PICKED)
+            if attr is not None:
+                piece.data.attributes.remove(attr)
+        results.result(self, f"Separate: {grp.name if grp else ob.name}")
         return {'FINISHED'}
 
 

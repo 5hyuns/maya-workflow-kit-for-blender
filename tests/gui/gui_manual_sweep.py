@@ -175,26 +175,28 @@ def m63_5_separated():
           group is not None and group.type == 'EMPTY' and kids == ["polySurface1", "polySurface2"])
     check("[M63-5] Separate: pieces at Translate 0",
           all(near(bpy.data.objects[n].location, (0, 0, 0)) for n in kids))
-    # edit mode Separate = Blender's mesh.separate (loose parts), no group, Blender names
+    # edit mode Separate of picked faces = Maya's: the picked face's shell a piece, the other shell a piece too,
+    # polySurfaceN under a group with the mesh's name, object mode after
     me = bpy.data.meshes.new("parts")
     bm = bmesh.new()
     for x in (0.0, 3.0):
         v = [bm.verts.new((x + a, b, 0)) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        bm.faces.new(v)
+        bm.faces.new(v).select = x == 3.0
     bm.to_mesh(me)
     bm.free()
     ob = bpy.data.objects.new("parts", me)
     bpy.context.scene.collection.objects.link(ob)
     select_only(ob)
-    C["before_sep"] = len(bpy.data.objects)
     with override():
         bpy.ops.object.mode_set(mode='EDIT')
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
         bpy.ops.allset.separate()
-        bpy.ops.object.mode_set(mode='OBJECT')
-    new = sorted(o.name for o in bpy.data.objects if o.name.startswith("parts"))
-    check(f"[M63-5] edit mode Separate = Blender's (loose parts, Blender names, no group: {new})",
-          len(bpy.data.objects) == C["before_sep"] + 1 and new == ["parts", "parts.001"]
-          and bpy.data.objects["parts.001"].parent is None)
+    group = bpy.data.objects.get("parts")
+    kids = sorted(o.name for o in group.children) if group else []
+    check(f"[M63-5] edit mode Separate of a picked face: parts group with polySurface3 / polySurface4, object mode "
+          f"({group and group.type}, {kids}, {bpy.context.mode})",
+          group is not None and group.type == 'EMPTY' and kids == ["polySurface3", "polySurface4"]
+          and bpy.context.mode == 'OBJECT')
 
 
 # --- [M69-3] Ctrl+Alt+S increment and save -----------------------------------------------------------------
