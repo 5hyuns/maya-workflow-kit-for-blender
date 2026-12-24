@@ -119,24 +119,33 @@ def attr_label(node, key):
 
 class Chan:
     """One driven / driver attribute: the ID that holds its animation data, the full data path + index, the struct
-    and attribute that hold the value, and the struct that takes hidden blendWeighted input properties."""
-    __slots__ = ("id", "path", "index", "struct", "attr", "host")
+    and attribute that hold the value, and the struct that takes hidden blendWeighted input properties. ``mul`` /
+    ``add``: the attribute's value = ``mul`` x the stored value + ``add`` (a joint's Translate, read from one bone
+    location component; 1 / 0 elsewhere)."""
+    __slots__ = ("id", "path", "index", "struct", "attr", "host", "mul", "add")
 
-    def __init__(self, id_, path, index, struct, attr, host):
+    def __init__(self, id_, path, index, struct, attr, host, mul=1.0, add=0.0):
         self.id, self.path, self.index, self.struct, self.attr, self.host = id_, path, index, struct, attr, host
+        self.mul, self.add = mul, add
+
+    @property
+    def mapped(self):
+        return self.mul != 1.0 or self.add != 0.0
 
     def get(self):
         if self.attr.startswith('["'):
             return float(self.struct[self.attr[2:-2]])
         value = getattr(self.struct, self.attr)
-        return float(value[self.index] if self.index >= 0 else value)
+        return float(value[self.index] if self.index >= 0 else value) * self.mul + self.add
 
     def set(self, value):
         if self.attr.startswith('["'):
             name = self.attr[2:-2]
             self.struct[name] = type(self.struct[name])(value)
             self.id.update_tag()
-        elif self.index >= 0:
+            return
+        value = (value - self.add) / self.mul
+        if self.index >= 0:
             getattr(self.struct, self.attr)[self.index] = value
         else:
             setattr(self.struct, self.attr, type(getattr(self.struct, self.attr))(value))
@@ -188,11 +197,26 @@ def chan(node, key):
             return None
     elif key not in cb.MAIN_BY_KEY:
         return None
-    path, idx, _kind = cb.channel_path(key)
+    path, idx, kind = cb.channel_path(key)
     full = cb.full_path(node, path)
     if full is None:
         return None
+    if kind == "LOC" and cb.is_bone(node):
+        return joint_translate_chan(node, idx, full)
     return Chan(node.id_data, full, idx, node, path, node)
+
+
+def joint_translate_chan(pb, axis, full):
+    """The Chan of joint ``pb``'s Translate ``axis``: the number the Channel Box shows (``cb_nodes.joint_translate``),
+    on the bone location component it reads (``cb_nodes.joint_location_indices``), so a driver reads and a driven key
+    moves the joint along its Translate axis, like Maya. A Translate axis that reads more than one component (a joint
+    whose orient is not a quarter turn of its bone) uses the one it reads most."""
+    from ..ui import cb_nodes
+    ids = cb_nodes.joint_location_indices(pb, axis)
+    j = ids[0] if len(ids) == 1 else cb_nodes.joint_lock_index(pb, axis)
+    mul = cb_nodes.joint_translate_axes(pb)[axis][j]
+    add = cb_nodes.joint_translate(pb)[axis] - mul * pb.location[j]
+    return Chan(pb.id_data, full, j, pb, "location", pb, mul, add)
 
 
 def raw_value(node, key):
@@ -279,19 +303,42 @@ def curve_scale(driver_key):
     return 1.0 / k if driver_key in LENGTH_KEYS and k < 1.0 else 1.0
 
 
-def fcurve_scale(fc):
-    """The x scale a kit SDK curve was made with (``sdk*<s>`` expression; plain average = 1)."""
+def driver_expression(d, scale):
+    """The SDK curve driver expression that turns driver channel ``d``'s stored value into the curve x: its value
+    (``Chan.mul`` / ``add``) x ``scale``; None = the plain value (an AVERAGE driver)."""
+    if not d.mapped and scale == 1.0:
+        return None
+    x = VAR
+    if d.mapped:
+        x = f"({VAR}*{d.mul!r}{'-' if d.add < 0 else '+'}{abs(d.add)!r})"
+    return x if scale == 1.0 else f"{x}*{scale:g}"
+
+
+def fcurve_map(fc):
+    """(mul, add, scale) of a kit SDK curve: curve x = (driver value x mul + add) x scale (``driver_expression``;
+    plain average = (1, 0, 1))."""
     d = fc.driver
-    if d.type == 'SCRIPTED' and d.expression.startswith(VAR + "*"):
-        try:
-            return float(d.expression[len(VAR) + 1:])
-        except ValueError:
-            return 1.0
-    return 1.0
+    if d.type != 'SCRIPTED':
+        return 1.0, 0.0, 1.0
+    import re
+    num = r"([-+]?[0-9.]+(?:e[-+]?[0-9]+)?)"
+    m = re.fullmatch(rf"{VAR}\*{num}", d.expression)
+    if m:
+        return 1.0, 0.0, float(m.group(1))
+    m = re.fullmatch(rf"\({VAR}\*{num}([-+]){num}\)(?:\*{num})?", d.expression)
+    if m:
+        add = float(m.group(3)) * (-1.0 if m.group(2) == '-' else 1.0)
+        return float(m.group(1)), add, float(m.group(4)) if m.group(4) else 1.0
+    return 1.0, 0.0, 1.0
+
+
+def fcurve_scale(fc):
+    """The x scale a kit SDK curve was made with (curve x per driver value, ``fcurve_map``)."""
+    return fcurve_map(fc)[2]
 
 
 def input_x(fc):
-    """The curve x a per-driver SDK curve sits at now (its driver's raw value x its scale)."""
+    """The curve x a per-driver SDK curve sits at now (its driver's value x its scale)."""
     t = _target(fc)
     if t.id is None:
         return 0.0
@@ -299,9 +346,54 @@ def input_x(fc):
         value = t.id.path_resolve(t.data_path)
     except ValueError:
         return 0.0
-    return float(value) * fcurve_scale(fc)
+    mul, add, scale = fcurve_map(fc)
+    return (float(value) * mul + add) * scale
+
+
+# --- driven value map ----------------------------------------------------------------------------
+# A driven joint Translate keeps its SDK keys in Translate numbers; the channel's driver curve maps them onto the
+# bone location component (stored = (value - add) / mul) with an Envelope modifier: reference 0, range 0 - 1, one
+# control point whose min / max are the stored values of 0 and 1.
+
+def add_value_map(fc, c):
+    """Give channel ``c``'s driver curve ``fc`` the value map of ``c`` (nothing for an unmapped channel)."""
+    if not c.mapped:
+        return
+    mod = fc.modifiers.new('ENVELOPE')
+    mod.reference_value, mod.default_min, mod.default_max = 0.0, 0.0, 1.0
+    point = mod.control_points.add(0.0)
+    point.min, point.max = -c.add / c.mul, (1.0 - c.add) / c.mul
+
+
+def _value_map(fc):
+    return next((m for m in fc.modifiers if m.type == 'ENVELOPE' and len(m.control_points) == 1), None)
+
+
+def value_map_last(fc):
+    """Put a channel driver curve's value map back at the end of its modifiers (after a Cycles modifier added for
+    Maya infinity, which works only as the first one)."""
+    mod = _value_map(fc)
+    if mod is None or fc.modifiers[-1] == mod:
+        return
+    p = mod.control_points[0]
+    lo, hi = p.min, p.max
+    fc.modifiers.remove(mod)
+    mod = fc.modifiers.new('ENVELOPE')
+    mod.reference_value, mod.default_min, mod.default_max = 0.0, 0.0, 1.0
+    p = mod.control_points.add(0.0)
+    p.min, p.max = lo, hi
+
+
+def unmap_value(fc, stored):
+    """The value a channel driver curve's stored output ``stored`` stands for (``add_value_map`` undone)."""
+    mod = _value_map(fc)
+    if mod is not None and not mod.mute:
+        p = mod.control_points[0]
+        if p.max != p.min:
+            return (stored - p.min) / (p.max - p.min)
+    return stored
 
 
 def input_value(fc):
-    """What a per-driver SDK curve gives now (0 for a curve without keys)."""
-    return fc.evaluate(input_x(fc)) if len(fc.keyframe_points) else 0.0
+    """What a per-driver SDK curve gives now (0 for a curve without keys), in the channel's own numbers."""
+    return unmap_value(fc, fc.evaluate(input_x(fc))) if len(fc.keyframe_points) else 0.0

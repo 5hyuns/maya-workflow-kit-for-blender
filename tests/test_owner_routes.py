@@ -3933,3 +3933,51 @@ def test_joint_script_plug_rows():
         }),
     ])
     _clean()
+
+
+# --- Set Driven Key on a joint's Translate -------------------------------------------------------------------------
+
+def test_driven_key_joint_translate_rows():
+    """Which bone location component and numbers a joint's Translate X stands for in Set Driven Key has one owner
+    (driven_key_channels.joint_translate_chan: the Channel Box Translate numbers): the window's Key with the joint as
+    driver or as driven, and Go to Previous / Next with the joint as driver."""
+    import test_driven_key_joint_one_rule as dj
+
+    def loaded(driver_joint):
+        def setup():
+            ctrl, pb, _twin = dj._scene("chain along X")
+            if driver_joint:
+                drv, dk, drn, nk = pb, "tx", ctrl, "ty"
+            else:
+                drv, dk, drn, nk = ctrl, "tx", pb, "tx"
+            bpy.ops.allset.sdk_window()
+            dj._load(drv, dk, 'DRIVER')
+            dj._load(drn, nk, 'DRIVEN')
+            return pb
+        return setup
+
+    def keyed():
+        pb = loaded(True)()
+        _ok(bpy.ops.allset.sdk_key())
+        dj._set(pb, "tx", dj._cb(pb, "tx") + 1.0)
+        _ok(bpy.ops.allset.sdk_key())
+        return pb
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Set Driven Key on a joint Translate", "operators.driven_key_channels.joint_translate_chan",
+             loaded(True), {
+                "Set Driven Key window Key (joint driver)": lambda _s: _ok(bpy.ops.allset.sdk_key()),
+            }),
+            ("Set Driven Key on a driven joint Translate", "operators.driven_key_channels.joint_translate_chan",
+             loaded(False), {
+                "Set Driven Key window Key (joint driven)": lambda _s: _ok(bpy.ops.allset.sdk_key()),
+            }),
+            ("Go to a joint driver's driven key", "operators.driven_key_channels.joint_translate_chan", keyed, {
+                "Set Driven Key window Go to Previous":
+                    lambda _s: _ok(bpy.ops.allset.sdk_go(direction='PREVIOUS')),
+            }),
+        ])
+        bpy.ops.allset.sdk_close()
+    dj._clean()

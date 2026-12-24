@@ -8,7 +8,8 @@ loads, duplicates and deletes (``sync``, ``sync_if_changed``, ``release_all``). 
 import bpy
 
 from .driven_key_channels import (HELPER, HELPER_NAME, INPUT_PROP, VAR, Chan, _id_type, _inputs, _reads, _target,
-                                  chan, curve_scale, input_value, input_x, is_blend, is_sdk)
+                                  add_value_map, chan, curve_scale, driver_expression, input_value, input_x, is_blend,
+                                  is_sdk)
 
 from .. import update_summary
 
@@ -79,16 +80,17 @@ def _new_curve(c):
     while len(fc.keyframe_points):
         fc.keyframe_points.remove(fc.keyframe_points[0], fast=True)
     fc.extrapolation = 'CONSTANT'   # Maya infinity Constant (5.x driver curves start LINEAR)
+    add_value_map(fc, c)            # keys in the channel's own numbers (a joint's Translate)
     return fc
 
 
 def _sdk_curve(c, d, driver_key):
     """A new one-driver SDK curve on ``c`` reading driver channel ``d``."""
     fc = _new_curve(c)
-    scale = curve_scale(driver_key)
-    if scale != 1.0:   # a simple expression: no Python auto-run needed
+    expression = driver_expression(d, curve_scale(driver_key))
+    if expression is not None:   # a simple expression: no Python auto-run needed
         fc.driver.type = 'SCRIPTED'
-        fc.driver.expression = f"{VAR}*{scale:g}"
+        fc.driver.expression = expression
     else:
         fc.driver.type = 'AVERAGE'
     var = fc.driver.variables.new()

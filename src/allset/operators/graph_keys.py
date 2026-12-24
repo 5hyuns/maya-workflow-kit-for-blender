@@ -635,6 +635,8 @@ def set_infinity(fc, side, mode):
         if cyc is None:
             cyc = fc.modifiers.new('CYCLES')
             cyc.mode_before = cyc.mode_after = 'NONE'
+            from .driven_key_channels import value_map_last
+            value_map_last(fc)        # a driven joint Translate's value map stays after it
         setattr(cyc, "mode_before" if side == "PRE" else "mode_after", INFINITY[mode])
     maya_tangents.set_linear_sides(fc, pre, post)
 
