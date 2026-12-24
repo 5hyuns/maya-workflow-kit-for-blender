@@ -407,6 +407,7 @@ def test_surface_bend_follows_its_handle():
     _select(surf)
     assert bpy.ops.allset.deformer(kind='BEND') == {'FINISHED'}
     handle = bpy.context.view_layer.objects.active
+    handle.scale = (1.0, 1.0, 1.0)      # bounds -1 / 1 inside the surface's extent at every place below
     md = surf.modifiers["bend1"]
     assert md.type == 'SIMPLE_DEFORM' and md.deform_axis == 'Y'
     _type(handle, md, "curvature", "60")

@@ -16,7 +16,6 @@ import re
 import bpy
 from bpy.props import EnumProperty, StringProperty
 from bpy_extras.io_utils import ImportHelper
-from mathutils import Vector
 
 from .. import results
 from .soften_harden_edges import (SMOOTH_BY_ANGLE, ALLSET_OT_soften_harden, giving_way,  # noqa: F401
@@ -144,13 +143,6 @@ _NONLINEAR_NAME = {'BEND': "bend", 'TAPER': "flare", 'STRETCH': "squash", 'TWIST
 _DEFORMABLE = {'MESH', 'CURVE', 'SURFACE', 'LATTICE'}
 
 
-def world_bounds(objects):
-    pts = [ob.matrix_world @ Vector(c) for ob in objects for c in ob.bound_box]
-    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
-    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    return lo, hi
-
-
 class ALLSET_OT_nonlinear(bpy.types.Operator):
     """Add a nonlinear deformer to the selected objects: Simple Deform with Maya's neutral start value, deforming
     around the handle ``<type>NHandle`` at the objects' bounding-box centre (Maya Deform > Nonlinear)"""
@@ -171,16 +163,9 @@ class ALLSET_OT_nonlinear(bpy.types.Operator):
         n = 1
         while f"{base}{n}" in names or f"{base}{n}Handle" in names:
             n += 1
-        # Maya: the handle sits at the bounding-box centre, pointing
-        # up (Maya +Y = Blender +Z), scaled to half the height; low / high bound -1 / 1 = the whole object.
-        lo, hi = world_bounds(obs)
-        handle = bpy.data.objects.new(f"{base}{n}Handle", None)
-        context.view_layer.active_layer_collection.collection.objects.link(handle)
-        handle.empty_display_type = 'SINGLE_ARROW'
-        handle.empty_display_size = 1.0
-        handle.location = (lo + hi) / 2
-        half = max((hi.z - lo.z) / 2, 1e-6)
-        handle.scale = (half, half, half)
+        # the handle of Deform > Nonlinear (its owner); low / high bound -1 / 1 = the whole object
+        from .deformers import nonlinear_handle
+        handle = nonlinear_handle(context, f"{base}{n}Handle", [(ob, None) for ob in obs])
         for ob in obs:
             md = ob.modifiers.new(f"{base}{n}", 'SIMPLE_DEFORM')
             md.deform_method = self.method

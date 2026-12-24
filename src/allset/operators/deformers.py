@@ -1013,20 +1013,27 @@ def _nl_values(kind, v):
     return out
 
 
-def _nonlinear(context, kind, v):
-    base, _method = NONLINEAR[kind]
-    items = _deformed(context)
-    lo, hi = _bounds(items)
-    name = new_name(base)
-    # Maya: the handle at the bounding-box centre, pointing up (Maya +Y = Blender +Z), uniform scale = half the
-    # bounding box's longest side (0.5 on the unit cube; a flat plane's width, not its zero height)
-    handle = _link(context, bpy.data.objects.new(f"{name}Handle", None))
+def nonlinear_handle(context, name, items):
+    """The handle ``name`` of a new nonlinear deformer on ``items`` (object, picked points or None), like Maya: at the
+    centre of their CV box (a curve's or surface's control points, a Bezier point's handles too, not the drawn
+    shape), not rotated, pointing up (Maya +Y = Blender +Z), one scale on all three axes = the box's largest
+    half-width (0.5 on the unit cube; a flat circle's radius on its flat axis too)."""
+    lo, hi = _bounds(items, cvs=True)
+    handle = _link(context, bpy.data.objects.new(name, None))
     handle.empty_display_type = 'SINGLE_ARROW'
     handle.empty_display_size = 1.0
     handle.location = (lo + hi) / 2
     s = max(max(hi - lo) / 2, 1e-6)
     handle.scale = (s, s, s)
     context.view_layer.update()
+    return handle
+
+
+def _nonlinear(context, kind, v):
+    base, _method = NONLINEAR[kind]
+    items = _deformed(context)
+    name = new_name(base)
+    handle = nonlinear_handle(context, f"{name}Handle", items)
     from . import deform_points
     for ob, idx in items:
         if deform_points.is_partial(ob, idx):
