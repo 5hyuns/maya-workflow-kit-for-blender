@@ -37,6 +37,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Reroot Skeleton** (#969): only the hierarchy turns over, like Maya; every joint keeps its place, pose, Rotate
+  and Rotate Order, and its Translate and Joint Orient take the difference.
+- **Orient Joint on a script-made chain** (#970): X points down each bone afterwards, so each child's Translate is
+  its bone length along X, like Maya.
 - **Rotate Order in the rig FBX export** (#968): each joint is written with its own Rotate Order and its rotation
   and keys in that order, and a rig FBX opened in the kit reads each joint's Rotate, Translate and Rotate Order from
   the file, like Maya.
