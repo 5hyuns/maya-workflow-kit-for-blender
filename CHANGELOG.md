@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Nonlinear handle fits the CVs** (#974): Deform > Nonlinear (Bend, Flare, Sine, Squash, Twist, Wave) puts the
+  handle at the centre of the object's CV box and scales it on all three axes by the box's largest half-width, like
+  Maya; on a NURBS curve or surface that is the control points, on a Bezier curve its points and handles.
 - **A lattice deforms in world space** (#973): moving an object under a lattice slides it through the lattice,
   so its points take the deformation of where they move to and points outside the box are left alone, like Maya;
   on a curve the lattice box fits the CVs, and the CVs of a whole curve are judged inside or outside on every update.
