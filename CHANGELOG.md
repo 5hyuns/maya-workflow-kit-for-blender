@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **A joint's Rotate Order** (#966): a joint turns in the order its Rotate Order names, about its own axes, like
+  Maya; the Channel Box and Attribute Editor menus, `setAttr` / `getAttr` on `rotateOrder`, Reorder Rotation and
+  Mirror Joints all use it, and new joints start xyz.
 - **A joint's Rotate and Scale in its own axes** (#965): like Maya, a joint's Rotate and Scale are read in the
   joint's own axes with X along the bone (turning about the bone is Rotate X, stretching along it is Scale X), and
   the Channel Box, Attribute Editor, `getAttr` / `setAttr`, keys, Set Driven Key and the Graph Editor curve names
