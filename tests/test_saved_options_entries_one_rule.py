@@ -23,10 +23,10 @@ def _mod(name):
 
 oow = _mod("operators.op_option_windows")
 
-# the commands of test_saved_options_one_rule plus the two whose ``invoke`` only opened the option box before
+# the commands of test_saved_options_one_rule plus Playblast, whose ``invoke`` only opened the option box before
+# (Create Set's one option, the set name, is never kept: test_outliner_create_set_runs_like_the_menu_item)
 COMMANDS = so.COMMANDS + [
     ("allset.playblast", "Windows/Playblast", "view", False),
-    ("allset.create_set", "Create/Sets/Set", "name", "mySet"),
 ]
 
 
@@ -189,5 +189,6 @@ def test_pose_editor_button_runs_like_the_menu_item():
 def test_outliner_create_set_runs_like_the_menu_item():
     op_id, path = "allset.create_set", "Create/Sets/Set"
     with _saved(op_id, "name", "mySet"):
+        # like Maya: a set name typed in the option box is not kept, the next set is named set1, set2 ... again
         got, menu = outliner_create_set_button(), _menu(op_id, path)
-        assert got["name"] == "mySet" and not _differs(got, menu), (got, menu)
+        assert got["name"] == "" and not _differs(got, menu), (got, menu)

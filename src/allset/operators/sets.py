@@ -565,6 +565,7 @@ class ALLSET_OT_create_set(bpy.types.Operator):
 
     name: StringProperty(name="Name", description="Set name (empty: set1, set2, ...)", options={'SKIP_SAVE'})
     option_title, option_action = i18n.mark("Create Set Options"), i18n.mark("Create")
+    option_not_kept = ("name",)     # Maya keeps no set name: the next plain Create Set names set1, set2 ... again
 
     @classmethod
     def option_values(cls, context):
