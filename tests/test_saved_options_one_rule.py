@@ -267,3 +267,14 @@ def test_values_kept_under_the_older_name_still_apply():
             with _window(op_id) as holder:
                 _action('RESET')
             assert _same(_click(path)[name], _factory(op_id, name)), op_id
+
+
+def test_window_values_start_from_a_value_for_every_option():
+    """The window opens from its factory values with only the saved ones over them: an option without a default of
+    its own (a text field) starts empty, so the window can be filled."""
+    for op_id in [c[0] for c in COMMANDS] + ["allset.playblast"]:
+        spec = oow.window_for(op_id)
+        if spec is None:
+            continue
+        missing = [k for k, v in spec.defaults().items() if v is None]
+        assert not missing, (op_id, missing)

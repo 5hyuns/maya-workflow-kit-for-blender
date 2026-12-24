@@ -108,6 +108,9 @@ class OpField(F):
         default = kw.get("default")
         if default is None and kind == "enum" and isinstance(kw.get("items"), (list, tuple)) and kw["items"]:
             default = kw["items"][0][0]
+        if default is None:
+            # an option without a default starts where Blender starts it (empty text, off, 0)
+            default = {"string": "", "bool": False, "int": 0, "float": 0.0}.get(kind)
         super().__init__(name, kw.get("name", name), kind, default)
         self._deferred = deferred
 
