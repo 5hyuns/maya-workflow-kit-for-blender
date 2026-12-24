@@ -339,7 +339,8 @@ def _kit_lattices(context):
 
 def lattice_edit(context, action):
     """Remove Lattice Tweaks: the lattice points back on its grid (the transform stays); Reset Lattice: also the
-    lattice back to its base (Maya ffd1Base; the kit's ``<ffd>Base`` Hook keeps the transform it was made with)."""
+    lattice back to its base (Maya ffd1Base: ``ffd_inside.base``; a lattice made before the base was kept: where its
+    ``<ffd>Base`` Hook puts it)."""
     found = _kit_lattices(context)
     if not found:
         raise RuntimeError("Select a lattice or an object it deforms.")
@@ -347,6 +348,11 @@ def lattice_edit(context, action):
         for p in lob.data.points:
             p.co_deform = p.co
         if action == "RESET":
+            from . import ffd_inside
+            b = ffd_inside.base(lob)
+            if b is not None:
+                lob.matrix_world = b
+                mds = ()
             for md in mds:
                 hk = md.id_data.modifiers.get(f"{md.name}Base")
                 if hk is not None and hk.type == 'HOOK':

@@ -4411,3 +4411,54 @@ def test_lattice_curve_judged_rows():
             }),
         ])
     lic._fresh()
+
+
+# --- a lattice deforms in world space: its base kept when it is made, the objects' Base Hooks follow it -------------
+
+def test_lattice_world_base_rows():
+    """A lattice's base is kept in one place when the lattice is made (operators/ffd_inside.set_base); each object's
+    ``<ffd>Base`` Hook takes it against where the object is in one place (operators/ffd_inside.follow), on every
+    update after the object or the lattice moves and when a file is opened."""
+    import os
+    import tempfile
+
+    import test_lattice_world_move_one_rule as lwm
+
+    def made():
+        lwm._fresh()
+        cube = lwm._cube()
+        lwm._pick(cube)
+        return cube.name
+
+    def with_lattice():
+        name = made()
+        _ok(bpy.ops.allset.menu_item(item="Deform/Lattice"))
+        return name
+
+    def moved(name):
+        lwm._move(bpy.data.objects[name], 0.5)
+
+    def lattice_moved(_name):
+        lob = bpy.data.objects["ffd1Lattice"]
+        lob.location.x += 0.1
+        lwm._settle()
+
+    def reopened(_name):
+        path = os.path.join(tempfile.mkdtemp(prefix="allset_ffd_"), "lattice_world.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+        bpy.ops.wm.open_mainfile(filepath=path)
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Lattice: base kept (made)", "operators.ffd_inside.set_base", made, {
+                "Deform > Lattice": _menu("Deform/Lattice"),
+                "script lattice": lambda _s: cmds.lattice("pCube1", divisions=(2, 5, 2), objectCentered=True),
+            }),
+            ("Lattice: Base Hooks follow (later)", "operators.ffd_inside.follow", with_lattice, {
+                "update after the object moves": moved,
+                "update after the lattice moves": lattice_moved,
+                "file opened": reopened,
+            }),
+        ])
+    lwm._fresh()
