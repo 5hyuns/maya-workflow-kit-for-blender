@@ -44,7 +44,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Hidden nodes stay in the Channel Box** (#987): a selected joint or object hidden with Visibility off stays selected
   and stays the Channel Box and Attribute Editor node, so Visibility can be turned back on for all of them.
 - **Hotkeys and editor buttons use the option box** (#985): a command with an option box runs with the option box
-  values from every entry, including its hotkey and editor buttons such as the Pose Editor's Create Pose Interpolator.
+  values from every entry, including its hotkey and editor buttons such as the Pose Editor's Create Pose Interpolator,
+  Shift+P (Unparent) and the Trax Editor's Create Clip button. Create Set keeps no set name between runs, like Maya.
+- **Time Slider Playblast** (#990): right-click on the Time Slider > Playblast runs the kit's Playblast with the
+  Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
 - **Joint Visibility keys** (#983): a joint's Visibility is a keyable channel like Maya's. Set Key (S), Key All
