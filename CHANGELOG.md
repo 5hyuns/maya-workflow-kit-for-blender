@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **One joint Translate channel at a time** (#962): Key Selected, Breakdown, S, `setKeyframe -at`, cutKey and Lock
+  on a joint's Translate X / Y / Z act on that channel alone, like Maya, also on a child joint whose bone points
+  along another axis; `setKeyframe -at` keys the picked joint, not the skeleton object.
 - **Reorder Deformers moves a node with its parts** (#961): a lattice's or wrap's base node and a cluster's parts
   now move together with it, like Maya, so the result matches making the deformers in the new order. A new
   deformer also goes after the ones already on the object.
