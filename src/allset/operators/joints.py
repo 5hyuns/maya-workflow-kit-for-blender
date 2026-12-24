@@ -20,8 +20,9 @@ from mathutils import Matrix, Vector
 
 from .. import results
 from . import naming, scene_axes
-from .joint_common import (_cb, CHILD_ORDER, child_order_key, _InEditMode, JOINT_BASE, next_joint_name, SKELETON_BASE,
-                           stamp_last, taken_joint_names)  # noqa: F401
+from .joint_common import (_cb, begin_rest_edit, CHILD_ORDER, child_order_key, _InEditMode, JOINT_BASE,
+                           next_joint_name, SKELETON_BASE, end_rest_edit, end_rest_edits, stamp_last,
+                           taken_joint_names)  # noqa: F401
 from .joint_frames import (armature_world, _first_child, fix_frames, JOINT_AXES, joint_frame, _maya_axes,
                            maya_bone_frame, MAYA_FRAME, maya_frame, maya_frames, MAYA_WORLD, orient_bones, orient_new,
                            RADIUS, _rotated, set_bone_frame, set_maya_frame, set_radius, store_end_orient)  # noqa: F401

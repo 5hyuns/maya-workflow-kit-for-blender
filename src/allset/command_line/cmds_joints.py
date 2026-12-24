@@ -68,22 +68,6 @@ def _joint_attr(arm, bone, attr, time=None):
     raise ValueError(f"No attribute '{attr}' on {bone.name}")
 
 
-def _rotate_kept(pb):
-    """(Maya rotate order, Rotate values) of Euler joint ``pb`` before its bone turns toward a new child, or None."""
-    from ..ui import cb_nodes
-    order = cb_nodes.rotate_order(pb) if pb is not None else None
-    return None if order is None else (order, cb_nodes.joint_rotate(pb))
-
-
-def _keep_rotate(pb, kept):
-    """Give joint ``pb`` back its Maya rotate order and Rotate values (``_rotate_kept``) in its bone's new axes, like
-    Maya, where a parent joint keeps both when a child is added."""
-    from ..ui import cb_nodes
-    order, r = kept
-    pb.rotation_mode = cb_nodes.euler_mode(pb, order)
-    pb.rotation_euler = cb_nodes.joint_rotation(pb, r)
-
-
 def _joint_name(name):
     from ..operators import joints, naming
     taken = _taken_names()
@@ -168,10 +152,10 @@ def joint(*args, **kwargs):
         if sel and sel[-1].type != 'ARMATURE':
             under = sel[-1]
     jname = _joint_name(name)
-    kept = None
     if picked is not None:
         arm, parent = picked
-        kept = _rotate_kept(arm.pose.bones.get(parent))
+        # Maya: the parent keeps its rotate order and Rotate values when its bone turns toward the new child
+        joints.begin_rest_edit(arm)
         if relative:
             point = joint_world(arm, arm.data.bones[parent]).translation + point
         for o in [o for o in context.view_layer.objects if o is not None and o.select_get()]:
@@ -207,8 +191,6 @@ def joint(*args, **kwargs):
     from ..ui import cb_nodes
     pb = arm.pose.bones[jname]
     pb.rotation_mode = cb_nodes.euler_mode(pb, 'XYZ')     # rotate order xyz in the joint's own (jointOrient) axes
-    if kept is not None:
-        _keep_rotate(arm.pose.bones[parent], kept)
     if dof is not None:
         joint_frames.set_joint_dof(arm, bone, dof)
     if under is not None:

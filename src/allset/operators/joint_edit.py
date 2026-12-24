@@ -146,6 +146,9 @@ def _edit_armature(context):
 def process(context):
     """tool_keys watch: restore the Maya frames a translate turned; then re-snapshot. Returns the bones rewritten."""
     wm = context.window_manager
+    joints.end_rest_edits()                         # the joints keep their Maya rotate order (joint_common)
+    for o in getattr(context, "objects_in_mode", None) or ():
+        joints.begin_rest_edit(o)
     ob = _edit_armature(context)
     if ob is None:
         _snap.update(ob=None, bones={})
@@ -184,6 +187,7 @@ def _tick():
         context = bpy.context
         if context.mode != 'EDIT_ARMATURE':
             _snap.update(ob=None, bones={})
+            joints.end_rest_edits()                 # Edit mode left: the joints get their Maya rotate order back
             return None
         process(context)
     except (AttributeError, RuntimeError, ReferenceError):

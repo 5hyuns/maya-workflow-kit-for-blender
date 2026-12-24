@@ -47,20 +47,99 @@ def next_joint_name(base=JOINT_BASE, extra=()):
     return f"{base}{naming.next_number(base, taken_node_names() | set(extra))}"
 
 
+# --- a joint's Rotate Order across a rest edit: one owner for every edit of a joint's rest axes ----------------------
+# Maya keeps a joint's rotateOrder (and its Rotate values) when an edit changes its axes: Orient Joint, a move in Edit
+# mode that keeps its jointOrient, Insert / Remove / Connect / Disconnect Joint, Reroot, the script joint command, the
+# Joint Tool. The kit keeps the order as the bone's Euler mode through the joint's axes (ui/cb_nodes.euler_mode), so
+# when an edit moves the joint's axes onto other bone axes the same bone mode would read (and turn) another order.
+# ``begin_rest_edit`` remembers each joint's Maya order and Rotate before the bones change; ``end_rest_edit``, once
+# Edit mode is left, gives every joint whose axes now lie on other bone axes its order and Rotate values back.
+# ``_InEditMode`` does both; entries that switch modes themselves call them, and joint_edit's Edit-mode watch catches
+# an Edit-mode session of the user's own (Tab, the Move tool on joints).
+
+_rest_edits = {}        # armature session_uid -> {joint: (Maya order, Maya Rotate, axis map)}
+
+
+def _rest_key(ob):
+    return getattr(ob, "session_uid", None) or ob.as_pointer()
+
+
+def _rotate_orders(ob):
+    from ..ui import cb_nodes
+    out = {}
+    for pb in (ob.pose.bones if ob.pose is not None else ()):
+        order = cb_nodes.rotate_order(pb)
+        if order is not None:
+            out[pb.name] = (order, cb_nodes.joint_rotate(pb).copy(), cb_nodes.joint_axis_map(pb)[0])
+    return out
+
+
+def begin_rest_edit(ob):
+    """Remember the Maya rotate order and Rotate values of skeleton ``ob``'s joints before an edit of their rest. In
+    Edit mode the bones keep their old rest until the mode ends, so a session already running keeps its first record;
+    out of Edit mode a record left over is settled first."""
+    if ob is None or ob.type != 'ARMATURE':
+        return
+    key = _rest_key(ob)
+    if ob.mode == 'EDIT':
+        if key not in _rest_edits:
+            _rest_edits[key] = (ob.name, _rotate_orders(ob))
+        return
+    end_rest_edit(ob)
+    _rest_edits[key] = (ob.name, _rotate_orders(ob))
+
+
+def end_rest_edit(ob):
+    """After the edit (out of Edit mode): each joint whose axes now lie on other bone axes gets its Maya rotate order
+    and Rotate values back. Returns the joints given back."""
+    if ob is None or ob.type != 'ARMATURE' or ob.mode == 'EDIT':
+        return []
+    entry = _rest_edits.pop(_rest_key(ob), None)
+    if entry is None:
+        return []
+    from ..ui import cb_nodes
+    out = []
+    for name, (order, r, pairs) in entry[1].items():
+        pb = ob.pose.bones.get(name)
+        if pb is None or cb_nodes.rotate_order(pb) is None:
+            continue
+        if cb_nodes.rotate_order(pb) == order and cb_nodes.joint_axis_map(pb)[0] == pairs:
+            continue
+        pb.rotation_mode = cb_nodes.euler_mode(pb, order)
+        pb.rotation_euler = cb_nodes.joint_rotation(pb, r)
+        out.append(name)
+    return out
+
+
+def end_rest_edits():
+    """``end_rest_edit`` for every skeleton that has left Edit mode (joint_edit's watch, after the user's session)."""
+    out = []
+    for key, (name, _kept) in list(_rest_edits.items()):
+        ob = bpy.data.objects.get(name)
+        if ob is None or ob.type != 'ARMATURE' or _rest_key(ob) != key:
+            _rest_edits.pop(key, None)
+        elif ob.mode != 'EDIT':
+            out += end_rest_edit(ob)
+    return out
+
+
 class _InEditMode:
-    """Run a block in armature edit mode and come back to the mode it started in."""
+    """Run a block in armature edit mode and come back to the mode it started in (the joints keep their Maya rotate
+    order, ``begin_rest_edit``)."""
 
     def __init__(self, ob):
         self.ob, self.mode = ob, ob.mode
 
     def __enter__(self):
         if self.mode != 'EDIT':
+            begin_rest_edit(self.ob)
             bpy.ops.object.mode_set(mode='EDIT')
         return self.ob.data.edit_bones
 
     def __exit__(self, *exc):
         if self.mode != 'EDIT':
             bpy.ops.object.mode_set(mode=self.mode)
+            end_rest_edit(self.ob)
 
 
 # Issue #165: Maya's pickWalk goes down to the first child and sideways through the siblings in the

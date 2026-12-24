@@ -270,6 +270,7 @@ class _InMode:
 
     def __enter__(self):
         if self.mode != 'EDIT':
+            joints.begin_rest_edit(self.ob)
             bpy.ops.object.mode_set(mode='EDIT')
         return self
 
@@ -277,6 +278,7 @@ class _InMode:
         if self.mode != 'EDIT':
             bpy.ops.object.mode_set(mode=self.mode)
             _done(self.ob, self.frames)
+            joints.end_rest_edit(self.ob)       # the joints keep their Maya rotate order
 
 
 def picked(ob):
@@ -492,6 +494,7 @@ class ALLSET_OT_insert_joint_tool(bpy.types.Operator):
                 context.view_layer.objects.active = ob
             if ob.mode != 'EDIT':
                 self._modes.setdefault(ob.name, ob.mode)
+                joints.begin_rest_edit(ob)
                 bpy.ops.object.mode_set(mode='EDIT')
         new, frames = insert_joint(ob, name)
         self._frames.setdefault(ob.name, {}).update(frames)
@@ -528,6 +531,7 @@ class ALLSET_OT_insert_joint_tool(bpy.types.Operator):
                 with context.temp_override(**override):
                     bpy.ops.object.mode_set(mode=mode)
                 _done(ob, self._frames.get(ob.name, {}))
+                joints.end_rest_edit(ob)
             _select_only(ob, names[-1:])
         results.result(self, f"Inserted {', '.join(self._made)}")
         return {'FINISHED'}

@@ -4176,3 +4176,42 @@ def test_joint_rotate_order_rows():
             }),
         ])
     _clean()
+
+
+def test_joint_rest_edit_order_rows():
+    """An edit of a joint's rest axes keeps its Maya rotate order and Rotate values: every entry that changes a
+    joint's rest settles it through joint_common.end_rest_edit after Edit mode ends (Orient Joint, Mirror Joints,
+    Insert / Remove / Disconnect / Connect Joint, Reroot Skeleton, the script joint command, the Joint Tool and the
+    user's own Edit-mode session)."""
+    import test_joint_rest_edit_order_one_rule as rest
+    tool = _mod("operators.skeleton_menu").ALLSET_OT_insert_joint_tool
+
+    def chain():
+        return rest._chain(False)
+
+    def entry(name):
+        edit, names, _posed = rest.EDITS[name]
+        return lambda arm: edit(arm, names)
+
+    def joint_tool(arm):
+        rest._pick(arm, ["joint4"])
+        _ok(bpy.ops.allset.joint_tool(points=json.dumps([[8, 0, 0]])))
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Keep a joint's Rotate Order through a rest edit", "operators.joint_common.end_rest_edit", chain, {
+                "Skeleton > Orient Joint": entry("Orient Joint yzx"),
+                "Skeleton > Orient Joint to World": entry("Orient Joint to World"),
+                "Skeleton > Mirror Joints": entry("Mirror Joints"),
+                "Skeleton > Insert Joint Tool": Static(tool._finish),
+                "Skeleton > Remove Joint": entry("Remove Joint"),
+                "Skeleton > Disconnect Joint": entry("Disconnect Joint"),
+                "Skeleton > Connect Joint": entry("Connect Joint"),
+                "Skeleton > Reroot Skeleton": entry("Reroot Skeleton"),
+                "script joint": entry("script joint adds a child"),
+                "Joint Tool": joint_tool,
+                "Edit mode session (Tab, Move tool)": entry("Edit mode move"),
+            }),
+        ])
+    _clean()

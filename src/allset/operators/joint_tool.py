@@ -14,7 +14,8 @@ from mathutils import Matrix, Vector
 
 from .. import results
 from . import click_tool, joint_preview, naming, scene_axes, units
-from .joint_common import SKELETON_BASE, _cb, _InEditMode, next_joint_name, stamp_last
+from .joint_common import (SKELETON_BASE, _cb, begin_rest_edit, end_rest_edit, _InEditMode, next_joint_name,
+                           stamp_last)
 from .joint_frames import RADIUS, maya_frame, orient_new, set_maya_frame
 
 
@@ -67,6 +68,7 @@ def edit_skeleton(context, ob):
         other.select_set(False)
     ob.select_set(True)
     context.view_layer.objects.active = ob
+    begin_rest_edit(ob)         # its joints keep their Maya rotate order (``finish``)
     bpy.ops.object.mode_set(mode='EDIT')
 
 
@@ -142,6 +144,7 @@ def finish(context, ob, names, top=None):
     new chain's root, or ``top`` = the existing joint the chain branched from."""
     if ob.mode != 'POSE':
         bpy.ops.object.mode_set(mode='POSE')
+    end_rest_edit(ob)           # the joints there before keep their Maya rotate order
     cb = _cb()
     for pb in ob.pose.bones:
         if pb.name in names:
