@@ -437,23 +437,36 @@ def _blender_value(ob, key, v):
     return to_internal(key, v)
 
 
-def _joint_key_value(ob, key, fc, kp, vc, relative):
-    """The value key ``kp`` of joint ``ob``'s Translate / Rotate / Scale curve ``fc`` stores for ``keyframe -e -vc``:
-    the bone value at the key's time that gives the channel ``vc`` (Maya units; ``relative``: added to it), like the
-    Channel Box's typed value (``cb_values.joint_location_at``); keys at that time on the channel's other bone curves
-    follow."""
+def _key_times(pts):
+    """The times of the keys in lists ``pts`` (one per curve), each once, in order."""
+    times = {}
+    for p in pts:
+        for kp in p:
+            times.setdefault(round(kp.co.x, 4), kp.co.x)
+    return [times[t] for t in sorted(times)]
+
+
+def _set_joint_keys(ob, key, curves, times, vc, relative):
+    """Joint ``ob``'s Translate / Rotate / Scale channel ``key`` reads ``vc`` (Maya units; ``relative``: added to
+    its value) at each of its key ``times`` (``keyframe -e -vc``), like the Channel Box's typed value
+    (``cb_values.joint_location_at``): every bone curve the channel reads (``curves``) takes its component of the bone
+    values that give it, and a curve without a key at such a time gets one (the type of the channel's key there), so
+    the channel holds the value like Maya's one curve. Every time's values are found before any key changes."""
     cb = _cb()
-    x = kp.co.x
-    want = to_internal(key, float(vc))
-    if relative:
-        want += cb.joint_value_at(ob, key, x)
-    loc = cb.joint_location_at(ob, key, x, want)
-    for c in cb.channel_fcurves(ob, key):
-        other = _point_at(c, x) if c.array_index != fc.array_index else None
-        if other is not None:
-            _move_value(other, loc[c.array_index])
-            c.update()
-    return loc[fc.array_index]
+    plan = []
+    for x in times:
+        want = to_internal(key, float(vc)) + (cb.joint_value_at(ob, key, x) if relative else 0.0)
+        plan.append((x, cb.joint_location_at(ob, key, x, want)))
+    for x, loc in plan:
+        keytype = next((kp.type for c in curves for kp in [_point_at(c, x)] if kp is not None), 'KEYFRAME')
+        for c in curves:
+            kp = _point_at(c, x)
+            if kp is None:
+                c.keyframe_points.insert(x, loc[c.array_index], options={'FAST'}, keyframe_type=keytype)
+            else:
+                _move_value(kp, loc[c.array_index])
+    for c in curves:
+        c.update()
 
 
 def keyframe(*args, **kwargs):
@@ -491,11 +504,16 @@ def keyframe(*args, **kwargs):
                             at_time.setdefault(round(kp.co.x, 4), kp)
                 groups.append((ob, key, curves[0], list(at_time.values())))
                 continue
-            fc = cb.fcurve(ob, key) if query else key_nodes.plug_curve(ob, key)
-            if fc is None:
+            if query:
+                fc = cb.fcurve(ob, key)
+                if fc is not None:
+                    groups.append((ob, key, fc, [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]))
                 continue
-            pts = [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]
-            groups.append((ob, key, fc, pts))
+            # a joint's Translate / Rotate / Scale: every bone curve it reads, as Maya's one curve of the plug
+            curves = key_nodes.plug_curves(ob, key)
+            if curves:
+                groups.append((ob, key, curves, [[kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]
+                                                 for fc in curves]))
     if query:
         if kc:
             return sum(len(p) for *_x, p in groups)
@@ -513,31 +531,38 @@ def keyframe(*args, **kwargs):
     if not (edit or tc is not None or vc is not None):
         raise TypeError("keyframe: use -query or -edit with -timeChange / -valueChange")
     from ..operators import key_insert
-    groups = [g for g in groups if g[3]
-              and key_nodes.may_edit(g[2], 'PLUG', key_nodes.channel_box_locked(g[0]))]  # locked: kept, like Maya
+
+    def editable(ob, key, curves):
+        # a joint channel on bone curves another channel reads too: its own lock (cb_values.is_locked) keeps it
+        held = key_nodes.channel_box_locked(ob)
+        joint_lock = cb.joint_curve_indices(ob, key) is not None and cb.is_locked(ob, key)
+        return not joint_lock and all(key_nodes.may_edit(fc, 'PLUG', held) for fc in curves)
+    groups = [g for g in groups if any(g[3]) and editable(*g[:3])]      # locked: kept, like Maya
     moves = []
     if tc is not None:
         # every curve is checked before any key moves: a refused move changes nothing, like Maya
-        for _ob, _key, fc, pts in groups:
-            xs = [kp.co.x for kp in pts]
+        for _ob, _key, curves, pts in groups:
+            xs = _key_times(pts)       # the channel's key times (a joint's: on every bone curve it reads)
             if not relative and len(xs) > 1:
                 raise RuntimeError("Cannot move keys")      # several keys to one time
             dx = float(tc) if relative else float(tc) - xs[0]
-            if option != "over" and key_insert.passes_keys(fc, xs, dx):
+            if option != "over" and key_insert.passes_keys(curves, xs, dx):
                 raise RuntimeError("Cannot move keys")      # option move: keys keep their order
-            moves.append((fc, xs, dx))
+            moves += [(fc, xs, dx) for fc in curves]     # read after a -vc edit: a key it adds moves too
     changed, touched = 0, []
-    for ob, key, fc, pts in groups:
-        for kp in pts:
-            if vc is not None and cb.joint_curve_indices(ob, key) is not None:
-                _move_value(kp, _joint_key_value(ob, key, fc, kp, vc, relative))
-            elif vc is not None:
-                if relative:
-                    y = kp.co.y + _blender_value(ob, key, float(vc)) - _blender_value(ob, key, 0.0)
-                else:
-                    y = _blender_value(ob, key, float(vc))
-                _move_value(kp, y)
-        fc.update()
+    for ob, key, curves, pts in groups:
+        if vc is not None and cb.joint_curve_indices(ob, key) is not None:
+            _set_joint_keys(ob, key, curves, _key_times(pts), vc, relative)
+        elif vc is not None:
+            for fc, p in zip(curves, pts):
+                for kp in p:
+                    if relative:
+                        y = kp.co.y + _blender_value(ob, key, float(vc)) - _blender_value(ob, key, 0.0)
+                    else:
+                        y = _blender_value(ob, key, float(vc))
+                    _move_value(kp, y)
+        for fc in curves:
+            fc.update()
         changed += 1
         touched.append((ob, key))
     for fc, xs, dx in moves:

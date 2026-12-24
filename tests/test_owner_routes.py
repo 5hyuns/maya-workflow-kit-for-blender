@@ -4101,3 +4101,39 @@ def _joint_channel_state_rows(js, bent):
             "script keyframe -q": lambda s: cmds.keyframe(s[0].name, q=True, at=js.ATTRS[s[1]], kc=True),
         }),
     ])
+
+
+def test_joint_channel_edit_rows():
+    """Editing a joint's Translate / Rotate channel by its plug takes every bone curve it reads
+    (operators.key_nodes.plug_curves: keyframe -e -tc / -vc), and the channel is driven when any of them is
+    (ui.cb_values.joint_drivers: the Channel Box and Attribute Editor rows, Break Connections,
+    Select Connection)."""
+    import test_joint_channel_edits_one_rule as je
+    js = je.js
+
+    def keyed():
+        pb, key, *_rest = je._bent("LOC")
+        return pb, key
+
+    def driven():
+        pb = js._joint(js.BENT)
+        key, path, _main, other = js._mixed(pb, "LOC")
+        pb.driver_add(path, other)
+        return pb, key
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("A joint channel's plug edit", "operators.key_nodes.plug_curves", keyed, {
+                "script keyframe -e -tc": lambda s: cmds.keyframe(s[0].name, e=True, at=js.ATTRS[s[1]], r=True,
+                                                                  tc=1),
+                "script keyframe -e -vc": lambda s: cmds.keyframe(s[0].name, e=True, at=js.ATTRS[s[1]], vc=1),
+            }),
+            ("Whether a joint channel is driven", "ui.cb_values.joint_drivers", driven, {
+                "Channel Box row": lambda s: cb.row_state(*s),
+                "Attribute Editor row": lambda s: cb.channel_state(*s),
+                "Break Connections": lambda s: _mod("ui.cb_values").break_connection(*s),
+                "Select Connection": lambda s: _mod("ui.cb_channels").connection(*s),
+            }),
+        ])
+    js._clean()

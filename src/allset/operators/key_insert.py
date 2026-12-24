@@ -188,8 +188,10 @@ BESIDE = 0.011     # frames: the closest two keys stay apart (FCurve.update merg
 
 
 def passes_keys(fc, xs, dx):
-    """True when a key at frames ``xs`` moved by dx would pass a key that stays (landing on it doesn't count)."""
-    others = [kp.co.x for kp in fc.keyframe_points if not _matches(kp.co.x, xs)]
+    """True when a key at frames ``xs`` moved by dx would pass a key that stays (landing on it doesn't count).
+    ``fc`` may be a list of curves read as one channel (a joint's Translate on more than one bone curve)."""
+    curves = fc if isinstance(fc, (list, tuple)) else (fc,)
+    others = [kp.co.x for c in curves for kp in c.keyframe_points if not _matches(kp.co.x, xs)]
     for x in xs:
         lo, hi = sorted((x, x + dx))
         if any(lo + BESIDE < o < hi - BESIDE for o in others):

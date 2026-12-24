@@ -762,7 +762,9 @@ def break_connection(ob, key):
             ad.drivers.remove(d)
     elif dr is not None:
         owner = curve_owner(ob, key) if is_blend_key(key) else ob.id_data
-        owner.animation_data.drivers.remove(dr)
+        joint = channel_path(key)[2] in _JOINT_PATHS and is_bone(ob)
+        for d in joint_drivers(ob, key) if joint else [dr]:     # a joint channel: every component it reads
+            owner.animation_data.drivers.remove(d)
     if keep is not None:
         set_value(ob, key, keep)
     return True
@@ -794,9 +796,23 @@ def driver(ob, key):
         return None
     path, idx, kind = channel_path(key)
     if kind in _JOINT_PATHS and is_bone(ob):
-        idx = cb_nodes.joint_channel_index(ob, kind, idx)     # the bone component a driven key drives
+        return next(iter(joint_drivers(ob, key)), None)
     path = full_path(ob, path)
     return None if path is None else ad.drivers.find(path, index=max(idx, 0))
+
+
+def joint_drivers(ob, key):
+    """The drivers on the bone components joint ``ob``'s Translate / Rotate / Scale channel ``key`` reads
+    (``joint_curve_indices``, like its curves in ``channel_fcurves``), the one a driven key drives
+    (``cb_nodes.joint_channel_index``) first: the channel is driven when any of them is, like Maya's one plug."""
+    ad = ob.id_data.animation_data
+    path, idx, kind = channel_path(key)
+    path = full_path(ob, path)
+    if ad is None or path is None:
+        return []
+    main = cb_nodes.joint_channel_index(ob, kind, idx)
+    ids = [main] + [i for i in joint_curve_indices(ob, key) or () if i != main]
+    return [d for i in ids for d in [ad.drivers.find(path, index=i)] if d is not None]
 
 
 def channel_state(ob, key, frame=None):

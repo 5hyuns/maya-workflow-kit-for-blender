@@ -129,7 +129,22 @@ def plug_curve(node, key):
     """The curve a script command naming the node's attribute (``keyframe -edit pCube1.tx``) edits, like Maya: the
     channel's curve on the selected animation layer when the attribute is in that layer and the layer isn't locked,
     else its BaseAnimation curve (None when that has none); without layers the channel's curve."""
-    fc = _cb().fcurve(node, key)
+    return _plug_layer_curve(node, _cb().fcurve(node, key))
+
+
+def plug_curves(node, key):
+    """Every curve a script command naming the node's attribute edits (``plug_curve`` for each): a joint's
+    Translate / Rotate / Scale reads more than one bone curve (``cb_values.channel_fcurves``), like Maya's one curve
+    of that plug; any other channel its one ``plug_curve``."""
+    cb = _cb()
+    if cb.joint_curve_indices(node, key) is None:
+        fc = plug_curve(node, key)
+        return [] if fc is None else [fc]
+    return [c for fc in cb.channel_fcurves(node, key) for c in [_plug_layer_curve(node, fc)] if c is not None]
+
+
+def _plug_layer_curve(node, fc):
+    """``fc``, or its BaseAnimation curve when ``fc`` is on a locked animation layer (``plug_curve``)."""
     if fc is None:
         return None
     from .anim_layer_keys import layer_locked
