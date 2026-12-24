@@ -37,6 +37,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Select > Inverse with hidden objects** (#960): only the visible objects are swapped, hidden ones stay selected,
+  and a selection with no visible object becomes empty, like Maya.
 - **Constrain menu on joints** (#957): Parent / Point / Orient / Scale on a joint, from the menu or the option box,
   follow the same second-constraint rule as on objects, with an object or a joint as the target.
 - **Constraints over keys or drivers** (#956): a constraint on a channel that keys, a Set Driven Key, an expression or a
