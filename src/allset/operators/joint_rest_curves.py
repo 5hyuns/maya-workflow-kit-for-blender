@@ -11,7 +11,8 @@ values turned back into the same Maya numbers: in the skeleton's action and ever
 its Rotate and Translate to the ones under it, so it gets no origin shift), its driven key (the curve keeps its Maya
 numbers, the driver's value map follows the component) and every Set Driven Key curve the channel drives. A joint
 whose Maya axes do not lie on bone axes (not a quarter turn) keys each channel on the nearest bone axis, the one its
-Rotate Order uses."""
+Rotate Order uses; its Rotate keys, and the Translate keys of a joint whose Translate axes are or were off the bone's
+(a joint parented or unparented under a posed parent), are keyed again at each key time on all three components."""
 
 from mathutils import Vector
 
@@ -37,6 +38,7 @@ def channel_maps(pb):
         j = cb_nodes.joint_lock_index(pb, i)
         loc.append((j, a[i][j], c[i]))
     out["LOC"] = tuple(loc)
+    out["_LOC"] = (all(len(cb_nodes.joint_location_indices(pb, i)) == 1 for i in range(3)), a.copy(), c.copy())
     return out
 
 
@@ -188,6 +190,48 @@ def _rekey_rotate(pb, curves, path, before):
     return True
 
 
+def _mixed_translate(before, after):
+    """True when the joint's Translate keys must be read again key by key: its Translate axes were or are off the
+    bone's (cb_nodes.joint_translate mixes the location components there) and they or their origin changed."""
+    old, new = before.get("_LOC"), after.get("_LOC")
+    if old is None or new is None or (old[0] and new[0]):
+        return False
+    return (any(abs(old[1][i][j] - new[1][i][j]) > TOL for i in range(3) for j in range(3))
+            or (old[2] - new[2]).length > TOL)
+
+
+def _rekey_translate(pb, curves, path, before, after, adds):
+    """Translate keys of a joint whose Translate axes are or were off its bone's: at every key time of its three
+    location curves the bone location that reads the Maya Translate it read before, on all three curves (a layer
+    that adds onto the ones under it: without the origin)."""
+    fcs = [curves.find(path, index=i) for i in range(3)]
+    if not any(fcs):
+        return False
+    _a0, a_old, c_old = before["_LOC"]
+    _a1, a_new, c_new = after["_LOC"]
+    if adds:
+        c_old = c_new = Vector((0.0, 0.0, 0.0))
+    back = a_new.inverted_safe()
+    rest = pb.location.copy()
+    times = sorted({round(k.co.x, 4) for fc in fcs if fc is not None for k in fc.keyframe_points})
+    values = []
+    for t in times:
+        loc = Vector([fc.evaluate(t) if fc is not None and len(fc.keyframe_points) else rest[i]
+                      for i, fc in enumerate(fcs)])
+        values.append(back @ (a_old @ loc + c_old - c_new))
+    group = next((fc.group.name for fc in fcs if fc is not None and fc.group is not None), pb.name)
+    for i in range(3):
+        if fcs[i] is None:
+            ensure = getattr(curves, "ensure", None)
+            fcs[i] = ensure(path, index=i, group_name=group) if ensure is not None else curves.new(path, index=i)
+    for t, v in zip(times, values):
+        for i, fc in enumerate(fcs):
+            fc.keyframe_points.insert(t, v[i], options={'FAST'})
+    for fc in fcs:
+        fc.update()
+    return True
+
+
 def keep_curves(pb, before):
     """Joint ``pb``'s keys, driven keys and the driven keys it drives after an edit of its rest: each Maya channel
     keeps its curves and their Maya values (``before`` = ``channel_maps`` before the edit; run with the joint's bone
@@ -195,15 +239,18 @@ def keep_curves(pb, before):
     after = channel_maps(pb)
     change = _changes(before, after)
     mixed = _mixed(before, after)
-    if not change and not mixed:
+    mixed_loc = _mixed_translate(before, after)
+    if not change and not mixed and not mixed_loc:
         return False
     ob = pb.id_data
     moved = False
     for curves, adds in _keyed_collections(ob):
         if mixed:
             moved |= _rekey_rotate(pb, curves, pb.path_from_id(PATHS["ROT"]), before)
+        if mixed_loc:
+            moved |= _rekey_translate(pb, curves, pb.path_from_id(PATHS["LOC"]), before, after, adds)
         for kind, m in change.items():
-            if mixed and kind == "ROT":
+            if (mixed and kind == "ROT") or (mixed_loc and kind == "LOC"):
                 continue
             values = (lambda fc, s, _b: _turn_keys(fc, s, 0.0)) if adds else _turn_keys
             moved |= _move(curves, pb.path_from_id(PATHS[kind]), m, values)

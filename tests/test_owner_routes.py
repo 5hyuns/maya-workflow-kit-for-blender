@@ -4438,3 +4438,43 @@ def test_joint_rest_edit_keys_rows():
              }),
         ])
     rk._clean()
+
+
+def test_joint_keyed_edits_maya_rows():
+    """Orient Joint on a chain with a rotated joint orients nothing (joints.orient); P / Shift+P keep a joint's posed
+    place under a posed parent (joints._keep_posed_place), its Translate keys keyed again on its bone's components
+    (joint_rest_curves._rekey_translate)."""
+    import test_joint_keyed_edits_maya_one_rule as ke
+
+    def rotated():
+        return ke._scene("joint2")
+
+    def at_5():
+        arm = ke._scene("joint2")
+        ke._frame(5)
+        return arm
+
+    def picked(names, run):
+        def entry(arm):
+            ke._pick(arm, names)
+            run(arm)
+        return entry
+
+    unparent = {"Shift+P": picked(["joint3"], _key("Pose", "P", shift=True)),
+                "Edit > Unparent": picked(["joint3"], _menu("Edit/Unparent"))}
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Orient Joint with a rotated joint orients nothing", "operators.joints.orient", rotated, {
+                "Skeleton > Orient Joint": lambda arm: _ok(ke._orient_menu(arm)),
+                "Orient Joint Options > Orient": lambda arm: _ok(ke._orient_op(arm)),
+            }),
+            ("Parent / unparent joints keep their posed place", "operators.joints._keep_posed_place", at_5, {
+                **unparent,
+                "P": picked(["joint4", "joint2"], _key("Pose", "P")),
+                "Edit > Parent": picked(["joint4", "joint2"], _menu("Edit/Parent")),
+            }),
+            ("Key a joint's Translate again when its axes end off its bone's",
+             "operators.joint_rest_curves._rekey_translate", at_5, unparent),
+        ])
+    ke.jor._clean()
