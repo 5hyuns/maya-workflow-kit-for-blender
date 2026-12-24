@@ -13,6 +13,7 @@ sdk = import_module(kit.MODULE + ".operators.driven_key")
 rig = import_module(kit.MODULE + ".operators.rig_tools")
 joints = import_module(kit.MODULE + ".operators.joints")
 cb = import_module(kit.MODULE + ".ui.channel_box")
+cb_nodes = import_module(kit.MODULE + ".ui.cb_nodes")
 multi = import_module(kit.MODULE + ".operators.constrain_multi")
 menu_map = import_module(kit.MODULE + ".ui.menu_map")
 menu_data = import_module(kit.MODULE + ".ui.menu_data")
@@ -162,14 +163,16 @@ def test_joint_and_custom_attribute_drivers():
     bpy.ops.allset.sdk_key()
     pb = arm.pose.bones["joint2"]
     fc = sdk.sdk_fcurve(pb, "rz")
-    assert fc is not None and fc.data_path == 'pose.bones["joint2"].rotation_euler' and fc.array_index == 2
+    rz = cb_nodes.joint_channel_index(pb, "ROT", 2)     # Maya Rotate Z is in the joint's own axes
+    assert fc is not None and fc.data_path == 'pose.bones["joint2"].rotation_euler' and fc.array_index == rz
     assert fc.driver.variables[0].targets[0].data_path == '["curl"]'
     cb.set_value(ctrl, "cp:curl", 10.0)   # the Channel Box path (tags the control for the driver)
     cb.apply_entry("rz", "90")          # pose bone channel (lead = joint2)
     bpy.ops.allset.sdk_key()
     cb.set_value(ctrl, "cp:curl", 5.0)
     bpy.context.view_layer.update()
-    assert abs(math.degrees(pb.rotation_euler[2]) - 45) < 1e-3, math.degrees(pb.rotation_euler[2])
+    got = math.degrees(cb_nodes.joint_rotate(pb)[2])
+    assert abs(got - 45) < 1e-3 and abs(math.degrees(cb.get_value(pb, "rz")) - 45) < 1e-3, got
     bpy.ops.allset.sdk_close()
 
 

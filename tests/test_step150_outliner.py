@@ -10,6 +10,7 @@ import bpy
 import kit
 
 chrome = import_module(kit.MODULE + ".ui.editor_chrome")
+cb = import_module(kit.MODULE + ".ui.channel_box")
 
 
 def _clear():
@@ -54,6 +55,7 @@ def _rig():
     bpy.ops.object.mode_set(mode='OBJECT')
     for name in ("joint1", "joint2"):
         pb = arm.pose.bones[name]
+        pb.rotation_mode = 'XYZ'                                    # a Maya joint's Rotate Order
         pb.keyframe_insert("rotation_euler", index=2, frame=1)     # keyed before translate: listed after it
         pb.keyframe_insert("location", index=1, frame=1)
     sphere = _cube("pSphere1")
@@ -88,11 +90,20 @@ def test_joint_and_blendshape_rows():
     assert _labels(rows) == [
         ("OBJECT", "pCube1"), ("ATTR", "Translate X"), ("ATTR", "Visibility"),
         ("SHAPES", "blendShape1"), ("ATTR", "smile"),
-        ("JOINT", "joint1"), ("ATTR", "Translate Y"), ("ATTR", "Rotate Z"),
-        ("JOINT", "joint2"), ("ATTR", "Translate Y"), ("ATTR", "Rotate Z")], _labels(rows)
+        ("JOINT", "joint1"), ("ATTR", "Translate Z"), ("ATTR", "Rotate Y"),
+        ("JOINT", "joint2"), ("ATTR", "Translate Z"), ("ATTR", "Rotate Y")], _labels(rows)
+    # a joint's curve is named by the Channel Box channel that keys it, in the joint's own axes (a root joint up
+    # the world Z: its bone location Y is Translate Z, its bone Euler Z is Rotate Y)
+    arm = bpy.data.objects["skeleton1"]
+    for kind, node, fc in rows:
+        if kind != "ATTR" or not fc.data_path.startswith("pose.bones"):
+            continue
+        pb = arm.pose.bones[fc.data_path.split('"')[1]]
+        keys = [k for k in ("tx", "ty", "tz", "rx", "ry", "rz") if cb.fcurve(pb, k) == fc]
+        assert len(keys) == 1 and cb.channel_label(keys[0]) == chrome.attr_label(fc), (keys, chrome.attr_label(fc))
     # the armature has no curves of its own: no "skeleton1" row (Maya: joints are the nodes); joint3 isn't keyed
     chrome._expanded[("JOINT", "skeleton1", "joint1")] = False
-    assert ("ATTR", "Translate Y") in _labels(chrome.rows(_ctx(), _space())) and \
+    assert ("ATTR", "Translate Z") in _labels(chrome.rows(_ctx(), _space())) and \
         len(chrome.rows(_ctx(), _space())) == len(rows) - 2
 
 

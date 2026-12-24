@@ -23,6 +23,7 @@ import kit
 refs = import_module(kit.MODULE + ".operators.references")
 time_keys = import_module(kit.MODULE + ".operators.time_keys")
 cb = import_module(kit.MODULE + ".ui.channel_box")
+cb_nodes = import_module(kit.MODULE + ".ui.cb_nodes")
 
 TMP = Path(__file__).resolve().parents[1] / "tmp" / os.environ.get("ALLSET_SANDBOX", "test_env") / "ref_src_changes"
 RIG, V1, V2, SHOT = TMP / "rig.blend", TMP / "rig_v1.blend", TMP / "rig_v2.blend", TMP / "shot.blend"
@@ -174,7 +175,8 @@ def test_referenced_joint_takes_keys():
     cb.set_selected_channels(["rx"])
     assert bpy.ops.allset.cb_key_selected() == {'FINISHED'}
     cb.set_selected_channels([])
-    assert _curves(arm, "head") == [("rotation_euler", 0)], _curves(arm, "head")
+    rx = cb_nodes.joint_channel_index(arm.pose.bones["head"], "ROT", 0)    # Maya Rotate X: in the joint's own axes
+    assert _curves(arm, "head") == [("rotation_euler", rx)], _curves(arm, "head")
     bpy.ops.object.mode_set(mode='OBJECT')
     # a referenced locator
     loc = bpy.data.objects["rig:ctrl"]
@@ -187,4 +189,4 @@ def test_referenced_joint_takes_keys():
     bpy.ops.wm.save_mainfile()
     bpy.ops.wm.open_mainfile(filepath=str(SHOT))
     arm = bpy.data.objects["rig:skel"]
-    assert ("rotation_euler", 0) in _curves(arm, "spine") and _curves(arm, "head") == [("rotation_euler", 0)]
+    assert ("rotation_euler", 0) in _curves(arm, "spine") and _curves(arm, "head") == [("rotation_euler", rx)]

@@ -10,6 +10,7 @@ import kit
 
 compat = import_module(kit.MODULE + ".compat")
 cb = import_module(kit.MODULE + ".ui.channel_box")
+cb_nodes = import_module(kit.MODULE + ".ui.cb_nodes")
 outliner = import_module(kit.MODULE + ".ui.outliner")
 ae = import_module(kit.MODULE + ".ui.attribute_editor")
 patches = import_module(kit.MODULE + ".keymap.maya_patches")
@@ -111,10 +112,12 @@ def test_bone_channels_paths_and_entry():
     pb2, pb3 = arm.pose.bones["joint2"], arm.pose.bones["joint3"]
     assert cb.full_path(pb2, "rotation_euler") == 'pose.bones["joint2"].rotation_euler'
     assert all(cb.has_channel(pb2, k) for k in ("tx", "rx", "rz", "sz", "v"))
-    pb3.rotation_euler[2] = math.radians(5)
+    # Rotate Z is in the joint's own axes (cb_nodes.joint_rotate), like Maya, not the bone's Euler Z
+    cb_nodes.set_joint_rotate(pb3, 2, math.radians(5))
     assert cb.apply_entry("rz", "+=10") == 2           # relative per joint (Channel Box entry rule)
-    assert abs(math.degrees(pb2.rotation_euler[2]) - 10) < 1e-4
-    assert abs(math.degrees(pb3.rotation_euler[2]) - 15) < 1e-4
+    assert abs(math.degrees(cb_nodes.joint_rotate(pb2)[2]) - 10) < 1e-4
+    assert abs(math.degrees(cb_nodes.joint_rotate(pb3)[2]) - 15) < 1e-4
+    assert abs(cb.get_value(pb3, "rz") - cb_nodes.joint_rotate(pb3)[2]) < 1e-6
     assert bpy.context.scene.allset_cb.rz_text == "10", bpy.context.scene.allset_cb.rz_text
     # 2 cm: a joint's Translate = its offset in its parent's frame, like Maya (cb_nodes.joint_translate)
     assert cb.apply_entry("tx", "2") == 2 and abs(cb.get_value(pb2, "tx") - 0.02) < 1e-6
@@ -135,7 +138,8 @@ def test_channel_menu_ops_on_joints():
     cb.set_selected_channels(["rz"])
     assert bpy.ops.allset.cb_key_selected() == {'FINISHED'}
     fc = cb.fcurve(pb2, "rz")
-    assert fc is not None and fc.data_path == 'pose.bones["joint2"].rotation_euler' and fc.array_index == 2
+    rz = cb_nodes.joint_channel_index(pb2, "ROT", 2)          # the bone component Maya Rotate Z lies on
+    assert fc is not None and fc.data_path == 'pose.bones["joint2"].rotation_euler' and fc.array_index == rz
     assert fc.group is not None and fc.group.name == "joint2"
     assert cb.fcurve(pb3, "rz") is not None and cb.channel_state(pb2, "rz") == 'KEYED'
     bpy.context.scene.frame_set(5)
@@ -145,12 +149,14 @@ def test_channel_menu_ops_on_joints():
     assert fc.mute
     bpy.ops.allset.cb_delete_keys()
     assert cb.fcurve(pb2, "rz") is None and cb.fcurve(pb3, "rz") is None
-    drv = pb2.driver_add("rotation_euler", 2)
+    drv = pb2.driver_add("rotation_euler", rz)
     assert cb.channel_state(pb2, "rz") == 'DRIVEN', drv
     bpy.ops.allset.cb_break_connections()
     assert cb.driver(pb2, "rz") is None
     bpy.ops.allset.cb_lock(lock=True)
-    assert pb2.lock_rotation[2] and pb3.lock_rotation[2] and not pb2.lock_rotation[0]
+    others = [i for i in range(3) if i != rz]
+    assert pb2.lock_rotation[rz] and pb3.lock_rotation[cb_nodes.joint_channel_index(pb3, "ROT", 2)]
+    assert not any(pb2.lock_rotation[i] for i in others)
     assert cb.apply_entry("rz", "45") == 0, "locked channels take no entry"
     bpy.ops.allset.cb_lock(lock=False)
     cb.set_selected_channels(["sx", "sy", "sz"])

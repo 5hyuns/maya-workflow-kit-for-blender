@@ -278,7 +278,7 @@ def test_channel_box_holds_the_rows_key_states_while_a_move_runs():
             assert cb.row_state(pb, "tx") == 'KEYED'
             assert cb.row_state(pb, "ty") == 'KEYED'
         assert calls == ["tx", "ty"], f"held while the move runs ({calls})"
-        fc = time_keys.node_fcurves(pb)[0]
+        fc = cb_values.fcurve(pb, "tx")                      # the curve the Translate X row reads
         fc.keyframe_points[1].co.x = 9.0
         fc.update()
         arm.animation_data.action.update_tag()
