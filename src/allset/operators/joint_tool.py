@@ -213,14 +213,18 @@ def joint_sphere_radius(arm, bone):
 
 
 def pick_branch_joint(region, rv3d, armatures, coord, floor):
-    """(armature, bone name) whose head sphere holds ``coord`` (screen px), nearest first; None."""
+    """(armature, bone name) whose head sphere holds ``coord`` (screen px), nearest first; None. A joint that is not
+    drawn is not picked: its own Visibility off, its bone collections hidden, or hidden by a joint above it whose
+    Visibility is off or by a display layer (``ui/layer_joints.hidden``), like Maya."""
     from bpy_extras import view3d_utils
+    from ..ui import layer_joints
     right = rv3d.view_rotation @ Vector((1.0, 0.0, 0.0))
     best, best_d = None, None
     for arm in armatures:
         for bone in arm.data.bones:
             if compat.data_bone_hidden(arm, bone) or (
-                    bone.collections and not any(c.is_visible_effectively for c in bone.collections)):
+                    bone.collections and not any(c.is_visible_effectively for c in bone.collections)) or (
+                    layer_joints.hidden(arm, bone.name)):
                 continue
             head = arm.matrix_world @ bone.head_local
             p = view3d_utils.location_3d_to_region_2d(region, rv3d, head)

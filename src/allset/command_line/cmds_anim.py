@@ -165,8 +165,8 @@ def _range(t):
 
 def _internal_value(ob, key):
     path, idx, kind = _cb().channel_path(key)
-    if kind == "VIS":
-        return 1.0 if ob.hide_viewport else 0.0
+    if kind == "VIS":       # an object's hide_viewport, a joint's pose bone hide (cb_nodes.channel_prop)
+        return 0.0 if _cb().get_value(ob, key) else 1.0
     if kind == "CUSTOM":
         return float(ob[key[len(_cb().CUSTOM_PREFIX):]])
     return getattr(ob, path)[idx]
@@ -199,7 +199,7 @@ def refresh(touched):
             continue
         value = fc.evaluate(frame)
         if kind == "VIS":
-            ob.hide_viewport = value >= 0.5
+            setattr(ob, cb.channel_prop(ob, path), value >= 0.5)       # hide_viewport / a joint's pose bone hide
         elif kind == "CUSTOM":
             name = key[len(cb.CUSTOM_PREFIX):]
             ob[name] = type(ob[name])(value) if not isinstance(ob[name], bool) else value >= 0.5
@@ -282,6 +282,7 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
     if cb.joint_curve_indices(ob, key) is not None:
         return _insert_joint_key(ob, key, frame, value, keytype)
     internal = _internal_value(ob, key) if value is None else to_internal(key, value)
+    path = cb.channel_prop(ob, path)        # a joint's Visibility: its pose bone's hide
     from ..operators import references
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
     if not ob.keyframe_insert(path, index=idx, frame=frame, keytype=keytype):

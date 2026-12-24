@@ -123,7 +123,8 @@ def test_bone_channels_paths_and_entry():
     assert cb.apply_entry("tx", "2") == 2 and abs(cb.get_value(pb2, "tx") - 0.02) < 1e-6
     cb.set_value(pb2, "v", False)
     assert compat.bone_hidden(pb2) and not cb.get_value(pb2, "v")
-    assert not cb.is_keyable(pb2, "v"), "Bone.hide is armature data: not in the object's action"
+    # like Maya, a joint's Visibility is keyable: its pose bone's hide, keyed on the armature object
+    assert cb.is_keyable(pb2, "v") and cb.full_path(pb2, "hide_viewport") == 'pose.bones["joint2"].hide'
     cb.set_value(pb2, "v", True)
     _pick(arm, "joint2", "joint3")                        # hiding a bone deselects it
     rec = _draw_cb()

@@ -281,10 +281,12 @@ def refill_bmesh(bm, me, shape=0):
 
 # --- Bone visibility ------------------------------------------------------------------------
 # 5.x: a bone is hidden in pose / object mode by ``PoseBone.hide``; ``Bone.hide`` only hides the edit bone
-# (api notes).
+# (api notes). ``PoseBone.hide`` is animatable: its curves are ``pose.bones["joint1"].hide`` on the armature object.
+BONE_HIDE = "hide"      # the pose bone property behind a joint's Visibility
+
 
 def bone_hidden(pb):
-    return pb.hide
+    return getattr(pb, BONE_HIDE)
 
 
 def data_bone_hidden(ob, bone):
@@ -295,7 +297,7 @@ def data_bone_hidden(ob, bone):
 
 
 def set_bone_hidden(pb, hidden):
-    pb.hide = hidden
+    setattr(pb, BONE_HIDE, hidden)
 
 
 def timeline_marker_menu():

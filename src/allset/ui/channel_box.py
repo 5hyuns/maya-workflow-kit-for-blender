@@ -35,6 +35,7 @@ from .cb_nodes import (is_bone, is_root_joint, root_translate, set_root_translat
                        active_object, pose_armature, placing_joints, _generation, _skeletons, layer_armatures,
                        pose_objects, _picked, selected_bones, _drawing_lead, _field_lead, _field_texts, _in_draw,
                        field_lead, _end_field_reads, region_drawn, lead, targets, target_count, full_path,
+                       channel_prop,
                        COMPONENT_TYPES, component_mode)
 from .cb_pane import (CB_SHARE, CB_SHARE_MAX, CB_LINES, cb_share, _hover, _round_half_up, row_pitch, _redraw, ROW_SCALE,
                       _scroll, _reveal, _last, _filled, WHEEL_LINES, BAR_CELLS, Lines, reveal, as_lines,

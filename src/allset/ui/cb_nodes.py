@@ -660,11 +660,23 @@ def target_count(context=None):
     return len(obs) + int(ld is not None and ld not in obs)
 
 
+VISIBILITY_PATH = "hide_viewport"        # the Visibility channel's data path on an object (cb_keys.MAIN)
+
+
+def channel_prop(node, path):
+    """The property of ``node`` behind a channel's data path ``path``: a joint's Visibility is its pose bone's hide
+    (``compat.BONE_HIDE``, the flag ``compat.bone_hidden`` reads), keyable like an object's ``hide_viewport``; both
+    store hidden = 1, so a key value of 1 on the Visibility channel (Maya: shown) is 0 on the curve. Every other
+    path is the property itself. The one rule for which property every Visibility entry keys, reads and writes."""
+    return compat.BONE_HIDE if path == VISIBILITY_PATH and is_bone(node) else path
+
+
 def full_path(node, path):
-    """Animation data path of ``path`` on the node's ID (the armature object for a bone)."""
+    """Animation data path of ``path`` on the node's ID (the armature object for a bone; a joint's Visibility is its
+    pose bone's hide flag, ``channel_prop``)."""
     if not is_bone(node):
         return path
-    return None if path == "hide_viewport" else node.path_from_id(path)   # bone visibility: Bone.hide
+    return node.path_from_id(channel_prop(node, path))
 
 
 COMPONENT_TYPES = {'MESH', 'CURVE', 'SURFACE', 'LATTICE'}

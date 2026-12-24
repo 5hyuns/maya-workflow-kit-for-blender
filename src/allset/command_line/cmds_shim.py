@@ -668,7 +668,7 @@ def to_internal(key, value):
     if kind == "ROT":
         return _to_rad(value)
     if kind == "VIS":
-        return 0.0 if value else 1.0          # hide_viewport
+        return 0.0 if value else 1.0          # hide_viewport / a joint's pose bone hide: 1 = hidden
     return value
 
 

@@ -107,8 +107,9 @@ def test_s_keys_selected_joints():
     arm.data.bones.active = pb.bone
     bpy.ops.allset.set_key()
     paths = {p for p, _i in _paths(arm)}
+    # like Maya, S keys a joint's Visibility too (its pose bone's hide)
     assert paths == {'pose.bones["joint1"].location', 'pose.bones["joint1"].rotation_euler',
-                     'pose.bones["joint1"].scale'}, paths
+                     'pose.bones["joint1"].scale', 'pose.bones["joint1"].hide'}, paths
     bpy.ops.object.mode_set(mode='OBJECT')
 
 

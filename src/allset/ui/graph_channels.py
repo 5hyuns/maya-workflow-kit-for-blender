@@ -10,6 +10,8 @@ import types
 
 import bpy
 
+from .. import compat
+
 
 # --- Graph Editor channel list (Maya outliner pane: node rows, "Translate X" rows) --------------------------------
 # Maya lists DAG nodes with their animated attributes under them: objects, joints (= pose bones;
@@ -63,11 +65,13 @@ def _memo_get(key, make):
 
 def _maya_names():
     """Attribute -> Maya name: the Channel Box's names first (one table), then MAYA_ATTR / MAYA_SCALAR."""
-    from . import channel_box
+    from . import channel_box, cb_nodes
     names, scalar = dict(MAYA_ATTR), dict(MAYA_SCALAR)
     for _key, label, path, idx, _kind in channel_box.MAIN:
         if idx < 0:
             scalar[path] = label
+            if path == cb_nodes.VISIBILITY_PATH:      # a joint's Visibility curve: its pose bone's hide
+                scalar[compat.BONE_HIDE] = label
         else:
             names.setdefault(path, label.rsplit(" ", 1)[0])
     return names, scalar
@@ -335,7 +339,8 @@ def curve_kinds(node, fc, driver=None, routed=()):
         key = channel_box.CUSTOM_PREFIX + bpy.utils.unescape_identifier(tail[2:-2])
     else:
         axis = _joint_axis(fc) if fc.data_path.startswith(_BONES) else fc.array_index
-        key = next((c[0] for c in channel_box.MAIN if c[2] == tail and (c[3] < 0 or c[3] == axis)), None)
+        key = next((c[0] for c in channel_box.MAIN if channel_box.channel_prop(node, c[2]) == tail
+                    and (c[3] < 0 or c[3] == axis)), None)
     owner = node if isinstance(node, (bpy.types.Object, bpy.types.PoseBone)) else None
     if key is not None and owner is not None and channel_box.is_hidden(owner, key):
         kinds.add("hidden")
@@ -388,7 +393,8 @@ def _drivers_by_joint(owner, ad):
 
 # Maya lists a node's attributes in its attribute order (translate, rotate, scale, visibility, then the rest, e.g.
 # custom attributes / blend shape targets), not in the order they were keyed.
-ATTR_ORDER = ("location", "rotation_euler", "rotation_quaternion", "scale", "hide_viewport", "hide_render")
+ATTR_ORDER = ("location", "rotation_euler", "rotation_quaternion", "scale", "hide_viewport", compat.BONE_HIDE,
+              "hide_render")
 
 
 def maya_order(curves):

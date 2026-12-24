@@ -72,8 +72,6 @@ def is_hidden(ob, key):
 def is_keyable(ob, key):
     if key.startswith(MODEL_PREFIX):
         return False
-    if key == "v" and is_bone(ob):
-        return False   # Bone.hide lives on the armature data, not in the object's action
     if key.startswith(HISTORY_PREFIX):
         from ..operators import creation_keys
         if not creation_keys.is_keyable_name(ob, key):

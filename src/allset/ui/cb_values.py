@@ -11,8 +11,8 @@ import bpy
 from .. import compat
 from . import cb_entry, cb_nodes
 
-from .cb_nodes import (full_path, is_bone, joint_location, joint_location_indices, joint_translate, lead,
-                       set_joint_translate)
+from .cb_nodes import (channel_prop, full_path, is_bone, joint_location, joint_location_indices, joint_translate,
+                       lead, set_joint_translate)
 from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX,
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
@@ -533,8 +533,7 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None, frame=None):
         return creation_keys.key(ob, key, keytype, frame)
     if kind == "MODEL":
         return False
-    if kind == "VIS" and is_bone(ob):
-        return False
+    path = channel_prop(ob, path)       # a joint's Visibility: its pose bone's hide
     from ..operators import references
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
     if kind == "BLEND":
