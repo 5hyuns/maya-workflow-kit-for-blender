@@ -82,6 +82,23 @@ SHOWN = {}
 # session_uid -> (key, record or None, record values). A geometry update of the mesh (``_on_depsgraph``), undo, redo
 # and a new file drop it; a selection change keeps it (the answer reads only points and counts).
 _checked = {}
+# Other draw-time answers about the edit mesh (``drawn``: whether the node's faces are the selection, where the
+# manipulator sits): (mesh session_uid, what) -> (key, answer). Any depsgraph update of the mesh (selection too),
+# undo, redo and a new file drop them.
+_drawn = {}
+
+
+def drawn(ob, what, key, compute):
+    """A redraw's answer ``what`` about the edit mesh of ``ob``: ``compute()`` again only after the mesh had a
+    depsgraph update or ``key`` changed (the 3D View asks many times per redraw; the answers read every face of the
+    node, too slow for every redraw of a big result)."""
+    slot = (ob.data.session_uid, what)
+    hit = _drawn.get(slot)
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    value = compute()
+    _drawn[slot] = (key, value)
+    return value
 
 
 def park(name):
@@ -105,6 +122,7 @@ def _on_undo(*_args):
     from . import model_history
     model_history.invalidate()
     _checked.clear()
+    _drawn.clear()
     for name, rec in PARKED.items():
         RECORDS.setdefault(name, rec)
 
@@ -114,6 +132,7 @@ def _on_redo(*_args):
     from . import model_history
     model_history.invalidate()
     _checked.clear()
+    _drawn.clear()
     for name, rec in PARKED.items():
         if RECORDS.get(name) is rec:
             del RECORDS[name]
@@ -145,6 +164,7 @@ def clear():
     PARKED.clear()
     SHOWN.clear()
     _checked.clear()
+    _drawn.clear()
     from . import model_history
     model_history.clear()
 
@@ -248,13 +268,17 @@ def _match(rec, bm):
 
 @bpy.app.handlers.persistent
 def _on_depsgraph(_scene, depsgraph):
-    """A mesh whose geometry changed is checked again at the next redraw."""
-    if not _checked or not depsgraph.id_type_updated('MESH'):
+    """A mesh whose geometry changed is checked again at the next redraw (``drawn``: any update of the mesh)."""
+    if not (_checked or _drawn) or not depsgraph.id_type_updated('MESH'):
         return
     from .. import update_summary
     for update in update_summary.updates(depsgraph, _on_depsgraph):
-        if update.is_updated_geometry and isinstance(update.id, bpy.types.Mesh):
-            _checked.pop(update.id.original.session_uid, None)
+        if isinstance(update.id, bpy.types.Mesh):
+            uid = update.id.original.session_uid
+            if update.is_updated_geometry:
+                _checked.pop(uid, None)
+            for slot in [slot for slot in _drawn if slot[0] == uid]:
+                del _drawn[slot]
 
 
 def coords_hash(bm):
@@ -353,14 +377,19 @@ def _cap_faces(bm, cap_verts):
     return [f.index for f in bm.faces if f.verts and all(v.index in s for v in f.verts)]
 
 
-def caps_selected(ob, rec):
+def caps_selected(ob, rec, cached=False):
     """Maya's extrude manipulator / In-View Editor stay while the extruded faces are the selection (edge / vertex
-    extrusion, bevel: while the selection is the one the operation left)."""
+    extrusion, bevel: while the selection is the one the operation left). ``cached``: a redraw's question (``drawn``)."""
     bm = bmesh.from_edit_mesh(ob.data)
     selected = (None, None, rec.cap_faces) if rec.spec is FACE else rec.sel
     if selected is None or (rec.spec is FACE and not rec.cap_faces):
         return False
-    return _selection_matches(ob, bm, selected)
+    if not cached:
+        return _selection_matches(ob, bm, selected)
+    me = ob.data
+    key = (rec, selected, tuple(len(s) for s in selected if s is not None), me.total_vert_sel, me.total_edge_sel,
+           me.total_face_sel, len(bm.verts), len(bm.edges), len(bm.faces))
+    return drawn(ob, 'caps_selected', key, lambda: _selection_matches(ob, bm, selected))
 
 
 def _selection_matches(ob, bm, selected):

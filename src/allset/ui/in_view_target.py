@@ -194,7 +194,7 @@ def record(context):
     ob, rec = extrude.active(context, cached=True)
     if rec is None:
         return object_shown(context)
-    if rec.dismissed or not rec.spec.in_view or not extrude.caps_selected(ob, rec):
+    if rec.dismissed or not rec.spec.in_view or not extrude.caps_selected(ob, rec, cached=True):
         return None, None
     return ob, rec
 
@@ -234,15 +234,28 @@ def _pre_direction(rec):
     return d
 
 
-def cap_frame(ob, rec):
+def cap_frame(ob, rec, cached=False):
     """(world centre, world unit normal, world length of one local unit along it) of the extruded faces (edge /
     vertex extrusion: the selection it left, the mean edge / vertex normal; bevel: the bevel's vertices). Object mode
-    reads the mesh data (the selection the node left = its stored one); a creation node: the object's bounds centre."""
+    reads the mesh data (the selection the node left = its stored one); a creation node: the object's bounds centre.
+    ``cached``: a redraw's question, answered again only after the mesh had an update (extrude_record.drawn)."""
     if is_creation(rec):
         corners = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
         return sum(corners, Vector()) / len(corners), Vector((0.0, 0.0, 1.0)), 1.0
     if getattr(rec.spec, "frame", None) is not None:
         return rec.spec.frame(ob, rec)
+    if cached and ob.mode == 'EDIT' and not rec.live:
+        me = ob.data
+        bm = bmesh.from_edit_mesh(me)
+        key = (rec, rec.spec, rec.cap_verts, len(rec.cap_verts), rec.cap_faces, len(rec.cap_faces), rec.sel,
+               len(rec.states), me.total_vert_sel, len(bm.verts), len(bm.faces),
+               tuple(tuple(row) for row in ob.matrix_world))
+        frame = extrude.drawn(ob, 'cap_frame', key, lambda: _cap_frame(ob, rec))
+        return None if frame is None else (frame[0].copy(), frame[1].copy(), frame[2])
+    return _cap_frame(ob, rec)
+
+
+def _cap_frame(ob, rec):
     if ob.mode == 'EDIT':
         bm = bmesh.from_edit_mesh(ob.data)
         bm.verts.ensure_lookup_table()

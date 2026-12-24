@@ -161,12 +161,12 @@ def handle_fields(rec, handle, world=False, rings=False):
     return fields if all(f in rec.spec.all_fields for f in fields) else ()
 
 
-def manip_frame(ob, rec, world=False):
+def manip_frame(ob, rec, world=False, cached=False):
     """(world centre, 3x3 world unit axes (columns X, Y, Z), world lengths of one mesh unit along X / Y / Z) of the
     extrude manipulator: Z = the faces' normal, X / Y = polyExtrudeFace's local axes of that normal (world X projected
     into the face plane, extrude_face.face_axes); ``world``: the world axes (Transform Component switch). None when there
-    is nothing to show."""
-    frame = cap_frame(ob, rec)
+    is nothing to show. ``cached``: a redraw's question (``cap_frame``)."""
+    frame = cap_frame(ob, rec, cached)
     if frame is None:
         return None
     centre, nw, kz = frame
@@ -199,7 +199,7 @@ def handles_hit(context, region, rv3d, mouse, reach):
     declines there, like it does on the Move manipulator."""
     ob, rec = record(context)
     world, rings = flags(rec)
-    frame = manip_frame(ob, rec, world) if rec is not None else None
+    frame = manip_frame(ob, rec, world, cached=True) if rec is not None else None
     if frame is None:
         return False
     centre, axes, _k = frame
@@ -319,7 +319,7 @@ def space_button(context, c2=None):
     ((0, 0), -1) when there is none. ``c2`` = the manipulator centre on screen when the caller has it."""
     if c2 is None:
         ob, rec = record(context)
-        frame = cap_frame(ob, rec) if turnable(rec) else None
+        frame = cap_frame(ob, rec, cached=True) if turnable(rec) else None
         if frame is None or context.region_data is None:
             return (0.0, 0.0), -1.0
         c2 = view3d_utils.location_3d_to_region_2d(context.region, context.region_data, frame[0])
@@ -444,7 +444,7 @@ class ALLSET_GGT_extrude(bpy.types.GizmoGroup):
         if rec is None:
             return
         world, rings = flags(rec)
-        frame = manip_frame(ob, rec, world)
+        frame = manip_frame(ob, rec, world, cached=True)
         rv3d = context.region_data
         view = rv3d.view_rotation.to_matrix() if rv3d is not None else Matrix.Identity(3)
         colours = manipulator.axis_colours()

@@ -549,7 +549,7 @@ def _extrude_block(context, region, rv3d, mouse):
         if not in_view.manip_visible(context):
             return False
         ob, rec = in_view.record(context)
-        frame = in_view.cap_frame(ob, rec) if rec is not None else None
+        frame = in_view.cap_frame(ob, rec, cached=True) if rec is not None else None
     except (ReferenceError, AttributeError):
         return False
     if frame is None:
