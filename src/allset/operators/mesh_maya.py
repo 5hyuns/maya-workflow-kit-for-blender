@@ -345,10 +345,8 @@ class ALLSET_OT_mirror(bpy.types.Operator):
         return context.mode == 'OBJECT' and bool(_mesh_selection(context))
 
     def invoke(self, context, event):
-        if self.option_box:   # Maya option box: the Mirror Options window
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         lay = self.layout
@@ -396,6 +394,8 @@ class ALLSET_OT_mirror(bpy.types.Operator):
                              if self.flip_uvs else 0)}
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         if self.geometry_type != 'COPY':
             done = instance_or_flip(context, _mesh_selection(context), self.geometry_type, self.axis,
                                     self.position, self.direction, self.node_params()["flip_uvs"])

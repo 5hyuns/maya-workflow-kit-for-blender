@@ -409,10 +409,8 @@ class ALLSET_OT_pose_interpolator_create(bpy.types.Operator):
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         layout = self.layout
@@ -423,6 +421,8 @@ class ALLSET_OT_pose_interpolator_create(bpy.types.Operator):
         layout.row().prop(self, "twist_axis", expand=True)
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         arm, pb = selected_joint(context)
         if pb is None:
             self.report({'WARNING'}, "Select a joint to create a pose interpolator.")

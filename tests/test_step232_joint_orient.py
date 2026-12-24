@@ -127,16 +127,15 @@ def test_plain_click_runs_with_the_last_options():
     cb = import_module(kit.MODULE + ".ui.channel_box")
     for pb in ob.pose.bones:
         cb.set_bone_selected(pb, pb.name == "joint1")
-    ow = import_module(kit.MODULE + ".operators.option_windows")
-    assert bpy.ops.allset.orient_joint('EXEC_DEFAULT', world="Y+", children=False) == {'FINISHED'}
-    assert ow.saved("op_orient_joint")["world"] == "Y+" and ow.saved("op_orient_joint")["children"] is False
-
-    class Op:
-        primary, secondary, world, children = "X", "Y", "Z+", True
-    op = Op()
-    joints._load_options(op, "orient_joint", ("primary", "secondary", "world", "children"))
-    assert (op.world, op.children) == ("Y+", False)
-    assert bpy.ops.allset.orient_joint('EXEC_DEFAULT', world="Z+", children=True) == {'FINISHED'}   # back
+    oow = import_module(kit.MODULE + ".operators.op_option_windows")
+    # the option box's button keeps its values; a script run of the command doesn't (Maya)
+    before = oow.saved_values("allset.orient_joint")
+    assert bpy.ops.allset.orient_joint('EXEC_DEFAULT', world="X+") == {'FINISHED'}
+    assert oow.saved_values("allset.orient_joint") == before
+    assert bpy.ops.allset.orient_joint('EXEC_DEFAULT', option_box=True, world="Y+", children=False) == {'FINISHED'}
+    plain = oow.plain_values("allset.orient_joint")
+    assert (plain["world"], plain["children"]) == ("Y+", False), plain
+    assert bpy.ops.allset.orient_joint('EXEC_DEFAULT', option_box=True, world="Z+", children=True) == {'FINISHED'}
     for cls in ("ALLSET_OT_orient_joint", "ALLSET_OT_mirror_joints"):
         rna = getattr(bpy.types, cls)
         assert 'REGISTER' not in rna.bl_options, cls                         # Maya has no redo panel

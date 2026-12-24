@@ -217,7 +217,9 @@ class ALLSET_OT_option_editor_action(bpy.types.Operator):
                 apply_run = getattr(spec, 'apply_run', None) if self.action == 'APPLY' else None
                 if getattr(spec, 'op_window', False):
                     # a command operator's own options: the operator with the window's values; nothing it works on
-                    # gives the same Maya warning as its menu item
+                    # gives the same Maya warning as its menu item. Its values are kept, like Maya's Apply (the plain
+                    # menu item then runs with them, operators/op_option_windows.saved_values)
+                    option_windows.store(spec.key, values)
                     from .menu_item_ops import maya_warning
                     try:
                         result = undo_steps.command(spec.title, lambda: spec.run(bpy.context, values))

@@ -55,10 +55,34 @@ def _window(action, path):
     return window
 
 
+def _op_window(action, path):
+    """(option window, the entry's own properties) of a command with options of its own (``op_option_windows``), or
+    (None, {})."""
+    from ..ui import menu_map
+    from . import op_option_windows
+    if action is None:
+        action = menu_map.MAP.get(path) if path else None
+    try:
+        kind, target, props = menu_map.normalize(action)
+    except (TypeError, ValueError, IndexError, KeyError, AttributeError):
+        return None, {}
+    if kind != "op" or not isinstance(target, str) or "." not in target:
+        return None, {}
+    window = op_option_windows.window_for(target)
+    return (window, dict(props)) if window is not None else (None, {})
+
+
 def window_for(context, action=None, path=None):
-    """The option window with saved values that a plain run takes now, or None."""
+    """The option window with saved values that a plain run takes now (a command with options of its own: its option
+    window, saved values or not), or None."""
     from . import option_windows
     window = _window(action, path)
+    if window is None:
+        window = _op_window(action, path)[0]
+        if window is not None:
+            # a command with options of its own: always its window's values (saved, else factory), so a plain run
+            # after Reset Settings takes the factory values, not the ones Blender kept from its last run
+            return window
     if window is None or not window.click_saved or option_windows.saved(window.key) is None:
         return None
     if window.click_applies is not None and not window.click_applies(context):
@@ -73,7 +97,12 @@ def run(context, action=None, path=None):
     window = window_for(context, action, path)
     if window is None:
         return None
-    res = option_windows.run_saved(window, context)
+    if getattr(window, "op_window", False):
+        from . import op_option_windows
+        res = option_windows.run(window, context, op_option_windows.plain_values(window.op_id,
+                                                                                 _op_window(action, path)[1]))
+    else:
+        res = option_windows.run_saved(window, context)
     if isinstance(res, str):
         raise RuntimeError(res)
     return res

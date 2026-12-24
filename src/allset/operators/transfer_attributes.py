@@ -555,10 +555,8 @@ class ALLSET_OT_transfer_attributes(bpy.types.Operator):
         return context.mode == 'OBJECT'
 
     def invoke(self, context, event):
-        if self.option_box:   # Maya option box: the Transfer Attributes Options window
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         lay = self.layout
@@ -587,6 +585,8 @@ class ALLSET_OT_transfer_attributes(bpy.types.Operator):
         lay.row().prop(self, "search_method", expand=True)
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         sources, target = _targets(context)
         if target is None:
             self.report({'ERROR'}, ERR_SELECT)

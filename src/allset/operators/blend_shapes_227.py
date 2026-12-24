@@ -514,15 +514,15 @@ class ALLSET_OT_shape_add_inbetween(bpy.types.Operator):
     option_box: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         self.layout.prop(self, "weight")
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         from ..ui import shape_editor
         key, target = _resolve(context, self)
         if key is None or target is None or is_helper(key, target):
@@ -589,15 +589,15 @@ class ALLSET_OT_shape_add_combination(bpy.types.Operator):
     option_box: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         self.layout.prop(self, "method")
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         from ..ui import shape_editor
         key = bpy.data.shape_keys.get(self.key) if self.key else shape_editor._key_of(context)
         if key is None:

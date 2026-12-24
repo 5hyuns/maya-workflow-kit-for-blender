@@ -183,7 +183,7 @@ def _old_orient_joint(values):
         values["world"] = axis + sign
 
 
-# operator option values kept with the windows' ("op_" + operator key, joints._save_options)
+# command option values saved under their older names (``_OLDER_NAMES``) by earlier versions
 _OLD_OPS = {"op_orient_joint": _old_orient_joint,
             "op_mirror_joints": lambda values: scene_axes.old_plane(values, "plane")}
 
@@ -245,9 +245,21 @@ def _load(prefs):
     return data
 
 
+# a command's option values kept under an older name by earlier versions: read once, then kept under the window's key
+_OLDER_NAMES = {"op_allset_orient_joint": "op_orient_joint", "op_allset_mirror_joints": "op_mirror_joints",
+                "op_allset_connect_joint": "op_connect_joint",
+                "op_allset_prune_small_weights": "op_prune_small_weights"}
+
+
 def saved(key):
     prefs = _prefs()
-    out = _load(prefs).get(key) if key != AXES_KEY else None
+    data = _load(prefs)
+    out = data.get(key) if key != AXES_KEY else None
+    older = _OLDER_NAMES.get(key)
+    if out is None and older is not None and isinstance(data.get(older), dict):
+        out = data[older]
+        store(key, out)
+        store(older, None)
     window = _BY_KEY.get(key)
     if out is not None and window is not None:
         out = {**out, **_pref_values(window, prefs, out)}
