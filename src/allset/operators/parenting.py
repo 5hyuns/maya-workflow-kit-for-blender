@@ -258,12 +258,19 @@ class ALLSET_OT_unparent(bpy.types.Operator):
     preserve_position: bpy.props.BoolProperty(
         name="Preserve Position", default=True, options={'SKIP_SAVE'},
         description="Keep the objects where they are (Maya Unparent Options; off = keep their local values)")
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
         return context.mode == 'OBJECT' or picked_nodes.skeleton(context) is not None
 
+    def invoke(self, context, event):
+        return saved_options.invoke(self, context, "Edit/Unparent")
+
     def execute(self, context):
+        res = saved_options.execute(self, context, "Edit/Unparent")
+        if res is not None:
+            return res
         if picked_nodes.skeleton(context) is not None:
             from . import joints
             return joints.ALLSET_OT_unparent_joint.execute(self, context)     # joints picked: what Shift+P does there
