@@ -3621,3 +3621,29 @@ def test_driven_channel_constraint_and_same_value_auto_key_rows():
         ])
         cw._clean()
         cm._clean()
+
+
+# --- lattice -ldv: ffd1 Local Influence S / T / U at once ---------------------------------------------------------
+
+def test_lattice_local_divisions_rows():
+    """``lattice -ldv`` writes Local Influence S / T / U through ffd_local.set_lattice when it makes the lattice and
+    with -edit (ffd_local.set_node, the ffd node's lattice); -query reads them through ffd_local.get like getAttr."""
+    import test_ffd_local_influence_one_rule as fl
+
+    def make():
+        return fl._scene()
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("lattice -ldv: Local Influence S / T / U", "operators.ffd_local.set_lattice", fl._cube, {
+                "script lattice -ldv": lambda _s: cmds.lattice("pCube1", dv=(2, 5, 2), oc=True, ldv=(4, 3, 2)),
+            }),
+            ("lattice -e -ldv: Local Influence S / T / U", "operators.ffd_local.set_lattice", make, {
+                "script lattice -e -ldv": lambda _s: cmds.lattice("ffd1", e=True, ldv=(3, 3, 3)),
+            }),
+            ("Read Local Influence", "operators.ffd_local.get", make, {
+                "script lattice -q -ldv": lambda _s: cmds.lattice("ffd1", q=True, ldv=True),
+                "script getAttr": lambda _s: cmds.getAttr("ffd1.lit"),
+            }),
+        ])

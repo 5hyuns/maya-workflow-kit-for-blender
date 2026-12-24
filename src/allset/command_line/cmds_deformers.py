@@ -8,7 +8,8 @@ the makers through ``operators/deform_points.given``, so a command deforms the p
 points picked.
 
 - ``lattice [-divisions s t u] [-objectCentered b] [-ldivisions s t u]`` -> [ffd1, ffd1Lattice, ffd1Base]; not
-  centred = a one-unit box around the origin, like Maya.
+  centred = a one-unit box around the origin, like Maya. ``lattice -e -ldv s t u ffd1`` sets Local Influence S / T / U
+  of ffd1, ``lattice -q -ldv ffd1`` reads them; below 2 is Maya's error and nothing changes.
 - ``cluster [-envelope e] [-relative false]`` -> [cluster1, cluster1Handle].
 - ``nonLinear -type bend|twist|squash|flare|sine|wave`` with the node's attributes (``-curvature``, ``-lowBound``,
   ``-highBound``, ``-endAngle``, ``-factor``, ``-endFlareX``, ``-amplitude``, ``-wavelength``, ``-maxRadius``)
@@ -76,10 +77,48 @@ def _name(ob):
 
 # --- lattice ---------------------------------------------------------------------------------------------------
 
-def lattice(*args, **kwargs):
-    """``lattice -divisions 2 5 2 -objectCentered true -ldivisions 2 2 2 pCube1``."""
+def _local_divisions(local):
+    """``-ldivisions s t u`` as three numbers; below 2 is Maya's error (nothing changes)."""
+    local = tuple(float(x) for x in _flatten([local]))
+    if len(local) != 3:
+        raise RuntimeError("lattice: -ldivisions needs three numbers")
+    if min(local) < 2:
+        raise RuntimeError("Number of divisions cannot be less than 2.")
+    return local
+
+
+def _ffd_node(args):
+    """(object, kit ffd modifier) of the ffd node named in ``args`` (``lattice -e`` / ``-q``)."""
     from ..operators import deformers
+    from .cmds_node_attrs import node
+    names = [str(n) for n in _flatten(args) if n is not None]
+    if len(names) != 1:
+        raise RuntimeError("lattice: -edit and -query take one ffd node")
+    hit = node(names[0])
+    if hit is None or deformers.base_of(hit[1]) != "ffd":
+        raise RuntimeError(f"No object matches name: {names[0]}")
+    return hit
+
+
+def lattice(*args, **kwargs):
+    """``lattice -divisions 2 5 2 -objectCentered true -ldivisions 2 2 2 pCube1``; ``lattice -e -ldv 3 3 3 ffd1``;
+    ``lattice -q -ldv ffd1`` -> [s, t, u]."""
+    from ..operators import deformers, ffd_local
     f = _Flags("lattice", kwargs)
+    edit = bool(f.get("edit", "e", False))
+    query = bool(f.get("query", "q", False))
+    if edit or query:
+        local = f.get("ldivisions", "ldv", None)
+        f.done()
+        _ob, md = _ffd_node(args)
+        if query:
+            if not local:
+                raise RuntimeError("lattice: -query reads -ldivisions")
+            return [ffd_local.get(md, a) for a in ffd_local.AXES]
+        if local is None:
+            raise RuntimeError("lattice: -edit sets -ldivisions")
+        ffd_local.set_node(md, _local_divisions(local))
+        return None
     divisions = f.get("divisions", "dv", deformers.DEFAULTS['LATTICE']["divisions"])
     centred = bool(f.get("objectCentered", "oc", False))
     local = f.get("ldivisions", "ldv", None)  # = Local Influence S / T / U
@@ -88,17 +127,12 @@ def lattice(*args, **kwargs):
     if len(divisions) != 3:
         raise RuntimeError("lattice: -divisions needs three numbers")
     if local is not None:
-        local = tuple(float(x) for x in _flatten([local]))
-        if len(local) != 3:
-            raise RuntimeError("lattice: -ldivisions needs three numbers")
-        if min(local) < 2:
-            raise RuntimeError("Number of divisions cannot be less than 2.")
+        local = _local_divisions(local)
     items = _items("lattice", args)
     name = deformers.new_name("ffd")
     lob = _make("lattice", items, lambda: deformers.create(
         bpy.context, 'LATTICE', {"divisions": divisions, "center": centred}))
     if local is not None and lob is not None:
-        from ..operators import ffd_local
         ffd_local.set_lattice(lob, local)
     return [name, _name(lob), f"{name}Base"]
 

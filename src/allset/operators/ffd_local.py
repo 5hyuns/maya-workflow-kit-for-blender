@@ -84,6 +84,14 @@ def set_lattice(lob, values):
     apply(lob)
 
 
+def set_node(md, values):
+    """Local Influence S / T / U of the kit ffd modifier ``md`` at once (``lattice -e -ldv s t u ffd1``). Maya's
+    ``-ldv`` also turns Local mode on; the kit's ffd is always in Local mode."""
+    lob = _lattice(md)
+    if lob is not None:
+        set_lattice(lob, values)
+
+
 def interpolation(influence, points):
     """Blender's interpolation for one lattice direction of ``points`` points with Local Influence ``influence``."""
     return 'KEY_LINEAR' if influence <= 2 or points <= 2 else 'KEY_BSPLINE'
