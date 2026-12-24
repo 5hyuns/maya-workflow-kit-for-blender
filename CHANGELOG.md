@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Reorder Deformers moves a node with its parts** (#961): a lattice's or wrap's base node and a cluster's parts
+  now move together with it, like Maya, so the result matches making the deformers in the new order. A new
+  deformer also goes after the ones already on the object.
 - **Points outside a lattice stay put** (#959): like Maya's lattice (Outside Lattice: Inside), only points inside and on
   the lattice box follow it; mesh points and curve or surface CVs outside it don't move. Lattices in files from before
   get this when opened.
