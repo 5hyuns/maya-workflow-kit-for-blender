@@ -37,6 +37,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **A child joint's Translate moves it** (#979): changing or keying Translate of a child joint (Channel Box,
+  Attribute Editor, setAttr, keys) and the Move tool on a skinned or animated skeleton move the joint, like Maya.
 - **Orient Joint stops on a rotated joint** (#975): when any joint of the chain has non-zero rotations, no joint is
   oriented and Orient Joint warns "Cannot perform joint orientation", like Maya.
 - **Mirror Joints copies Rotate of script-made joints** (#976): the copy shows the original joint's Rotate values.
