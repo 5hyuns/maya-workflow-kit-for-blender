@@ -33,6 +33,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Point or Orient after Parent fails with "Object is already connected.", the same constraint again adds targets to
   the existing node, and Parent after Point or Orient keeps both with the object following the Parent constraint
   (after both Point and Orient, Parent fails too).
+- **Constrain menu on joints** (#957): Parent / Point / Orient / Scale on a joint, from the menu or the option box,
+  follow the same second-constraint rule as on objects, with an object or a joint as the target.
 - **Constraints over keys or drivers** (#956): a constraint on a channel that keys, a Set Driven Key, an expression or a
   connection drives never fails, from the menu or the script commands; the constraint wins and the keys stay, and
   Constrain > Parent holds the object where it was at every frame.
