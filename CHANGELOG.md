@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Points outside a lattice stay put** (#959): like Maya's lattice (Outside Lattice: Inside), only points inside and on
+  the lattice box follow it; mesh points and curve or surface CVs outside it don't move. Lattices in files from before
+  get this when opened.
 - **Select > Inverse with hidden objects** (#960): only the visible objects are swapped, hidden ones stay selected,
   and a selection with no visible object becomes empty, like Maya.
 - **Constrain menu on joints** (#957): Parent / Point / Orient / Scale on a joint, from the menu or the option box,
