@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Separate on Duplicate and Extract** (#971): only the new faces come out as their own object; the rest of the
+  mesh stays one object with all its shells, hidden faces, modifiers and vertex groups, under a group with the
+  original name, like Maya.
 - **Reroot Skeleton** (#969): only the hierarchy turns over, like Maya; every joint keeps its place, pose, Rotate
   and Rotate Order, and its Translate and Joint Orient take the difference.
 - **Orient Joint on a script-made chain** (#970): X points down each bone afterwards, so each child's Translate is
