@@ -210,7 +210,7 @@ def test_quaternion_joint_rotate_order_button():
     assert "Rotation mode QUATERNION" not in rec.texts("label")
     assert bpy.ops.allset.cb_rotate_order(order='XYZ') == {'FINISHED'}     # converting still keeps the pose
     bpy.context.view_layer.update()
-    assert pb3.rotation_mode == 'XYZ' and cb.has_channel(pb3, "rx")
+    assert cb_nodes.rotate_order(pb3) == 'XYZ' and cb.has_channel(pb3, "rx")     # xyz in the joint's own axes
     err = max(abs(a - b) for ra, rb in zip(before, pb3.matrix_basis) for a, b in zip(ra, rb))
     assert err < 1e-5, ("pose kept", err)
 

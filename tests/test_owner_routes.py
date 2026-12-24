@@ -4137,3 +4137,42 @@ def test_joint_channel_edit_rows():
             }),
         ])
     js._clean()
+
+
+def test_joint_rotate_order_rows():
+    """A joint's Rotate Order is in its own Maya axes: writing it maps the Maya order to the bone's Euler mode
+    (cb_nodes.joint_bone_rotation_mode) for the Channel Box menu, setAttr .rotateOrder / .ro, Reorder Rotation, new
+    Joint Tool and script joints, and Mirror Joints; reading it maps back (cb_nodes.joint_rotate_order) for getAttr
+    .rotateOrder / .ro and the Attribute Editor menu."""
+    import test_joint_rotate_order_one_rule as ro
+
+    def joint():
+        return ro._joint("Joint Tool chain along X")
+
+    def cb_menu(_pb):
+        _ok(bpy.ops.allset.cb_rotate_order(order='ZXY'))
+
+    def joint_tool(_pb):
+        _ok(bpy.ops.object.mode_set(mode='OBJECT'))
+        _ok(bpy.ops.allset.joint_tool(points=json.dumps([[0, 6, 0], [2, 6, 0]])))
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Set a joint's Rotate Order", "ui.cb_nodes.joint_bone_rotation_mode", joint, {
+                "Channel Box Rotate Order menu": cb_menu,
+                "script setAttr .rotateOrder": lambda pb: cmds.setAttr(pb.name + ".rotateOrder", 2),
+                "script setAttr .ro": lambda pb: cmds.setAttr(pb.name + ".ro", 2),
+                "Modify > Reorder Rotation": lambda _pb: _ok(bpy.ops.allset.reorder_rotation(order='ZXY')),
+                "Joint Tool new joints": joint_tool,
+                "script joint": lambda _pb: (cmds.select(clear=True), cmds.joint(p=(0, 6, 0))),
+                "Mirror Joints copy": lambda pb: _mod("operators.joints").copy_rotate(pb.id_data,
+                                                                                      {pb.name: "joint3"}),
+            }),
+            ("Read a joint's Rotate Order", "ui.cb_nodes.joint_rotate_order", joint, {
+                "script getAttr .rotateOrder": lambda pb: cmds.getAttr(pb.name + ".rotateOrder"),
+                "script getAttr .ro": lambda pb: cmds.getAttr(pb.name + ".ro"),
+                "Attribute Editor menu": ro._ae_text,
+            }),
+        ])
+    _clean()

@@ -57,7 +57,7 @@ def test_joint_tool_chain():
     assert joints.add_joint(ob, POINTS[2], "joint3") == "joint3" and len(ebs) == 3
     joints.finish(bpy.context, ob, names)
     assert ob.mode == 'POSE'
-    assert all(pb.rotation_mode == 'XYZ' for pb in ob.pose.bones)
+    assert all(cb.rotate_order(pb) == 'XYZ' for pb in ob.pose.bones)     # rotate order xyz in the joint's axes
     # Maya 2026: the new chain's root is the selection
     assert cb.lead() == ob.pose.bones["joint1"] and cb.targets() == [ob.pose.bones["joint1"]]
     # a second skeleton keeps counting joints scene-wide (Maya)
@@ -130,7 +130,7 @@ def test_mirror_joints_yz():
         assert ((r @ ra.col[1]) - rb.col[1]).length < 1e-5, "the bone points the mirrored way"
         assert ((r @ ra.col[0]) + rb.col[0]).length < 1e-5, "Behavior: X flips (Blender symmetrize)"
     assert bones["joint5"].parent == bones["joint4"] and bones["joint4"].parent is None
-    assert ob.pose.bones["joint6"].rotation_mode == 'XYZ'
+    assert cb.rotate_order(ob.pose.bones["joint6"]) == 'XYZ'
 
 
 def test_mirror_search_replace():

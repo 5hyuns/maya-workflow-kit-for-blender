@@ -125,7 +125,7 @@ def test_lock_keyable_and_channel_box_flags():
 def test_rotate_order_is_the_channel_box_one():
     pb = _joint("chain along X")
     cmds.setAttr(pb.name + ".rotateOrder", 2)
-    assert pb.rotation_mode == 'ZXY' and cmds.getAttr(pb.name + ".ro") == 2, pb.rotation_mode
+    assert cb_nodes.rotate_order(pb) == 'ZXY' and cmds.getAttr(pb.name + ".ro") == 2, pb.rotation_mode
     _clean()
 
 

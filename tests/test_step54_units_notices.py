@@ -54,7 +54,7 @@ def test_create_paths_in_maya_units():
         joint = _make('JOINT')
         bone = joint.data.bones[0]
         assert abs(bone.length - k) < 1e-5 * k and bone.name == "joint1" and joint.name == "skeleton1", setup
-        assert joint.pose.bones[0].rotation_mode == 'XYZ'
+        assert import_module(kit.MODULE + ".ui.cb_nodes").rotate_order(joint.pose.bones[0]) == 'XYZ'     # rotate order xyz in the joint's own axes
         text = _make('TEXT')
         size = create.TYPE_CAP_HEIGHT / create.TYPE_CAP * k
         assert abs(text.data.size - size) < 1e-5 * k and text.name == "typeMesh1", (setup, text.data.size)

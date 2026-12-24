@@ -148,7 +148,7 @@ def joint_rotate(pb, euler=None):
     if aligned:
         return Vector([s * e[j] for j, s in pairs])
     a = joint_axes(pb)
-    return Vector((a.transposed() @ Euler(e, pb.rotation_mode).to_matrix() @ a).to_euler(pb.rotation_mode))
+    return Vector((a.transposed() @ Euler(e, pb.rotation_mode).to_matrix() @ a).to_euler(joint_rotate_order(pb)))
 
 
 def joint_rotation(pb, r, current=None):
@@ -163,7 +163,7 @@ def joint_rotation(pb, r, current=None):
             current[j] = s * r[i]
         return current
     a = joint_axes(pb)
-    turn = a @ Euler(r, pb.rotation_mode).to_matrix() @ a.transposed()
+    turn = a @ Euler(r, joint_rotate_order(pb)).to_matrix() @ a.transposed()
     return turn.to_euler(pb.rotation_mode, current)
 
 
@@ -224,16 +224,55 @@ def joint_channel_sign(pb, kind, axis):
     return joint_axis_map(pb)[0][axis][1] if kind == "ROT" else 1.0
 
 
+# --- Rotate Order: one owner for the Channel Box and Attribute Editor menus, setAttr / getAttr .rotateOrder, Reorder
+# Rotation, new joints, Mirror Joints and rig FBX import ---------------------------------------------------------------
+# Maya's rotate order xyz turns about X first, then Y, then Z: Blender's Euler mode 'XYZ' does the same, so an object's
+# Rotate Order is its Euler mode of the same letters. A joint turns about its own Maya axes, which lie on its bone's
+# axes in another order (a Joint Tool joint's X runs down the bone = bone Y), so its bone's Euler mode names the bone
+# axes each Maya axis lies on, in the Maya order (``joint_axis_map``; a sign does not change the order). A joint whose
+# axes are off the bone's (``joint_axis_map`` not aligned) takes the nearest bone axes; its Rotate values still compose
+# exactly in its Maya order (``joint_rotate`` / ``joint_rotation`` read and write them about its own axes).
+
+def joint_bone_rotation_mode(pb, order):
+    """The bone Euler mode of joint ``pb`` that turns it in Maya rotate order ``order`` ('XYZ' ... 'ZYX')."""
+    pairs = joint_axis_map(pb)[0]
+    return "".join("XYZ"[pairs["XYZ".index(c)][0]] for c in order)
+
+
+def joint_rotate_order(pb, mode=None):
+    """The Maya rotate order of joint ``pb`` (the inverse of ``joint_bone_rotation_mode``): the order its bone Euler
+    mode (``mode``, else its own) turns its Maya axes in."""
+    inv = {j: i for i, (j, _s) in enumerate(joint_axis_map(pb)[0])}
+    return "".join("XYZ"[inv["XYZ".index(c)]] for c in (pb.rotation_mode if mode is None else mode))
+
+
+def rotate_order(node):
+    """Maya Rotate Order ('XYZ' ... 'ZYX') of an object or joint; None for a Quaternion / Axis Angle node."""
+    if node.rotation_mode not in MAYA_ROTATE_ORDERS:
+        return None
+    return joint_rotate_order(node) if is_bone(node) else node.rotation_mode
+
+
+def euler_mode(node, order):
+    """The Blender Euler mode that gives object or joint ``node`` Maya rotate order ``order``."""
+    return joint_bone_rotation_mode(node, order) if is_bone(node) else order
+
+
 def set_rotate_order(node, order):
     """Maya Rotate Order (one rule: the Attribute Editor menu, the Channel Box, setAttr .rotateOrder): the rotate
     values stay and the orientation changes, like Maya. A Quaternion / Axis Angle node becomes Euler keeping its
     orientation (Blender's conversion)."""
-    if node.rotation_mode in MAYA_ROTATE_ORDERS:
-        values = tuple(node.rotation_euler)
-        node.rotation_mode = order
-        node.rotation_euler = values
+    mode = euler_mode(node, order)
+    if node.rotation_mode not in MAYA_ROTATE_ORDERS:
+        node.rotation_mode = mode
+    elif is_bone(node):
+        r = joint_rotate(node)
+        node.rotation_mode = mode
+        node.rotation_euler = joint_rotation(node, r)
     else:
-        node.rotation_mode = order
+        values = tuple(node.rotation_euler)
+        node.rotation_mode = mode
+        node.rotation_euler = values
 
 
 def bone_selected(pb):

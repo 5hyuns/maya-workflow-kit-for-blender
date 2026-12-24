@@ -45,7 +45,6 @@ _CONSTANT, _LINEAR, _CUBIC = 0x02, 0x04, 0x08
 _AUTO, _TCB, _USER, _BREAK = 0x100, 0x200, 0x400, 0x800
 # FBX RotationOrder enum -> axis application order (eEulerXYZ = X first)
 _ORDERS = {0: "XYZ", 1: "XZY", 2: "YZX", 3: "YXZ", 4: "ZXY", 5: "ZYX"}
-_AXES = "XYZ"
 _SCRATCH = "allset_fbx_scratch"
 
 
@@ -452,8 +451,10 @@ def _rebuild(context, arm, joints, parents, scratch, f0, tree, fps):
         perm = _signed_permutation(c)          # row i of C = C^T e_i = Maya axis i in bone axes
         exact = perm is not None and _close3(k_rot @ _rot(j.pre), c.transposed()) and not any(j.post)
         rnames = j.channel_names("r")
+        from ..ui import cb_nodes
+        mode = cb_nodes.joint_bone_rotation_mode(pb, j.order)    # the file's rotate order in the joint's own axes
         if exact:
-            pb.rotation_mode = "".join(_AXES[perm[_AXES.index(ax)][0]] for ax in j.order)
+            pb.rotation_mode = mode
             for i in range(3):
                 col, sign = perm[i]
                 name = f"r{i}"
@@ -464,12 +465,12 @@ def _rebuild(context, arm, joints, parents, scratch, f0, tree, fps):
                     pb.rotation_euler[col] = sign * math.radians(j.default["r"][i])
             sparse_r += bool(rnames)
         else:
-            pb.rotation_mode = 'XYZ'
+            pb.rotation_mode = mode
             span = j.frame_span("r")
             frames = _frames(span) if span else [f0]
             mats = [k_rot @ local_rotation(j, joint_values(j, scratch, f)["r"]) @ c for f in frames]
             from .. import rotation_display
-            eul = rotation_display.euler_curve([m.to_quaternion() for m in mats], 'XYZ')
+            eul = rotation_display.euler_curve([m.to_quaternion() for m in mats], mode)
             if span:
                 _dense(arm, pb, "rotation_euler", frames, eul)
                 dense += 1

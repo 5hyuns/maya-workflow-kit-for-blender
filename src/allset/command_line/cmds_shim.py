@@ -598,7 +598,8 @@ _SCALAR = {"translateX": "tx", "translateY": "ty", "translateZ": "tz",
            "rotateX": "rx", "rotateY": "ry", "rotateZ": "rz",
            "scaleX": "sx", "scaleY": "sy", "scaleZ": "sz", "visibility": "v",
            **{k: k for k in ("tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz", "v")}}
-# Maya rotateOrder enum (xyz yzx zxy xzy yxz zyx) = Blender's Euler modes of the same names
+# Maya rotateOrder enum (xyz yzx zxy xzy yxz zyx) = an object's Blender Euler modes of the same names (a joint's:
+# ui/cb_nodes.rotate_order / euler_mode)
 ROTATE_ORDERS = ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX')
 
 
@@ -773,7 +774,9 @@ def getAttr(attr, **kwargs):
         bpy.context.view_layer.update()
         return "matrix" if typ else _flat_matrix(maya_world(ob) if _MATRIX_ATTRS[name] else maya_local(ob))
     if name in ("rotateOrder", "ro"):
-        return "enum" if typ else (ROTATE_ORDERS.index(ob.rotation_mode) if ob.rotation_mode in ROTATE_ORDERS else 0)
+        from ..ui import cb_nodes
+        order = cb_nodes.rotate_order(ob)       # a joint's order is in its own axes (one owner)
+        return "enum" if typ else (ROTATE_ORDERS.index(order) if order is not None else 0)
     if name in ("inheritsTransform", "it"):
         return "bool" if typ else True
     if keys is None:

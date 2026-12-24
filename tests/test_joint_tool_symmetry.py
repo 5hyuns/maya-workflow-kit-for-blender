@@ -81,7 +81,7 @@ def test_each_axis_places_a_second_chain():
             assert _close(heads[f"joint{2 * i + 1}"], p), (axis, i, heads)
             assert _close(heads[f"joint{2 * i + 2}"], [a * s for a, s in zip(p, sign)]), (axis, i, heads)
         assert _selected(ob) == ["joint1"], _selected(ob)
-        assert all(pb.rotation_mode == 'XYZ' for pb in ob.pose.bones)
+        assert all(import_module(kit.MODULE + ".ui.cb_nodes").rotate_order(pb) == 'XYZ' for pb in ob.pose.bones)     # rotate order xyz in the joint's axes
 
 
 def test_other_side_is_oriented_like_mirror_joints():

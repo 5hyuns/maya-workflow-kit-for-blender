@@ -183,7 +183,8 @@ def _first_joint(ob, maya_naming):
         bone.name = "joint1"
     pose_bone = ob.pose.bones.get(bone.name)
     if pose_bone is not None:
-        pose_bone.rotation_mode = 'XYZ'
+        from ..ui import cb_nodes
+        pose_bone.rotation_mode = cb_nodes.euler_mode(pose_bone, 'XYZ')     # Maya xyz in the joint's own axes
 
 
 def _aim_rig(cam, up, k):

@@ -10,7 +10,7 @@ import bpy
 
 from .. import i18n
 from ..operators import display
-from . import cb_entry, channel_box
+from . import cb_entry, cb_nodes, channel_box
 from .ae_nodes import ae_node, modifier_node, nice_type
 from .maya_dock_strip import section
 
@@ -298,8 +298,11 @@ def draw_rotate_order(layout, context, ob):
     """Maya's Rotate Order menu (xyz, yzx, zxy, xzy, yxz, zyx; cb_nodes.set_rotate_order keeps the values)."""
     row = layout.row()
     row.label(text="Rotate Order")
-    if ob.rotation_mode in channel_box.MAYA_ROTATE_ORDERS and ob == channel_box.lead(context):
-        row.operator_menu_enum("allset.cb_rotate_order", "order", text=ob.rotation_mode.lower())
+    order = cb_nodes.rotate_order(ob)          # a joint's order is in its own axes, not its bone's letters
+    if order is not None and ob == channel_box.lead(context):
+        row.operator_menu_enum("allset.cb_rotate_order", "order", text=order.lower())
+    elif order is not None and cb_nodes.is_bone(ob):
+        row.label(text=order.lower())
     else:
         row.prop(ob, "rotation_mode", text="")      # a Quaternion / Axis Angle node: Blender's modes
 

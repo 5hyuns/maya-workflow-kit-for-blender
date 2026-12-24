@@ -303,10 +303,12 @@ def copy_rotate(ob, pairs):
         a_s, a_d = _maya_axes(ps.bone), _maya_axes(pd.bone)
         r_m = a_s.transposed() @ ps.matrix_basis.to_3x3() @ a_s
         q = (a_d @ r_m @ a_d.transposed()).to_quaternion()
-        # a Maya joint rotates by Euler values: the copy keeps the source's order, XYZ otherwise
-        euler = ps.rotation_mode not in ('QUATERNION', 'AXIS_ANGLE')
-        pd.rotation_mode = ps.rotation_mode if euler else 'XYZ'
-        pd.rotation_euler = q.to_euler(pd.rotation_mode, ps.rotation_euler) if euler else q.to_euler('XYZ')
+        # a Maya joint rotates by Euler values: the copy keeps the source's Maya order, xyz otherwise
+        from ..ui import cb_nodes
+        order = cb_nodes.rotate_order(ps)
+        euler = order is not None
+        pd.rotation_mode = cb_nodes.euler_mode(pd, order or 'XYZ')
+        pd.rotation_euler = q.to_euler(pd.rotation_mode, ps.rotation_euler) if euler else q.to_euler(pd.rotation_mode)
 
 
 class ALLSET_OT_mirror_joints(bpy.types.Operator):

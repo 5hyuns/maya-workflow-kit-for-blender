@@ -145,7 +145,7 @@ def finish(context, ob, names, top=None):
     cb = _cb()
     for pb in ob.pose.bones:
         if pb.name in names:
-            pb.rotation_mode = 'XYZ'
+            pb.rotation_mode = cb.euler_mode(pb, 'XYZ')     # Maya rotate order xyz in the joint's own axes
         cb.set_bone_selected(pb, False)
     head = top or (names[0] if names else None)
     pb = ob.pose.bones.get(head) if head else None

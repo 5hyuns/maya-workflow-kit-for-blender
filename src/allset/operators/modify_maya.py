@@ -678,7 +678,8 @@ class ALLSET_OT_evaluate_all(bpy.types.Operator):
 
 # --- Modify > Reorder Rotation... (Maya keeps the orientation, preserve on) -----------------------------------------
 
-# Maya rotateOrder names = Blender's Euler modes of the same names (command_line/cmds_shim.ROTATE_ORDERS).
+# Maya rotateOrder names = an object's Blender Euler modes of the same names (command_line/cmds_shim.ROTATE_ORDERS); a
+# joint's bone mode names its bone axes in that order (ui/cb_nodes.euler_mode).
 REORDER_ITEMS = tuple((m, m.lower(), f"Maya rotate order {m.lower()}") for m in ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX'))
 
 
@@ -697,14 +698,16 @@ def reorder_rotation(nodes, order):
     """Change the rotate order of objects / pose bones keeping their orientation (Maya's -preserve): setting
     rotation_mode from Python only reinterprets the values, so the Euler angles are recomputed
     from the old rotation, closest to the old angles. Keys are left as they are. Returns how many changed."""
+    from ..ui import cb_nodes
     n = 0
     for node in nodes:
-        if node.rotation_mode == order:
+        if cb_nodes.rotate_order(node) == order:
             continue
         m = _rotation_matrix(node)
         old = node.rotation_euler.copy()
-        node.rotation_mode = order
-        node.rotation_euler = m.to_euler(order, old)
+        mode = cb_nodes.euler_mode(node, order)     # a joint's order is in its own axes (one owner)
+        node.rotation_mode = mode
+        node.rotation_euler = m.to_euler(mode, old)
         n += 1
     return n
 
