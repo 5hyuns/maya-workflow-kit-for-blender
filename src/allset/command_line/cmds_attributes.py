@@ -89,6 +89,13 @@ def attributeQuery(*args, **kwargs):
     name = str(names[0])
     dag = _dag(node)
     if dag is None:
+        try:
+            joint = _shim.channel_node(node)        # a joint: its Channel Box channels, like an object's
+        except (ValueError, RuntimeError):
+            joint = None
+        if _cb().is_bone(joint):
+            dag = ('T', joint)
+    if dag is None:
         found = _node(node)
         if found is None:
             raise RuntimeError(f"attributeQuery: No object matches name: {node}")

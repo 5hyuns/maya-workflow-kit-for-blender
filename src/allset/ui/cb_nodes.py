@@ -24,46 +24,52 @@ def is_root_joint(node):
     return is_bone(node) and node.parent is None
 
 
-def root_translate(pb):
+def root_translate(pb, location=None):
     """Translate X / Y / Z of a root joint = its position (a root joint at (3, 2, 1) shows Translate
     3 / 2 / 1): rest head + pose offset, through the skeleton object's own transform (its parent's space, where the
     skeleton's origin sits on the root joint), in the kit's Z-up axes like every object Translate
     (operators/joint_edit.joint_translate shows the same in Edit mode). Blender keeps a pose bone's offset in the
     bone's rest axes."""
     b = pb.bone
-    return pb.id_data.matrix_basis @ (b.head_local + b.matrix_local.to_3x3().normalized() @ pb.location)
+    loc = pb.location if location is None else location
+    return pb.id_data.matrix_basis @ (b.head_local + b.matrix_local.to_3x3().normalized() @ loc)
 
 
 def set_root_translate(pb, t):
     """Move root joint ``pb`` so ``root_translate`` reads ``t`` (Blender length)."""
-    from mathutils import Vector
-    b = pb.bone
-    local = pb.id_data.matrix_basis.inverted_safe() @ Vector(t)
-    pb.location = b.matrix_local.to_3x3().normalized().transposed() @ (local - b.head_local)
+    pb.location = joint_location(pb, t)
 
 
-def joint_translate(pb):
+def joint_translate(pb, location=None):
     """Maya Translate X / Y / Z of joint ``pb`` (Blender length): a root joint's position (``root_translate``); a child
     joint's offset from its parent in the parent's Maya frame (``joint_frames.translate_frame``), with its pose offset
     (a joint the parent's X points at reads 3 0 0, like Maya's Joint Tool chain). ``joint_edit.joint_translate`` shows the same in Edit mode; posing
-    the parent does not change it, like Maya."""
+    the parent does not change it, like Maya. ``location``: the Translate the joint has with that bone location (a
+    key's), instead of its location now."""
     if pb.parent is None:
-        return root_translate(pb)
+        return root_translate(pb, location)
     from ..operators import joint_frames
     b, p = pb.bone, pb.bone.parent
-    offset = b.head_local - p.head_local + b.matrix_local.to_3x3().normalized() @ pb.location
+    loc = pb.location if location is None else location
+    offset = b.head_local - p.head_local + b.matrix_local.to_3x3().normalized() @ loc
     return joint_frames.translate_frame(p, pb.id_data).transposed() @ offset
+
+
+def joint_location(pb, t):
+    """The bone location of joint ``pb`` at which ``joint_translate`` reads ``t`` (Blender length)."""
+    from mathutils import Vector
+    b = pb.bone
+    rest = b.matrix_local.to_3x3().normalized().transposed()
+    if pb.parent is None:
+        return rest @ (pb.id_data.matrix_basis.inverted_safe() @ Vector(t) - b.head_local)
+    from ..operators import joint_frames
+    p = b.parent
+    return rest @ (joint_frames.translate_frame(p, pb.id_data) @ Vector(t) - (b.head_local - p.head_local))
 
 
 def set_joint_translate(pb, t):
     """Move joint ``pb`` (its pose offset) so ``joint_translate`` reads ``t`` (Blender length)."""
-    if pb.parent is None:
-        return set_root_translate(pb, t)
-    from mathutils import Vector
-    from ..operators import joint_frames
-    b, p = pb.bone, pb.bone.parent
-    offset = joint_frames.translate_frame(p, pb.id_data) @ Vector(t) - (b.head_local - p.head_local)
-    pb.location = b.matrix_local.to_3x3().normalized().transposed() @ offset
+    pb.location = joint_location(pb, t)
 
 
 def joint_translate_axes(pb):

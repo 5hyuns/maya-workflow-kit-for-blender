@@ -11,7 +11,8 @@ import bpy
 from .. import compat
 from . import cb_entry
 
-from .cb_nodes import full_path, is_bone, joint_location_indices, joint_translate, lead, set_joint_translate
+from .cb_nodes import (full_path, is_bone, joint_location, joint_location_indices, joint_translate, lead,
+                       set_joint_translate)
 from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX,
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
@@ -294,6 +295,33 @@ def joint_curve_indices(ob, key):
     if c is None or c[4] != "LOC" or not is_bone(ob):
         return None
     return joint_location_indices(ob, c[3])
+
+
+def _joint_location_at(ob, frame):
+    """Joint ``ob``'s bone location at ``frame``: its location curves there, the location now where none."""
+    from mathutils import Vector
+    fcs, path = _fcurves(ob), full_path(ob, "location")
+    loc = Vector(ob.location)
+    for i in range(3):
+        fc = fcs.find(path, index=i) if fcs is not None and path else None
+        if fc is not None and len(fc.keyframe_points):
+            loc[i] = fc.evaluate(frame)
+    return loc
+
+
+def joint_value_at(ob, key, frame):
+    """Joint ``ob``'s Translate channel ``key`` at ``frame`` (Blender length): the number the Channel Box shows at
+    that time, from the bone location curves it reads (a key's value read by the script commands)."""
+    return joint_translate(ob, _joint_location_at(ob, frame))[MAIN_BY_KEY[key][3]]
+
+
+def joint_location_at(ob, key, frame, value):
+    """The bone location at ``frame`` that gives joint ``ob``'s Translate channel ``key`` ``value`` (Blender length)
+    and keeps its other Translate channels: what a key value written in Translate terms stores on the location
+    curves (``joint_curve_indices`` are the components that change)."""
+    t = joint_translate(ob, _joint_location_at(ob, frame))
+    t[MAIN_BY_KEY[key][3]] = value
+    return joint_location(ob, t)
 
 
 def get_value(ob, key):

@@ -103,6 +103,27 @@ def _flag(kwargs, long, short=None, default=None):
     return default
 
 
+_FLAG_NAMES = ("lock", "l", "keyable", "k", "channelBox", "cb")
+_ROTATE_ORDER = ("rotateOrder", "ro")
+
+
+def _joint_channel(node, name, kwargs, values=()):
+    """Does getAttr / setAttr on joint plug ``node.name`` go through the joint's Channel Box channel, the way an
+    object's does (cmds_shim.channel_node: the pose bone)? Its lock / keyable / channelBox state, its Rotate Order, and
+    the values of Translate, Visibility and extra attributes: the numbers the Channel Box shows and a typed value
+    writes. Rotate and Scale values keep the joint's own reading (``_joint_attr``)."""
+    from .cmds_shim import channel_keys, channel_node
+    if name in _ROTATE_ORDER:
+        return True
+    keys = channel_keys(channel_node(node), name)
+    if not keys:
+        return False
+    if any(k in kwargs for k in _FLAG_NAMES) and not values:
+        return True
+    cb = _cb()
+    return all(k in ("tx", "ty", "tz", "v") or k.startswith(cb.CUSTOM_PREFIX) for k in keys)
+
+
 def _get_attr(fn, args, kwargs):
     attr = str(args[0]) if args else ""
     if "." not in attr:
@@ -118,6 +139,8 @@ def _get_attr(fn, args, kwargs):
             return [tuple(_from_rad(float(x)) for x in cn.offset(hit))]
         raise ValueError(f"No attribute '{name}' on {hit.name}")
     if _is_joint(node):
+        if _joint_channel(node, name, kwargs):
+            return PASS               # the joint's Channel Box channel, read like an object's (cmds_shim.getAttr)
         arm, bone = find_joint(node)
         return _joint_attr(arm, bone, name)
     try:
@@ -160,6 +183,8 @@ def _set_attr(fn, args, kwargs):
         if name in ("radius", "rad") and values:
             bone[JOINT_RADIUS] = float(values[0])
             return None
+        if _joint_channel(node, name, kwargs, values):
+            return PASS               # the joint's Channel Box channel, written like an object's (cmds_shim.setAttr)
         raise RuntimeError(f"setAttr: '{node}.{name}' of a joint can't be set by script in Maya Workflow Kit")
     if not values:
         return PASS

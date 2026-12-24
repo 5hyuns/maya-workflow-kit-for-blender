@@ -3895,3 +3895,41 @@ def test_joint_translate_channel_rows():
             }),
         ])
     _clean()
+
+
+# --- Joint plugs in the script commands ----------------------------------------------------------------------------
+
+def test_joint_script_plug_rows():
+    """The script commands resolve a joint name or plug (joint2, joint2.tx) through one resolver
+    (cmds_shim.channel_node: the joint's Channel Box node), like an object's: getAttr, getAttr -lock, setAttr,
+    setAttr -lock, setKeyframe, keyframe and cutKey; a joint key's value in Translate terms has one owner too
+    (cb_values.joint_value_at: keyframe -q -vc, getAttr -time)."""
+    def joint():
+        _clean()
+        cmds.select(clear=True)
+        cmds.joint(p=(0, 0, 0))
+        cmds.joint(p=(2, 0, 0))
+        if bpy.context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+
+    def keyed():
+        joint()
+        cmds.setKeyframe("joint2", at="translate")
+
+    run_rows([
+        ("Find a joint plug", "command_line.cmds_shim.channel_node", joint, {
+            "script getAttr joint.tx": lambda _s: cmds.getAttr("joint2.tx"),
+            "script getAttr -lock": lambda _s: cmds.getAttr("joint2.tx", lock=True),
+            "script setAttr joint.tx": lambda _s: cmds.setAttr("joint2.tx", 3),
+            "script setAttr -lock": lambda _s: cmds.setAttr("joint2.tx", lock=True),
+            "script setKeyframe joint.tx": lambda _s: cmds.setKeyframe("joint2.tx"),
+            "script setKeyframe -at": lambda _s: cmds.setKeyframe("joint2", at="translateX"),
+            "script cutKey joint.tx": lambda _s: cmds.cutKey("joint2.tx"),
+        }),
+        ("A joint key's Translate value", "ui.cb_values.joint_value_at", keyed, {
+            "script keyframe -q -vc": lambda _s: cmds.keyframe("joint2", q=True, at="translateX", vc=True),
+            "script keyframe joint.tx -q -vc": lambda _s: cmds.keyframe("joint2.tx", q=True, vc=True),
+            "script getAttr -time": lambda _s: cmds.getAttr("joint2.tx", time=1),
+        }),
+    ])
+    _clean()

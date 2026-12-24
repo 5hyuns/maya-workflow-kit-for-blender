@@ -155,8 +155,11 @@ def node_paths(node, keys):
             continue
         path, idx, _kind = cb.channel_path(key)
         full = cb.full_path(node, path)
-        if full is not None:
-            yield node.id_data, full, idx
+        if full is None:
+            continue
+        # a joint's Translate: the bone location components it reads, like its keys (cb_values.joint_curve_indices)
+        for i in cb.joint_curve_indices(node, key) or (idx,):
+            yield node.id_data, full, i
 
 
 def create_keys(node, excluded=EXCLUDED_KINDS):

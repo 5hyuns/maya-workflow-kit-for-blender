@@ -13,7 +13,7 @@ import math
 
 import bpy
 
-from .cmds_shim import (_Flags, _cb, _flatten, _object, _selection, _split_attr, channel_keys, from_internal,
+from .cmds_shim import (_Flags, _cb, _flatten, _selection, _split_attr, channel_keys, channel_node, from_internal,
                         to_internal)
 
 EPS = 1e-4
@@ -57,7 +57,7 @@ def _targets(args, at, mode, shape=True):
     names = list(_flatten(args))
     attrs = list(_flatten([at])) if at is not None else None
     out = []
-    from . import cmds_node_attrs, cmds_rig_common
+    from . import cmds_node_attrs
     from ..operators import creation_keys
     if not names:
         from ..operators import key_nodes
@@ -110,16 +110,14 @@ def _targets(args, at, mode, shape=True):
                 keys = [k for k in cmds_node_attrs.channels(node) if _cb().fcurve(node[0], k) is not None]
             out.append((node[0], keys))
             continue
-        hit = cmds_rig_common.find_joint(n) if isinstance(n, str) and bpy.data.objects.get(n) is None else None
-        if hit is not None:
-            arm, bone = hit
-            out.append((arm.pose.bones[bone.name], _node_keys(arm.pose.bones[bone.name], attrs, mode, shape)))
-            continue
         if isinstance(n, str) and "." in n.rsplit("|", 1)[-1]:
-            ob, attr = _split_attr(n)
+            ob, attr = _split_attr(n)             # pCube1.tx, joint2.tx (cmds_shim.channel_node)
             out.append((ob, _attr_keys(ob, [attr])))
             continue
-        ob = _object(n)
+        ob = channel_node(n)
+        if _cb().is_bone(ob):                     # a joint: its Channel Box channels
+            out.append((ob, _node_keys(ob, attrs, mode, shape)))
+            continue
         if attrs:
             keys = _attr_keys(ob, attrs)
         elif mode == "keyable":
@@ -280,6 +278,8 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
         return bool(cb.keyframe(ob, key, keytype))
     if kind in ("SHAPE", "INPUT"):
         return _insert_row_key(ob, key, frame, value, keytype)
+    if cb.joint_curve_indices(ob, key) is not None:
+        return _insert_joint_key(ob, key, frame, value, keytype)
     internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     from ..operators import references
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
@@ -293,6 +293,30 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
     if fc is not None:
         fc.update()
     return True
+
+
+def _insert_joint_key(ob, key, frame, value, keytype):
+    """A key on joint ``ob``'s Translate channel ``key`` at ``frame`` with ``value`` (Maya units, None = the value
+    now): on the bone location curves the channel reads (``cb_values.joint_curve_indices``), with the location that
+    gives that Translate (``cb_values.joint_location_at``), like the Channel Box's keys."""
+    from ..operators import graph_key_menu, references
+    cb = _cb()
+    want = cb.get_value(ob, key) if value is None else to_internal(key, value)
+    loc = cb.joint_location_at(ob, key, frame, want)
+    references.editable_action(ob.id_data)
+    done = False
+    for i in sorted(cb.joint_curve_indices(ob, key)):
+        if not ob.keyframe_insert("location", index=i, frame=frame, keytype=keytype):
+            continue
+        fc = next((c for c in cb.channel_fcurves(ob, key) if c.array_index == i), None)
+        kp = _point_at(fc, frame) if fc is not None else None
+        if kp is not None:
+            _move_value(kp, loc[i])
+        graph_key_menu.after_insert(ob, "location", i, frame)
+        if fc is not None:
+            fc.update()
+        done = True
+    return done
 
 
 def _insert_row_key(ob, key, frame, value, keytype):
@@ -392,9 +416,11 @@ def cutKey(*args, **kwargs):
     return 0 if clear else curves
 
 
-def _maya_value(ob, key, y):
-    """A key value on channel ``key`` -> Maya's value (a deformer node's attribute: the number its INPUTS row shows,
-    Curvature in degrees)."""
+def _maya_value(ob, key, y, frame=None):
+    """A key value on channel ``key`` (at ``frame``) -> Maya's value (a deformer node's attribute: the number its
+    INPUTS row shows, Curvature in degrees; a joint's Translate: the Channel Box's Translate at the key's time)."""
+    if frame is not None and _cb().joint_curve_indices(ob, key) is not None:
+        return from_internal(key, _cb().joint_value_at(ob, key, frame))
     if _cb().channel_path(key)[2] == "INPUT":
         from . import cmds_node_attrs
         return cmds_node_attrs.to_maya(ob, key, y)
@@ -406,6 +432,25 @@ def _blender_value(ob, key, v):
         from . import cmds_node_attrs
         return float(cmds_node_attrs.to_blender(ob, key, v))
     return to_internal(key, v)
+
+
+def _joint_key_value(ob, key, fc, kp, vc, relative):
+    """The value key ``kp`` of joint ``ob``'s Translate curve ``fc`` stores for ``keyframe -e -vc``: the bone
+    location at the key's time that gives Translate ``vc`` (Maya units; ``relative``: added to it), like the Channel
+    Box's typed Translate (``cb_values.joint_location_at``); keys at that time on the channel's other location curves
+    follow."""
+    cb = _cb()
+    x = kp.co.x
+    want = to_internal(key, float(vc))
+    if relative:
+        want += cb.joint_value_at(ob, key, x)
+    loc = cb.joint_location_at(ob, key, x, want)
+    for c in cb.channel_fcurves(ob, key):
+        other = _point_at(c, x) if c.array_index != fc.array_index else None
+        if other is not None:
+            _move_value(other, loc[c.array_index])
+            c.update()
+    return loc[fc.array_index]
 
 
 def keyframe(*args, **kwargs):
@@ -445,7 +490,7 @@ def keyframe(*args, **kwargs):
                 if tc:
                     row.append(float(kp.co.x))
                 if vc or not tc:
-                    v = _maya_value(_ob, key, kp.co.y)
+                    v = _maya_value(_ob, key, kp.co.y, kp.co.x)
                     row.append(float(v) if not isinstance(v, bool) else float(v))
                 out += row
         return out or None
@@ -468,7 +513,9 @@ def keyframe(*args, **kwargs):
     changed, touched = 0, []
     for ob, key, fc, pts in groups:
         for kp in pts:
-            if vc is not None:
+            if vc is not None and cb.joint_curve_indices(ob, key) is not None:
+                _move_value(kp, _joint_key_value(ob, key, fc, kp, vc, relative))
+            elif vc is not None:
                 if relative:
                     y = kp.co.y + _blender_value(ob, key, float(vc)) - _blender_value(ob, key, 0.0)
                 else:

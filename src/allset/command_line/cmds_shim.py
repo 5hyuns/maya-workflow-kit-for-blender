@@ -602,11 +602,27 @@ _SCALAR = {"translateX": "tx", "translateY": "ty", "translateZ": "tz",
 ROTATE_ORDERS = ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX')
 
 
+def channel_node(name):
+    """The node whose Channel Box channels the attribute and key commands read and write for ``name``: the object
+    (a shape name: its transform), or for a joint its pose bone, the node the Channel Box shows for a picked joint
+    (one resolver: getAttr, setAttr, setKeyframe, keyframe, cutKey reach a joint the way they reach an object)."""
+    if isinstance(name, (bpy.types.Object, bpy.types.PoseBone)):
+        return name
+    short = str(name).rsplit("|", 1)[-1]
+    if bpy.data.objects.get(short) is None and "." not in short and "[" not in short:
+        from .cmds_rig_common import find_joint
+        hit = find_joint(short)
+        if hit is not None:
+            return hit[0].pose.bones[hit[1].name]
+    return _object(name)
+
+
 def _split_attr(attr):
+    """``node.attr`` -> (``channel_node(node)``, attr)."""
     if "." not in str(attr):
         raise ValueError(f"Expected node.attribute, got {attr!r}")
     node, name = str(attr).split(".", 1)
-    return _object(node), name
+    return channel_node(node), name
 
 
 def _cb():
@@ -622,6 +638,8 @@ def channel_keys(ob, name):
         return (_SCALAR[name],)
     if name in ob.keys() and not name.startswith("_"):
         return (_cb().CUSTOM_PREFIX + name,)
+    if _cb().is_bone(ob):
+        return None                  # a joint has no shape
     return _shape_keys(ob, "intensity" if name == "in" and ob.type == 'LIGHT' else name)
 
 
@@ -669,6 +687,8 @@ def _get_key(ob, key, time=None):
         return _shape_value(ob, key, time)
     if time is not None:
         fc = _cb().fcurve(ob, key)
+        if fc is not None and _cb().joint_curve_indices(ob, key) is not None:
+            return _from_bu(_cb().joint_value_at(ob, key, float(time)))    # a joint's Translate (cb_values)
         if fc is not None:
             v = from_internal(key, fc.evaluate(float(time)))
             return v if not key.startswith(_cb().CUSTOM_PREFIX) else type(_cb().get_value(ob, key))(v)
