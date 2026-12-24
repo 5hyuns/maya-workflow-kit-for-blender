@@ -44,7 +44,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   short names (`polyCube1.w`) work in `setAttr` and `getAttr`.
 - **Lattice Local Influence** (#951): a lattice works in Maya's Local mode, so a lattice point moves only the points
   next to it; ffd1 has Local Influence S / T / U rows (2 to 30) in the Channel Box, Attribute Editor, `setAttr` and keys.
-  Lattices in files from before switch to Local Influence 2 when opened.
+  Lattices in files from before switch to Local Influence 2 when opened. `lattice -ldv`, `lattice -e -ldv` and
+  `lattice -q -ldv` set and read them.
 - **Wildcards in `ls` and `select`** (#950): results come in name order within each argument, with objects, shapes,
   joints and other nodes mixed; matching is case-sensitive; a pattern that matches nothing stops `select` with
   "No object matches name" and keeps the selection; `select "joint*"` selects joints.
