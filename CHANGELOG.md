@@ -37,6 +37,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Hidden nodes stay in the Channel Box** (#987): a selected joint or object hidden with Visibility off stays selected
+  and stays the Channel Box and Attribute Editor node, so Visibility can be turned back on for all of them.
 - **Hotkeys and editor buttons use the option box** (#985): a command with an option box runs with the option box
   values from every entry, including its hotkey and editor buttons such as the Pose Editor's Create Pose Interpolator.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
