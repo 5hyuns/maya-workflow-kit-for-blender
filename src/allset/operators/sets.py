@@ -574,12 +574,12 @@ class ALLSET_OT_create_set(bpy.types.Operator):
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.option_box:   # Maya Create Set Options: the name
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows      # the option box (Create Set Options: the name), else its values
+        return op_option_windows.invoke(self, context)
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         whole, parts = gather(context)
         coll = create(self.name, whole, parts=parts, joints=gather_joints(context))
         results.result(self, f"Result: {coll.name}")

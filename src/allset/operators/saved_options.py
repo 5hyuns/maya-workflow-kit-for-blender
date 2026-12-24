@@ -66,7 +66,8 @@ def _op_window(action, path):
         kind, target, props = menu_map.normalize(action)
     except (TypeError, ValueError, IndexError, KeyError, AttributeError):
         return None, {}
-    if kind != "op" or not isinstance(target, str) or "." not in target:
+    # "v3d": run in a 3D View (Playblast); the command finds its 3D View itself, also from its option window
+    if kind not in ("op", "v3d") or not isinstance(target, str) or "." not in target:
         return None, {}
     window = op_option_windows.window_for(target)
     return (window, dict(props)) if window is not None else (None, {})

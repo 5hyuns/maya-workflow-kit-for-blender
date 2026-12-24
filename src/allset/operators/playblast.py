@@ -260,10 +260,8 @@ class ALLSET_OT_playblast(bpy.types.Operator):
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows      # the option box, else a run with the window's values
+        return op_option_windows.invoke(self, context)
 
     def folder(self):
         if self.save_to_file and self.filepath:
@@ -293,6 +291,8 @@ class ALLSET_OT_playblast(bpy.types.Operator):
             row.operator("wm.path_open", text="", icon='FILEBROWSER').filepath = folder
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         scene = context.scene
         area, region = _view3d(context)
         if area is None:
