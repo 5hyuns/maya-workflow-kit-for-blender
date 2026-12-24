@@ -37,6 +37,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **A joint's Rotate and Scale in its own axes** (#965): like Maya, a joint's Rotate and Scale are read in the
+  joint's own axes with X along the bone (turning about the bone is Rotate X, stretching along it is Scale X), and
+  the Channel Box, Attribute Editor, `getAttr` / `setAttr`, keys, Set Driven Key and the Graph Editor curve names
+  all show the same numbers.
 - **Set Driven Key on a joint's Translate** (#964): a joint's Translate as driver or driven uses the numbers and
   the axis the Channel Box shows, like Maya, also on a child joint whose bone points along another axis.
 - **Joint attributes in script commands** (#963): `getAttr`, `setAttr`, `setKeyframe`, `keyframe`, `cutKey` and
