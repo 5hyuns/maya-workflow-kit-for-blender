@@ -53,13 +53,15 @@ def next_joint_name(base=JOINT_BASE, extra=()):
 # Joint Tool. The kit keeps the order as the bone's Euler mode through the joint's axes (ui/cb_nodes.euler_mode), so
 # when an edit moves the joint's axes onto other bone axes the same bone mode would read (and turn) another order.
 # ``begin_rest_edit`` remembers each joint's Maya order and Rotate before the bones change; ``end_rest_edit``, once
-# Edit mode is left, gives every joint whose axes now lie on other bone axes its order and Rotate values back.
+# Edit mode is left, gives every joint whose axes now lie on other bone axes its order and Rotate values back, and
+# moves its keys so each Maya channel keeps its curves (joint_rest_curves.keep_curves).
 # ``_InEditMode`` does both; entries that switch modes themselves call them, and joint_edit's Edit-mode watch catches
 # an Edit-mode session of the user's own (Tab, the Move tool on joints). ``after_rest_edit`` runs a step that needs the
 # new joints' pose (Mirror Joints giving its copies the source Rotate) at the same moment: now out of Edit mode, or when
 # the session ends in it.
 
-_rest_edits = {}        # armature session_uid -> (name, {joint: (Maya order, Maya Rotate, axis map)}, [after steps])
+_rest_edits = {}        # armature session_uid -> (name, {joint: (Maya order, Maya Rotate, axis map, channel maps)},
+                        # [after steps])
 
 
 def _rest_key(ob):
@@ -68,11 +70,12 @@ def _rest_key(ob):
 
 def _rotate_orders(ob):
     from ..ui import cb_nodes
+    from . import joint_rest_curves
     out = {}
     for pb in (ob.pose.bones if ob.pose is not None else ()):
         order = cb_nodes.rotate_order(pb)
-        if order is not None:
-            out[pb.name] = (order, cb_nodes.joint_rotate(pb).copy(), cb_nodes.joint_axis_map(pb)[0])
+        r = cb_nodes.joint_rotate(pb).copy() if order is not None else None
+        out[pb.name] = (order, r, cb_nodes.joint_axis_map(pb)[0], joint_rest_curves.channel_maps(pb))
     return out
 
 
@@ -110,14 +113,21 @@ def end_rest_edit(ob):
     if entry is None:
         return []
     from ..ui import cb_nodes
+    from . import joint_rest_curves
     out = []
-    for name, (order, r, pairs) in entry[1].items():
+    for name, (order, r, pairs, maps) in entry[1].items():
         pb = ob.pose.bones.get(name)
-        if pb is None or cb_nodes.rotate_order(pb) is None:
+        if pb is None:
             continue
-        if cb_nodes.rotate_order(pb) == order and cb_nodes.joint_axis_map(pb)[0] == pairs:
+        if order is None or cb_nodes.rotate_order(pb) is None:
+            joint_rest_curves.keep_curves(pb, maps)     # each Maya channel keeps its keys and driven keys
             continue
-        pb.rotation_mode = cb_nodes.euler_mode(pb, order)
+        same = cb_nodes.rotate_order(pb) == order and cb_nodes.joint_axis_map(pb)[0] == pairs
+        if not same:
+            pb.rotation_mode = cb_nodes.euler_mode(pb, order)
+        joint_rest_curves.keep_curves(pb, maps)         # in the joint's Euler mode for its order
+        if same:
+            continue
         pb.rotation_euler = cb_nodes.joint_rotation(pb, r)
         out.append(name)
     for step in entry[2]:
