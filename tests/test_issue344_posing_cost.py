@@ -294,10 +294,11 @@ def test_channel_box_holds_the_rows_key_states_while_a_move_runs():
     # the "+N" count
     for i, b in enumerate(arm.pose.bones):
         cb.set_bone_selected(b, i in (1, 2, 4))
-    arm.pose.bones[4].hide = True                            # a hidden bone isn't a target
+    arm.pose.bones[4].hide = True                            # a hidden picked bone is a target too (Maya)
     arm.data.bones.active = arm.data.bones[arm.pose.bones[2].name]
     bpy.context.view_layer.update()
-    assert cb.target_count(bpy.context) == len(cb.targets(bpy.context)) == 2
+    assert cb.target_count(bpy.context) == len(cb.targets(bpy.context)) == 3
+    arm.pose.bones[4].hide = False
     bpy.ops.object.mode_set(mode='OBJECT')
     other = _circle("other")
     other.select_set(True)

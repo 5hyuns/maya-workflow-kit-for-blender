@@ -437,6 +437,23 @@ def set_picked(context, objects):
     rows._keep_hidden(context, hidden, True)
 
 
+def set_visibility(context, ob, hidden):
+    """Write object ``ob``'s Visibility (``hide_viewport``; the Channel Box, the script command setAttr and every
+    entry that writes a value through ``cb_values.set_value``). Blender drops a hidden object from its selection and
+    does not select it again when it is shown; like Maya the selection stays as it was: a picked object stays picked
+    while hidden (``hidden_picks``) and when shown again. The one rule for an object's Visibility write."""
+    if ob.hide_viewport == hidden:
+        return
+    view_layer = getattr(context, "view_layer", None)
+    before = picked(context) if view_layer is not None and context.mode == 'OBJECT' else []
+    active = view_layer.objects.active if view_layer is not None else None
+    ob.hide_viewport = hidden
+    if ob not in before or active not in before:
+        return
+    view_layer.update()             # the selection Blender keeps after the write (a hidden object is dropped)
+    set_picked(context, [o for o in before if o != active] + [active])
+
+
 # --- Select Hierarchy ------------------------------------------------------------------------------------------
 
 def select_hierarchy(context, objects, add=True):

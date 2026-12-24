@@ -442,7 +442,8 @@ def set_value(ob, key, value):
             layer_joints.bump()          # Maya: the joints and objects below a hidden joint are hidden too
             dag.sync()
         else:
-            ob.hide_viewport = not value
+            from ..operators import dag
+            dag.set_visibility(bpy.context, ob, not value)      # a picked object stays picked (Maya)
     elif kind == "LOC" and is_bone(ob):
         t = joint_translate(ob)
         t[idx] = value

@@ -19,7 +19,6 @@ come in the skeleton's order, its lead joint last.
 Entry points: ``nodes``, ``joints``, ``lead``, ``lead_and_others``, ``skeleton``, ``joint_names``, ``resolve``,
 ``to_pose``."""
 
-from .. import compat
 
 
 def skeleton(context):
@@ -30,7 +29,8 @@ def skeleton(context):
 
 
 def joint_names(ob):
-    """The picked, shown joints of skeleton ``ob``: its lead joint last, the others in the skeleton's order."""
+    """The picked joints of skeleton ``ob`` (in Pose / Object Mode ``cb_nodes.picked_names``: a joint hidden by its
+    Visibility too, like Maya): its lead joint last, the others in the skeleton's order."""
     from . import joint_selection
     if ob.mode == 'EDIT':
         ebs = ob.data.edit_bones
@@ -38,9 +38,9 @@ def joint_names(ob):
                 if not ebs[n].hide and not joint_selection._collection_hidden(ebs[n])]
     if ob.pose is None:
         return []
-    from ..ui.cb_nodes import bone_selected
-    names = [pb.name for pb in ob.pose.bones if bone_selected(pb) and not compat.bone_hidden(pb)
-             and not joint_selection._collection_hidden(pb.bone)]
+    from ..ui.cb_nodes import picked_names
+    bones = ob.data.bones
+    names = [n for n in picked_names(ob) if not joint_selection._collection_hidden(bones[n])]
     active = ob.data.bones.active
     if active is not None and active.name in names:
         names.remove(active.name)

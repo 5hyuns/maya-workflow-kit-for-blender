@@ -352,24 +352,36 @@ def pose_objects(context=None):
     return [arm] + others
 
 
-def _picked(context):
-    """(pose bones, indices of the picked shown ones) per posed armature. The flags are read in one call per
-    armature: the Channel Box and the Time Slider ask on every redraw, a rig has hundreds of bones."""
+def picked_indices(arm):
+    """Indices of the picked pose bones of armature ``arm`` (``bone_selected``), read in one call: the Channel Box and
+    the Time Slider ask on every redraw, a rig has hundreds of bones. A joint's Visibility doesn't change whether it
+    is picked: like Maya, a hidden joint that is selected (its Visibility set to 0 in the Channel Box, by the script
+    command setAttr or by a key) stays in the selection list, the Channel Box and Attribute Editor node. The one rule
+    for which joints are picked; every reader of the joint selection asks it."""
     import numpy as np
-    for arm in pose_objects(context):
-        bones = arm.pose.bones
-        n = len(bones)
-        if not n:
-            continue
-        sel = np.zeros(n, dtype=bool)
-        hide = np.zeros(n, dtype=bool)
+    bones = arm.pose.bones
+    sel = np.zeros(len(bones), dtype=bool)
+    if len(bones):
         bones.foreach_get("select", sel)        # = bone_selected
-        bones.foreach_get("hide", hide)         # = compat.bone_hidden
-        yield bones, np.flatnonzero(sel & ~hide)
+    return np.flatnonzero(sel)
+
+
+def picked_names(arm):
+    """Names of the picked pose bones of ``arm`` (``picked_indices``), in bone order."""
+    bones = arm.pose.bones
+    return [bones[int(i)].name for i in picked_indices(arm)]
+
+
+def _picked(context):
+    """(pose bones, indices of the picked ones) per posed armature (``picked_indices``)."""
+    for arm in pose_objects(context):
+        idx = picked_indices(arm)
+        if len(idx):
+            yield arm.pose.bones, idx
 
 
 def selected_bones(context=None):
-    """The picked, shown pose bones of the posed armatures (armature order, then bone order)."""
+    """The picked pose bones of the posed armatures (armature order, then bone order), hidden ones too."""
     return [bones[int(i)] for bones, idx in _picked(context) for i in idx]
 
 
@@ -629,9 +641,9 @@ def lead(context=None):
     if arm is None:
         return active_object(context)
     act = arm.data.bones.active
-    pb = arm.pose.bones.get(act.name) if act is not None else None
-    if pb is not None and bone_selected(pb) and not compat.bone_hidden(pb):
-        return pb
+    at = arm.pose.bones.find(act.name) if act is not None else -1
+    if at >= 0 and at in picked_indices(arm):      # the active joint when it is picked (a hidden one too)
+        return arm.pose.bones[at]
     # = selected_bones(context)[0], without a Python object for every picked bone
     for bones, idx in _picked(context):
         if len(idx):
@@ -639,10 +651,22 @@ def lead(context=None):
     return None
 
 
+def _hidden_picks(context):
+    """The hidden objects that stay picked (``dag.hidden_picks``) beside ``context.selected_objects``."""
+    from ..operators import dag
+    view_layer = getattr(context, "view_layer", None)
+    return dag.hidden_picks(context) if view_layer is not None else []
+
+
 def targets(context=None):
-    """Lead + selected objects / pose bones (lead first), like Maya's selection list."""
+    """Lead + selected objects / pose bones (lead first), like Maya's selection list: a hidden joint or object that
+    is picked too (``picked_indices``, ``dag.hidden_picks``)."""
     context = context or bpy.context
-    nodes = selected_bones(context) if pose_armature(context) else list(context.selected_objects)
+    if pose_armature(context):
+        nodes = selected_bones(context)
+    else:
+        nodes = list(context.selected_objects)
+        nodes += [o for o in _hidden_picks(context) if o not in nodes]
     ld = lead(context)
     if ld is not None:
         nodes = [ld] + [n for n in nodes if n != ld]
@@ -656,6 +680,7 @@ def target_count(context=None):
     if pose_armature(context):
         return sum(len(idx) for _bones, idx in _picked(context))
     obs = context.selected_objects
+    obs += [o for o in _hidden_picks(context) if o not in obs]
     ld = lead(context)
     return len(obs) + int(ld is not None and ld not in obs)
 

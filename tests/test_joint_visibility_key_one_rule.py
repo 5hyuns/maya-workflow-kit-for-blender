@@ -171,7 +171,7 @@ def test_cut_and_delete_selected_remove_the_curve():
     assert cmds.cutKey("joint1.v")
     assert not [c for c in _curves(arm) if c.data_path == PATH]
     arm = _two_keys()
-    bpy.context.scene.frame_set(10)         # joint1 shown (a hidden joint is no Channel Box node)
+    bpy.context.scene.frame_set(10)         # joint1 shown
     _ok(bpy.ops.allset.cb_delete_keys())
     assert not [c for c in _curves(arm) if c.data_path == PATH]
     _clear()

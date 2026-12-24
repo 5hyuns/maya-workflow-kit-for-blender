@@ -118,8 +118,8 @@ def test_picked_bones_are_read_in_one_call_per_skeleton():
                 cb.set_bone_selected(pb, i % step == 0)
                 compat.set_bone_hidden(pb, i % 5 == 0)
         a.data.bones.active = a.data.bones["a3"]
-        want = [pb for arm in cb.pose_objects() for pb in arm.pose.bones
-                if pb.select and not pb.hide]
+        # hidden picked bones too: a joint's Visibility doesn't change the selection (Maya)
+        want = [pb for arm in cb.pose_objects() for pb in arm.pose.bones if pb.select]
         calls = []
         real = cb_nodes.bone_selected
         cb_nodes.bone_selected = lambda pb: calls.append(pb.name) or real(pb)

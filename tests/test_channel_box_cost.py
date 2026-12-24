@@ -116,7 +116,7 @@ def _walk_lead():
     arm = cb.pose_armature()
     act = arm.data.bones.active
     pb = arm.pose.bones.get(act.name) if act is not None else None
-    if pb is not None and pb.select and not pb.hide:
+    if pb is not None and pb.select:
         return pb
     sel = cb.selected_bones()
     return sel[0] if sel else None
@@ -140,10 +140,10 @@ def test_lead_is_the_active_or_first_picked_joint():
         want = _walk_lead()
         got = cb.lead()
         assert got == want, (picked_a, picked_b, active, got, want)
-    # the active joint picked but hidden: the first shown picked one
+    # the active joint picked but hidden still leads, like Maya (a hidden joint stays selected)
     _pick(a, {"b1", "b3"}, "b1")
     a.pose.bones["b1"].hide = True
-    assert cb.lead() == a.pose.bones["b3"] == _walk_lead()
+    assert cb.lead() == a.pose.bones["b1"] == _walk_lead()
     a.pose.bones["b1"].hide = False
     _object_mode()
 

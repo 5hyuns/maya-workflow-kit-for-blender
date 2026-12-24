@@ -166,11 +166,11 @@ def draw_limit(layout, context, ob, kind):
 
 
 def draw_visibility(layout, context, ob):
-    if channel_box.is_bone(ob):
-        if ob == channel_box.lead(context):     # the Channel Box Visibility, on this joint only
-            layout.prop(context.scene.allset_cb, "lead_visible", text="Visibility")
-        else:
-            layout.prop(ob, "hide", text="Visibility", invert_checkbox=True)
+    if ob == channel_box.lead(context):
+        # the Channel Box Visibility on this node only (cb_values.set_value: a picked object stays picked)
+        layout.prop(context.scene.allset_cb, "lead_visible", text="Visibility")
+    elif channel_box.is_bone(ob):
+        layout.prop(ob, "hide", text="Visibility", invert_checkbox=True)
     else:
         layout.prop(ob, "hide_viewport", text="Visibility", invert_checkbox=True)
 

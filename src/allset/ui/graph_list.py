@@ -185,15 +185,12 @@ def row_objects(context, space):
 
 
 def _picked_joints(ob):
-    """Names of the selected, shown joints of an armature in Pose Mode (the kit's joint selection), else empty."""
+    """Names of the picked joints of an armature in Pose Mode (the kit's joint selection, ``cb_nodes.picked_names``:
+    a hidden joint too), else empty."""
     if ob.type != 'ARMATURE' or ob.mode != 'POSE' or ob.pose is None:
         return frozenset()
-    import numpy as np
-    bones = ob.pose.bones
-    sel, hide = np.zeros(len(bones), dtype=bool), np.zeros(len(bones), dtype=bool)
-    bones.foreach_get("select", sel)       # = cb_nodes.bone_selected
-    bones.foreach_get("hide", hide)        # = compat.bone_hidden
-    return frozenset(bones[int(i)].name for i in np.flatnonzero(sel & ~hide))
+    from .cb_nodes import picked_names
+    return frozenset(picked_names(ob))
 
 
 def _has_attr(ob, flt):
