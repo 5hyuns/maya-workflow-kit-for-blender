@@ -48,7 +48,7 @@ from .extrude_face import (_key, extrude, extrude_topology, face_axes, mesh_axes
                            world_pivot)
 from .extrude_edge_vertex import EDGE, VERTEX, deselect_all, edge_frame, extrude_edges, extrude_vertices  # noqa: F401
 from .extrude_record import (RECORDS, SHOWN, Record, _on_redo, _on_undo, _pre_signature, _store,  # noqa: F401
-                             _store_generic, active, caps_selected, clear, coords_hash, current, dismiss, keep,
+                             _store_generic, active, caps_selected, clear, coords_hash, current, dismiss, drawn, keep,
                              kind_of, mesh_coords_hash, next_name, object_record, park)
 from .extrude_rebuild import (capture_preview, edit_from_object_mode, preview, record_new,  # noqa: F401
                               record_object, restore_mesh, restore_pre, run)

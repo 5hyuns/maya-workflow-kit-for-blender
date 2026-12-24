@@ -156,7 +156,7 @@ def layout(region, anchor, scale, fields=extrude.FIELDS, gap=GAP, width=WIDTH, g
 
 
 def anchor(context, ob, rec):
-    frame = cap_frame(ob, rec)
+    frame = cap_frame(ob, rec, cached=True)
     if frame is None:
         return None
     p = view3d_utils.location_3d_to_region_2d(context.region, context.region_data, frame[0])
