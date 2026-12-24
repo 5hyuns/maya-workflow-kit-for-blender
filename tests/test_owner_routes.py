@@ -3739,3 +3739,53 @@ def test_select_inverse_hidden_rows():
                 name: (lambda e: lambda _s: e())(e) for name, e in sa.INVERSE.items()}),
         ])
     _clean()
+
+
+# --- points outside a lattice --------------------------------------------------------------------------------------
+
+def test_lattice_outside_points_rows():
+    """The points outside a lattice stay (operators/ffd_inside.py): on a mesh every way to make a lattice gives it the
+    ``<ffd>Inside`` modifier (ffd_inside.add); on the CVs of a curve the lattice worked out in Python takes the same
+    rule (ffd_inside.inside)."""
+    import test_lattice_outside_points_one_rule as lo
+    ow = _mod("operators.option_windows")
+
+    def cube():
+        _clean()
+        ob = _cube()
+        _pick(ob)
+        return ob
+
+    def curve():
+        _clean()
+        ob = lo._curve()
+        _pick(ob)
+        return ob
+
+    def option_box(_s):
+        res = ow.run(ow.find_path("Deform/Lattice"), bpy.context, {"divisions": (2, 5, 2), "center": False})
+        assert not isinstance(res, str) and res & {'FINISHED'}, res
+
+    def synced(ob_name):
+        return lambda _s: bpy.context.view_layer.update() or _mod("operators.nonlinear_math").sync(
+            bpy.data.objects[ob_name])
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        _lattice_outside_rows(cube, curve, option_box, synced)
+    _clean()
+
+
+def _lattice_outside_rows(cube, curve, option_box, synced):
+    run_rows([
+        ("Lattice: points outside stay (mesh)", "operators.ffd_inside.add", cube, {
+            "Deform > Lattice": _menu("Deform/Lattice"),
+            "Deform > Lattice option box": option_box,
+            "shelf Create Lattice": _shelf("Create Lattice"),
+            "script lattice": lambda _s: cmds.lattice("pCube1"),
+        }),
+        ("Lattice: points outside stay (curve CVs)", "operators.ffd_inside.inside", curve, {
+            "Deform > Lattice option box": lambda s: (option_box(s), synced("curve1")(s)),
+            "script lattice": lambda s: (cmds.lattice("curve1"), synced("curve1")(s)),
+        }),
+    ])

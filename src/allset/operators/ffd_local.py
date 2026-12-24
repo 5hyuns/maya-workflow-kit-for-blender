@@ -147,6 +147,8 @@ def sync_all():
     try:
         for ob in [o for o in bpy.data.objects if o.type == 'LATTICE' and o.data in marked]:
             apply(ob)
+        from . import ffd_inside
+        ffd_inside.sync_all()          # the points outside the lattice: its base's rest matrix
     except ReferenceError:
         pass
     finally:
@@ -154,10 +156,12 @@ def sync_all():
 
 
 def upgrade():
-    """Lattices of kit ffd nodes made before (no values yet) take Maya's Local Influence 2 2 2."""
+    """Lattices of kit ffd nodes made before (no values yet) take Maya's Local Influence 2 2 2; their meshes leave
+    the points outside the lattice alone (``ffd_inside``)."""
+    from . import deformers, ffd_inside
+    ffd_inside.upgrade()
     if not any(MARK not in lat for lat in bpy.data.lattices):
         return
-    from . import deformers
     for ob in bpy.data.objects:
         for md in getattr(ob, "modifiers", ()):
             if md.type == 'LATTICE' and deformers.base_of(md) == "ffd":

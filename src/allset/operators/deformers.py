@@ -65,10 +65,11 @@ def is_base(md):
     """The Hook that carries a kit lattice's / wrap influence's transform (``ffd1Base``, ``wrap1Base``, see
     ``_base_hook``), or a wrap's extra influence ``wrap1Influence2`` + its Hook ``wrap1Influence2Base`` (
     operators/wrap_influence.py), or a cluster's / softMod's Envelope modifiers ``cluster1Rest`` / ``cluster1Envelope``
-    (operators/hook_envelope.py): part of that node, not an INPUTS node of its own."""
+    (operators/hook_envelope.py), or a lattice's ``ffd1Inside`` (operators/ffd_inside.py): part of that node, not an
+    INPUTS node of its own."""
     if md.type == 'NODES':
-        from . import hook_envelope
-        return hook_envelope.is_part(md)
+        from . import ffd_inside, hook_envelope
+        return hook_envelope.is_part(md) or ffd_inside.is_part(md)
     if md.type == 'SURFACE_DEFORM':
         return re.match(r"^wrap\d+Influence\d+$", md.name) is not None
     return md.type == 'HOOK' and re.match(r"^((ffd|wrap|proximityWrap)\d+|wrap\d+Influence\d+)Base$",
@@ -818,10 +819,14 @@ def _lattice(context, v):
             md.use_apply_on_spline = True          # Maya deforms the CVs, not the finished curve
         if group:
             md.vertex_group = group
+        from . import ffd_inside
+        if ob.type in ('CURVE', 'SURFACE') and idx is None and not ffd_inside.curve_inside(ob, name):
+            idx = list(range(len(deform_points.places(ob, None))))     # some CVs outside: worked out in Python
         if deform_points.is_partial(ob, idx):
             # Maya: only the picked CVs; Blender's Lattice modifier takes a curve whole (no weights on CVs)
             from . import nonlinear_math
             nonlinear_math.add_lattice(ob, md, idx)
+        ffd_inside.add(md)                      # Maya: the points outside the lattice stay
     if v["auto_parent"]:
         from .parenting import set_parent_maya
         set_parent_maya(lob, items[0][0])

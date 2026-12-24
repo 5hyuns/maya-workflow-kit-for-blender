@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Points outside a lattice stay where they are (Maya's ffd Outside Lattice: Inside, how Deform > Lattice and the
+script command ``lattice`` make it).
+
+Maya's ffd moves only the points inside the box its base covers (ffd1Base): a point past a face or a corner of that
+box doesn't move, neither with the lattice points nor with the lattice's transform; a point on the boundary moves with
+its usual weights. The box is the base's: moving or scaling ffd1Lattice changes nothing about which points are in.
+
+The kit's base is the ``<ffd>Base`` Hook (``deformers._base_hook``): its rest matrix takes a point of the deformed
+object to the lattice's own space as the lattice was when the base was set, where the lattice is the box -0.5 .. 0.5.
+So a point is inside when ``rest @ point`` is in that box (``inside``). On a mesh a small Geometry Nodes modifier
+``<ffd>Inside`` right before the Base Hook keeps the ffd's weights (its vertex group) for the points inside and gives
+the others 0 for the Hook and the Lattice modifier after it; the group's own weights don't change. On the CVs of a
+curve / surface the kit works the lattice out in Python (``nonlinear_math._lattice_shape``), which takes the same
+rule. ``sync`` gives the modifier its Hook's rest matrix (after it changes: a new base, Freeze Transformations).
+"""
+
+import bpy
+
+from .. import compat
+
+GROUP = ".Allset ffd Inside"        # leading dot: hidden in node menus
+VERSION_PROP = "allset_ffd_inside_version"
+VERSION = 1
+SUFFIX = "Inside"
+HALF = 0.5                          # the lattice box in its own space: -0.5 .. 0.5
+EPS = 1e-5                          # a point this close past the boundary is on it
+_ROWS = ("Row X", "Row Y", "Row Z")
+_OFFSET = "Offset"
+_WEIGHTS = "Weights"
+
+
+def inside(rest, co):
+    """Point ``co`` (the deformed object's space) is inside or on the box of the lattice whose base has rest matrix
+    ``rest``."""
+    from mathutils import Vector
+    v = rest @ Vector(co)
+    return max(abs(v.x), abs(v.y), abs(v.z)) <= HALF + EPS
+
+
+def base_rest(ob, name):
+    """The rest matrix of ffd ``name``'s Base Hook on ``ob``, or None."""
+    hk = ob.modifiers.get(name + "Base")
+    return hk.matrix_inverse if hk is not None and hk.type == 'HOOK' else None
+
+
+def curve_inside(ob, name):
+    """Every CV of curve / surface ``ob`` is inside or on the box of ffd ``name`` (no Base: True)."""
+    rest = base_rest(ob, name)
+    if rest is None:
+        return True
+    from . import deform_points
+    return all(inside(rest, co) for co in deform_points.places(ob, None))
+
+
+def node_group():
+    ng = bpy.data.node_groups.get(GROUP)
+    if ng is not None and ng.bl_idname == 'GeometryNodeTree' and ng.get(VERSION_PROP) == VERSION:
+        return ng
+    if ng is not None:
+        ng.name = GROUP + ".old"
+    ng = bpy.data.node_groups.new(GROUP, 'GeometryNodeTree')
+    ng[VERSION_PROP] = VERSION
+    ng.interface.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket(_WEIGHTS, in_out='INPUT', socket_type='NodeSocketString')
+    for name in (*_ROWS, _OFFSET):
+        ng.interface.new_socket(name, in_out='INPUT', socket_type='NodeSocketVector')
+    ng.interface.new_socket("Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    from .wire_deformer import _B
+    b = _B(ng)
+    gin, gout = b.node("NodeGroupInput"), b.node("NodeGroupOutput")
+    p = b.node("GeometryNodeInputPosition").outputs[0]
+    comb = b.node("ShaderNodeCombineXYZ")
+    for i, name in enumerate(_ROWS):
+        b.link(b.vmath('DOT_PRODUCT', p, gin.outputs[name], out="Value"), comb.inputs[i])
+    v = b.vmath('ABSOLUTE', b.vmath('ADD', comb.outputs[0], gin.outputs[_OFFSET]))
+    sep = b.node("ShaderNodeSeparateXYZ")
+    b.link(v, sep.inputs[0])
+    far = b.math('MAXIMUM', b.math('MAXIMUM', sep.outputs[0], sep.outputs[1]), sep.outputs[2])
+    keep = b.math('LESS_THAN', far, HALF + EPS)          # 1 inside / on the boundary, 0 outside
+    weights = b.node("GeometryNodeInputNamedAttribute", data_type='FLOAT')
+    b.link(gin.outputs[_WEIGHTS], weights.inputs["Name"])
+    store = b.node("GeometryNodeStoreNamedAttribute", data_type='FLOAT', domain='POINT')
+    b.link(gin.outputs["Geometry"], store.inputs["Geometry"])
+    b.link(gin.outputs[_WEIGHTS], store.inputs["Name"])
+    b.link(b.math('MULTIPLY', weights.outputs["Attribute"], keep), store.inputs["Value"])
+    b.link(store.outputs[0], gout.inputs[0])
+    return ng
+
+
+def is_part(md):
+    """``md`` is the ``<ffd>Inside`` modifier of a kit lattice (part of that ffd node)."""
+    if md.type != 'NODES' or not md.name.endswith(SUFFIX):
+        return False
+    ng = md.node_group
+    return ng is not None and (ng.name == GROUP or ng.name.startswith(GROUP + "."))
+
+
+def part(md):
+    """The ``<ffd>Inside`` modifier of kit ffd modifier ``md`` on its object, or None."""
+    got = md.id_data.modifiers.get(md.name + SUFFIX)
+    return got if got is not None and is_part(got) else None
+
+
+def _key(ng, name):
+    item = ng.interface.items_tree.get(name)
+    return item.identifier if item is not None else None
+
+
+def _write(gn, hk, group):
+    """Give ``<ffd>Inside`` modifier ``gn`` Hook ``hk``'s rest matrix and the weights' group name (only what changed);
+    True when something was written."""
+    ng = gn.node_group
+    m = hk.matrix_inverse
+    want = {_WEIGHTS: group, _OFFSET: (m[0][3], m[1][3], m[2][3])}
+    for i, name in enumerate(_ROWS):
+        want[name] = (m[i][0], m[i][1], m[i][2])
+    done = False
+    for name, value in want.items():
+        key = _key(ng, name)
+        if key is None:
+            continue
+        have = compat.gn_input_get(gn, key)
+        same = have == value if isinstance(value, str) else (
+            have is not None and all(abs(a - b) <= 1e-9 for a, b in zip(have, value)))
+        if not same:
+            from .. import update_summary
+            update_summary.wrote()
+            compat.gn_input_set(gn, key, value)
+            done = True
+    if done:
+        gn.id_data.update_tag()
+    return done
+
+
+def add(md):
+    """Kit ffd modifier ``md`` on a mesh leaves the points outside its lattice alone: its ``<ffd>Inside`` modifier
+    right before its ``<ffd>Base`` Hook. Returns the modifier, or None (not a mesh, no Base, no weights)."""
+    ob = md.id_data
+    hk = ob.modifiers.get(md.name + "Base")
+    if ob.type != 'MESH' or hk is None or hk.type != 'HOOK' or not md.vertex_group:
+        return None
+    gn = part(md)
+    if gn is None:
+        gn = ob.modifiers.new(md.name + SUFFIX, 'NODES')
+        gn.node_group = node_group()
+        gn.show_in_editmode = hk.show_in_editmode
+        gn.show_expanded = False
+    mods = ob.modifiers
+    i, h = mods.find(gn.name), mods.find(hk.name)
+    if i != h - 1:
+        mods.move(i, h if i > h else h - 1)
+    _write(gn, hk, md.vertex_group)
+    return gn
+
+
+def sync(ob):
+    """Every ``<ffd>Inside`` modifier of ``ob`` takes its Hook's rest matrix and group again (after the rest matrix
+    changed). True when something was written."""
+    done = False
+    for gn in [m for m in getattr(ob, "modifiers", ()) if is_part(m)]:
+        name = gn.name[:-len(SUFFIX)]
+        hk, md = ob.modifiers.get(name + "Base"), ob.modifiers.get(name)
+        if hk is not None and hk.type == 'HOOK' and md is not None and getattr(md, "vertex_group", ""):
+            done |= _write(gn, hk, md.vertex_group)
+    return done
+
+
+def sync_all():
+    """``sync`` on every mesh that has such a modifier."""
+    for ob in bpy.data.objects:
+        if ob.type == 'MESH' and any(is_part(m) for m in ob.modifiers):
+            sync(ob)
+
+
+def upgrade():
+    """Kit ffd nodes on meshes made by earlier versions take their ``<ffd>Inside`` modifier."""
+    from . import deformers
+    for ob in bpy.data.objects:
+        if ob.type != 'MESH':
+            continue
+        for md in [m for m in ob.modifiers if m.type == 'LATTICE' and deformers.base_of(m) == "ffd"]:
+            if part(md) is None:
+                add(md)

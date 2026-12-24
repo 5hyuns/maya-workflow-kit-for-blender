@@ -342,7 +342,8 @@ def _hook_matrix(ob, md):
 
 def _lattice_shape(ob, md, pts, w, env):
     """``pts`` (object space, before the hook) moved by lattice node ``md`` like Blender's Lattice modifier after the
-    ``<name>Base`` hook, given back before the hook (the hook moves the same CVs afterwards)."""
+    ``<name>Base`` hook, given back before the hook (the hook moves the same CVs afterwards). A point outside the box
+    of the lattice's base stays where it is (``ffd_inside``)."""
     from mathutils import Vector
     lat = md.object
     if lat is None or lat.type != 'LATTICE':
@@ -369,11 +370,17 @@ def _lattice_shape(ob, md, pts, w, env):
             return i, _lattice_weights(u - i, kind)
         return 0, (0.0, 1.0, 0.0, 0.0)
 
+    from . import ffd_inside
+    rest = ffd_inside.base_rest(ob, md.name)
+    rest = latmat if rest is None else rest
     out = []
     for p, wt in zip(pts, w):
         a = env * wt
         if a == 0.0:
             out.append(p)
+            continue
+        if not ffd_inside.inside(rest, p):      # Maya: a point outside the lattice's box stays
+            out.append(tuple(unhook @ Vector(p)))
             continue
         q = hook @ Vector(p)
         v = latmat @ q
