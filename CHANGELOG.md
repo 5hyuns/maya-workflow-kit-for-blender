@@ -33,6 +33,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Point or Orient after Parent fails with "Object is already connected.", the same constraint again adds targets to
   the existing node, and Parent after Point or Orient keeps both with the object following the Parent constraint
   (after both Point and Orient, Parent fails too).
+- **Select All, Inverse and Deselect All** (#958): the Select menu, Ctrl+Shift+A / Ctrl+Shift+I / Alt+D, the marking
+  menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
+  selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
+  All clears selected nodes too.
 - **Constrain menu on joints** (#957): Parent / Point / Orient / Scale on a joint, from the menu or the option box,
   follow the same second-constraint rule as on objects, with an object or a joint as the target.
 - **Constraints over keys or drivers** (#956): a constraint on a channel that keys, a Set Driven Key, an expression or a
