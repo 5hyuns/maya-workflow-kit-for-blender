@@ -170,8 +170,6 @@ def test_channel_menu_ops_on_joints():
     cb.set_selected_channels(["rx"])
     bpy.ops.allset.cb_keyable(keyable=False)
     assert not cb.is_keyable(pb3, "rx")
-    bpy.ops.allset.cb_key_selected()
-    assert cb.fcurve(pb3, "rx") is None
     cb.set_value(pb2, "tx", 0.3)
     cb.set_selected_channels(["tx"])
     bpy.ops.allset.cb_duplicate_values()
@@ -180,6 +178,10 @@ def test_channel_menu_ops_on_joints():
     bpy.ops.allset.cb_key_all()                      # every keyable visible channel that isn't locked
     assert cb.fcurve(pb2, "ry") is not None and cb.fcurve(pb3, "rx") is None
     assert cb.fcurve(pb2, "sz") is None, "Scale stays locked after Show All: not keyed"
+    # a nonkeyable channel the Channel Box still shows (grey) is keyed by Key Selected, like Maya
+    cb.set_selected_channels(["rx"])
+    bpy.ops.allset.cb_key_selected()
+    assert cb.fcurve(pb3, "rx") is not None
 
 
 def test_custom_attribute_on_joint():

@@ -85,6 +85,13 @@ def in_channel_box(ob, key):
     return not is_keyable(ob, key) and not is_hidden(ob, key)
 
 
+def takes_row_key(ob, key):
+    """A Channel Box row keyed by name takes the key: keyable or shown nonkeyable (channelBox), like Maya's Key
+    Selected, Breakdown Selected and Breakdown All (keyable or channelBox, then setKeyframe on the attribute). Key All
+    Keyable and a key on every keyable attribute (S, setKeyframe) take the keyable ones only (``is_keyable``)."""
+    return is_keyable(ob, key) or in_channel_box(ob, key)
+
+
 def channel_flags(ob, key):
     """(locked, keyable, channelBox) of one channel, as the Channel Box shows it and getAttr reports it."""
     return is_locked(ob, key), is_keyable(ob, key), in_channel_box(ob, key)

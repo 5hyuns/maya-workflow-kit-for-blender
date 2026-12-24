@@ -11,7 +11,7 @@ from .. import i18n, results
 from . import chrome
 
 from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set_bone_selected, set_rotate_order, targets
-from .cb_keys import HIDDEN_PROP, _flag_list, is_keyable, is_locked, set_channel_flags
+from .cb_keys import HIDDEN_PROP, _flag_list, is_locked, set_channel_flags, takes_row_key
 from .cb_values import (LockedChannel, break_connection, channel_fcurves, get_value, has_channel, keyframe,
                         remove_channel_curves, set_value)
 from .cb_selection import selected_channels
@@ -62,11 +62,12 @@ def _op(idname, label, doc, act, use_all=False, **props):
 
 
 def _act_key(self, context, ob, key):
-    return is_keyable(ob, key) and keyframe(ob, key)
+    # Key All Keyable: its list is keyable already; Key Selected: a picked row shown nonkeyable is keyed too, like Maya
+    return takes_row_key(ob, key) and keyframe(ob, key)
 
 
 def _act_breakdown(self, context, ob, key):
-    return is_keyable(ob, key) and keyframe(ob, key, 'BREAKDOWN')
+    return takes_row_key(ob, key) and keyframe(ob, key, 'BREAKDOWN')
 
 
 def _act_mute(self, context, ob, key):
