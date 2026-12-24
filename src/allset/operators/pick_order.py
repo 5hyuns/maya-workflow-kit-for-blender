@@ -73,6 +73,15 @@ def ordered(context):
     return _sync(context.scene, context.view_layer)
 
 
+def set_order(context, objects):
+    """Make ``objects`` (selected, first pick first) the pick order of the context's view layer: a command that
+    picks several objects at once in Maya's order (Select > All: creation order)."""
+    key = (context.scene.session_uid, context.view_layer.name)
+    _orders[key] = [ob.session_uid for ob in objects]
+    active = context.view_layer.objects.active
+    _actives[key] = active.session_uid if active is not None else 0
+
+
 def last(context):
     """The last picked of the selected objects (Maya's lead), or None when nothing is selected."""
     obs = ordered(context)

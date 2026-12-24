@@ -3647,3 +3647,37 @@ def test_lattice_local_divisions_rows():
                 "script getAttr": lambda _s: cmds.getAttr("ffd1.lit"),
             }),
         ])
+
+
+# --- Select > All / Inverse / Deselect All -------------------------------------------------------------------------
+
+def test_select_all_inverse_deselect_rows():
+    """Select > All, Select > Inverse and Select > Deselect All in object mode have one owner each
+    (operators/select_all.py): the Select menu, the keys, the marking menus and the Tool Settings buttons."""
+    import test_select_all_inverse_one_rule as sa
+
+    def scene():
+        sa._scene()
+        cmds.select("pCube1")
+
+    def tool_button(value):
+        return lambda _s: _ok(bpy.ops.allset.ts_option(option="select_all", value=value))
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Select > All", "operators.select_all.select_all", scene, {
+                **{name: (lambda e: lambda _s: e())(e) for name, e in sa.SELECT_ALL.items()},
+                "Tool Settings Select All": tool_button('SELECT'),
+            }),
+            ("Select > Inverse", "operators.select_all.invert_selection", scene, {
+                **{name: (lambda e: lambda _s: e())(e) for name, e in sa.INVERSE.items()},
+                "Tool Settings Toggle All": tool_button('INVERT'),
+            }),
+            ("Select > Deselect All", "operators.select_all.deselect_all", scene, {
+                **{name: (lambda e: lambda _s: e())(e) for name, e in sa.DESELECT.items()},
+                "Alt+D in component mode": lambda _s: (sa._vertices_0_1(), sa._key("Mesh", 'D', alt=True)()),
+                "Tool Settings Unselect All": tool_button('DESELECT'),
+            }),
+        ])
+    _clean()
