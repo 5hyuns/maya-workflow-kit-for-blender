@@ -151,6 +151,9 @@ def carry_hooks(ob, matrix):
         if not md.use_falloff_uniform:          # the radius is in the object's own space
             md.falloff_radius *= abs(matrix.to_3x3().determinant()) ** (1 / 3)
         md.matrix_inverse = rest
+    if back is not None:
+        from . import ffd_inside
+        ffd_inside.sync(ob)                     # a lattice's box: its Base's new rest matrix
 
 
 def bake_into_data(ob, matrix):
