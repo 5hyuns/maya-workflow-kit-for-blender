@@ -205,7 +205,7 @@ def s_typed():
 @step
 def s_rz_applied():
     pb = arm().pose.bones["joint2"]
-    deg = math.degrees(pb.rotation_euler[2])
+    deg = math.degrees(cb().get_value(pb, "rz"))     # the joint's own Maya Rotate Z (cb_nodes.joint_rotate)
     check(f"'+=10' in Rotate Z rotated joint2 to {deg:.3f} deg", abs(deg - 10) < 1e-3)
     hover_view()
 

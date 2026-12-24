@@ -188,9 +188,10 @@ def test_list_follows_the_selection_between_passes():
     assert joints() == ["joint0", "joint2"]
     rows = chrome.rows(bpy.context, sp)
     assert [(k, n.name) for k, n, _f in rows if k == "JOINT"] == [("JOINT", "joint0"), ("JOINT", "joint2")]
-    # a joint's rows: its keyed channel, then its driven one
+    # a joint's rows: its keyed channel, then its driven one (the bone's Y rotation = the joint's Rotate X: its X runs
+    # down the bone)
     attrs = [chrome.attr_label(f) for k, n, f in rows if k == "ATTR" and n.name == "joint0"]
-    assert attrs == ["Translate X", "Rotate Y"], attrs
+    assert attrs == ["Translate X", "Rotate X"], attrs
 
 
 def test_auto_load_selection_does_not_ask_every_object():

@@ -104,6 +104,126 @@ def joint_lock_index(pb, axis):
 MAYA_ROTATE_ORDERS = ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX')    # Maya's Rotate Order menu (rotateOrder 0 - 5)
 
 
+# --- a joint's Rotate / Scale: one owner for the Channel Box, the Attribute Editor, getAttr / setAttr, keys, SDK ----
+# Like Maya, a joint's Rotate and Scale turn and stretch it in its own rest axes (after its jointOrient), not in its
+# parent's: a joint whose X runs down the bone turns about the bone with Rotate X and stretches along it with Scale X.
+# Blender keeps the pose in the bone's own axes; the joint's Maya axes are its Translate frame for its children
+# (``joint_frames.translate_frame``), so Rotate / Scale use the same axis names its children's Translate does.
+
+AXIS_TOL = 1e-4
+
+
+def joint_axes(pb):
+    """Joint ``pb``'s Maya axes X, Y, Z (columns) in its bone's rest axes: the axes its Rotate and Scale turn and
+    stretch about."""
+    from ..operators import joint_frames
+    rest = pb.bone.matrix_local.to_3x3().normalized()
+    return rest.transposed() @ joint_frames.translate_frame(pb.bone, pb.id_data)
+
+
+def joint_axis_map(pb):
+    """((bone axis, sign) for Maya X, Y, Z, aligned) of joint ``pb``: the bone axis each Maya axis lies along (the
+    nearest one, never shared) and its direction; ``aligned`` when every Maya axis lies on a bone axis (a joint
+    oriented by the Joint Tool or Orient Joint, a script joint along a world axis)."""
+    import itertools
+    a = joint_axes(pb)
+    best = max(itertools.permutations(range(3)), key=lambda p: sum(abs(a[p[i]][i]) for i in range(3)))
+    pairs = tuple((best[i], 1.0 if a[best[i]][i] >= 0.0 else -1.0) for i in range(3))
+    return pairs, all(abs(a[best[i]][i]) > 1.0 - AXIS_TOL for i in range(3))
+
+
+def joint_rotate(pb, euler=None):
+    """Maya Rotate X / Y / Z of joint ``pb`` (radians), the number the Channel Box, the Attribute Editor and getAttr
+    show. When its Maya axes lie on the bone's axes (``joint_axis_map``) each Rotate is one bone Euler component
+    (Rotate X of a joint whose X runs down the bone = the turn about the bone), so keys stay one curve per channel
+    and turns past 180 keep their number; otherwise the bone's turn read about the joint's axes, in its Rotate Order.
+    A Quaternion / Axis Angle joint shows its turn about the joint's axes (``rotation_display.shown_euler``).
+    ``euler``: the bone Euler values to read (a key's) instead of the ones now."""
+    from mathutils import Euler, Vector
+    if pb.rotation_mode not in MAYA_ROTATE_ORDERS:
+        from .. import rotation_display
+        return Vector(rotation_display.shown_euler(pb, joint_axes(pb)))
+    e = pb.rotation_euler if euler is None else euler
+    pairs, aligned = joint_axis_map(pb)
+    if aligned:
+        return Vector([s * e[j] for j, s in pairs])
+    a = joint_axes(pb)
+    return Vector((a.transposed() @ Euler(e, pb.rotation_mode).to_matrix() @ a).to_euler(pb.rotation_mode))
+
+
+def joint_rotation(pb, r, current=None):
+    """The bone Euler values (in the bone's rotation mode) at which ``joint_rotate`` reads ``r`` (radians), nearest to
+    ``current`` (the bone's Euler values now, or a key's). Euler joints only (a Quaternion joint is written by
+    ``set_joint_rotate``)."""
+    from mathutils import Euler
+    current = (pb.rotation_euler if current is None else Euler(current, pb.rotation_mode)).copy()
+    pairs, aligned = joint_axis_map(pb)
+    if aligned:
+        for i, (j, s) in enumerate(pairs):
+            current[j] = s * r[i]
+        return current
+    a = joint_axes(pb)
+    turn = a @ Euler(r, pb.rotation_mode).to_matrix() @ a.transposed()
+    return turn.to_euler(pb.rotation_mode, current)
+
+
+def set_joint_rotate(pb, axis, value):
+    """Type ``value`` (radians) into joint ``pb``'s Maya Rotate ``axis`` (0 = X): its other Rotate values stay."""
+    if pb.rotation_mode not in MAYA_ROTATE_ORDERS:
+        from .. import rotation_display
+        rotation_display.set_component(pb, axis, value, joint_axes(pb))
+        return
+    r = joint_rotate(pb)
+    r[axis] = value
+    pb.rotation_euler = joint_rotation(pb, r)
+
+
+def joint_scale(pb, scale=None):
+    """Maya Scale X / Y / Z of joint ``pb``: the bone's scale along the bone axis each Maya axis lies on
+    (``joint_axis_map``), so Scale X of a joint whose X runs down the bone stretches it along the bone. ``scale``: the
+    bone scale to read (a key's) instead of the one now."""
+    from mathutils import Vector
+    s = pb.scale if scale is None else scale
+    return Vector([s[j] for j, _sign in joint_axis_map(pb)[0]])
+
+
+def joint_bone_scale(pb, s, current=None):
+    """The bone scale at which ``joint_scale`` reads ``s`` (``current``: the bone scale it starts from, a key's)."""
+    out = (pb.scale if current is None else current).copy()
+    for i, (j, _sign) in enumerate(joint_axis_map(pb)[0]):
+        out[j] = s[i]
+    return out
+
+
+def joint_rotate_indices(pb, axis):
+    """The bone rotation_euler components (0 - 2) Maya Rotate ``axis`` of joint ``pb`` reads: the one bone axis it
+    lies on, all three when its axes don't lie on the bone's (``joint_rotate`` mixes them there); None for a
+    Quaternion / Axis Angle joint (its rotation is one curve set)."""
+    if pb.rotation_mode not in MAYA_ROTATE_ORDERS:
+        return None
+    pairs, aligned = joint_axis_map(pb)
+    return (pairs[axis][0],) if aligned else (0, 1, 2)
+
+
+def joint_channel_index(pb, kind, axis):
+    """The one bone component (0 - 2) carrying Maya channel ``kind`` ('LOC', 'ROT', 'SCALE') ``axis`` of joint ``pb``:
+    its lock, the curve the Channel Box colours it by, a driven key's component."""
+    if kind == "LOC":
+        return joint_lock_index(pb, axis)
+    return joint_axis_map(pb)[0][axis][0]
+
+
+def joint_curve_axis(pb, kind, index):
+    """The Maya axis (0 - 2) whose channel keys bone component ``index`` of joint ``pb``'s ``kind`` curves (the
+    inverse of ``joint_channel_index``): the name the Graph Editor gives the curve."""
+    return next((i for i in range(3) if joint_channel_index(pb, kind, i) == index), index)
+
+
+def joint_channel_sign(pb, kind, axis):
+    """+1 / -1: the direction of the bone component (``joint_channel_index``) along Maya Rotate ``axis``."""
+    return joint_axis_map(pb)[0][axis][1] if kind == "ROT" else 1.0
+
+
 def set_rotate_order(node, order):
     """Maya Rotate Order (one rule: the Attribute Editor menu, the Channel Box, setAttr .rotateOrder): the rotate
     values stay and the orientation changes, like Maya. A Quaternion / Axis Angle node becomes Euler keeping its

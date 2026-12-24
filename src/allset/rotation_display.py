@@ -57,9 +57,15 @@ def euler_from(q, compat=None, order=SHOWN_ORDER):
     return q.to_euler(order, compat) if compat is not None else q.to_euler(order)
 
 
-def shown_euler(node):
-    """Rotate X / Y / Z the Channel Box shows for a non-Euler node (radians)."""
-    q = quaternion_of(node)
+def _in_axes(q, axes):
+    """Quaternion ``q`` (in the node's own axes) read in the axes ``axes`` (columns, in the node's axes)."""
+    return q if axes is None else (axes.transposed() @ q.to_matrix() @ axes).to_quaternion()
+
+
+def shown_euler(node, axes=None):
+    """Rotate X / Y / Z the Channel Box shows for a non-Euler node (radians). ``axes``: the turn read about these
+    axes (a joint's own Maya axes in its bone's, ``cb_nodes.joint_axes``) instead of the node's."""
+    q = _in_axes(quaternion_of(node), axes)
     prev = _shown.get(_key(node))
     if prev is not None and _same(prev.to_quaternion(), q):
         return prev.copy()                       # the user's own numbers stay exactly as typed
@@ -68,11 +74,15 @@ def shown_euler(node):
     return e
 
 
-def set_component(node, index, value):
-    """Type ``value`` (radians) into Rotate X / Y / Z of a non-Euler node; writes the quaternion."""
-    e = shown_euler(node)
+def set_component(node, index, value, axes=None):
+    """Type ``value`` (radians) into Rotate X / Y / Z of a non-Euler node; writes the quaternion. ``axes``: as in
+    ``shown_euler``."""
+    e = shown_euler(node, axes)
     e[index] = value
-    write_quaternion(node, Euler(e, SHOWN_ORDER).to_quaternion())
+    q = Euler(e, SHOWN_ORDER).to_quaternion()
+    if axes is not None:
+        q = (axes @ q.to_matrix() @ axes.transposed()).to_quaternion()
+    write_quaternion(node, q)
     _shown[_key(node)] = Euler(e, SHOWN_ORDER)
 
 

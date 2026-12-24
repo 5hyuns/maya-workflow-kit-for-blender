@@ -9,7 +9,7 @@ import math
 import bpy
 
 from .. import compat
-from . import cb_entry
+from . import cb_entry, cb_nodes
 
 from .cb_nodes import (full_path, is_bone, joint_location, joint_location_indices, joint_translate, lead,
                        set_joint_translate)
@@ -288,40 +288,69 @@ def _non_euler_rot(ob, kind):
     return kind == "ROT" and getattr(ob, "rotation_mode", 'XYZ') in ('QUATERNION', 'AXIS_ANGLE')
 
 
+_JOINT_PATHS = {"LOC": "location", "ROT": "rotation_euler", "SCALE": "scale"}
+
+
 def joint_curve_indices(ob, key):
-    """The bone location curve indices behind joint ``ob``'s Translate channel ``key``
-    (``cb_nodes.joint_location_indices``), None when ``key`` is no joint Translate."""
+    """The bone curve indices (on ``location`` / ``rotation_euler`` / ``scale``) behind joint ``ob``'s Translate,
+    Rotate or Scale channel ``key``: the components the channel reads (``cb_nodes.joint_location_indices``,
+    ``joint_rotate_indices``, the one bone axis a Scale lies on); None when ``key`` is no such channel of a joint (or
+    the Rotate of a Quaternion joint, keyed as one rotation)."""
     c = MAIN_BY_KEY.get(key)
-    if c is None or c[4] != "LOC" or not is_bone(ob):
+    if c is None or c[4] not in _JOINT_PATHS or not is_bone(ob):
         return None
-    return joint_location_indices(ob, c[3])
+    if c[4] == "LOC":
+        return joint_location_indices(ob, c[3])
+    if c[4] == "ROT":
+        return cb_nodes.joint_rotate_indices(ob, c[3])
+    return (cb_nodes.joint_channel_index(ob, "SCALE", c[3]),)
 
 
-def _joint_location_at(ob, frame):
-    """Joint ``ob``'s bone location at ``frame``: its location curves there, the location now where none."""
-    from mathutils import Vector
-    fcs, path = _fcurves(ob), full_path(ob, "location")
-    loc = Vector(ob.location)
+def joint_curve_path(key):
+    """The bone property (``location`` / ``rotation_euler`` / ``scale``) joint channel ``key``'s curves are on."""
+    return _JOINT_PATHS[MAIN_BY_KEY[key][4]]
+
+
+def _joint_values_at(ob, path, frame):
+    """Joint ``ob``'s bone ``path`` values at ``frame``: its curves there, the values now where none."""
+    fcs, full = _fcurves(ob), full_path(ob, path)
+    vals = getattr(ob, path).copy()
     for i in range(3):
-        fc = fcs.find(path, index=i) if fcs is not None and path else None
+        fc = fcs.find(full, index=i) if fcs is not None and full else None
         if fc is not None and len(fc.keyframe_points):
-            loc[i] = fc.evaluate(frame)
-    return loc
+            vals[i] = fc.evaluate(frame)
+    return vals
+
+
+def _joint_maya(ob, kind, values=None):
+    """Joint ``ob``'s Maya Translate / Rotate / Scale (Blender units) with bone ``values`` (None = now)."""
+    if kind == "LOC":
+        return joint_translate(ob, values)
+    if kind == "ROT":
+        return cb_nodes.joint_rotate(ob, values)
+    return cb_nodes.joint_scale(ob, values)
 
 
 def joint_value_at(ob, key, frame):
-    """Joint ``ob``'s Translate channel ``key`` at ``frame`` (Blender length): the number the Channel Box shows at
-    that time, from the bone location curves it reads (a key's value read by the script commands)."""
-    return joint_translate(ob, _joint_location_at(ob, frame))[MAIN_BY_KEY[key][3]]
+    """Joint ``ob``'s Translate / Rotate / Scale channel ``key`` at ``frame`` (Blender units): the number the Channel
+    Box shows at that time, from the bone curves it reads (a key's value read by the script commands)."""
+    c = MAIN_BY_KEY[key]
+    return _joint_maya(ob, c[4], _joint_values_at(ob, _JOINT_PATHS[c[4]], frame))[c[3]]
 
 
 def joint_location_at(ob, key, frame, value):
-    """The bone location at ``frame`` that gives joint ``ob``'s Translate channel ``key`` ``value`` (Blender length)
-    and keeps its other Translate channels: what a key value written in Translate terms stores on the location
-    curves (``joint_curve_indices`` are the components that change)."""
-    t = joint_translate(ob, _joint_location_at(ob, frame))
-    t[MAIN_BY_KEY[key][3]] = value
-    return joint_location(ob, t)
+    """The bone values (location / rotation_euler / scale, ``joint_curve_path``) at ``frame`` that give joint
+    ``ob``'s channel ``key`` ``value`` (Blender units) and keep its other channels of that kind: what a key value
+    written in Maya terms stores on the bone curves (``joint_curve_indices`` are the components that change)."""
+    c = MAIN_BY_KEY[key]
+    vals = _joint_values_at(ob, _JOINT_PATHS[c[4]], frame)
+    maya = _joint_maya(ob, c[4], vals)
+    maya[c[3]] = value
+    if c[4] == "ROT":
+        return cb_nodes.joint_rotation(ob, maya, vals)      # nearest the key's own turn
+    if c[4] == "SCALE":
+        return cb_nodes.joint_bone_scale(ob, maya, vals)
+    return joint_location(ob, maya)
 
 
 def get_value(ob, key):
@@ -343,11 +372,11 @@ def get_value(ob, key):
         return ob[key[len(CUSTOM_PREFIX):]]
     if kind == "VIS":
         return not (compat.bone_hidden(ob) if is_bone(ob) else ob.hide_viewport)
+    if kind in _JOINT_PATHS and is_bone(ob):
+        return _joint_maya(ob, kind)[idx]       # a joint: its Maya axes (cb_nodes.joint_translate / _rotate / _scale)
     if _non_euler_rot(ob, kind):
         from .. import rotation_display
         return rotation_display.shown_euler(ob)[idx]
-    if kind == "LOC" and is_bone(ob):
-        return joint_translate(ob)[idx]
     return getattr(ob, path)[idx]
 
 
@@ -414,13 +443,18 @@ def set_value(ob, key, value):
             dag.sync()
         else:
             ob.hide_viewport = not value
-    elif _non_euler_rot(ob, kind):
-        from .. import rotation_display
-        rotation_display.set_component(ob, idx, value)
     elif kind == "LOC" and is_bone(ob):
         t = joint_translate(ob)
         t[idx] = value
         set_joint_translate(ob, t)
+    elif kind == "ROT" and is_bone(ob):
+        cb_nodes.set_joint_rotate(ob, idx, value)
+    elif kind == "SCALE" and is_bone(ob):
+        ob.scale = cb_nodes.joint_bone_scale(ob, [v if i != idx else value
+                                                  for i, v in enumerate(cb_nodes.joint_scale(ob))])
+    elif _non_euler_rot(ob, kind):
+        from .. import rotation_display
+        rotation_display.set_component(ob, idx, value)
     else:
         getattr(ob, path)[idx] = value
 
@@ -511,8 +545,8 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None, frame=None):
         # a quaternion is one rotation: Rotate X / Y / Z key all its components
         from .. import rotation_display
         path, idx = rotation_display.curve_path(ob), -1
-    elif kind == "LOC" and is_bone(ob):
-        # like Maya, a joint's Translate X keys translateX alone: the bone location components it reads
+    elif joint_curve_indices(ob, key) is not None:
+        # like Maya, a joint's Translate X (Rotate X, Scale X) keys translateX alone: the bone components it reads
         if indices is None:
             indices = joint_curve_indices(ob, key)
         return any([keyframe_index(ob, path, i, keytype) for i in sorted(indices)])
@@ -637,8 +671,8 @@ def fcurve(ob, key):
         path = full_path(ob, rotation_display.curve_path(ob))
         return None if path is None else next((fc for i in range(4) for fc in [fcs.find(path, index=i)] if fc), None)
     if joint_curve_indices(ob, key) is not None:
-        from .cb_nodes import joint_lock_index
-        idx = joint_lock_index(ob, MAIN_BY_KEY[key][3])      # the component the channel reads most
+        c = MAIN_BY_KEY[key]
+        idx = cb_nodes.joint_channel_index(ob, c[4], c[3])     # the component the channel reads most
     path = full_path(ob, path)
     return None if path is None else fcs.find(path, index=max(idx, 0))
 
@@ -662,7 +696,7 @@ def channel_fcurves(ob, key):
         return [fc for i in range(4) for fc in [fcs.find(path, index=i) if fcs is not None and path else None] if fc]
     bone_loc = joint_curve_indices(ob, key)
     if bone_loc is not None:
-        fcs, path = _fcurves(ob), full_path(ob, "location")
+        fcs, path = _fcurves(ob), full_path(ob, joint_curve_path(key))
         return [fc for i in bone_loc for fc in [fcs.find(path, index=i) if fcs is not None and path else None] if fc]
     fc = fcurve(ob, key)
     return [fc] if fc is not None else []
@@ -758,7 +792,9 @@ def driver(ob, key):
     ad = ob.id_data.animation_data
     if ad is None:
         return None
-    path, idx, _kind = channel_path(key)
+    path, idx, kind = channel_path(key)
+    if kind in _JOINT_PATHS and is_bone(ob):
+        idx = cb_nodes.joint_channel_index(ob, kind, idx)     # the bone component a driven key drives
     path = full_path(ob, path)
     return None if path is None else ad.drivers.find(path, index=max(idx, 0))
 
@@ -784,7 +820,9 @@ def channel_state(ob, key, frame=None):
         from ..operators import anim_layers
         id_ob = ob.id_data
         if anim_layers.has_layers(id_ob):
-            path, idx, _kind = channel_path(key)
+            path, idx, kind = channel_path(key)
+            if kind in _JOINT_PATHS and is_bone(ob):
+                idx = cb_nodes.joint_channel_index(ob, kind, idx)
             path = full_path(ob, path) if path is not None else None
             if path is not None:
                 if anim_layers.member_of_layer(id_ob, path, idx):

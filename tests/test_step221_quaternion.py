@@ -89,7 +89,10 @@ def test_rigify_channel_box_keys_and_graph_editor():
         shown = [math.degrees(cb.get_value(pb, k)) for k in ("rx", "ry", "rz")]
         assert max(abs(a - b) for a, b in zip(shown, (30.0, 270.0, -45.0))) <= 0.002, shown
         assert pb.rotation_mode == 'QUATERNION'
-        want = Euler([math.radians(d) for d in (30.0, 270.0, -45.0)], 'XYZ').to_quaternion()
+        # Rotate X / Y / Z turn about the joint's own Maya axes (X down the bone), like Maya's joint rotate
+        axes = import_module(kit.MODULE + ".ui.cb_nodes").joint_axes(pb)
+        want = (axes @ Euler([math.radians(d) for d in (30.0, 270.0, -45.0)], 'XYZ').to_matrix()
+                @ axes.transposed()).to_quaternion()
         assert abs(abs(Quaternion(pb.rotation_quaternion).dot(want)) - 1.0) < 1e-6     # float32 storage
         # S at frame 1 and frame 10 (another value): rotation_quaternion curves with the right values
         scene = bpy.context.scene

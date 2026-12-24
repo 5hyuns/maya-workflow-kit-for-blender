@@ -105,23 +105,31 @@ def _flag(kwargs, long, short=None, default=None):
 
 _FLAG_NAMES = ("lock", "l", "keyable", "k", "channelBox", "cb")
 _ROTATE_ORDER = ("rotateOrder", "ro")
+_JOINT_KEYS = ("tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz", "v")
 
 
 def _joint_channel(node, name, kwargs, values=()):
     """Does getAttr / setAttr on joint plug ``node.name`` go through the joint's Channel Box channel, the way an
     object's does (cmds_shim.channel_node: the pose bone)? Its lock / keyable / channelBox state, its Rotate Order, and
-    the values of Translate, Visibility and extra attributes: the numbers the Channel Box shows and a typed value
-    writes. Rotate and Scale values keep the joint's own reading (``_joint_attr``)."""
+    the values of Translate, Rotate, Scale, Visibility and extra attributes: the numbers the Channel Box shows and a
+    typed value writes. getAttr on the Rotate / Scale of a joint its constraints or IK turn reads their result
+    (``_joint_attr``), like Maya."""
     from .cmds_shim import channel_keys, channel_node
     if name in _ROTATE_ORDER:
         return True
-    keys = channel_keys(channel_node(node), name)
+    pb = channel_node(node)
+    keys = channel_keys(pb, name)
     if not keys:
         return False
     if any(k in kwargs for k in _FLAG_NAMES) and not values:
         return True
     cb = _cb()
-    return all(k in ("tx", "ty", "tz", "v") or k.startswith(cb.CUSTOM_PREFIX) for k in keys)
+    if not all(k in _JOINT_KEYS or k.startswith(cb.CUSTOM_PREFIX) for k in keys):
+        return False
+    if values or any(k in kwargs for k in ("time", "t")):
+        return True
+    from .cmds_joints import posed_pose
+    return not any(k[0] in "rs" and k in _JOINT_KEYS for k in keys) or posed_pose(pb) is None
 
 
 def _get_attr(fn, args, kwargs):

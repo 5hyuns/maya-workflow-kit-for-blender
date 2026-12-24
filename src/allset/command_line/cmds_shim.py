@@ -688,7 +688,7 @@ def _get_key(ob, key, time=None):
     if time is not None:
         fc = _cb().fcurve(ob, key)
         if fc is not None and _cb().joint_curve_indices(ob, key) is not None:
-            return _from_bu(_cb().joint_value_at(ob, key, float(time)))    # a joint's Translate (cb_values)
+            return from_internal(key, _cb().joint_value_at(ob, key, float(time)))    # a joint's (cb_values)
         if fc is not None:
             v = from_internal(key, fc.evaluate(float(time)))
             return v if not key.startswith(_cb().CUSTOM_PREFIX) else type(_cb().get_value(ob, key))(v)

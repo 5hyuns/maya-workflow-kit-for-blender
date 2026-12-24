@@ -13,13 +13,38 @@ from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, _KEY, _cb, _taken_name
                               joint_world, joint_local)
 
 
+def posed_pose(pb):
+    """(bone Euler values or None, bone scale) of joint ``pb`` as its constraints and IK leave it (Maya's rotate /
+    scale hold a constraint's result), or None when they don't change its own pose."""
+    b = pb.bone
+    rel = b.matrix_local
+    if pb.parent is not None:
+        rel = pb.parent.matrix @ pb.parent.bone.matrix_local.inverted_safe() @ b.matrix_local
+    basis = rel.inverted_safe() @ pb.matrix
+    own = pb.matrix_basis
+    if max(abs(basis[i][j] - own[i][j]) for i in range(3) for j in range(3)) < 1e-5:
+        return None
+    _loc, q, scale = basis.decompose()
+    from ..ui import cb_nodes
+    euler = q.to_euler(pb.rotation_mode, pb.rotation_euler) if pb.rotation_mode in cb_nodes.MAYA_ROTATE_ORDERS else None
+    return euler, scale
+
+
 def _joint_attr(arm, bone, attr, time=None):
-    """getAttr on a joint (translate / rotate / scale / radius / jointOrient / visibility)."""
+    """getAttr on a joint (translate / rotate / scale / radius / jointOrient / visibility). Translate / Rotate /
+    Scale: the Channel Box's reading (one owner, cb_nodes.joint_translate / joint_rotate / joint_scale), with the
+    pose its constraints and IK give (``posed_pose``)."""
     _view_layer()
     vals = _channel_values(arm, joint_local(arm, bone))
-    from ..ui import cb_nodes        # Translate: the Channel Box's reading (one owner, cb_nodes.joint_translate)
-    for a, v in zip("xyz", cb_nodes.joint_translate(arm.pose.bones[bone.name])):
-        vals["t" + a] = _from_bu(v)
+    from ..ui import cb_nodes
+    pb = arm.pose.bones[bone.name]
+    posed = posed_pose(pb)
+    euler, scale = posed if posed is not None else (None, None)
+    for a, t, r, s in zip("xyz", cb_nodes.joint_translate(pb), cb_nodes.joint_rotate(pb, euler),
+                          cb_nodes.joint_scale(pb, scale)):
+        vals["t" + a] = _from_bu(t)
+        vals["r" + a] = _from_rad(r)
+        vals["s" + a] = s
     comp = {"translate": "t", "t": "t", "rotate": "r", "r": "r", "scale": "s", "s": "s"}
     if attr in comp:
         return [tuple(vals[comp[attr] + a] for a in "xyz")]

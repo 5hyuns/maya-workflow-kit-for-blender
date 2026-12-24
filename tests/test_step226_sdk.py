@@ -255,4 +255,5 @@ def test_ik_blend_and_hidden_inputs_on_a_joint():
     drv["curl"] = drv["spread"] = 10.0
     drv.update_tag()
     bpy.context.view_layer.update()
-    assert abs(math.degrees(pb.rotation_euler[2]) - 60.0) < TOL, math.degrees(pb.rotation_euler[2])
+    rz = math.degrees(cb.get_value(pb, "rz"))     # the joint's own Rotate Z (cb_nodes.joint_rotate)
+    assert abs(rz - 60.0) < TOL, rz

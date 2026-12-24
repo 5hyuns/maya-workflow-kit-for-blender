@@ -191,10 +191,11 @@ def refresh(touched):
             if owner is not None:
                 creation_keys.sync_owner(owner, frame)
             continue
-        if cb.joint_curve_indices(ob, key) is not None:     # a joint's Translate: its bone location curves
+        if cb.joint_curve_indices(ob, key) is not None:     # a joint's Translate / Rotate / Scale: its bone curves
+            vals = getattr(ob, cb.joint_curve_path(key))
             for c in cb.channel_fcurves(ob, key):
                 if len(c.keyframe_points):
-                    ob.location[c.array_index] = c.evaluate(frame)
+                    vals[c.array_index] = c.evaluate(frame)
             continue
         value = fc.evaluate(frame)
         if kind == "VIS":
@@ -296,23 +297,24 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
 
 
 def _insert_joint_key(ob, key, frame, value, keytype):
-    """A key on joint ``ob``'s Translate channel ``key`` at ``frame`` with ``value`` (Maya units, None = the value
-    now): on the bone location curves the channel reads (``cb_values.joint_curve_indices``), with the location that
-    gives that Translate (``cb_values.joint_location_at``), like the Channel Box's keys."""
+    """A key on joint ``ob``'s Translate / Rotate / Scale channel ``key`` at ``frame`` with ``value`` (Maya units,
+    None = the value now): on the bone curves the channel reads (``cb_values.joint_curve_indices``), with the bone
+    values that give that number (``cb_values.joint_location_at``), like the Channel Box's keys."""
     from ..operators import graph_key_menu, references
     cb = _cb()
     want = cb.get_value(ob, key) if value is None else to_internal(key, value)
     loc = cb.joint_location_at(ob, key, frame, want)
     references.editable_action(ob.id_data)
     done = False
+    path = cb.joint_curve_path(key)
     for i in sorted(cb.joint_curve_indices(ob, key)):
-        if not ob.keyframe_insert("location", index=i, frame=frame, keytype=keytype):
+        if not ob.keyframe_insert(path, index=i, frame=frame, keytype=keytype):
             continue
         fc = next((c for c in cb.channel_fcurves(ob, key) if c.array_index == i), None)
         kp = _point_at(fc, frame) if fc is not None else None
         if kp is not None:
             _move_value(kp, loc[i])
-        graph_key_menu.after_insert(ob, "location", i, frame)
+        graph_key_menu.after_insert(ob, path, i, frame)
         if fc is not None:
             fc.update()
         done = True
@@ -418,7 +420,8 @@ def cutKey(*args, **kwargs):
 
 def _maya_value(ob, key, y, frame=None):
     """A key value on channel ``key`` (at ``frame``) -> Maya's value (a deformer node's attribute: the number its
-    INPUTS row shows, Curvature in degrees; a joint's Translate: the Channel Box's Translate at the key's time)."""
+    INPUTS row shows, Curvature in degrees; a joint's Translate / Rotate / Scale: the Channel Box's number at the
+    key's time)."""
     if frame is not None and _cb().joint_curve_indices(ob, key) is not None:
         return from_internal(key, _cb().joint_value_at(ob, key, frame))
     if _cb().channel_path(key)[2] == "INPUT":
@@ -435,9 +438,9 @@ def _blender_value(ob, key, v):
 
 
 def _joint_key_value(ob, key, fc, kp, vc, relative):
-    """The value key ``kp`` of joint ``ob``'s Translate curve ``fc`` stores for ``keyframe -e -vc``: the bone
-    location at the key's time that gives Translate ``vc`` (Maya units; ``relative``: added to it), like the Channel
-    Box's typed Translate (``cb_values.joint_location_at``); keys at that time on the channel's other location curves
+    """The value key ``kp`` of joint ``ob``'s Translate / Rotate / Scale curve ``fc`` stores for ``keyframe -e -vc``:
+    the bone value at the key's time that gives the channel ``vc`` (Maya units; ``relative``: added to it), like the
+    Channel Box's typed value (``cb_values.joint_location_at``); keys at that time on the channel's other bone curves
     follow."""
     cb = _cb()
     x = kp.co.x

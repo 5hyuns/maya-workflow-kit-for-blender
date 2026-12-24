@@ -122,13 +122,15 @@ def test_all_animated_lists_the_driven_joint():
 
 def test_keyed_and_driven_joints_in_bone_order():
     _drv, arm = _rig()
+    # each curve is named by the joint channel that keys it: the root's bone Y runs up the world Z (Translate Z), a
+    # joint's bone Z is its Maya Y (Rotate Y)
     arm.pose.bones["joint1"].keyframe_insert("location", index=1, frame=1)
     arm.pose.bones["joint3"].keyframe_insert("rotation_euler", index=2, frame=1)
     _select_joints(arm, "joint1", "joint2", "joint3")
     sp = _space()
     assert _labels(chrome.rows(_ctx(sp), sp)) == [
-        ("JOINT", "joint1"), ("ATTR", "Translate Y"), ("JOINT", "joint2"), ("ATTR", "Rotate Y"),
-        ("JOINT", "joint3"), ("ATTR", "Rotate Z")], _labels(chrome.rows(_ctx(sp), sp))
+        ("JOINT", "joint1"), ("ATTR", "Translate Z"), ("JOINT", "joint2"), ("ATTR", "Rotate Y"),
+        ("JOINT", "joint3"), ("ATTR", "Rotate Y")], _labels(chrome.rows(_ctx(sp), sp))
 
 
 def test_rotation_limits_change_nothing():

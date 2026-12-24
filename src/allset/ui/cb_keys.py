@@ -142,11 +142,11 @@ def is_locked(ob, key):
 
 
 def _lock_index(ob, c):
-    """The lock_* component of MAIN channel ``c``: a joint's Translate locks the bone location component it moves
-    along (``cb_nodes.joint_lock_index``)."""
-    if c[4] == "LOC" and is_bone(ob):
-        from .cb_nodes import joint_lock_index
-        return joint_lock_index(ob, c[3])
+    """The lock_* component of MAIN channel ``c``: a joint's Translate / Rotate / Scale locks the bone component it
+    moves, turns or stretches along (``cb_nodes.joint_channel_index``)."""
+    if c[4] in ("LOC", "ROT", "SCALE") and is_bone(ob):
+        from .cb_nodes import joint_channel_index
+        return joint_channel_index(ob, c[4], c[3])
     return c[3]
 
 

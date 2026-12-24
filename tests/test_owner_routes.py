@@ -3981,3 +3981,92 @@ def test_driven_key_joint_translate_rows():
         ])
         bpy.ops.allset.sdk_close()
     dj._clean()
+
+
+# --- a joint's Rotate and Scale ------------------------------------------------------------------------------------
+
+def test_joint_rotate_scale_rows():
+    """A joint's Rotate / Scale numbers (the turn and stretch in the joint's own Maya axes) have one owner: reading
+    (cb_nodes.joint_rotate / joint_scale) for the Channel Box, the Attribute Editor, getAttr and keyframe -q -vc;
+    writing (cb_nodes.joint_rotation / joint_bone_scale) for a typed value, setAttr and a key's value; and the bone
+    component a channel keys, locks and drives (cb_nodes.joint_axis_map) for Key Selected, setKeyframe, Lock, Set
+    Driven Key and the Graph Editor's curve name."""
+    import test_joint_rotate_scale_one_rule as jr
+    dkc = _mod("operators.driven_key_channels")
+
+    def joint():
+        return jr._chain("Joint Tool chain along X")
+
+    def keyed():
+        pb = joint()
+        cmds.setKeyframe(pb.name, at="rotate")
+        cmds.setKeyframe(pb.name, at="scale")
+        return pb
+
+    def ae(key):
+        return lambda pb: getattr(pb, f"allset_ae_{key}_text")
+
+    def ae_set(key, text):
+        return lambda pb: setattr(pb, f"allset_ae_{key}_text", text)
+
+    def key_selected(key):
+        def run(_pb):
+            cb.set_selected_channels([key])
+            _ok(bpy.ops.allset.cb_key_selected())
+        return run
+
+    def lock(key):
+        def run(_pb):
+            cb.set_selected_channels([key])
+            _ok(bpy.ops.allset.cb_lock(lock=True))
+        return run
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        _joint_rotate_scale_rows(joint, keyed, ae, ae_set, key_selected, lock, dkc)
+    _clean()
+
+
+def _joint_rotate_scale_rows(joint, keyed, ae, ae_set, key_selected, lock, dkc):
+    run_rows([
+        ("A joint's Rotate value", "ui.cb_nodes.joint_rotate", joint, {
+            "Channel Box value": lambda pb: cb.get_value(pb, "rx"),
+            "Channel Box text": lambda _pb: bpy.context.scene.allset_cb.rx_text,
+            "Attribute Editor Rotate": ae("rx"),
+            "script getAttr joint.rotate": lambda pb: cmds.getAttr(pb.name + ".rotate"),
+            "script getAttr joint.rx": lambda pb: cmds.getAttr(pb.name + ".rx"),
+        }),
+        ("A joint key's Rotate value", "ui.cb_nodes.joint_rotate", keyed, {
+            "script keyframe -q -vc": lambda pb: cmds.keyframe(pb.name, q=True, at="rotateX", vc=True),
+            "script getAttr -time": lambda pb: cmds.getAttr(pb.name + ".rx", time=1),
+        }),
+        ("Write a joint's Rotate", "ui.cb_nodes.joint_rotation", joint, {
+            "Channel Box typed": lambda pb: cb.apply_entry("rx", "30", nodes=[pb]),
+            "Attribute Editor typed": ae_set("rx", "30"),
+            "script setAttr joint.rx": lambda pb: cmds.setAttr(pb.name + ".rx", 30),
+            "script setAttr joint.rotate": lambda pb: cmds.setAttr(pb.name + ".rotate", 10, 20, 30),
+        }),
+        ("Write a joint key's Rotate", "ui.cb_nodes.joint_rotation", keyed, {
+            "script setKeyframe -v": lambda pb: cmds.setKeyframe(pb.name, at="rotateX", t=10, v=60),
+            "script keyframe -e -vc": lambda pb: cmds.keyframe(pb.name, e=True, at="rotateX", t=(1, 1), vc=45),
+        }),
+        ("A joint's Scale value", "ui.cb_nodes.joint_scale", joint, {
+            "Channel Box value": lambda pb: cb.get_value(pb, "sx"),
+            "Attribute Editor Scale": ae("sx"),
+            "script getAttr joint.scale": lambda pb: cmds.getAttr(pb.name + ".scale"),
+        }),
+        ("Write a joint's Scale", "ui.cb_nodes.joint_bone_scale", joint, {
+            "Channel Box typed": lambda pb: cb.apply_entry("sx", "2", nodes=[pb]),
+            "Attribute Editor typed": ae_set("sx", "2"),
+            "script setAttr joint.sx": lambda pb: cmds.setAttr(pb.name + ".sx", 2),
+        }),
+        ("The bone component of a joint's Rotate / Scale", "ui.cb_nodes.joint_axis_map", joint, {
+            "Channel Box Key Selected": key_selected("rx"),
+            "script setKeyframe -at rotateX": lambda pb: cmds.setKeyframe(pb.name, at="rotateX"),
+            "Channel Box Lock Selected": lock("sx"),
+            "Set Driven Key channel": lambda pb: dkc.chan(pb, "rx"),
+        }),
+        ("The Maya name of a joint's Rotate curve", "ui.cb_nodes.joint_axis_map", keyed, {
+            "Graph Editor curve name": lambda pb: _mod("ui.graph_channels").attr_label(cb.fcurve(pb, "rx")),
+        }),
+    ])

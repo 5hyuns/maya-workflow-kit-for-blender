@@ -357,8 +357,8 @@ def split_path(path):
 
 def _channel_writes(node, changed):
     """[(curves, write)] for the changed curves of ``node``: one write per channel through the S key's owner
-    (``cb_values.keyframe``: a quaternion is one rotation, a joint's Translate keys the bone location components that
-    changed), any other animated property keyed by itself."""
+    (``cb_values.keyframe``: a quaternion is one rotation, a joint's Translate / Rotate / Scale keys the bone components
+    that changed), any other animated property keyed by itself."""
     from ..ui import cb_values
     groups = {}     # channel -> [struct, channel key or property name, index set or index, curves, is a channel]
     from . import creation_keys
@@ -375,9 +375,10 @@ def _channel_writes(node, changed):
             single = isinstance(node.path_resolve(path), (int, float, bool))
             groups[(path, index)] = [struct, name, -1 if single else index, [(fc, value)], False]
             continue
-        bone_loc = cb_values.is_bone(struct) and key in ("tx", "ty", "tz")
+        # a joint's Translate / Rotate / Scale: the bone components that changed (cb_values.joint_curve_indices)
+        bone_loc = cb_values.is_bone(struct) and cb_values.joint_curve_indices(struct, key) is not None
         if bone_loc:
-            key = "tx"
+            key = key[0] + "x"
         group = groups.setdefault((struct.as_pointer(), key), [struct, key, set() if bone_loc else None, [], True])
         group[3].append((fc, value))
         if bone_loc:
@@ -415,7 +416,7 @@ def key_now(nodes, scene=None, only=None):
 
 def key_channels(ob, keys, scene=None):
     """``key_now`` for Channel Box channels ``keys`` of ``ob`` (a node or a joint): only the curves behind them (the
-    bone location curves a joint's Translate reads, ``cb_values.joint_curve_indices``; a deformer node's attribute
+    bone curves a joint's Translate / Rotate / Scale reads, ``cb_values.joint_curve_indices``; a deformer node's attribute
     on every object the node deforms, ``cb_values.input_curve_sets``)."""
     from ..ui import cb_values
     owners, only = [], {}
@@ -433,7 +434,7 @@ def key_channels(ob, keys, scene=None):
             paths.update((fc.data_path, fc.array_index) for fc in cb_values.channel_fcurves(ob, key))
             bone_loc = cb_values.joint_curve_indices(ob, key)
             if bone_loc is not None:
-                loc = ob.path_from_id("location")
+                loc = ob.path_from_id(cb_values.joint_curve_path(key))
                 paths.update((loc, i) for i in bone_loc)
         except (ReferenceError, AttributeError, KeyError, TypeError, ValueError):
             continue

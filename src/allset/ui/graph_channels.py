@@ -73,10 +73,39 @@ def _maya_names():
     return names, scalar
 
 
+_JOINT_KINDS = {"location": "LOC", "rotation_euler": "ROT", "scale": "SCALE"}
+
+
+def _joint_axis(fc):
+    """The Maya axis (0 - 2) a joint's Translate / Rotate / Scale curve stands for: the channel that keys it
+    (``cb_nodes.joint_curve_axis``: a joint whose X runs down the bone keys Rotate X on the bone's Y curve); the
+    curve's own index for any other curve."""
+    path, idx = fc.data_path, fc.array_index
+    kind = _JOINT_KINDS.get(path.rsplit(".", 1)[-1])
+    bone = _bone_name(path) if kind is not None and 0 <= idx < 3 else None
+    if bone is None:
+        return idx
+    owner = getattr(fc, "id_data", None)
+    if not isinstance(owner, bpy.types.Object):
+        def find():
+            arms = [o for o in bpy.data.objects if o.type == 'ARMATURE' and o.pose is not None
+                    and o.pose.bones.get(bone) is not None]
+            return next((o for o in arms if o.animation_data is not None and o.animation_data.action == owner),
+                        arms[0] if arms else None)
+        owner = _memo_get(("joint axis owner", bone, owner.as_pointer() if owner is not None else 0), find)
+    pb = owner.pose.bones.get(bone) if owner is not None and owner.pose is not None else None
+    if pb is None:
+        return idx
+    from . import cb_nodes
+    return cb_nodes.joint_curve_axis(pb, kind, idx)
+
+
 def attr_label(fc):
     """Maya name of an F-curve's attribute: "Translate X", "Visibility", custom properties and blend shape targets
-    by name."""
+    by name; a joint's Translate / Rotate / Scale curve by the Maya axis it keys (``_joint_axis``)."""
     path, idx = fc.data_path, fc.array_index
+    if path.startswith(_BONES):
+        idx = _joint_axis(fc)
     if path.startswith(_SHAPES) and path.endswith('"].value'):
         return bpy.utils.unescape_identifier(path[len(_SHAPES):-len('"].value')])
     if path.endswith("]") and '["' in path:
@@ -102,7 +131,7 @@ def _themed(color, field, space=None):
 def attr_color(fc):
     tail = fc.data_path.rsplit(".", 1)[-1]
     if tail in MAYA_ATTR and tail != "rotation_quaternion" and fc.array_index < 3:
-        return AXIS_COLOR[fc.array_index]
+        return AXIS_COLOR[_joint_axis(fc) if fc.data_path.startswith(_BONES) else fc.array_index]
     return _themed(TEXT, "text")
 
 
@@ -305,7 +334,8 @@ def curve_kinds(node, fc, driver=None, routed=()):
         kinds.add("user_defined")
         key = channel_box.CUSTOM_PREFIX + bpy.utils.unescape_identifier(tail[2:-2])
     else:
-        key = next((c[0] for c in channel_box.MAIN if c[2] == tail and (c[3] < 0 or c[3] == fc.array_index)), None)
+        axis = _joint_axis(fc) if fc.data_path.startswith(_BONES) else fc.array_index
+        key = next((c[0] for c in channel_box.MAIN if c[2] == tail and (c[3] < 0 or c[3] == axis)), None)
     owner = node if isinstance(node, (bpy.types.Object, bpy.types.PoseBone)) else None
     if key is not None and owner is not None and channel_box.is_hidden(owner, key):
         kinds.add("hidden")
@@ -364,5 +394,6 @@ ATTR_ORDER = ("location", "rotation_euler", "rotation_quaternion", "scale", "hid
 def maya_order(curves):
     def key(fc):
         tail = fc.data_path.rsplit(".", 1)[-1]
-        return (ATTR_ORDER.index(tail) if tail in ATTR_ORDER else len(ATTR_ORDER), fc.array_index)
+        axis = _joint_axis(fc) if fc.data_path.startswith(_BONES) else fc.array_index
+        return (ATTR_ORDER.index(tail) if tail in ATTR_ORDER else len(ATTR_ORDER), axis)
     return sorted(curves, key=key)      # stable: other attributes keep Blender's order

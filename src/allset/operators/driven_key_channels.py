@@ -203,7 +203,19 @@ def chan(node, key):
         return None
     if kind == "LOC" and cb.is_bone(node):
         return joint_translate_chan(node, idx, full)
+    if kind in ("ROT", "SCALE") and cb.is_bone(node) and node.rotation_mode not in ('QUATERNION', 'AXIS_ANGLE'):
+        return joint_rotate_scale_chan(node, kind, idx, path, full)
     return Chan(node.id_data, full, idx, node, path, node)
+
+
+def joint_rotate_scale_chan(pb, kind, axis, path, full):
+    """The Chan of joint ``pb``'s Rotate / Scale ``axis``: the number the Channel Box shows (``cb_nodes.joint_rotate``
+    / ``joint_scale``), on the bone component it reads (``cb_nodes.joint_channel_index``), so a driver reads and a
+    driven key turns the joint about its own Maya axis, like Maya. A Rotate whose axis is not on a bone axis (it
+    mixes the bone's components) uses the bone component along it."""
+    from ..ui import cb_nodes
+    j = cb_nodes.joint_channel_index(pb, kind, axis)
+    return Chan(pb.id_data, full, j, pb, path, pb, cb_nodes.joint_channel_sign(pb, kind, axis))
 
 
 def joint_translate_chan(pb, axis, full):

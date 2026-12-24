@@ -59,7 +59,7 @@ from .cb_values import (model_node, shape_owner, shape_paths, shape_keyable, inp
                         channel_label, has_channel, _non_euler_rot, get_value, WRITE_HOOKS, set_value, enter_value,
                         write_channel, insert_key, field_channel, keyframe,
                         _fcurves, shape_fcurves, input_fcurves, blend_fcurves, fcurve, channel_fcurves, joint_curve_indices,
-                        joint_value_at, joint_location_at,
+                        joint_value_at, joint_location_at, joint_curve_path,
                         remove_channel_curves, driver, channel_state, keyed_at, _held_states, _holding, _UNSET,
                         _holds_states, row_state, auto_keys, _KIND_ENTRY, entry_kind, entry_choices)
 from .cb_selection import (selected_channels, set_selected_channels, _slider, _view3d_tool, arm_slider, disarm_slider,
