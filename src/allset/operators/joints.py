@@ -26,7 +26,8 @@ from .joint_common import (_cb, begin_rest_edit, CHILD_ORDER, child_order_key, _
                            taken_joint_names)  # noqa: F401
 from .joint_frames import (armature_world, _first_child, fix_frames, JOINT_AXES, joint_frame, _maya_axes,
                            maya_bone_frame, MAYA_FRAME, maya_frame, maya_frames, MAYA_WORLD, orient_bones, orient_new,
-                           RADIUS, _rotated, set_bone_frame, set_maya_frame, set_radius, store_end_orient)  # noqa: F401
+                           RADIUS, _rotated, set_bone_frame, set_maya_frame, set_radius, store_end_orient,
+                           turn_script_frame)  # noqa: F401
 from .joint_tool import (add_joint, ALLSET_OT_joint_tool, BRANCH_MIN_PX, click_point, finish, JOINT_SPHERE,
                          joint_sphere_radius, move_joint, new_skeleton, pick_branch_joint, SECONDARY_AXES, STATUS,
                          view_under, WORLD_AXES)  # noqa: F401
@@ -133,9 +134,17 @@ _AXES = [(a, a, "") for a in ("X", "Y", "Z")]
 def orient(ob, names, sao, children=True, oj="xyz", aos=True, skipped=None):
     """Maya Skeleton > Orient Joint (``cmds.joint(edit=True, oj=oj, sao=sao, aos=..., ch=True, zso=True)``; default xyz
     / yup / aos on / children on): ``sao`` "X+" .. "Z-" (scene axes, "Z+" = up), "NONE" = no
-    secondary world axis (Maya's traditional orient), ``oj`` "none" = Orient Joint to World. Rotated / skinned joints
-    are skipped (``skipped``). Returns the number oriented."""
+    secondary world axis (Maya's traditional orient), ``oj`` "none" = Orient Joint to World. Like Maya, when any joint
+    to orient has a Rotate other than 0 at the current frame nothing is oriented: ``skipped`` gets (name, reason) for
+    each such joint, top joints first. Returns the number oriented."""
     if oj != "none" and sao not in SAO_ROLL and sao != "NONE":
+        return 0
+    bones = ob.data.edit_bones if ob.mode == 'EDIT' else ob.data.bones
+    targets = with_descendants(bones, names) if children else [n for n in names if n in bones]
+    rotated = sorted((n for n in targets if _rotated(ob, n)), key=lambda n: len(bones[n].parent_recursive))
+    if rotated:
+        if skipped is not None:
+            skipped.extend((n, "It has non-zero rotations.") for n in rotated)
         return 0
     if sao == "NONE":
         maya_sao = None
@@ -303,7 +312,7 @@ def source_rotate(ob, name):
     ps = ob.pose.bones.get(name)
     if ps is None:
         return None
-    a_s = _maya_axes(ps.bone)
+    a_s = cb_nodes.joint_axes(ps)       # the axes its Rotate reads about (a script-made joint's own frame too)
     return a_s.transposed() @ ps.matrix_basis.to_3x3() @ a_s, cb_nodes.rotate_order(ps), ps.rotation_euler.copy()
 
 
@@ -317,7 +326,7 @@ def set_copy_rotate(ob, copies):
         if pd is None or kept is None:
             continue
         r_m, order, src_euler = kept
-        a_d = _maya_axes(pd.bone)
+        a_d = cb_nodes.joint_axes(pd)
         q = (a_d @ r_m @ a_d.transposed()).to_quaternion()
         # a Maya joint rotates by Euler values: the copy keeps the source's Maya order, xyz otherwise
         pd.rotation_mode = cb_nodes.euler_mode(pd, order or 'XYZ')
@@ -383,9 +392,45 @@ class ALLSET_OT_mirror_joints(bpy.types.Operator):
 
 # --- joint pick-walk and parenting --------------------------------------------------------------
 
+def _posed_frames(ob):
+    """{joint: its posed matrix (armature space, no scale)} now, out of Edit mode; {} in Edit mode (the rest shows)."""
+    if ob.mode == 'EDIT' or ob.pose is None:
+        return {}
+    out = {}
+    for pb in ob.pose.bones:
+        m = pb.matrix.to_3x3().normalized().to_4x4()
+        m.translation = pb.matrix.translation
+        out[pb.name] = m
+    return out
+
+
+def _pose_turn(posed, eb):
+    """The turn the pose gives edit bone ``eb``'s children (armature space): its posed matrix against its rest; None
+    for no parent (the world)."""
+    if eb is None or eb.name not in posed:
+        return None
+    return posed[eb.name] @ eb.matrix.inverted_safe()
+
+
+def _keep_posed_place(ob, eb, old, new, posed):
+    """Like Maya, a joint parented or unparented with its parent posed keeps its place and turn now, Rotate values
+    unchanged (its jointOrient takes the parent's pose): ``eb`` and its children get the rest that gives the same
+    posed matrices under ``new`` as under ``old``."""
+    from mathutils import Matrix
+    was, now = _pose_turn(posed, old), _pose_turn(posed, new)
+    turn = (now.inverted_safe() if now is not None else Matrix.Identity(4)) @ (was if was is not None
+                                                                               else Matrix.Identity(4))
+    if max(abs(turn[i][j] - (1.0 if i == j else 0.0)) for i in range(4) for j in range(4)) < 1e-6:
+        return
+    for b in (eb, *eb.children_recursive):
+        b.matrix = turn @ b.matrix          # head, tail and roll (EditBone.transform re-rolls a turned bone)
+        turn_script_frame(ob, b, turn.to_3x3())
+
+
 def parent_joints(ob, names, parent_name):
     """Parent the joints to ``parent_name`` keeping where they are (Maya P); None = unparent."""
     n = 0
+    posed = _posed_frames(ob)
     with _InEditMode(ob) as ebs:
         parent = ebs.get(parent_name) if parent_name else None
         for name in names:
@@ -395,6 +440,7 @@ def parent_joints(ob, names, parent_name):
             if parent is not None and (parent == eb or eb in parent.parent_recursive):
                 continue                                       # would make a loop
             eb.use_connect = False
+            _keep_posed_place(ob, eb, eb.parent, parent, posed)
             eb.parent = parent
             stamp_last(eb)
             n += 1

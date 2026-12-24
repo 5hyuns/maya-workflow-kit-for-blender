@@ -92,6 +92,11 @@ def insert_joint(ob, name):
     n.tail = first.head.copy() if first is not None else _end_tail(j.head, fj, j.length * 0.5)
     n.parent = j
     n.use_connect = False
+    from .joint_frames import SCRIPT_FRAME
+    if SCRIPT_FRAME in j:
+        # like Maya's new joint (jointOrient 0 under its parent): a script-made joint's children read their Translate
+        # in its own frame, so they read it the same under the new joint
+        n[SCRIPT_FRAME] = tuple(j[SCRIPT_FRAME])
     for k in kids:
         _reparent(k, n)
     _aim(n, n.tail, fj)
