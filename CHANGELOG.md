@@ -37,6 +37,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Mesh > Separate** (#988): pieces are numbered by their lowest face number and the last one is active. With faces
+  selected, each loose part holding a selected face becomes a piece and the untouched parts stay together, under a group,
+  back in Object Mode; with no faces or faces of two meshes it warns and does nothing.
+- **Mesh > Combine** (#989): faces follow the pick order, and a name that is free under a group stays as it is.
 - **Hidden nodes stay in the Channel Box** (#987): a selected joint or object hidden with Visibility off stays selected
   and stays the Channel Box and Attribute Editor node, so Visibility can be turned back on for all of them.
 - **Hotkeys and editor buttons use the option box** (#985): a command with an option box runs with the option box
