@@ -264,7 +264,9 @@ def mirror(ob, names, plane="XZ", behavior=True, search="", replace=""):
         chain = with_descendants(ebs, names)
         taken = taken_joint_names() | {eb.name for eb in ebs}
         made = {}
-        kept = {name: source_rotate(ob, name) for name in chain}      # read before the edit: Edit mode keeps the pose
+        # read before the edit (Edit mode keeps the pose): the copies take the pose of the frame it runs at
+        kept = {name: source_rotate(ob, name) for name in chain}
+        posed = {name: source_offset(ob, name) for name in chain}
         for name in chain:                                     # parents come before children
             src = ebs[name]
             rot = refl @ src.matrix.to_3x3()
@@ -289,9 +291,38 @@ def mirror(ob, names, plane="XZ", behavior=True, search="", replace=""):
             made[name] = dst.name
             new_names.append(dst.name)
     # the copies' pose bones exist once Edit mode ends: run from Edit mode (Tab, the Move tool on joints) the copies get
-    # the source Rotate when the session ends, like a run from Pose / Object mode gets it now (joint_common)
-    after_rest_edit(ob, lambda: set_copy_rotate(ob, {made[n]: kept[n] for n in chain}))
+    # the source pose (Rotate, Translate, Scale) when the session ends, like a run from Pose / Object mode gets it now
+    # (joint_common)
+    def give_pose():
+        set_copy_rotate(ob, {made[n]: kept[n] for n in chain})
+        set_copy_offset(ob, {made[n]: posed[n] for n in chain}, refl)
+    after_rest_edit(ob, give_pose)
     return new_names
+
+
+def source_offset(ob, name):
+    """The rest of what Mirror Joints copies from joint ``name`` (see ``source_rotate``): its pose offset (bone
+    location) in armature axes and its Maya Scale; None without a pose bone."""
+    from ..ui import cb_nodes
+    ps = ob.pose.bones.get(name)
+    if ps is None:
+        return None
+    return ps.bone.matrix_local.to_3x3().normalized() @ ps.location, cb_nodes.joint_scale(ps)
+
+
+def set_copy_offset(ob, copies, refl):
+    """Give each copy (``copies`` {copy: ``source_offset``}) its source's posed Translate and Scale as fixed values,
+    like Maya Mirror Joints at a posed frame: the offset is mirrored (``refl``, the reflection in armature axes), so
+    with either function the copy's Translate is its source's mirrored through the copies' axes (Behavior: the
+    negated Translate, Orientation: the one across the plane), and the Scale is copied unchanged."""
+    from ..ui import cb_nodes
+    for dst, kept in copies.items():
+        pd = ob.pose.bones.get(dst)
+        if pd is None or kept is None:
+            continue
+        offset, scale = kept
+        pd.location = pd.bone.matrix_local.to_3x3().normalized().transposed() @ (refl @ offset)
+        pd.scale = cb_nodes.joint_bone_scale(pd, scale)
 
 
 def source_rotate(ob, name):
