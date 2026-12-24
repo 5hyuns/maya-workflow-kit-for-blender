@@ -4291,3 +4291,51 @@ def test_rig_fbx_export_rotate_order_rows():
             }),
         ])
     _clean()
+
+
+def test_joint_orient_reroot_rows():
+    """Orienting a joint's axes has one rule (joint_frames.orient_bones) for the Joint Tool's finish and Orient
+    Joint; Reroot Skeleton's hierarchy turn and the rest that keeps the pose live in rig_maya.reroot."""
+    import test_joint_orient_reroot_one_rule as jor
+
+    def bent():
+        return jor._script(jor.CHAINS["A"])
+
+    def picked(arm):
+        jor._pose_mode(arm, "joint1")
+
+    def orient_menu(arm):
+        picked(arm)
+        _ok(bpy.ops.allset.menu_item(item="Skeleton/Orient Joint"))
+
+    def orient_op(arm):
+        picked(arm)
+        _ok(bpy.ops.allset.orient_joint(auto_secondary=False))
+
+    def tool(_arm):
+        jor._tool(jor.CHAINS["B"])
+
+    def line():
+        return jor._line(True)
+
+    def reroot_menu(arm):
+        jor._reroot(arm, "joint3")
+
+    def reroot_op(arm):
+        jor._pose_mode(arm, "joint3")
+        _ok(bpy.ops.allset.reroot_skeleton())
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Orient a joint's axes", "operators.joint_frames.orient_bones", bent, {
+                "Skeleton > Orient Joint": orient_menu,
+                "Orient Joint (operator, options)": orient_op,
+                "Joint Tool (finish)": tool,
+            }),
+            ("Reroot a skeleton", "operators.rig_maya.reroot", line, {
+                "Skeleton > Reroot Skeleton": reroot_menu,
+                "Reroot Skeleton (operator)": reroot_op,
+            }),
+        ])
+    _clean()

@@ -228,14 +228,13 @@ def _joints(arm):
 def test_reroot_like_maya():
     arm = _chain([(0, 0, 0), (0, 5, 0), (5, 5, 0), (10, 5, 0)])
     before = _joints(arm)
+    heads = {b.name: b.head_local.copy() for b in arm.data.bones}
     assert rig.reroot(arm, "joint3")
     bones = arm.data.bones
-    assert bones["joint3"].parent is None and bones["joint2"].parent is None
-    assert bones["joint1"].parent == bones["joint2"]
-    # joint3 (Y-up (5,5,0)) is where the roots start; the old root joint (0,0,0) is now a chain end
-    j3 = Vector((5, 0, 5))
-    assert (bones["joint3"].head_local - j3).length < 1e-5 and (bones["joint2"].head_local - j3).length < 1e-5
-    assert bones["joint1"].tail_local.length < 1e-5
+    # Maya: only the hierarchy turns over (joint3 root, joint2 under it, joint1 under joint2); every joint stays
+    assert bones["joint3"].parent is None
+    assert bones["joint2"].parent == bones["joint3"] and bones["joint1"].parent == bones["joint2"]
+    assert all((bones[n].head_local - h).length < 1e-5 for n, h in heads.items())
     assert _joints(arm) == before                                            # Maya: positions unchanged
     assert not rig.reroot(arm, "joint3")
 

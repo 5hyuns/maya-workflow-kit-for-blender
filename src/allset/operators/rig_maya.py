@@ -52,8 +52,13 @@ def _armature(context):
 # --- Reroot Skeleton ---------------------------------------------------------------------------
 
 def reroot(arm, name):
-    """Make the joint at the head of bone ``name`` the root: the bones on the way to the old root are reversed and
-    re-parented (joint positions unchanged, Maya ``reroot``). Bone names stay. Returns False if already a root."""
+    """Maya Skeleton > Reroot Skeleton: make joint (bone) ``name`` the root of its skeleton. Only the hierarchy turns
+    over: the joints on the way to the old root become children of the joint that was below them (other children stay
+    with their joint). Like Maya, every joint keeps its world position and pose, its Rotate values and Rotate Order;
+    the difference goes into the joints' rest (jointOrient and Translate), and no joint's axes are re-aimed along the
+    reversed bones (a bone keeps its direction: the reversed joints' X runs away from their new child). Bone names
+    stay. Returns False if ``name`` is already a root."""
+    from . import joint_frames
     with _InEditMode(arm) as ebs:
         b = ebs[name]
         path, p = [], b.parent
@@ -62,29 +67,63 @@ def reroot(arm, name):
             p = p.parent
         if not path:
             return False
-        on_path = {eb.name for eb in path} | {b.name}
-        others = {eb.name: [c.name for c in eb.children if c.name not in on_path] for eb in path}
-        old_tail = {eb.name: eb.tail.copy() for eb in path}
-        b.use_connect = False
-        b.parent = None
+        rest = {eb.name: eb.matrix.copy() for eb in ebs}
+        frames = {eb.name: joint_frames.maya_bone_frame(eb) for eb in ebs}
+        parent = {eb.name: (eb.parent.name if eb.parent is not None else None) for eb in ebs}
+        basis = {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones if pb.name in rest}
+        ident = Matrix.Identity(4)
+
+        posed = {}
+
+        def pose_of(nm):            # the joint's own posed matrix (its basis down the old hierarchy, no constraints)
+            if nm not in posed:
+                par = parent[nm]
+                base = rest[nm] if par is None else pose_of(par) @ rest[par].inverted_safe() @ rest[nm]
+                posed[nm] = base @ basis.get(nm, ident)
+            return posed[nm]
+
+        for nm in rest:
+            pose_of(nm)
+        # turn the path over: joint3 -> joint2 -> joint1 (each path joint under the one that was its child)
+        new_parent = dict(parent)
+        new_parent[name] = None
+        below = name
         for eb in path:
-            eb.use_connect = False
+            new_parent[eb.name] = below
+            below = eb.name
+        # new rest, parents first: the same posed matrix with the same basis under the new parent
+        new_rest = {}
+
+        def rest_of(nm):
+            if nm not in new_rest:
+                par = new_parent[nm]
+                inv = basis.get(nm, ident).inverted_safe()
+                if par is None:
+                    new_rest[nm] = posed[nm] @ inv
+                else:
+                    new_rest[nm] = rest_of(par) @ posed[par].inverted_safe() @ posed[nm] @ inv
+            return new_rest[nm]
+
+        for nm in rest:
+            rest_of(nm)
+        moved = [nm for nm in rest
+                 if max(abs(new_rest[nm][i][j] - rest[nm][i][j]) for i in range(3) for j in range(4)) > 1e-6]
+        loose = {name, *(eb.name for eb in path)} | set(moved)
+        for eb in ebs:
+            if eb.name in loose or (eb.parent is not None and eb.parent.name in loose):
+                eb.use_connect = False
+        for eb in [b, *path]:
             eb.parent = None
         for eb in path:
-            head, tail = eb.head.copy(), eb.tail.copy()
-            eb.head, eb.tail = tail, head
-        for i, eb in enumerate(path):
-            if i > 0:
-                eb.parent = path[i - 1]
-                eb.use_connect = True
-        # the other children of a path bone hang at its old tail = the previous reversed bone's tail
-        for i, eb in enumerate(path):
-            for cname in others[eb.name]:
-                c = ebs[cname]
-                at_tail = (c.head - old_tail[eb.name]).length < 1e-5
-                if at_tail:
-                    c.use_connect = False
-                    c.parent = path[i - 1] if i > 0 else None
+            eb.parent = ebs[new_parent[eb.name]]
+        for nm in moved:
+            ebs[nm].matrix = new_rest[nm]
+        out = {}
+        for nm in moved:
+            turn = new_rest[nm].to_3x3().normalized() @ rest[nm].to_3x3().normalized().inverted()
+            out[nm] = turn @ frames[nm]
+            joint_frames.turn_script_frame(arm, ebs[nm], turn)     # a script-made joint's own frame turns too
+    joint_frames.fix_frames(arm, out)
     return True
 
 
