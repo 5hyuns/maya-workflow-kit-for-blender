@@ -37,6 +37,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Joints hidden in Pose Mode** (#981): the Move / Rotate / Scale manipulator, joint picking and joint labels go by
+  whether a joint is hidden in Pose Mode, so a visible control always gets its manipulator and a hidden one never does.
 - **Option boxes keep their values** (#982): Mesh > Mirror, Soften/Harden Edges, Transfer Attributes, Add In-Between
   Target, Add Combination Target, Create Pose Interpolator, Orient Joint, Mirror Joints, Connect Joint and Prune Small
   Weights keep the values last applied or saved in their option box; the plain menu item, marking menu entry and shelf
