@@ -6,8 +6,12 @@ Maya's ffd moves only the points inside the box its base covers (ffd1Base): a po
 box doesn't move, neither with the lattice points nor with the lattice's transform; a point on the boundary moves with
 its usual weights. The box is the base's: moving or scaling ffd1Lattice changes nothing about which points are in.
 
-The kit's base is the ``<ffd>Base`` Hook (``deformers._base_hook``): its rest matrix takes a point of the deformed
-object to the lattice's own space as the lattice was when the base was set, where the lattice is the box -0.5 .. 0.5.
+Maya's ffd works in world space: moving the deformed object slides it through the lattice, which stays (a point that
+leaves the box isn't deformed any more); moving the lattice carries every point inside with it. The kit keeps the
+base's matrix on the lattice object (``set_base``: world space, or its parent's space for a lattice parented to its
+object) and the ``<ffd>Base`` Hook (``deformers._base_hook``) of each deformed object takes it against where that
+object is now (``follow``, on every update): its rest matrix takes a point of the deformed object to the base's space,
+where the lattice is the box -0.5 .. 0.5.
 So a point is inside when ``rest @ point`` is in that box (``inside``). On a mesh a small Geometry Nodes modifier
 ``<ffd>Inside`` right before the Base Hook keeps the ffd's weights (its vertex group) for the points inside and gives
 the others 0 for the Hook and the Lattice modifier after it; the group's own weights don't change. On the CVs of a
@@ -28,9 +32,69 @@ VERSION = 1
 SUFFIX = "Inside"
 HALF = 0.5                          # the lattice box in its own space: -0.5 .. 0.5
 EPS = 1e-5                          # a point this close past the boundary is on it
+BASE_PROP = "allset_ffd_base"        # on the lattice object: its base's matrix (world, or in its parent's space)
+BASE_PARENT_PROP = "allset_ffd_base_parent"
 _ROWS = ("Row X", "Row Y", "Row Z")
 _OFFSET = "Offset"
 _WEIGHTS = "Weights"
+
+
+def set_base(lob, world=None):
+    """Lattice object ``lob``'s base (Maya ffd1Base) = world matrix ``world`` (None: where the lattice is now). It is
+    kept in world space, or in the space of the lattice's parent when it has one (a lattice parented to its object:
+    its base goes with it)."""
+    m = lob.matrix_world if world is None else world
+    if lob.parent is not None:
+        m = lob.parent.matrix_world.inverted_safe() @ m
+        lob[BASE_PARENT_PROP] = lob.parent
+    elif BASE_PARENT_PROP in lob:
+        del lob[BASE_PARENT_PROP]
+    lob[BASE_PROP] = [c for row in m for c in row]
+
+
+def base(lob):
+    """The world matrix of lattice object ``lob``'s base, or None (not kept)."""
+    from mathutils import Matrix
+    flat = lob.get(BASE_PROP)
+    try:
+        m = Matrix([list(flat[i * 4:i * 4 + 4]) for i in range(4)])
+    except (TypeError, ValueError, IndexError):
+        return None
+    parent = lob.get(BASE_PARENT_PROP)
+    if isinstance(parent, bpy.types.Object):
+        m = parent.matrix_world @ m
+    return m
+
+
+def _close(a, b):
+    """Matrices ``a`` and ``b`` agree to the precision a modifier keeps (single floats)."""
+    return all(abs(a[r][c] - b[r][c]) <= 1e-6 * max(1.0, abs(b[r][c])) for r in range(4) for c in range(4))
+
+
+def follow(ob):
+    """Maya's ffd deforms in world space: each kit lattice's ``<ffd>Base`` Hook on ``ob`` takes the rest matrix of
+    the lattice's base against where ``ob`` is now, so moving ``ob`` slides its points through the lattice (and
+    out of its box) while moving the lattice carries them. True when a rest matrix changed (then ``sync``)."""
+    from . import deformers
+    done = False
+    for md in [m for m in getattr(ob, "modifiers", ()) if m.type == 'LATTICE' and m.object is not None]:
+        hk = ob.modifiers.get(md.name + "Base")
+        if hk is None or hk.type != 'HOOK' or hk.object is not md.object or deformers.base_of(md) != "ffd":
+            continue
+        b = base(md.object)
+        if b is None:                       # made before the base was kept: where its Hook puts it now
+            set_base(md.object, ob.matrix_world @ hk.matrix_inverse.inverted_safe())
+            continue
+        want = b.inverted_safe() @ ob.matrix_world
+        if not _close(hk.matrix_inverse, want):
+            from .. import update_summary
+            update_summary.wrote()
+            hk.matrix_inverse = want
+            done = True
+    if done:
+        sync(ob)
+        ob.update_tag()
+    return done
 
 
 def inside(rest, co):
@@ -47,7 +111,7 @@ def base_rest(ob, name):
     return hk.matrix_inverse if hk is not None and hk.type == 'HOOK' else None
 
 
-def _curve_places(ob):
+def curve_places(ob):
     """Object-space places of every CV of curve / surface ``ob`` the Lattice modifier moves (Bezier: the point and
     both handles)."""
     if ob.type == 'CURVE':
@@ -70,7 +134,7 @@ def curve_inside(ob, name):
     rest = base_rest(ob, name)
     if rest is None:
         return True
-    return all(inside(rest, co) for co in _curve_places(ob))
+    return all(inside(rest, co) for co in curve_places(ob))
 
 
 def _keyed(ob, path):
@@ -215,9 +279,11 @@ def sync(ob):
 
 
 def sync_all():
-    """``sync`` on every mesh that has such a modifier; ``judge_curve`` on every kit ffd of a whole curve / surface
-    still on Blender's Lattice modifier."""
+    """``follow`` on every object a kit lattice deforms; ``sync`` on every mesh that has such a modifier;
+    ``judge_curve`` on every kit ffd of a whole curve / surface still on Blender's Lattice modifier."""
     for ob in bpy.data.objects:
+        if ob.type in ('MESH', 'CURVE', 'SURFACE', 'LATTICE'):
+            follow(ob)
         if ob.type == 'MESH' and any(is_part(m) for m in ob.modifiers):
             sync(ob)
         elif ob.type in ('CURVE', 'SURFACE'):

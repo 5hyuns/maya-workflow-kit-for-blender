@@ -688,8 +688,9 @@ def _deformed(context, exclude=None):
     return deform_points.points(context, exclude)
 
 
-def _points(items):
-    """World positions of the deformed points (undeformed: the bounding box follows the modifiers)."""
+def _points(items, cvs=False):
+    """World positions of the deformed points (undeformed: the bounding box follows the modifiers). ``cvs``: a whole
+    curve / surface gives its CVs (Bezier: points and handles), not its finished shape."""
     pts = []
     for ob, idx in items:
         mw = ob.matrix_world
@@ -702,13 +703,16 @@ def _points(items):
         elif idx is not None:                              # picked CVs
             from . import deform_points
             pts.extend(mw @ co for co in deform_points.places(ob, idx))
+        elif cvs and ob.type in ('CURVE', 'SURFACE'):
+            from . import ffd_inside
+            pts.extend(mw @ Vector(co) for co in ffd_inside.curve_places(ob))
         else:
             pts.extend(mw @ Vector(c) for c in ob.bound_box)
     return pts
 
 
-def _bounds(items):
-    pts = _points(items)
+def _bounds(items, cvs=False):
+    pts = _points(items, cvs)
     if not pts:
         raise RuntimeError("Select objects or components to deform.")
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
@@ -781,7 +785,7 @@ def _driver(context, components=False):
 
 def _lattice(context, v):
     items = _deformed(context)
-    lo, hi = _bounds(items)
+    lo, hi = _bounds(items, cvs=True)          # Maya: the box of a curve's CVs
     name = new_name("ffd")
     lat = bpy.data.lattices.new(f"{name}LatticeShape")
     s, t, u = (max(2, int(x)) for x in v["divisions"])
@@ -804,14 +808,15 @@ def _lattice(context, v):
     else:
         lob.location = Vector()
     context.view_layer.update()
-    from . import deform_points, deformer_order
+    from . import deform_points, deformer_order, ffd_inside
     for ob, idx in items:
         group = _weights(ob, name, idx)
         if group or ob.type in ('CURVE', 'SURFACE'):
             # Maya deforms by the lattice relative to ffd1Base: moving / scaling ffd1Lattice carries the points.
             # Blender's lattice space moves with the lattice object (moving it changes nothing), so a Hook to the
             # lattice in front of the Lattice modifier is that base: it applies the lattice's transform since
-            # creation, then the lattice deforms the points in its own (rest) space.
+            # creation, then the lattice deforms the points in its own (rest) space. Like Maya the base stays in
+            # world space when the object moves (ffd_inside.follow).
             _base_hook(ob, name, lob, group, idx)
         md = ob.modifiers.new(name, 'LATTICE')
         md.object = lob
@@ -823,12 +828,12 @@ def _lattice(context, v):
             # Maya: only the picked CVs; Blender's Lattice modifier takes a curve whole (no weights on CVs)
             from . import nonlinear_math
             nonlinear_math.add_lattice(ob, md, idx)
-        from . import ffd_inside
         ffd_inside.add(md)                      # Maya: the points outside the lattice stay
         deformer_order.place_new(ob, name)      # after the deformers made before it, ffd1Base / Inside with it
     if v["auto_parent"]:
         from .parenting import set_parent_maya
         set_parent_maya(lob, items[0][0])
+    ffd_inside.set_base(lob)                    # Maya ffd1Base: where the lattice is now, in world space
     _select_only(context, [lob], lob)                     # Maya: ffd1Lattice selected
     return lob
 
