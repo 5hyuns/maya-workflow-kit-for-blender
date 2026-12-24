@@ -64,8 +64,7 @@ class ALLSET_OT_constrain(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     type: EnumProperty(items=CONSTRAINT_TYPES, name="Type")
-    # Maya option window values (operators/constraint_nodes.create); a joint's one-target constraint is set up
-    # afterwards by option_windows_spec._constraint
+    # Maya option window values (operators/constraint_nodes.constrain), for objects and joints alike
     maintain_offset: EnumProperty(name="Maintain Offset", items=(
         ('DEFAULT', "Default", "Like Maya: on for Parent, off for Point / Orient / Scale"),
         ('ON', "On", ""), ('OFF', "Off", "")), default='DEFAULT', options={'SKIP_SAVE', 'HIDDEN'})
@@ -90,12 +89,10 @@ class ALLSET_OT_constrain(bpy.types.Operator):
         targets = target_order(others)
         node = picked_nodes.resolve(lead)
         arm = lead[0] if lead[1] else None
-        if self.type in constrain_multi.TYPES and (len(targets) > 1 or any(
-                constrain_multi.needs_joint_axes(node, t, sub, self.type) for t, sub in targets)):
-            # a joint following an object's rotation also goes through the node builder (Maya axes)
-            return self._multi(context, node, targets, label)
-        if arm is None and self.type in constrain_multi.TYPES:
-            # one target on an object: the same node maker as several targets and the script commands
+        if self.type in constrain_multi.TYPES:
+            # parent / point / orient / scale on an object or a joint, one target or several: Maya's constraint
+            # command (constraint_nodes.constrain), the same rule as the script commands; a joint following an
+            # object's rotation takes Maya's joint axes there (constrain_multi.needs_joint_axes)
             return self._multi(context, node, targets, label)
         owner, cons = node.name, node.constraints
         before = len(cons)

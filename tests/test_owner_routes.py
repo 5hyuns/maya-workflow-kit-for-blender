@@ -3647,3 +3647,40 @@ def test_lattice_local_divisions_rows():
                 "script getAttr": lambda _s: cmds.getAttr("ffd1.lit"),
             }),
         ])
+
+
+# --- constraints on a joint (menu, option box) ----------------------------------------------------------------------
+
+def test_constraint_joint_rows():
+    """Constrain > Parent / Point / Orient / Scale on a joint, its target a control object or another joint: whether
+    the node may be added (constraint_nodes.may_add) and its build over keyed channels
+    (constraint_nodes.animated_keys), the same rule as on an object, from the menu items and their option boxes."""
+    import test_constraint_joints_one_rule as cj
+
+    def parented(target):
+        def setup():
+            cj._scene()
+            assert cj._do("menu", "Parent", target) is None
+            return None
+        return setup
+
+    def keyed(target):
+        def setup():
+            cj._scene()
+            pb = cj._joint3()
+            pb.keyframe_insert("location", frame=1)
+            return None
+        return setup
+
+    def entries(target, kinds):
+        return {f"{name} {kind} ({target} target)": (lambda n, k: lambda _s: cj._do(n, k, target))(name, kind)
+                for name in cj.ENTRIES for kind in kinds}
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([row for target in cj.TARGETS for row in (
+            (f"May this constraint be added, joint ({target} target)", "operators.constraint_nodes.may_add",
+             parented(target), entries(target, ("Parent", "Point", "Orient", "Scale"))),
+            (f"Constraint over keys, joint ({target} target)", "operators.constraint_nodes.animated_keys",
+             keyed(target), entries(target, ("Parent", "Point", "Orient", "Scale"))),
+        )])
+        cj._clean()

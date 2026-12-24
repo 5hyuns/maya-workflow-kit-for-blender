@@ -7,7 +7,6 @@ Create UVs fields (``AXIS``, ``UVS``). ``option_windows`` re-exports all of it a
 
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
-from mathutils import Matrix
 
 from . import scene_axes, units
 
@@ -163,34 +162,11 @@ def _skip_keys(ctype, v):
 
 def _constraint(ctype):
     def run(context, v):
-        from . import constrain_multi
-        res = bpy.ops.allset.constrain('EXEC_DEFAULT', type=ctype, weight=v["weight"],
-                                       maintain_offset='ON' if v["maintain_offset"] else 'OFF',
-                                       skip=_skip_keys(ctype, v))
-        con = _last_constraint(context)
-        if res != {'FINISHED'} or con is None:
-            return res
-        if constrain_multi.member(con) is not None or isinstance(constrain_multi.owner_of(con), bpy.types.Object):
-            # a node made by constraint_nodes.create: Maintain offset, axes and Weight were applied when it was made
-            return res
-        constrain_multi.set_weight(con, v["weight"])     # Maya: any weight above 0 = fully on the target
-        if ctype == 'CHILD_OF':
-            if not v["maintain_offset"]:
-                con.inverse_matrix = Matrix.Identity(4)      # snap like Maya without Maintain offset
-            con.use_location_x = v["all_t"] or v["tx"]
-            con.use_location_y = v["all_t"] or v["ty"]
-            con.use_location_z = v["all_t"] or v["tz"]
-            con.use_rotation_x = v["all_r"] or v["rx"]
-            con.use_rotation_y = v["all_r"] or v["ry"]
-            con.use_rotation_z = v["all_r"] or v["rz"]
-        else:
-            con.use_x, con.use_y, con.use_z = (v["all"] or v[k] for k in ("x", "y", "z"))
-            if v["maintain_offset"]:
-                if ctype == 'COPY_LOCATION':
-                    con.use_offset = True
-                else:
-                    con.mix_mode = 'OFFSET'
-        return res
+        # Maintain offset, Constraint axes and Weight go to the node maker (operators/constraint_nodes.constrain),
+        # for objects and joints alike
+        return bpy.ops.allset.constrain('EXEC_DEFAULT', type=ctype, weight=v["weight"],
+                                        maintain_offset='ON' if v["maintain_offset"] else 'OFF',
+                                        skip=_skip_keys(ctype, v))
     return run
 
 
