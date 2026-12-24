@@ -329,7 +329,7 @@ def test_time_slider_menu_order():
     rec = Recorder()
     ts.ALLSET_MT_time_slider.draw(types.SimpleNamespace(layout=rec), bpy.context)
     assert rec.texts() == ["Cut", "Copy", "Paste", "Delete", "Snap", "Keys", "Tangents", "Playback Speed",
-                           "Playback Looping", "Set Range to", "Playblast..."], rec.texts()
+                           "Playback Looping", "Set Range to", "Playblast"], rec.texts()
     rec = Recorder()
     ts.ALLSET_MT_time_slider_tangents.draw(types.SimpleNamespace(layout=rec), bpy.context)
     assert rec.texts() == ["Spline", "Linear", "Clamped", "Stepped", "Flat", "Plateau", "Auto"]

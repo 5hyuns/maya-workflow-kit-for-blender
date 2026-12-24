@@ -29,6 +29,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 
 from .. import compat, results  # noqa: F401  (compat also read by tests)
 from . import anim_layers as al
+from . import saved_options
 from .naming import next_number
 
 SOURCE = "allset_clip_source"
@@ -539,6 +540,9 @@ def _redraw(context):
             area.tag_redraw()
 
 
+PATH = "Trax Editor/Create/Animation Clip"
+
+
 class ALLSET_OT_trax_create_clip(bpy.types.Operator):
     """Turn the current character's (or the selected objects') keys into a clip on the Trax tracks"""
     bl_idname = "allset.trax_create_clip"
@@ -554,8 +558,16 @@ class ALLSET_OT_trax_create_clip(bpy.types.Operator):
     end: FloatProperty(name="End", default=10.0, options={'SKIP_SAVE'})
     hierarchy: BoolProperty(name="Include Hierarchy", default=True, options={'SKIP_SAVE'})
     subcharacters: BoolProperty(name="Include subcharacters in clip", default=True, options={'SKIP_SAVE'})
+    use_saved: saved_options.flag()
+
+    def invoke(self, context, event):
+        # the Trax Editor's Create Clip button runs like Create > Animation Clip: with the saved Create Clip Options
+        return saved_options.invoke(self, context, PATH)
 
     def execute(self, context):
+        res = saved_options.execute(self, context, PATH)
+        if res is not None:
+            return res
         try:
             inst, act, skipped = create_clip(context, self.clip_name, self.leave_keys, not self.visor_only,
                                              self.time_range, self.start, self.end, self.hierarchy,

@@ -3405,7 +3405,6 @@ STRINGS = {
     'Playback Range = Animation Range': '播放范围 = 动画范围',
     'Playback Speed': '播放速度',
     'Playblast': '播放预览',
-    'Playblast...': '播放预览...',
     'Plugin Shapes': '插件形状',
     'Plus Minus Average': '加减平均',
     'Point': '点',

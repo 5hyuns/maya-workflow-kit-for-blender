@@ -141,8 +141,8 @@ class ALLSET_MT_time_slider(bpy.types.Menu):
         lay.menu("ALLSET_MT_time_slider_looping", text="Playback Looping")
         lay.menu("ALLSET_MT_time_slider_range", text="Set Range to")
         lay.separator()
-        op = lay.operator("allset.menu_run", text="Playblast...")
-        op.op, op.props = "render.opengl", '{"animation": true}'
+        # Maya: the same playblast as Windows > Playblast, with the saved Playblast Options
+        _menu_item(lay, "Playback/Playblast", "Playblast")
 
 
 class ALLSET_MT_time_slider_paste(bpy.types.Menu):

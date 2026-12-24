@@ -298,7 +298,8 @@ def store(key, values):
         from . import option_windows_display
         if key == option_windows_display.KEY:
             values = option_windows_display.with_unit(values, data.get(key))
-        data[key] = {k: v for k, v in values.items() if window is None or k not in window.pref_fields}
+        skip = set(window.pref_fields) | set(getattr(window, "not_kept", ())) if window is not None else set()
+        data[key] = {k: v for k, v in values.items() if k not in skip}
     prefs.option_settings = json.dumps(data)
     # Python-set add-on preferences don't mark the preferences changed: Auto-Save Preferences would skip them
     bpy.context.preferences.is_dirty = True

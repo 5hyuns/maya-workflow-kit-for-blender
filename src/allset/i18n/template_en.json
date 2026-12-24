@@ -6231,7 +6231,6 @@
   "Labels/operators/duplicate_face": {
    "Copied faces that share a vertex stay joined": "Copied faces that share a vertex stay joined",
    "Duplicate": "Duplicate",
-   "Duplicate Face Options": "Duplicate Face Options",
    "Keep the faces the copies were made from (off: take them out, like Extract)": "Keep the faces the copies were made from (off: take them out, like Extract)",
    "Make each copied piece an object of its own": "Make each copied piece an object of its own",
    "Move the edges of each copy inward (negative: outward), in Maya units": "Move the edges of each copy inward (negative: outward), in Maya units",
@@ -11018,7 +11017,6 @@
    "Play Every Frame, Max Real-time": "Play Every Frame, Max Real-time",
    "Playback Looping": "Playback Looping",
    "Playback Speed": "Playback Speed",
-   "Playblast...": "Playblast...",
    "Real-time": "Real-time",
    "Set Range to": "Set Range to",
    "Tangents": "Tangents",

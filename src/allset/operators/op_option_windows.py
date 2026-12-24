@@ -3,8 +3,9 @@
 command, like the kit's option windows (``option_windows``). Its options open in the same floating option window
 (``ui/option_editor``: it stays open until Close or the command button, Apply runs and keeps it, the window comes to
 the front when asked again), drawn by the operator's own ``draw``; the dialog (``dialog``) only where no window can
-open. Each operator names its window with ``option_title`` / ``option_action`` / ``option_width`` and may fill values
-that live in the scene with ``option_values(context)`` (a classmethod)."""
+open. Each operator names its window with ``option_title`` / ``option_action`` / ``option_width``, may fill values
+that live in the scene with ``option_values(context)`` (a classmethod) and lists options that are never kept in
+``option_not_kept``."""
 
 import bpy
 
@@ -52,7 +53,7 @@ def saved_values(op_id):
     spec = window_for(op_id)
     if spec is None:
         return {}
-    names = {f.name for f in spec.fields}
+    names = {f.name for f in spec.fields} - spec.not_kept
     return {k: v for k, v in (option_windows.saved(spec.key) or {}).items() if k in names}
 
 
@@ -147,6 +148,9 @@ class OpWindow(Window):
         self.op_id, self.cls = op_id, cls
         super().__init__(PREFIX + op_id.replace(".", "_"), title(cls), action(cls), (op_id, {}), _fields(cls),
                          self._run, width=width(cls))
+        # options the window shows but never keeps (``option_not_kept``: Create Set's Name, like Maya: a plain run
+        # after the option box named a set still names set1, set2 ...)
+        self.not_kept = frozenset(getattr(cls, "option_not_kept", ()))
 
     def _run(self, context, values):
         mod, name = self.op_id.split(".")
