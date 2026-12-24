@@ -107,7 +107,7 @@ def _targets(args, at, mode, shape=True):
             elif mode == "keyable":             # Maya's keyable attributes of the node the kit has rows for
                 keys = [k for _a, k in cmds_node_attrs.keyable(node)]
             else:
-                keys = [k for k in cmds_node_attrs.channels(node) if _cb().fcurve(node[0], k) is not None]
+                keys = [k for k in cmds_node_attrs.channels(node) if _cb().has_curve(node[0], k)]
             out.append((node[0], keys))
             continue
         if isinstance(n, str) and "." in n.rsplit("|", 1)[-1]:
@@ -130,7 +130,7 @@ def _targets(args, at, mode, shape=True):
             else:
                 keys = time_keys.keyable_attributes(ob, shape)
         else:
-            keys = [k for k in _all_keys(ob) if _cb().fcurve(ob, k) is not None]
+            keys = [k for k in _all_keys(ob) if _cb().has_curve(ob, k)]
         out.append((ob, keys))
     return out
 
@@ -143,7 +143,7 @@ def _node_keys(node, attrs, mode, shape=True):
     if mode == "keyable":
         from ..operators import time_keys
         return time_keys.keyable_attributes(node, shape)
-    return [k for k in _all_keys(node) if _cb().fcurve(node, k) is not None]
+    return [k for k in _all_keys(node) if _cb().has_curve(node, k)]
 
 
 def _times(t):
@@ -178,6 +178,12 @@ def refresh(touched):
     frame = scene.frame_current + scene.frame_subframe
     cb = _cb()
     for ob, key in touched:
+        if cb.joint_curve_indices(ob, key) is not None:     # a joint's Translate / Rotate / Scale: its bone curves
+            vals = getattr(ob, cb.joint_curve_path(key))
+            for c in cb.channel_fcurves(ob, key):
+                if len(c.keyframe_points):
+                    vals[c.array_index] = c.evaluate(frame)
+            continue
         fc = cb.fcurve(ob, key)
         if fc is None or not len(fc.keyframe_points):
             continue
@@ -190,12 +196,6 @@ def refresh(touched):
             owner = prim_history.owner_of(ob)
             if owner is not None:
                 creation_keys.sync_owner(owner, frame)
-            continue
-        if cb.joint_curve_indices(ob, key) is not None:     # a joint's Translate / Rotate / Scale: its bone curves
-            vals = getattr(ob, cb.joint_curve_path(key))
-            for c in cb.channel_fcurves(ob, key):
-                if len(c.keyframe_points):
-                    vals[c.array_index] = c.evaluate(frame)
             continue
         value = fc.evaluate(frame)
         if kind == "VIS":
@@ -478,6 +478,19 @@ def keyframe(*args, **kwargs):
     for ob, keys in _targets(args, at, "animated"):
         for key in keys:
             # an edit takes the curve Maya's plug edit takes (a locked selected layer: BaseAnimation)
+            if query and cb.joint_curve_indices(ob, key) is not None:
+                # a joint's Translate / Rotate / Scale: one key per time on any bone curve it reads, like the
+                # Channel Box's key colour (cb_values.channel_state)
+                curves = cb.channel_fcurves(ob, key)
+                if not curves:
+                    continue
+                at_time = {}
+                for c in curves:
+                    for kp in c.keyframe_points:
+                        if a - EPS <= kp.co.x <= b + EPS:
+                            at_time.setdefault(round(kp.co.x, 4), kp)
+                groups.append((ob, key, curves[0], list(at_time.values())))
+                continue
             fc = cb.fcurve(ob, key) if query else key_nodes.plug_curve(ob, key)
             if fc is None:
                 continue

@@ -4070,3 +4070,34 @@ def _joint_rotate_scale_rows(joint, keyed, ae, ae_set, key_selected, lock, dkc):
             "Graph Editor curve name": lambda pb: _mod("ui.graph_channels").attr_label(cb.fcurve(pb, "rx")),
         }),
     ])
+
+
+def test_joint_channel_state_rows():
+    """Whether a joint's Translate / Rotate channel is keyed or animated has one owner (cb_values.channel_fcurves:
+    every bone curve the channel reads): the Channel Box row colour, the row state held while a move runs, the
+    Attribute Editor row, Set Key on Animated, Auto Key and keyframe -q."""
+    import test_joint_channel_state_one_rule as js
+
+    def bent():
+        pb = js._joint(js.BENT)
+        key, path, _main, other = js._mixed(pb, "LOC")
+        js._key_component(pb, path, other, (1,))
+        return pb, key
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        _joint_channel_state_rows(js, bent)
+    js._clean()
+
+
+def _joint_channel_state_rows(js, bent):
+    run_rows([
+        ("A joint channel's key state", "ui.cb_values.channel_fcurves", bent, {
+            "Channel Box row": lambda s: cb.row_state(*s),
+            "Channel Box row while moving": lambda s: js._held_state(*s),
+            "Attribute Editor row": lambda s: cb.channel_state(*s),
+            "Key > Set Key on Animated": lambda s: _mod("operators.time_keys").animated(*s),
+            "Auto Key": lambda s: cb.auto_keys(*s),
+            "script keyframe -q": lambda s: cmds.keyframe(s[0].name, q=True, at=js.ATTRS[s[1]], kc=True),
+        }),
+    ])

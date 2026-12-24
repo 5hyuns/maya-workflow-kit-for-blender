@@ -686,9 +686,9 @@ def _get_key(ob, key, time=None):
     if _cb().is_shape_key(key):
         return _shape_value(ob, key, time)
     if time is not None:
-        fc = _cb().fcurve(ob, key)
-        if fc is not None and _cb().joint_curve_indices(ob, key) is not None:
+        if _cb().joint_curve_indices(ob, key) is not None and _cb().has_curve(ob, key):
             return from_internal(key, _cb().joint_value_at(ob, key, float(time)))    # a joint's (cb_values)
+        fc = _cb().fcurve(ob, key)
         if fc is not None:
             v = from_internal(key, fc.evaluate(float(time)))
             return v if not key.startswith(_cb().CUSTOM_PREFIX) else type(_cb().get_value(ob, key))(v)

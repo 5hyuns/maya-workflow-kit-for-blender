@@ -278,9 +278,9 @@ def test_channel_box_holds_the_rows_key_states_while_a_move_runs():
             assert cb.row_state(pb, "tx") == 'KEYED'
             assert cb.row_state(pb, "ty") == 'KEYED'
         assert calls == ["tx", "ty"], f"held while the move runs ({calls})"
-        fc = cb_values.fcurve(pb, "tx")                      # the curve the Translate X row reads
-        fc.keyframe_points[1].co.x = 9.0
-        fc.update()
+        for fc in cb_values.channel_fcurves(pb, "tx"):       # every curve the Translate X row reads
+            fc.keyframe_points[1].co.x = 9.0
+            fc.update()
         arm.animation_data.action.update_tag()
         bpy.context.view_layer.update()
         assert cb.row_state(pb, "tx") == 'ANIMATED', "a key moved off the frame shows"

@@ -803,10 +803,12 @@ def channel_state(ob, key, frame=None):
     """'DRIVEN', 'MUTED', 'LAYERED', 'KEYED' (key on this frame), 'ANIMATED' or None (Maya
     muted = brown: Blender's UI has no brown, the mute icon marks it). A channel in an animation
     layer above BaseAnimation is teal #4db6ac in every layer state, keyed or not
-    (Maya); the other channels of a layered object show their BaseAnimation keys."""
+    (Maya); the other channels of a layered object show their BaseAnimation keys.
+    A channel is judged on every curve it reads (``channel_fcurves``: a joint's Translate / Rotate / Scale can read
+    more than one bone curve): KEYED when any of them has a key on this frame, like Maya's one curve per channel."""
     if driver(ob, key) is not None:
         return 'DRIVEN'
-    fc = fcurve(ob, key)
+    curves = channel_fcurves(ob, key)
     if is_blend_key(key):
         from ..operators import anim_layers
         kb = blend_target(ob, key)
@@ -814,26 +816,34 @@ def channel_state(ob, key, frame=None):
             path = blend_path(kb.name)
             if anim_layers.member_of_layer(kb.id_data, path, -1):
                 return 'LAYERED'
-            fc = anim_layers.base_curve(kb.id_data, path, -1)
+            curves = [anim_layers.base_curve(kb.id_data, path, -1)]
     if (not is_shape_key(key) and not is_input_key(key) and not is_history_key(key) and not is_blend_key(key)
             and (isinstance(ob, bpy.types.Object) or is_bone(ob))):
         from ..operators import anim_layers
         id_ob = ob.id_data
         if anim_layers.has_layers(id_ob):
             path, idx, kind = channel_path(key)
-            if kind in _JOINT_PATHS and is_bone(ob):
-                idx = cb_nodes.joint_channel_index(ob, kind, idx)
+            indices = (joint_curve_indices(ob, key) or (cb_nodes.joint_channel_index(ob, kind, idx),)
+                       if kind in _JOINT_PATHS and is_bone(ob) else (idx,))
             path = full_path(ob, path) if path is not None else None
             if path is not None:
-                if anim_layers.member_of_layer(id_ob, path, idx):
+                if any(anim_layers.member_of_layer(id_ob, path, i) for i in indices):
                     return 'LAYERED'
-                fc = anim_layers.base_curve(id_ob, path, idx)
-    if fc is None:
+                curves = [anim_layers.base_curve(id_ob, path, i) for i in indices]
+    curves = [fc for fc in curves if fc is not None]
+    if not curves:
         return None
-    if fc.mute:
+    live = [fc for fc in curves if not fc.mute]
+    if not live:
         return 'MUTED'
     frame = bpy.context.scene.frame_current if frame is None else frame
-    return 'KEYED' if keyed_at(fc, frame) else 'ANIMATED'
+    return 'KEYED' if any(keyed_at(fc, frame) for fc in live) else 'ANIMATED'
+
+
+def has_curve(ob, key):
+    """The channel has animation: a curve behind it (a joint's Translate / Rotate / Scale: any bone curve it reads,
+    ``channel_fcurves``). The one rule for "animated" in Auto Key, the script commands and the Channel Box."""
+    return bool(channel_fcurves(ob, key))
 
 
 def keyed_at(fc, frame):
@@ -883,7 +893,7 @@ def auto_keys(ob, key, context=None):
     operators/auto_key.py)."""
     if not is_keyable(ob, key):
         return False
-    return fcurve(ob, key) is not None
+    return has_curve(ob, key)
 
 
 # --- text entry ------------------------------------------------------------------
