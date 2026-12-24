@@ -274,6 +274,14 @@ def sync_tool_mode(context):
         _remember_picks(ob, picked, ebs.active.name)
         sync_joint_pivot(context)
         return 'EDIT'
+    if ob.mode == 'POSE' and moving and joint_mode(ob) == 'POSE':
+        # the Move tool poses a skinned or animated skeleton's joints: a picked child joint held at its parent's end
+        # is freed so the tool moves it, like Maya
+        from ..ui.channel_box import bone_selected
+        from . import joint_free
+        if any([joint_free.request(pb) for pb in ob.pose.bones if bone_selected(pb)]):
+            joint_free.flush(context)
+        return None
     if ob.mode == 'EDIT' and ob.get(AUTO_EDIT) and not moving:
         ob.pop(AUTO_EDIT, None)
         leave_edit(context, 'POSE')

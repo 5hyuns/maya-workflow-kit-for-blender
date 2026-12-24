@@ -972,14 +972,24 @@ def _guarded(fn):
         from . import cmds_rig
 
         def run():
-            r = cmds_rig.intercept(fn.__name__, fn, args, kwargs)
-            return fn(*args, **kwargs) if r is cmds_rig.PASS else r
+            _depth[0] += 1
+            try:
+                r = cmds_rig.intercept(fn.__name__, fn, args, kwargs)
+                return fn(*args, **kwargs) if r is cmds_rig.PASS else r
+            finally:
+                _depth[0] -= 1
+                if not _depth[0]:
+                    from ..operators import joint_free
+                    joint_free.flush(bpy.context, script=True)   # a joint the command gave a Translate moves now
         win = script_window()
         if win is None:
             return run()
         with bpy.context.temp_override(window=win, screen=win.screen):
             return run()
     return command
+
+
+_depth = [0]        # nested script commands: the outermost one frees the joints
 
 
 for _name in __all__:

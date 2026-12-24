@@ -68,8 +68,11 @@ def joint_location(pb, t):
 
 
 def set_joint_translate(pb, t):
-    """Move joint ``pb`` (its pose offset) so ``joint_translate`` reads ``t`` (Blender length)."""
+    """Move joint ``pb`` (its pose offset) so ``joint_translate`` reads ``t`` (Blender length). A child joint held at
+    its parent's end is freed so the value moves it, like Maya (``joint_free``)."""
     pb.location = joint_location(pb, t)
+    from ..operators import joint_free
+    joint_free.request(pb)
 
 
 def joint_translate_axes(pb):

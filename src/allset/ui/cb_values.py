@@ -597,6 +597,9 @@ def keyframe_index(ob, path, idx, keytype='KEYFRAME'):
         # a joint of a layered armature (Blender's keying refuses NLA-stacked data)
         return anim_layers.key_pose_bone(ob, path, idx)
     ok = ob.keyframe_insert(path, index=idx, keytype=keytype)
+    if ok and path == "location" and is_bone(ob):
+        from ..operators import joint_free
+        joint_free.request(ob)      # a keyed child joint's Translate moves it, like Maya
     if ok:      # Maya Tangents > Default In / Out Tangent
         from ..operators import graph_key_menu
         graph_key_menu.after_insert(ob, path, idx, bpy.context.scene.frame_current)

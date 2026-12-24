@@ -21,6 +21,7 @@ from . import poly_nodes  # Merge / Wedge / Edit Edge Flow / Circularize / Chamf
 from . import window_toggle  # Hotkey Editor: Custom Scripts > Windows toggles (#541)
 from . import extrude_curve  # Edit Mesh > Extrude of faces along a selected curve
 from . import ik_rp  # #162: Maya ikRPsolver pole vector / twist
+from . import joint_free  # noqa: E402  #979: a child joint's Translate is free (connected bones disconnected)
 from . import joint_edit  # #160: joint moves keep Maya frames, Preserve Children, Edit-mode Translate
 from . import pivot_follow  # a placed component pivot moves with the components (#351)
 from . import pivot_pick
@@ -324,6 +325,7 @@ def register():
     render_cameras.register_props()
     image_plane.register_props()
     joint_edit.register()
+    joint_free.register()
     joint_display.register_props()
     poly_display.register_props()
     skin_method.register_props()
@@ -433,6 +435,7 @@ def unregister():
     ik_rp.unregister_handlers()
     ik_fk_control.unregister()
     joint_edit.unregister()
+    joint_free.unregister()
     joint_display.unregister_props()
     poly_display.unregister_props()
     skin_method.unregister_props()
