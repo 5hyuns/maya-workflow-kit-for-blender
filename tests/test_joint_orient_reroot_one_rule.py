@@ -9,6 +9,10 @@ is lined up with the world again. Chain A (0,0,0) (2,0,0) (2,2,0): jointOrient (
 (``joint_frames.orient_bones``), so they give the same joints with any options. A plain script ``joint -p`` chain
 sets no orientation: jointOrient 0, world axes, each Translate = the offset from its parent.
 
+At their factory options (Auto orient secondary axis on) the Joint Tool and Orient Joint turn Y to the bend normal
+instead: chain A reads jointOrient (90,0,0), (0,90,0) and (0,0,0) (the end joint keeps its parent's orientation),
+Rotate 0, Rotate Order xyz, each child Translate (2,0,0), in getAttr and the Channel Box alike.
+
 Reroot Skeleton (``rig_maya.reroot``, Skeleton > Reroot Skeleton) turns only the hierarchy over: on the chain
 (0,0,0) (2,0,0) (4,0,0) (6,0,0) with Rotate Order yzx and Rotate (5, -12, 20) on every joint, rerooting at joint3
 makes joint3 the root (children joint4 and joint2), joint2 its child and joint1 joint2's. Every joint keeps its world
@@ -180,6 +184,44 @@ def test_joint_tool_and_orient_joint_agree():
                 flat = lambda r: [x for part in (r[0][0], r[0][1], *r[1]) for x in part]
                 if not _close(flat(a[n]), flat(b[n])):
                     bad.append((chain, aos, n, a[n], b[n]))
+    assert not bad, bad
+
+
+# Joint Tool and Orient Joint at their factory options (primary X, secondary Y toward world +Y, Auto orient secondary
+# axis on, Orient Joint to World off) on chain A: X down the bone, Y the bend normal, the end joint keeps its
+# parent's orientation (jointOrient 0, not lined up with the world)
+FACTORY_A = {"joint1": ((90, 0, 0), ((1, 0, 0), (0, 0, 1), (0, -1, 0))),
+             "joint2": ((0, 90, 0), ((0, 1, 0), (0, 0, 1), (1, 0, 0))),
+             "joint3": ((0, 0, 0), ((0, 1, 0), (0, 0, 1), (1, 0, 0)))}
+
+
+def _check_factory(arm, entry, bad):
+    for name, (jo, axes) in FACTORY_A.items():
+        got = _reading(arm, name)
+        if not _close(got[2], jo):
+            bad.append((entry, name, "jointOrient", jo, got[2]))
+        for i, (want, have) in enumerate(zip(axes, _world_axes(arm, name))):
+            if not _close(have, want):
+                bad.append((entry, name, "axis " + "XYZ"[i], want, have))
+        want_t = (0, 0, 0) if name == "joint1" else (2, 0, 0)
+        for what, want, have in (("translate", want_t, got[1]), ("rotate", (0, 0, 0), got[3])):
+            if not _close(have, want):
+                bad.append((entry, name, what, want, have))
+        if got[4] != 0:
+            bad.append((entry, name, "rotateOrder", 0, got[4]))
+        pb = arm.pose.bones[name]                       # the Channel Box rows read the same
+        for key, want in zip(("tx", "ty", "tz", "rx", "ry", "rz"), (*want_t, 0, 0, 0)):
+            if name != "joint1" or key[0] == "r":
+                shown, internal = cb.get_value(pb, key), cmds.to_internal(key, want)
+                if abs(shown - internal) > TOL:
+                    bad.append((entry, name, "Channel Box " + key, internal, shown))
+
+
+def test_factory_options_on_chain_a():
+    """The Joint Tool and Orient Joint with no options given (their factory options)."""
+    bad = []
+    _check_factory(_tool(CHAINS["A"]), "Joint Tool", bad)
+    _check_factory(_orient_joint(CHAINS["A"]), "Orient Joint", bad)
     assert not bad, bad
 
 
