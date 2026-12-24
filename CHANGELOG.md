@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Rotate Order in the rig FBX export** (#968): each joint is written with its own Rotate Order and its rotation
+  and keys in that order, and a rig FBX opened in the kit reads each joint's Rotate, Translate and Rotate Order from
+  the file, like Maya.
 - **Mirror Joints from Edit mode** (#967): the copies keep the source's Rotate values and Rotate Order, the same as
   a run from Pose mode, like Maya.
 - **A joint's Rotate Order** (#966): a joint turns in the order its Rotate Order names, about its own axes, like
