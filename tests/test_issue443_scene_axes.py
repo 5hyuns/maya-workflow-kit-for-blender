@@ -298,9 +298,8 @@ def test_old_saved_values_keep_their_result():
     e = _extent(bpy.context.active_object) / 0.01
     assert abs(e.z - 6.0) < 1e-3, tuple(e)
     # an old Orient Joint world +Y (up) still orients towards the scene's up
-    op = type("Op", (), {"world": "X+", "children": False})()
-    joints._load_options(op, "orient_joint", ("world", "children"))
-    assert (op.world, op.children) == ("Z+", True)
+    plain = import_module(kit.MODULE + ".operators.op_option_windows").plain_values("allset.orient_joint")
+    assert (plain["world"], plain["children"]) == ("Z+", True), plain
 
 
 def test_old_settings_file_imported_keeps_its_result():

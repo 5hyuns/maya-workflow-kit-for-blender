@@ -183,10 +183,8 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
         return any(ob.type == 'MESH' for ob in _meshes(context))
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, _context):
         layout = self.layout
@@ -203,6 +201,8 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
         return {180.0: "Soften Edge", 0.0: "Harden Edge"}.get(round(self.angle, 4), self.bl_label)
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         obs = _meshes(context)
         edit = [ob for ob in obs if ob.mode == 'EDIT']
         if any(self._gives_way(ob) for ob in edit):

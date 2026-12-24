@@ -41,9 +41,58 @@ def scene_values(cls, context):
     return dict(fill(context)) if fill is not None else {}
 
 
+def _op_id(op):
+    mod, name = op.bl_rna.identifier.split("_OT_", 1)
+    return f"{mod.lower()}.{name}"
+
+
+def saved_values(op_id):
+    """The option values ``op_id``'s option window keeps (like Maya's saved options: its Apply, its command button,
+    Save Settings and the option box dialog's button store them, Reset Settings clears them), {} when none."""
+    spec = window_for(op_id)
+    if spec is None:
+        return {}
+    names = {f.name for f in spec.fields}
+    return {k: v for k, v in (option_windows.saved(spec.key) or {}).items() if k in names}
+
+
+def plain_values(op_id, props=None):
+    """The option values a plain run of ``op_id`` takes (menu item, marking menu, shelf, key, button): the saved ones,
+    under what the entry gives itself (Soften Edge's angle)."""
+    return {**saved_values(op_id), **(props or {})}
+
+
+def load(op):
+    """A plain ``invoke``: the saved option values into every option the caller didn't give."""
+    for name, value in saved_values(_op_id(op)).items():
+        if not op.properties.is_property_set(name):
+            try:
+                setattr(op, name, value)
+            except (TypeError, ValueError):
+                pass
+
+
+def remember(op):
+    """The start of ``execute``: a run from the option box dialog keeps its values (the floating window's buttons
+    store them themselves, ``ui/option_editor``)."""
+    spec = window_for(_op_id(op))
+    if spec is not None and getattr(op, "option_box", False):
+        option_windows.store(spec.key, option_windows.values_of(spec, op))
+
+
+def invoke(op, context):
+    """``invoke`` of a command with its own option window: the option box opens its dialog, a plain run takes the
+    saved values."""
+    if op.option_box:
+        return dialog(op, context)
+    load(op)
+    return op.execute(context)
+
+
 def dialog(op, context):
-    """The operator's option dialog (``invoke_props_dialog``) with its window's title, button and width, its scene
-    values filled in: where no option window can open (and with Option Boxes in Floating Windows off)."""
+    """The operator's option dialog (``invoke_props_dialog``) with its window's title, button and width, its saved
+    and scene values filled in: where no option window can open (and with Option Boxes in Floating Windows off)."""
+    load(op)
     for name, value in scene_values(type(op), context).items():
         setattr(op, name, value)
     from .. import i18n
@@ -91,7 +140,8 @@ class OpWindow(Window):
 
     def _run(self, context, values):
         mod, name = self.op_id.split(".")
-        return getattr(getattr(bpy.ops, mod), name)('EXEC_DEFAULT', **values)
+        return getattr(getattr(bpy.ops, mod), name)('EXEC_DEFAULT', **{k: v for k, v in values.items()
+                                                                        if v is not None})
 
     def draw(self, layout, holder, context):
         """The operator's own ``draw`` over the window's values."""
@@ -127,19 +177,14 @@ def window_for_key(key):
 
 
 def open_for(context, op_id, props):
-    """Open ``op_id``'s option box as the floating option window: its last values, the menu's ``props`` and its
+    """Open ``op_id``'s option box as the floating option window: its saved values, the menu's ``props`` and its
     scene values. The result of ``allset.option_editor_open``, or None when it has no such window."""
     import json
     from .. import preferences
     spec = window_for(op_id)
     if spec is None or bpy.app.background or not preferences.get(context).option_boxes_floating:
         return None
-    values = {}
-    last = context.window_manager.operator_properties_last(op_id)
-    for f in spec.fields:
-        if last is not None and hasattr(last, f.name):
-            v = getattr(last, f.name)
-            values[f.name] = tuple(v) if f.kind == "vec3" else v
+    values = saved_values(op_id)
     values.update({k: v for k, v in props.items() if k in {f.name for f in spec.fields}})
     values.update(scene_values(spec.cls, context))
     return bpy.ops.allset.option_editor_open(key=spec.key, values=json.dumps(values, default=list))

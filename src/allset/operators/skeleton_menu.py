@@ -392,11 +392,8 @@ class ALLSET_OT_connect_joint(bpy.types.Operator):
         return _armature(context) is not None
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        joints._load_options(self, "connect_joint", ("mode",))
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         self.layout.prop(self, "mode", expand=True)
@@ -412,6 +409,8 @@ class ALLSET_OT_connect_joint(bpy.types.Operator):
         return dst_ob, dst, src
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         dst_ob, dst, src = self._pick(context)
         if dst is None or len(src) != 1:
             self.report({'WARNING'}, "Select a root joint, then the joint to connect it to")
@@ -432,7 +431,6 @@ class ALLSET_OT_connect_joint(bpy.types.Operator):
             except RuntimeError as ex:
                 self.report({'ERROR'}, str(ex))
                 return {'CANCELLED'}
-        joints._save_options(self, "connect_joint", ("mode",))
         results.result(self, f"Connected {name} to {dst}")
         return {'FINISHED'}
 

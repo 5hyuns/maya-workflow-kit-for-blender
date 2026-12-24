@@ -261,16 +261,12 @@ class ALLSET_OT_prune_small_weights(bpy.types.Operator):
         return bool(_skinned_meshes(context))
 
     def invoke(self, context, event):
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        from .joints import _load_options
-        _load_options(self, "prune_small_weights", ("below",))
-        return self.execute(context)
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def execute(self, context):
-        from .joints import _save_options
-        _save_options(self, "prune_small_weights", ("below",))
+        from . import op_option_windows
+        op_option_windows.remember(self)
         n = sum(prune(m, self.below) for m in _skinned_meshes(context))
         results.result(self, f"Pruned weights on {n} vertices")
         return {'FINISHED'}

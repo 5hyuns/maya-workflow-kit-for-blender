@@ -194,13 +194,9 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
         return _armature(context) is not None
 
     def invoke(self, context, event):
-        # Maya: a plain menu click runs with the saved options, the option box opens the window (the
-        # dialog on every click kept the keyboard until closed). Blender keeps the last values.
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        _load_options(self, "orient_joint", self.OPTIONS)
-        return self.execute(context)
+        # Maya: a plain menu click runs with the saved options, the option box opens the window
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         lay = self.layout
@@ -214,6 +210,8 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
         lay.prop(self, "children")
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         ob = _armature(context)
         names = selected_joint_names(ob)
         if not names:
@@ -222,7 +220,6 @@ class ALLSET_OT_orient_joint(bpy.types.Operator):
         if not self.to_world and self.primary == self.secondary:
             self.report({'ERROR'}, "Secondary axis must differ from the primary axis")
             return {'CANCELLED'}
-        _save_options(self, "orient_joint", self.OPTIONS)
         oj = "none" if self.to_world else (self.primary + self.secondary
                                            + ({"X", "Y", "Z"} - {self.primary, self.secondary}).pop()).lower()
         skipped = []
@@ -382,13 +379,9 @@ class ALLSET_OT_mirror_joints(bpy.types.Operator):
         return _armature(context) is not None
 
     def invoke(self, context, event):
-        # Maya: a plain menu click runs with the saved options, the option box opens the window (the
-        # dialog on every click kept the keyboard until closed). Blender keeps the last values.
-        if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        _load_options(self, "mirror_joints", ("plane", "function", "search", "replace"))
-        return self.execute(context)
+        # Maya: a plain menu click runs with the saved options, the option box opens the window
+        from . import op_option_windows
+        return op_option_windows.invoke(self, context)
 
     def draw(self, context):
         lay = self.layout
@@ -399,12 +392,13 @@ class ALLSET_OT_mirror_joints(bpy.types.Operator):
         lay.prop(self, "replace")
 
     def execute(self, context):
+        from . import op_option_windows
+        op_option_windows.remember(self)
         ob = _armature(context)
         names = selected_joint_names(ob)
         if not names:
             self.report({'WARNING'}, "Select the joints to mirror")
             return {'CANCELLED'}
-        _save_options(self, "mirror_joints", ("plane", "function", "search", "replace"))
         new = mirror(ob, names, self.plane, self.function == "BEHAVIOR", self.search, self.replace)
         results.result(self, f"Mirrored {len(new)} joint(s)")
         return {'FINISHED'}
