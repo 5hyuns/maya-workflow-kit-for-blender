@@ -46,10 +46,11 @@ AXIS_NOTE = ("Blender joints point their Y axis at the child joint; a Maya frame
 # constraints work), while a Maya joint's translate is free: Constrain > Point / Parent on a child joint moves it.
 # The joint that gets such a constraint is disconnected (only that bone — Joint Tool chains stay connected,
 # so moving a joint in edit mode still drags the chain); it stays where it is (rest pose unchanged) and the bone is
-# marked ``FREED``. Undo brings the connection back with the constraint.
+# marked ``FREED``. Undo brings the connection back with the constraint. A Translate value or key frees a joint the same
+# way (joint_free.free_translate, the one owner).
 LOCATION_CONSTRAINTS = frozenset({'COPY_LOCATION', 'CHILD_OF', 'COPY_TRANSFORMS', 'LIMIT_LOCATION', 'LIMIT_DISTANCE',
                                   'SHRINKWRAP', 'FOLLOW_PATH', 'CLAMP_TO', 'FLOOR', 'TRANSFORM', 'PIVOT'})
-FREED = "allset_freed_connect"
+from .joint_free import FREED, free_translate  # noqa: E402,F401  (the one owner of freeing a joint's Translate)
 
 
 def location_constrained(arm):
@@ -69,19 +70,7 @@ def free_location_constrained(context, arm):
     names = location_constrained(arm)
     if not names:
         return []
-    vl = context.view_layer
-    prev = vl.objects.active
-    vl.objects.active = arm
-    try:
-        with _InEditMode(arm) as ebs:
-            for name in names:
-                eb = ebs.get(name)
-                if eb is not None:
-                    eb.use_connect = False
-                    eb[FREED] = True
-    finally:
-        vl.objects.active = prev
-    return names
+    return free_translate(context, arm, names)
 
 
 # --- edit-mode helpers ------------------------------------------------------------------------

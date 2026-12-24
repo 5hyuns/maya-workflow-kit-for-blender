@@ -318,6 +318,9 @@ def _insert_joint_key(ob, key, frame, value, keytype):
         if fc is not None:
             fc.update()
         done = True
+    if done and path == "location":
+        from ..operators import joint_free
+        joint_free.request(ob)      # a keyed child joint's Translate moves it, like Maya
     return done
 
 
