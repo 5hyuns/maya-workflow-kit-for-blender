@@ -22,12 +22,11 @@ in object mode while the pieces stay selected as made. Off: the copies stay in t
 import bmesh
 import bpy
 
-from .. import i18n
 from bpy.props import BoolProperty, FloatProperty
 from mathutils import Euler, Matrix, Vector
 
 from .. import undo_steps
-from . import extrude, move_component, units
+from . import extrude, move_component, saved_options, units
 
 AXES = move_component.AXES
 # Maya's attribute order: world values, Pivot, Local Translate, Local Direction, Local Rotate / Scale, Offset
@@ -221,14 +220,14 @@ def _move_tool(context):
             return
 
 
+PATH = "Edit Mesh/Duplicate"
+
+
 class ALLSET_OT_duplicate_face(bpy.types.Operator):
     """Copy the selected faces in place (Maya Edit Mesh > Duplicate): each face a piece of its own, moved with the
     manipulator; press and hold the menu item for the Duplicate Face Options"""
     bl_idname = "allset.duplicate_face"
     bl_label = "Duplicate"
-    option_title = i18n.mark("Duplicate Face Options")
-    option_action = i18n.mark("Duplicate")
-    option_width = 360
     bl_options = {'REGISTER', 'UNDO'}
 
     separate: BoolProperty(name="Separate duplicated faces", default=True,
@@ -236,16 +235,18 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
     offset: FloatProperty(name="Offset", default=0.0, soft_min=-2.0, soft_max=2.0, min=-100.0, max=100.0,
                           description="Move the edges of each copy inward (negative: outward), in Maya units")
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    use_saved: saved_options.flag()
 
     @classmethod
     def poll(cls, context):
         return context.mode in {'EDIT_MESH', 'OBJECT'}
 
     def invoke(self, context, event):
+        # one set of options: the menu's Duplicate Face Options window (operators/option_windows_edit.py) is the
+        # option box, and a plain run takes its saved values
         if self.option_box:
-            from . import op_option_windows
-            return op_option_windows.dialog(self, context)
-        return self.execute(context)
+            return bpy.ops.allset.opt_duplicate_face('INVOKE_DEFAULT')
+        return saved_options.invoke(self, context, PATH)
 
     def draw(self, context):
         lay = self.layout
@@ -255,6 +256,9 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
         col.prop(self, "offset")
 
     def execute(self, context):
+        res = saved_options.execute(self, context, PATH)
+        if res is not None:
+            return res
         if context.mode != 'EDIT_MESH':
             self.report({'WARNING'}, NOTHING)
             return {'CANCELLED'}

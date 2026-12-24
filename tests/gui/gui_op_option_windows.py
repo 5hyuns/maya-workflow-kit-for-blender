@@ -115,7 +115,8 @@ def s_ran():
     check("and closes the window", options() is None)
 
 
-ALL = ("allset.shape_add_inbetween", "allset.shape_add_combination", "allset.duplicate_face", "allset.orient_joint",
+# Edit Mesh > Duplicate's option box is the kit window Duplicate Face Options (operators/option_windows_edit.py)
+ALL = ("allset.shape_add_inbetween", "allset.shape_add_combination", "allset.orient_joint",
        "allset.mirror_joints", "allset.mirror", "allset.playblast", "allset.pose_interpolator_create",
        "allset.create_set", "allset.connect_joint", "allset.prune_small_weights", "allset.transfer_attributes")
 
