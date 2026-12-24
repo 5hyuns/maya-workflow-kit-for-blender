@@ -37,6 +37,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Orient Joint stops on a rotated joint** (#975): when any joint of the chain has non-zero rotations, no joint is
+  oriented and Orient Joint warns "Cannot perform joint orientation", like Maya.
+- **Mirror Joints copies Rotate of script-made joints** (#976): the copy shows the original joint's Rotate values.
+- **Unparent keeps a joint's place under a posed parent** (#977): Shift+P and Edit > Unparent keep the joint's place
+  and axes (its Joint Orient takes the parent's rotation) and its keys; parenting it back gives every frame its pose.
+- **Insert Joint keeps the child's Translate** (#978): a joint inserted under a script-made joint takes its parent's
+  axes, so a keyed child keeps reading its Translate keys.
 - **Nonlinear handle fits the CVs** (#974): Deform > Nonlinear (Bend, Flare, Sine, Squash, Twist, Wave) puts the
   handle at the centre of the object's CV box and scales it on all three axes by the box's largest half-width, like
   Maya; on a NURBS curve or surface that is the control points, on a Bezier curve its points and handles.
