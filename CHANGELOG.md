@@ -37,6 +37,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Option boxes keep their values** (#982): Mesh > Mirror, Soften/Harden Edges, Transfer Attributes, Add In-Between
+  Target, Add Combination Target, Create Pose Interpolator, Orient Joint, Mirror Joints, Connect Joint and Prune Small
+  Weights keep the values last applied or saved in their option box; the plain menu item, marking menu entry and shelf
+  button run with them, like Maya, and Reset Settings brings back the start values.
 - **Mirror Joints copies the pose** (#980): at a posed or keyed frame the copies take that frame's Translate
   (mirrored), Rotate and Scale, like Maya; with Behavior the copied chain is the exact mirror of the posed chain.
 - **A child joint's Translate moves it** (#979): changing or keying Translate of a child joint (Channel Box,
