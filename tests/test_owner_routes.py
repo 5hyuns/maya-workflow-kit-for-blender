@@ -4215,3 +4215,25 @@ def test_joint_rest_edit_order_rows():
             }),
         ])
     _clean()
+
+
+def test_mirror_joints_copy_rotate_rows():
+    """Mirror Joints' copies keep the source Rotate and Rotate Order in every mode: from Pose mode now, from Edit mode
+    (Tab, the Move tool on joints) when the session ends (joint_common.after_rest_edit), both through
+    joints.set_copy_rotate."""
+    import test_joint_rest_edit_order_one_rule as rest
+    import test_mirror_joints_mode_one_rule as mm
+
+    def chain():
+        return rest._chain(True)
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Mirror Joints copies the source Rotate", "operators.joints.set_copy_rotate", chain, {
+                "Skeleton > Mirror Joints (Pose mode)": lambda arm: mm._mirror(arm, 'POSE', "BEHAVIOR"),
+                "Skeleton > Mirror Joints (Edit mode)": lambda arm: mm._mirror(arm, 'EDIT', "BEHAVIOR"),
+                "Skeleton > Mirror Joints Options (Edit mode)": lambda arm: mm._mirror(arm, 'EDIT', "ORIENTATION"),
+            }),
+        ])
+    _clean()

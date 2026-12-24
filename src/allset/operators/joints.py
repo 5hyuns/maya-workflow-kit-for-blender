@@ -22,6 +22,7 @@ from .. import results
 from . import naming, scene_axes
 from .joint_common import (_cb, begin_rest_edit, CHILD_ORDER, child_order_key, _InEditMode, JOINT_BASE,
                            next_joint_name, SKELETON_BASE, end_rest_edit, end_rest_edits, stamp_last,
+                           after_rest_edit,
                            taken_joint_names)  # noqa: F401
 from .joint_frames import (armature_world, _first_child, fix_frames, JOINT_AXES, joint_frame, _maya_axes,
                            maya_bone_frame, MAYA_FRAME, maya_frame, maya_frames, MAYA_WORLD, orient_bones, orient_new,
@@ -265,6 +266,7 @@ def mirror(ob, names, plane="XZ", behavior=True, search="", replace=""):
         chain = with_descendants(ebs, names)
         taken = taken_joint_names() | {eb.name for eb in ebs}
         made = {}
+        kept = {name: source_rotate(ob, name) for name in chain}      # read before the edit: Edit mode keeps the pose
         for name in chain:                                     # parents come before children
             src = ebs[name]
             rot = refl @ src.matrix.to_3x3()
@@ -288,28 +290,43 @@ def mirror(ob, names, plane="XZ", behavior=True, search="", replace=""):
                 dst.parent = parent
             made[name] = dst.name
             new_names.append(dst.name)
-    if ob.mode != 'EDIT':
-        copy_rotate(ob, made)
+    # the copies' pose bones exist once Edit mode ends: run from Edit mode (Tab, the Move tool on joints) the copies get
+    # the source Rotate when the session ends, like a run from Pose / Object mode gets it now (joint_common)
+    after_rest_edit(ob, lambda: set_copy_rotate(ob, {made[n]: kept[n] for n in chain}))
     return new_names
 
 
-def copy_rotate(ob, pairs):
-    """Maya Mirror Joints copies the rotate values (both functions:
-    dst r = src r). ``pairs`` {source: copy}; same Maya rotate in
-    each joint's own axes, also when their bones differ from their Maya frames."""
-    for src, dst in pairs.items():
-        ps, pd = ob.pose.bones.get(src), ob.pose.bones.get(dst)
-        if ps is None or pd is None:
+def source_rotate(ob, name):
+    """What Mirror Joints copies from joint ``name``: its Maya rotation about its own axes, its Maya Rotate Order (None
+    for a Quaternion joint) and its bone Euler values."""
+    from ..ui import cb_nodes
+    ps = ob.pose.bones.get(name)
+    if ps is None:
+        return None
+    a_s = _maya_axes(ps.bone)
+    return a_s.transposed() @ ps.matrix_basis.to_3x3() @ a_s, cb_nodes.rotate_order(ps), ps.rotation_euler.copy()
+
+
+def set_copy_rotate(ob, copies):
+    """Give each copy (``copies`` {copy: ``source_rotate``}) its source's rotate: Maya Mirror Joints copies the rotate
+    values (both functions: dst r = src r), the same Maya rotate in each joint's own axes, also when their bones
+    differ from their Maya frames."""
+    from ..ui import cb_nodes
+    for dst, kept in copies.items():
+        pd = ob.pose.bones.get(dst)
+        if pd is None or kept is None:
             continue
-        a_s, a_d = _maya_axes(ps.bone), _maya_axes(pd.bone)
-        r_m = a_s.transposed() @ ps.matrix_basis.to_3x3() @ a_s
+        r_m, order, src_euler = kept
+        a_d = _maya_axes(pd.bone)
         q = (a_d @ r_m @ a_d.transposed()).to_quaternion()
         # a Maya joint rotates by Euler values: the copy keeps the source's Maya order, xyz otherwise
-        from ..ui import cb_nodes
-        order = cb_nodes.rotate_order(ps)
-        euler = order is not None
         pd.rotation_mode = cb_nodes.euler_mode(pd, order or 'XYZ')
-        pd.rotation_euler = q.to_euler(pd.rotation_mode, ps.rotation_euler) if euler else q.to_euler(pd.rotation_mode)
+        pd.rotation_euler = q.to_euler(pd.rotation_mode, src_euler) if order else q.to_euler(pd.rotation_mode)
+
+
+def copy_rotate(ob, pairs):
+    """Mirror Joints' rotate copy for joints that exist now: ``pairs`` {source: copy}."""
+    set_copy_rotate(ob, {dst: source_rotate(ob, src) for src, dst in pairs.items()})
 
 
 class ALLSET_OT_mirror_joints(bpy.types.Operator):

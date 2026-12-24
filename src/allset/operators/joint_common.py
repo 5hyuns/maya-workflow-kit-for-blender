@@ -55,9 +55,11 @@ def next_joint_name(base=JOINT_BASE, extra=()):
 # ``begin_rest_edit`` remembers each joint's Maya order and Rotate before the bones change; ``end_rest_edit``, once
 # Edit mode is left, gives every joint whose axes now lie on other bone axes its order and Rotate values back.
 # ``_InEditMode`` does both; entries that switch modes themselves call them, and joint_edit's Edit-mode watch catches
-# an Edit-mode session of the user's own (Tab, the Move tool on joints).
+# an Edit-mode session of the user's own (Tab, the Move tool on joints). ``after_rest_edit`` runs a step that needs the
+# new joints' pose (Mirror Joints giving its copies the source Rotate) at the same moment: now out of Edit mode, or when
+# the session ends in it.
 
-_rest_edits = {}        # armature session_uid -> {joint: (Maya order, Maya Rotate, axis map)}
+_rest_edits = {}        # armature session_uid -> (name, {joint: (Maya order, Maya Rotate, axis map)}, [after steps])
 
 
 def _rest_key(ob):
@@ -83,10 +85,20 @@ def begin_rest_edit(ob):
     key = _rest_key(ob)
     if ob.mode == 'EDIT':
         if key not in _rest_edits:
-            _rest_edits[key] = (ob.name, _rotate_orders(ob))
+            _rest_edits[key] = (ob.name, _rotate_orders(ob), [])
         return
     end_rest_edit(ob)
-    _rest_edits[key] = (ob.name, _rotate_orders(ob))
+    _rest_edits[key] = (ob.name, _rotate_orders(ob), [])
+
+
+def after_rest_edit(ob, step):
+    """Run ``step()`` once skeleton ``ob``'s joints have their pose bones: now out of Edit mode, else when the Edit-mode
+    session ends (``end_rest_edit``, after the joints there before got their order back)."""
+    if ob.mode != 'EDIT':
+        step()
+        return
+    begin_rest_edit(ob)
+    _rest_edits[_rest_key(ob)][2].append(step)
 
 
 def end_rest_edit(ob):
@@ -108,13 +120,15 @@ def end_rest_edit(ob):
         pb.rotation_mode = cb_nodes.euler_mode(pb, order)
         pb.rotation_euler = cb_nodes.joint_rotation(pb, r)
         out.append(name)
+    for step in entry[2]:
+        step()
     return out
 
 
 def end_rest_edits():
     """``end_rest_edit`` for every skeleton that has left Edit mode (joint_edit's watch, after the user's session)."""
     out = []
-    for key, (name, _kept) in list(_rest_edits.items()):
+    for key, (name, *_kept) in list(_rest_edits.items()):
         ob = bpy.data.objects.get(name)
         if ob is None or ob.type != 'ARMATURE' or _rest_key(ob) != key:
             _rest_edits.pop(key, None)
