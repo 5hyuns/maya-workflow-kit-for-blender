@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **Viewport speed with a live Duplicate Face or Extrude node** (#972): the manipulator and In-View Editor no
+  longer re-read every node face on each redraw, so an idle live node on a large selection draws about as fast as
+  the mesh did before.
 - **Separate on Duplicate and Extract** (#971): only the new faces come out as their own object; the rest of the
   mesh stays one object with all its shells, hidden faces, modifiers and vertex groups, under a group with the
   original name, like Maya.
