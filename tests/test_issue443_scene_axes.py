@@ -85,6 +85,7 @@ def test_constraint_axes_and_scale_offset():
     _run("point_constraint", {"all": False, "y": True})
     con = drv.constraints[-1]
     assert (con.use_x, con.use_y, con.use_z) == (False, True, False)
+    drv.constraints.clear()            # a parent after a point is built differently (both kept, the parent wins)
     _select(tgt, drv)
     _run("parent_constraint", {"all_t": False, "tz": True, "all_r": False, "ry": True})
     con = drv.constraints[-1]

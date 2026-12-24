@@ -231,6 +231,11 @@ def test_constraint_windows():
     con = drv.constraints[-1]
     assert con.type == 'COPY_ROTATION' and con.use_y and not con.use_x and not con.use_z    # Y = the scene's Y
     _select(tgt, drv)
+    # translate and rotate both constrained: Maya's parent constraint fails ("Object is already connected.")
+    res = ow.run(ow._BY_KEY["parent_constraint"], bpy.context, {"maintain_offset": False})
+    assert isinstance(res, str) and "Object is already connected." in res, res
+    drv.constraints.clear()
+    _select(tgt, drv)
     _run("parent_constraint", maintain_offset=False)
     assert drv.constraints[-1].type == 'CHILD_OF'
 
