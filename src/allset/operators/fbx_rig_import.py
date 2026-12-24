@@ -452,7 +452,9 @@ def _rebuild(context, arm, joints, parents, scratch, f0, tree, fps):
         exact = perm is not None and _close3(k_rot @ _rot(j.pre), c.transposed()) and not any(j.post)
         rnames = j.channel_names("r")
         from ..ui import cb_nodes
-        mode = cb_nodes.joint_bone_rotation_mode(pb, j.order)    # the file's rotate order in the joint's own axes
+        # the file's rotate order in the joint's own axes: the file's axes when its Rotate keys are copied onto bone
+        # axes (they turn about those), else the joint's axes (the dense curves are resampled in that mode)
+        mode = cb_nodes.joint_bone_rotation_mode(pb, j.order, perm if exact else None)
         if exact:
             pb.rotation_mode = mode
             for i in range(3):
