@@ -474,10 +474,22 @@ class ALLSET_OT_select_all(bpy.types.Operator):
         return context.mode == 'OBJECT' and context.view_layer is not None
 
     def execute(self, context):
+        from . import select_all as owner        # Maya Select > All / Inverse / Deselect All
+        if self.action == 'SELECT':
+            return owner.select_all(context)
+        if self.action == 'INVERT':
+            error = owner.invert_selection(context)
+            if error:
+                self.report({'ERROR'}, error)
+                return {'CANCELLED'}
+            return {'FINISHED'}
+        if self.action == 'DESELECT':
+            owner.deselect_all(context)
+            return {'FINISHED'}
         from .dag import drop_hidden_picks
         drop_hidden_picks(context)
         result = bpy.ops.object.select_all(action=self.action)
-        if 'FINISHED' in result and self.action != 'DESELECT':
+        if 'FINISHED' in result:
             drop_hidden_skeletons(context)
         return result
 

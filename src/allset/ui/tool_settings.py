@@ -743,7 +743,12 @@ class ALLSET_OT_ts_option(bpy.types.Operator):
     value: bpy.props.StringProperty(options={'SKIP_SAVE'})
 
     def execute(self, context):
-        if not apply_option(context, self.option, self.value):
+        try:
+            if not apply_option(context, self.option, self.value):
+                return {'CANCELLED'}
+        except RuntimeError as ex:      # a Maya error of the command behind the button (Toggle All: Inverse)
+            from ..operators import maya_errors
+            maya_errors.report_nested(self, ex)
             return {'CANCELLED'}
         for area in context.screen.areas if context.screen else ():
             area.tag_redraw()
