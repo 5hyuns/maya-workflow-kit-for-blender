@@ -138,7 +138,16 @@ def is_locked(ob, key):
     c = MAIN_BY_KEY.get(key)
     if c is None or c[4] not in _LOCK_PROP:
         return False
-    return bool(getattr(ob, _LOCK_PROP[c[4]])[c[3]])
+    return bool(getattr(ob, _LOCK_PROP[c[4]])[_lock_index(ob, c)])
+
+
+def _lock_index(ob, c):
+    """The lock_* component of MAIN channel ``c``: a joint's Translate locks the bone location component it moves
+    along (``cb_nodes.joint_lock_index``)."""
+    if c[4] == "LOC" and is_bone(ob):
+        from .cb_nodes import joint_lock_index
+        return joint_lock_index(ob, c[3])
+    return c[3]
 
 
 def set_locked(ob, key, locked):
@@ -157,7 +166,7 @@ def set_locked(ob, key, locked):
     if c is None or c[4] not in _LOCK_PROP:
         return False
     arr = getattr(ob, _LOCK_PROP[c[4]])
-    arr[c[3]] = locked
+    arr[_lock_index(ob, c)] = locked
     return True
 
 

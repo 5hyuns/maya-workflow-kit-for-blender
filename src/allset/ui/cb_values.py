@@ -11,7 +11,7 @@ import bpy
 from .. import compat
 from . import cb_entry
 
-from .cb_nodes import full_path, is_bone, joint_translate, lead, set_joint_translate
+from .cb_nodes import full_path, is_bone, joint_location_indices, joint_translate, lead, set_joint_translate
 from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX,
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
@@ -287,6 +287,15 @@ def _non_euler_rot(ob, kind):
     return kind == "ROT" and getattr(ob, "rotation_mode", 'XYZ') in ('QUATERNION', 'AXIS_ANGLE')
 
 
+def joint_curve_indices(ob, key):
+    """The bone location curve indices behind joint ``ob``'s Translate channel ``key``
+    (``cb_nodes.joint_location_indices``), None when ``key`` is no joint Translate."""
+    c = MAIN_BY_KEY.get(key)
+    if c is None or c[4] != "LOC" or not is_bone(ob):
+        return None
+    return joint_location_indices(ob, c[3])
+
+
 def get_value(ob, key):
     path, idx, kind = channel_path(key)
     if kind == 'MODEL':
@@ -445,7 +454,7 @@ def field_channel(struct, name, index):
 def keyframe(ob, key, keytype='KEYFRAME', indices=None, frame=None):
     """Key channel ``key`` of ``ob`` at the current frame (the S key, Key Selected, Auto Key). ``indices``: for a
     joint's Translate, only these components of the bone's location (Auto Key keys the ones that changed); without it
-    all three. ``frame`` (a SHAPES / INPUTS channel: the script command setKeyframe -time): the key goes at that time
+    the ones the channel reads (``joint_curve_indices``). ``frame`` (a SHAPES / INPUTS channel: the script command setKeyframe -time): the key goes at that time
     with the channel's value now."""
     if is_locked(ob, key):
         # like Maya: a locked channel is never keyed (Key Selected, Key All Keyable, S, setKeyframe)
@@ -475,10 +484,10 @@ def keyframe(ob, key, keytype='KEYFRAME', indices=None, frame=None):
         from .. import rotation_display
         path, idx = rotation_display.curve_path(ob), -1
     elif kind == "LOC" and is_bone(ob):
-        # a joint's Translate X / Y / Z mixes the bone's location components (rest axes): key all three
-        if indices is not None:
-            return any([keyframe_index(ob, path, i, keytype) for i in sorted(indices)])
-        idx = -1
+        # like Maya, a joint's Translate X keys translateX alone: the bone location components it reads
+        if indices is None:
+            indices = joint_curve_indices(ob, key)
+        return any([keyframe_index(ob, path, i, keytype) for i in sorted(indices)])
     if kind in ("SHAPE", "INPUT"):
         owners = [shape_owner(ob, key)] if kind == "SHAPE" else input_owners(ob, key)
         done = False
@@ -599,6 +608,9 @@ def fcurve(ob, key):
         from .. import rotation_display
         path = full_path(ob, rotation_display.curve_path(ob))
         return None if path is None else next((fc for i in range(4) for fc in [fcs.find(path, index=i)] if fc), None)
+    if joint_curve_indices(ob, key) is not None:
+        from .cb_nodes import joint_lock_index
+        idx = joint_lock_index(ob, MAIN_BY_KEY[key][3])      # the component the channel reads most
     path = full_path(ob, path)
     return None if path is None else fcs.find(path, index=max(idx, 0))
 
@@ -620,6 +632,10 @@ def channel_fcurves(ob, key):
         from .. import rotation_display
         fcs, path = _fcurves(ob), full_path(ob, rotation_display.curve_path(ob))
         return [fc for i in range(4) for fc in [fcs.find(path, index=i) if fcs is not None and path else None] if fc]
+    bone_loc = joint_curve_indices(ob, key)
+    if bone_loc is not None:
+        fcs, path = _fcurves(ob), full_path(ob, "location")
+        return [fc for i in bone_loc for fc in [fcs.find(path, index=i) if fcs is not None and path else None] if fc]
     fc = fcurve(ob, key)
     return [fc] if fc is not None else []
 

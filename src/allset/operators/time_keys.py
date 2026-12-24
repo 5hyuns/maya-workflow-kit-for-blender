@@ -161,11 +161,11 @@ def animated(node, key):
     if cb._non_euler_rot(node, kind):
         from .. import rotation_display
         path, idx = rotation_display.curve_path(node), -1
-    elif kind == "LOC" and cb.is_bone(node):
-        idx = -1                    # a joint's Translate X / Y / Z mixes the bone's location components
     path = cb.full_path(node, path)
+    # a joint's Translate: the bone location components it reads (cb_values.joint_curve_indices)
+    want = cb.joint_curve_indices(node, key) or ((idx,) if idx >= 0 else None)
     from .anim_layer_tracks import layer_curves, tracks
-    return any(fc.data_path == path and (idx < 0 or fc.array_index == idx)
+    return any(fc.data_path == path and (want is None or fc.array_index in want)
                for layer in tracks(node.id_data) for fc in layer_curves(node.id_data, layer))
 
 

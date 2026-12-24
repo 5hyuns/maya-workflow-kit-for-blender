@@ -414,9 +414,9 @@ def key_now(nodes, scene=None, only=None):
 
 
 def key_channels(ob, keys, scene=None):
-    """``key_now`` for Channel Box channels ``keys`` of ``ob`` (a node or a joint): only the curves behind them (all
-    three bone location curves for a joint's Translate, which mixes them; a deformer node's attribute on every
-    object the node deforms, ``cb_values.input_curve_sets``)."""
+    """``key_now`` for Channel Box channels ``keys`` of ``ob`` (a node or a joint): only the curves behind them (the
+    bone location curves a joint's Translate reads, ``cb_values.joint_curve_indices``; a deformer node's attribute
+    on every object the node deforms, ``cb_values.input_curve_sets``)."""
     from ..ui import cb_values
     owners, only = [], {}
     for key in keys:
@@ -431,9 +431,10 @@ def key_channels(ob, keys, scene=None):
                 continue
             paths = only.setdefault(owner.as_pointer(), set())
             paths.update((fc.data_path, fc.array_index) for fc in cb_values.channel_fcurves(ob, key))
-            if cb_values.is_bone(ob) and key in ("tx", "ty", "tz"):
+            bone_loc = cb_values.joint_curve_indices(ob, key)
+            if bone_loc is not None:
                 loc = ob.path_from_id("location")
-                paths.update((loc, i) for i in range(3))
+                paths.update((loc, i) for i in bone_loc)
         except (ReferenceError, AttributeError, KeyError, TypeError, ValueError):
             continue
         owners.append(owner)

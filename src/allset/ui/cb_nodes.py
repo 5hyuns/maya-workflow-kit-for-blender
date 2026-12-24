@@ -66,6 +66,35 @@ def set_joint_translate(pb, t):
     pb.location = b.matrix_local.to_3x3().normalized().transposed() @ offset
 
 
+def joint_translate_axes(pb):
+    """The 3x3 matrix that turns joint ``pb``'s bone location into its Maya Translate (``joint_translate`` = this @
+    ``pb.location`` + a fixed offset): row i says which bone location components Translate X / Y / Z reads."""
+    rest = pb.bone.matrix_local.to_3x3().normalized()
+    if pb.parent is None:
+        return pb.id_data.matrix_basis.to_3x3() @ rest
+    from ..operators import joint_frames
+    return joint_frames.translate_frame(pb.bone.parent, pb.id_data).transposed() @ rest
+
+
+def joint_location_indices(pb, axis):
+    """The bone location components (0 - 2) Maya Translate ``axis`` (0 = X) of joint ``pb`` reads: one when the
+    joint's Translate axes lie along the bone's axes (a root joint, a joint whose orient is a quarter turn), more
+    when they don't. The one rule for which curves keying, cutting and reading one joint Translate channel touch,
+    like Maya, where each of translateX / Y / Z has its own curve."""
+    row = joint_translate_axes(pb)[axis]
+    top = max(abs(v) for v in row)
+    return tuple(j for j in range(3) if abs(row[j]) > top * 1e-5) if top > 0.0 else (axis,)
+
+
+def joint_lock_index(pb, axis):
+    """The bone location component that carries Maya Translate ``axis``'s lock: the one it reads most (one component
+    per axis, never shared), so a lock on Translate X stops the move along that axis and keeps Y and Z free."""
+    import itertools
+    a = joint_translate_axes(pb)
+    best = max(itertools.permutations(range(3)), key=lambda p: sum(abs(a[i][p[i]]) for i in range(3)))
+    return best[axis]
+
+
 MAYA_ROTATE_ORDERS = ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX')    # Maya's Rotate Order menu (rotateOrder 0 - 5)
 
 

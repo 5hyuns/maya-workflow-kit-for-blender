@@ -88,7 +88,8 @@ def _channel_filter(context, node):
             continue
         full = cb.full_path(node, path)
         if full:
-            allowed.add((full, max(idx, 0)))
+            # a joint's Translate: the bone location components it reads (cb_values.joint_curve_indices)
+            allowed.update((full, i) for i in cb.joint_curve_indices(node, k) or (max(idx, 0),))
     return allowed or None      # nothing selected in the Channel Box: every channel
 
 

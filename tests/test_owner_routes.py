@@ -3848,3 +3848,50 @@ def test_reorder_deformer_parts_rows():
              }),
         ])
     _clean()
+
+
+# --- One joint Translate channel: keyed, cut and locked alone --------------------------------------------------------
+
+def test_joint_translate_channel_rows():
+    """Which bone location curve a joint's Translate X stands for has one owner (cb_nodes.joint_location_indices):
+    Key Selected, Breakdown Selected, S, setKeyframe -at, Set Key on Animated, cutKey -at and Delete Selected key or
+    cut only that curve, like an object's Translate X; its lock has one owner too (cb_nodes.joint_lock_index: Lock
+    Selected and Unlock Selected)."""
+    def joint():
+        import test_joint_delete_one_rule as jd
+        _clean()
+        jd._clean()
+        cmds.select(clear=True)
+        cmds.joint(p=(0, 0, 0))
+        cmds.joint(p=(2, 0, 0))
+        jd._pick_joints(["joint2"])
+        cb.set_selected_channels(["tx"])
+        return bpy.context.view_layer.objects.active.pose.bones["joint2"]
+
+    def keyed():
+        pb = joint()
+        cmds.setKeyframe(at="translate")
+        return pb
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Key one joint Translate channel", "ui.cb_nodes.joint_location_indices", joint, {
+                "Channel Box Key Selected": lambda _s: _ok(bpy.ops.allset.cb_key_selected()),
+                "Channel Box Breakdown Selected": lambda _s: _ok(bpy.ops.allset.cb_breakdown_selected()),
+                "S": lambda _s: _mod("operators.time_keys").set_key(bpy.context),
+                "script setKeyframe -at": lambda _s: cmds.setKeyframe(at="translateX"),
+            }),
+            ("Find one joint Translate channel's curve", "ui.cb_nodes.joint_location_indices", keyed, {
+                "Key > Set Key on Animated": lambda _s: _mod("operators.time_keys").set_key(bpy.context,
+                                                                                             animated_only=True),
+                "script cutKey -at": lambda _s: cmds.cutKey("joint2", at="translateX", clear=True),
+                "Channel Box Delete Selected": lambda _s: _ok(bpy.ops.allset.cb_delete_keys()),
+                "script keyframe -q -at": lambda _s: cmds.keyframe("joint2", q=True, at="translateX", kc=True),
+            }),
+            ("Lock one joint Translate channel", "ui.cb_nodes.joint_lock_index", joint, {
+                "Channel Box Lock Selected": lambda _s: _ok(bpy.ops.allset.cb_lock(lock=True)),
+                "Channel Box Unlock Selected": lambda _s: _ok(bpy.ops.allset.cb_lock(lock=False)),
+            }),
+        ])
+    _clean()

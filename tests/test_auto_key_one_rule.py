@@ -181,8 +181,8 @@ def test_scale_command_keys_a_keyed_scale():
 # --- a joint -------------------------------------------------------------------------------------------------------
 
 def _joint(keyed="tx"):
-    """A two-joint chain; the child's channel ``keyed`` is keyed at frame 1 like the S key keys it (Translate: the
-    three bone location curves); Auto Key on at frame 10."""
+    """A two-joint chain; the child's channel ``keyed`` is keyed at frame 1 ("tx": Translate X, Y and Z, each on the
+    bone location curve it reads); Auto Key on at frame 10."""
     _clear()
     cmds.select(clear=True)
     cmds.joint(p=(0, 0, 0))
@@ -190,7 +190,7 @@ def _joint(keyed="tx"):
     arm = bpy.context.object
     bpy.ops.object.mode_set(mode='POSE')
     pb = arm.pose.bones[1]
-    assert cb.keyframe(pb, keyed)
+    assert all([cb.keyframe(pb, k) for k in (("tx", "ty", "tz") if keyed == "tx" else (keyed,))])
     _at_ten()
     return arm, pb
 

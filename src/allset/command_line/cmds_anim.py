@@ -193,6 +193,11 @@ def refresh(touched):
             if owner is not None:
                 creation_keys.sync_owner(owner, frame)
             continue
+        if cb.joint_curve_indices(ob, key) is not None:     # a joint's Translate: its bone location curves
+            for c in cb.channel_fcurves(ob, key):
+                if len(c.keyframe_points):
+                    ob.location[c.array_index] = c.evaluate(frame)
+            continue
         value = fc.evaluate(frame)
         if kind == "VIS":
             ob.hide_viewport = value >= 0.5
