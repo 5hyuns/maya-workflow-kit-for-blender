@@ -3718,3 +3718,24 @@ def test_select_all_inverse_deselect_rows():
             }),
         ])
     _clean()
+
+
+# --- Select > Inverse with hidden picks ---------------------------------------------------------------------------
+
+def test_select_inverse_hidden_rows():
+    """Select > Inverse with a hidden object picked (pCube1 hidden, pCube1 + pSphere1 picked) reaches the one owner
+    (operators/select_all.invert_selection) from the Select menu, Ctrl+Shift+I and the marking menu."""
+    import test_select_all_inverse_one_rule as sa
+    import test_select_inverse_hidden_one_rule as sh
+
+    def scene():
+        sh._scene()
+        cmds.select(["pCube1", "pSphere1"])
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Select > Inverse, hidden picks", "operators.select_all.invert_selection", scene, {
+                name: (lambda e: lambda _s: e())(e) for name, e in sa.INVERSE.items()}),
+        ])
+    _clean()

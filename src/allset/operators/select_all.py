@@ -7,9 +7,10 @@ components (Blender's mesh select all).
 - Select All: the visible objects, in creation order (the kit Outliner's numbers), the last created the lead; the
   hidden objects and the nodes picked by name (polyCube1, ffd1) leave the selection. Skeletons whose root joint is
   hidden are left out.
-- Inverse: the visible objects swap selected / not selected; the nodes picked by name stay, ahead of the objects;
-  the objects that join come in creation order, the last one the lead. With only nodes picked the selection
-  empties; with nothing picked nothing changes and Maya's error is returned.
+- Inverse: the visible objects swap selected / not selected; the hidden objects picked stay picked, and so do the
+  nodes picked by name (ahead of the objects); the objects that join come in creation order after the hidden ones,
+  the last one the lead. With only nodes or hidden objects picked the selection empties; with nothing picked
+  nothing changes and Maya's error is returned.
 - Deselect All: nothing picked (objects, joints, nodes), back to object mode.
 """
 
@@ -52,7 +53,9 @@ def invert_selection(context):
     objects = [ob for ob in dag.picked(context) if ob is not None]
     if not objects and not nodes:
         return INVERT_ERROR
-    if not objects:                      # only nodes picked (polyCube1, ffd1): the selection empties
+    hidden = [ob for ob in dag.hidden_picks(context) if not ob.visible_get()]
+    if not [ob for ob in objects if ob not in hidden]:
+        # only nodes (polyCube1, ffd1) or only hidden objects picked: the selection empties
         dag.drop_hidden_picks(context)
         dag.set_picked(context, [])
         return None
@@ -61,7 +64,7 @@ def invert_selection(context):
     bpy.ops.object.select_all(action='INVERT')
     drop_hidden_skeletons(context)
     now = [ob for ob in context.view_layer.objects.selected if ob not in before]
-    _lead_last(context, _creation_ordered(context, now))
+    _lead_last(context, hidden + _creation_ordered(context, now))   # the hidden picks stay, ahead
     if nodes:
         cb_nodes.set_picked_nodes(nodes, first=True, context=context)
     return None
