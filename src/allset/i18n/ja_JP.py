@@ -3405,7 +3405,6 @@ STRINGS = {
     'Playback Range = Animation Range': '再生範囲 = アニメーション範囲',
     'Playback Speed': '再生速度',
     'Playblast': 'プレイブラスト',
-    'Playblast...': 'プレイブラスト...',
     'Plugin Shapes': 'プラグインシェイプ',
     'Plus Minus Average': 'プラスマイナス平均',
     'Point': 'ポイント',
