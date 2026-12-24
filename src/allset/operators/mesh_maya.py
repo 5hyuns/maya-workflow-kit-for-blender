@@ -70,18 +70,23 @@ def _bake_world(ob):
 
 
 def combine(context, objects):
-    """Maya Combine: one new mesh named after the first selected, pivot at the bounding-box centre."""
-    active = context.view_layer.objects.active
-    if active not in objects:
-        active = objects[-1]
-    first = _first_selected(objects, active)
-    base = naming.base_name(first.name)
-    sources = [o.name for o in objects]
-    for o in context.selected_objects:
-        o.select_set(o in objects)
-    context.view_layer.objects.active = active
-    point_key_move.bring(active, [o for o in objects if o is not active])
-    bpy.ops.object.join()
+    """Maya Combine: one new mesh at the world root, its faces in the order the meshes were picked, named after the
+    first picked (with the next number while a picked mesh at the world root keeps that name, as Maya leaves the
+    picked transforms behind), pivot at the bounding-box centre."""
+    order = pick_sequence(context, objects)
+    first = order[0]
+    name = first.name
+    sources = {o.name for o in objects if o.parent is None}
+    if first.data.users > 1:
+        first.data = first.data.copy()          # other objects keep the mesh they share with it
+    point_key_move.bring(first, order[1:])
+    for other in order[1:]:          # one at a time: each mesh's faces after those of the meshes picked before it
+        for o in context.selected_objects:
+            o.select_set(False)
+        first.select_set(True)
+        other.select_set(True)
+        context.view_layer.objects.active = first
+        bpy.ops.object.join()
     ob = context.view_layer.objects.active
     if ob.data.animation_data is not None:
         point_key_guard.check(ob.data)          # the joined vertices get their keys
@@ -89,7 +94,13 @@ def combine(context, objects):
     _bake_world(ob)
     context.view_layer.update()
     freeze.center_pivot(context, [ob])
-    _maya_rename(ob, base, sources)
+    ob.name = "~combine"
+    base = naming.base_name(name)
+    naming.drop_orphans(bpy.data.objects, base)
+    naming.drop_orphans(bpy.data.meshes, f"{base}Shape")
+    ob.name = naming.free_name(name, {o.name for o in bpy.data.objects if o is not ob} | sources)
+    if ob.data.users == 1:
+        ob.data.name = naming.numbered_shape(ob.name)
     return ob
 
 
