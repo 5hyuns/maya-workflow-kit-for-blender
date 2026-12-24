@@ -37,6 +37,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
   selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
   All clears selected nodes too.
+- **A lattice deforms in world space** (#973): moving an object under a lattice slides it through the lattice,
+  so its points take the deformation of where they move to and points outside the box are left alone, like Maya;
+  on a curve the lattice box fits the CVs, and the CVs of a whole curve are judged inside or outside on every update.
 - **Viewport speed with a live Duplicate Face or Extrude node** (#972): the manipulator and In-View Editor no
   longer re-read every node face on each redraw, so an idle live node on a large selection draws about as fast as
   the mesh did before.
