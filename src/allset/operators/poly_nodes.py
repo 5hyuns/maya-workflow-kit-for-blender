@@ -363,12 +363,11 @@ class ALLSET_OT_extract(bpy.types.Operator):
         unit = units.maya_unit(context.scene)
         for ob in obs:          # the faces cut free in place, marked, then each piece an object (Mesh > Separate)
             bm = bmesh.from_edit_mesh(ob.data)
+            duplicate_face.number_faces(bm)
             _build_extract(bm, dict(duplicate_face.DEFAULTS), unit, ob)
-            mark = bm.faces.layers.int.get(duplicate_face.COPY) or bm.faces.layers.int.new(duplicate_face.COPY)
-            for f in bm.faces:
-                f[mark] = int(f.select)
+            duplicate_face.mark_copies(bm)
             bmesh.update_edit_mesh(ob.data)
-        show_pieces(context, duplicate_face._separate_copies(context, obs), params)
+        show_pieces(context, *duplicate_face._separate_copies(context, obs), params=params)
         return {'FINISHED'}
 
 
@@ -390,28 +389,26 @@ def _extract_pieces(bm):
     return count
 
 
-def show_pieces(context, pieces, params):
-    """Separated Extract / Duplicate pieces: each keeps a polyChipOff node placing its faces by ``params`` (object
-    mode). Like Maya, the rest of each separated mesh is selected with the pieces, the last piece is the lead
-    (active), and the node's manipulator and In-View Editor show on it."""
+def show_pieces(context, pieces, every, params):
+    """Separated Extract / Duplicate pieces: each copy in ``pieces`` keeps a polyChipOff node placing its faces by
+    ``params`` (object mode). Like Maya, every piece of the separated meshes (``every``, in their numbering) is
+    selected in that order, so the last one is the lead (active); the node's manipulator and In-View Editor show on
+    the last copy while it is the lead."""
     unit = units.maya_unit(context.scene)
     made = [p for p in pieces if extrude.record_object(context, p, PIECE, params, unit) is not None]
     from . import pick_order
-    for p in pieces:            # the rest first, then the pieces: Maya's pick order, so the last piece stays the lead
-        p.select_set(False)
-    for grp in {p.parent for p in pieces if p.parent is not None}:
-        for child in grp.children:
-            if child.type == 'MESH' and child.visible_get() and child not in pieces:
-                child.select_set(True)
-    pick_order.ordered(context)
-    for p in pieces:
+    for o in context.selected_objects:
+        o.select_set(False)
+    picked = [p for p in every if p.visible_get()]
+    for p in picked:
         p.select_set(True)
+    view_layer = context.view_layer
+    if picked:
+        view_layer.objects.active = picked[-1]
+        pick_order.set_order(context, picked)
     if made:
-        view_layer = context.view_layer
-        view_layer.objects.active = made[-1]
-        pick_order.ordered(context)
         extrude.SHOWN.clear()
-        extrude.SHOWN["ob"] = view_layer.objects.active.name
+        extrude.SHOWN["ob"] = made[-1].name
     return made
 
 

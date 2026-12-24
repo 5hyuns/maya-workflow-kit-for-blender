@@ -11,11 +11,12 @@ the centre of the selected faces' bounding box. Order: local scale, offset, loca
 world scale, rotate and translate. A vertex the joined copies share takes the mean of where each of its faces puts it.
 
 Duplicate Options: Separate duplicated faces (on by default, like Maya) then makes each copied piece an object of its
-own and leaves the rest of the mesh one object with all its other shells (the pieces become ``polySurfaceN`` under a
-group with the mesh's name, the copies first); the copies and
-the rest of the mesh are then selected, each copy keeps the polyChipOff node (poly_nodes.show_pieces) and its
-manipulator and In-View Editor show on the last copy (active) in object mode, like Maya. Off: the copies stay in the
-mesh with the node's manipulator. Offset is the window's second value.
+own (mesh_maya.separate, Maya's Separate of the copies): with at most one other shell left, that shell is a piece too
+and the pieces are numbered by their lowest face number (the copies come after every other face); with two or more,
+those stay one object, numbered last. The pieces become ``polySurfaceN`` under a group with the mesh's name and are
+selected in that order, the last one the lead (active); each copy keeps the polyChipOff node
+(poly_nodes.show_pieces), whose manipulator and In-View Editor show on the last copy in object mode while it is the
+lead. Off: the copies stay in the mesh with the node's manipulator. Offset is the window's second value.
 """
 
 import bmesh
@@ -155,32 +156,53 @@ SPEC = extrude.add_spec(extrude.Spec(
 
 
 COPY = "allset_duplicate_copy"     # face attribute marking the copies while the mesh is separated
+NUMBER = "allset_chip_number"      # face attribute: the face numbers that order the separated pieces
+
+
+def number_faces(bm):
+    """Give every face of ``bm`` its index as its number (``NUMBER``). Like Maya, Extract keeps the numbers of the
+    faces it cuts out (number before the cut: the copies take their face's number), Duplicate numbers its copies
+    after every other face (number after the copy)."""
+    layer = bm.faces.layers.int.get(NUMBER) or bm.faces.layers.int.new(NUMBER)
+    bm.faces.index_update()
+    for f in bm.faces:
+        f[layer] = f.index
+
+
+def mark_copies(bm):
+    """Mark the selected faces of ``bm`` (the copies) with ``COPY`` for ``_separate_copies``."""
+    mark = bm.faces.layers.int.get(COPY) or bm.faces.layers.int.new(COPY)
+    for f in bm.faces:
+        f[mark] = int(f.select)
 
 
 def _separate_copies(context, obs):
     """Separate duplicated / extracted faces, like Maya: in every mesh in ``obs`` only the shells of the new faces
-    (the ``COPY`` mark) become objects of their own; the rest of the mesh stays one object with all its other shells
-    (mesh_maya.separate). The copies end up selected and active, in object mode with the Move Tool."""
+    (the ``COPY`` mark) become objects of their own, unless at most one other shell is left (mesh_maya.separate).
+    Returns (the copies, every piece in Maya's numbering), in object mode with the Move Tool."""
     from . import mesh_maya
     bpy.ops.object.mode_set(mode='OBJECT')
     copies = []
+    every = []
     for ob in obs:
-        _grp, pieces = mesh_maya.separate(context, ob, COPY)
+        _grp, pieces = mesh_maya.separate(context, ob, COPY, NUMBER)
+        every += pieces
         for piece in pieces:
             attr = piece.data.attributes.get(COPY)
-            if attr is None:
-                continue
-            if any(d.value for d in attr.data):
+            if attr is not None and any(d.value for d in attr.data):
                 copies.append(piece)
-            piece.data.attributes.remove(attr)
+            for name in (COPY, NUMBER):
+                attr = piece.data.attributes.get(name)
+                if attr is not None:
+                    piece.data.attributes.remove(attr)
     for o in context.selected_objects:
         o.select_set(False)
-    for p in copies:
+    for p in every:
         p.select_set(True)
-    if copies:
-        context.view_layer.objects.active = copies[0]
+    if every:
+        context.view_layer.objects.active = every[-1]
     _move_tool(context)
-    return copies
+    return copies, every
 
 
 def _move_tool(context):
@@ -247,9 +269,8 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
                 continue
             if self.separate:      # copied in place; the node then places them on the separated pieces
                 _build(bm, dict(DEFAULTS), unit, ob)
-                mark = bm.faces.layers.int.get(COPY) or bm.faces.layers.int.new(COPY)
-                for f in bm.faces:
-                    f[mark] = int(f.select)
+                number_faces(bm)
+                mark_copies(bm)
                 bmesh.update_edit_mesh(ob.data)
                 done.append(ob)
             elif extrude.record_new(context, ob, bm, SPEC, params, unit) is not None:
@@ -259,7 +280,7 @@ class ALLSET_OT_duplicate_face(bpy.types.Operator):
             return {'CANCELLED'}
         if self.separate:
             from . import poly_nodes
-            poly_nodes.show_pieces(context, _separate_copies(context, done), params)
+            poly_nodes.show_pieces(context, *_separate_copies(context, done), params=params)
         return {'FINISHED'}
 
 

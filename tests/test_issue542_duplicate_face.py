@@ -105,14 +105,15 @@ def test_separate_makes_objects_and_selects_the_pieces():
     assert len(kids) == 3 and all(k.startswith("polySurface") for k in kids), kids
     faces = sorted(len(o.data.polygons) for o in grp.children)
     assert faces == [1, 1, 6], faces
-    # like Maya: the copies are numbered first, the rest of the mesh last
+    # like Maya: one shell is left without a copy, so the pieces go by lowest face number: the cube (the copies come
+    # after every other face) first, then the copies
     assert [len(bpy.data.objects[k].data.polygons)
-            for k in kids] == [1, 1, 6], kids
-    # the mesh and the copies are selected, the last copy is the lead (active)
+            for k in kids] == [6, 1, 1], kids
+    # the mesh and the copies are selected, the last piece (a copy) is the lead (active)
     sel = sorted(o.name for o in bpy.context.selected_objects)
     assert sel == kids, sel
     act = bpy.context.view_layer.objects.active
-    assert act.name == kids[-2] and len(act.data.polygons) == 1, act
+    assert act.name == kids[-1] and len(act.data.polygons) == 1, act
     assert all("allset_duplicate_copy" not in o.data.attributes for o in grp.children)
 
 

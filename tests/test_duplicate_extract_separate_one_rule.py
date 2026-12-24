@@ -1,8 +1,11 @@
 """Edit Mesh > Duplicate and Edit Mesh > Extract with their Separate option on a mesh of several shells, from every
 entry (menu item, option window, marking menu, shelf button, the operator), like Maya: Separate takes out only the
 shells of the new faces; the rest of the mesh stays one object with all its other shells (a shell a Mask modifier
-hides, faces hidden in edit mode), its modifiers and vertex groups. The pieces become ``polySurfaceN`` under a group
-with the mesh's name, the new faces first; the pieces are selected and nothing else. Separate off: one mesh, the new
+hides, faces hidden in edit mode), its modifiers and vertex groups, unless at most one shell without a new face is
+left: then that shell is a piece too. The pieces become ``polySurfaceN`` under a group with the mesh's name: with at
+most one such shell every piece is numbered by its lowest face number (Duplicate numbers its copies after every other
+face, Extract keeps the face numbers), with two or more the new faces' shells come first and the rest last. The
+pieces are selected in that order and nothing else, the last one the lead (active). Separate off: one mesh, the new
 faces selected. One undo brings back the start: the one mesh in face mode with its faces picked."""
 
 from importlib import import_module
@@ -108,7 +111,7 @@ def _start(ob=None):
 def _check_separated(new_faces, rest_faces):
     """Separate on: ``Human`` is a group of polySurface1 (the two new faces, one shell) and polySurface2 (the rest:
     shells A (with ``rest_faces[0]`` faces), B, C, D; hidden faces, Mask modifier and vertex group kept); both
-    selected, polySurface1 active."""
+    selected, polySurface2 (the last piece) active."""
     assert bpy.context.mode == 'OBJECT', bpy.context.mode
     grp = bpy.data.objects.get(NAME)
     assert grp is not None and grp.type == 'EMPTY', grp
@@ -122,7 +125,7 @@ def _check_separated(new_faces, rest_faces):
     assert rest.modifiers.get("Mask") is not None and rest.vertex_groups.get("keep") is not None
     sel = sorted(o.name for o in bpy.context.selected_objects)
     assert sel == ["polySurface1", "polySurface2"], sel
-    assert bpy.context.view_layer.objects.active is piece
+    assert bpy.context.view_layer.objects.active is rest
     for o in (piece, rest):
         assert "allset_duplicate_copy" not in o.data.attributes, o.name
 
@@ -271,3 +274,124 @@ def test_one_undo_brings_back_the_start():
     finally:
         option_windows.store("duplicate_face", old)
         _clean()
+
+
+# --- which piece is polySurface1 -----------------------------------------------------------------------------------
+
+# a cube's faces in Maya's polyCube order (front, top, back, bottom, right, left), as (axis, side)
+CUBE_FACES = ((1, -1), (2, 1), (1, 1), (2, -1), (0, 1), (0, -1))
+
+
+def _cube_quads(x, size):
+    """The six faces of a cube at ``x`` in Maya's polyCube face order, as corner lists."""
+    h = size / 2.0
+    quads = []
+    for axis, side in CUBE_FACES:
+        a, b = [i for i in range(3) if i != axis]
+        quad = []
+        for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            p = [0.0, 0.0, 0.0]
+            p[axis], p[a], p[b] = side * h, u * h, v * h
+            p[0] += x
+            quad.append(tuple(p))
+        quads.append(quad)
+    return quads
+
+
+def _row(count):
+    """A plane of ``count`` faces in a row along X, face 0 at -X."""
+    x0 = -count / 2.0
+    return [[(x0 + i, -0.5, 0.0), (x0 + i + 1, -0.5, 0.0), (x0 + i + 1, 0.5, 0.0), (x0 + i, 0.5, 0.0)]
+            for i in range(count)]
+
+
+def _mesh(quads, picked):
+    """One mesh ``M`` with ``quads`` as its faces in that order (shared corners welded), faces ``picked`` picked in
+    face mode."""
+    _clean()
+    verts, faces, index = [], [], {}
+    for quad in quads:
+        face = []
+        for co in quad:
+            key = tuple(round(c, 5) for c in co)
+            if key not in index:
+                index[key] = len(verts)
+                verts.append(co)
+            face.append(index[key])
+        faces.append(face)
+    me = bpy.data.meshes.new("MShape")
+    me.from_pydata(verts, [], faces)
+    ob = bpy.data.objects.new("M", me)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+    bm = bmesh.from_edit_mesh(me)
+    bm.faces.ensure_lookup_table()
+    for el in (*bm.verts, *bm.edges, *bm.faces):
+        el.select = False
+    for i in picked:
+        bm.faces[i].select_set(True)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(me)
+
+
+def _centre(points):
+    points = list(points)
+    return tuple(round(sum(p[k] for p in points) / len(points), 3) for k in range(3))
+
+
+def _centres(quads, faces):
+    return sorted(_centre(quads[i]) for i in faces)
+
+
+HUMAN = _cube_quads(0.0, 1.0) + _cube_quads(3.0, 1.0) + _cube_quads(-3.0, 0.2)
+TWO = _cube_quads(0.0, 1.0) + _cube_quads(3.0, 1.0)
+# (mesh, picked faces, operator, the pieces polySurface1.. as the start faces each holds: a copy or an extracted
+# face holds the face it came from)
+ORDER_CASES = {
+    "cube f1 Duplicate": (_cube_quads(0.0, 1.0), [1], "duplicate_face", [range(6), [1]]),
+    "cube f1 Extract": (_cube_quads(0.0, 1.0), [1], "extract", [[0, 2, 3, 4, 5], [1]]),
+    "cube f1+f3 Extract": (_cube_quads(0.0, 1.0), [1, 3], "extract", [[0, 2, 4, 5], [1], [3]]),
+    "two cubes f1 Duplicate": (TWO, [1], "duplicate_face", [[1], range(12)]),
+    "two cubes f1 Extract": (TWO, [1], "extract", [[1], [0, *range(2, 12)]]),
+    "two cubes f7 Extract": (TWO, [7], "extract", [[7], [*range(7), *range(8, 12)]]),
+    "plane 3x1 f1 Duplicate": (_row(3), [1], "duplicate_face", [[0, 1, 2], [1]]),
+    "plane 3x1 f0 Extract": (_row(3), [0], "extract", [[0], [1, 2]]),
+    "plane 3x1 f1 Extract": (_row(3), [1], "extract", [[1], [0, 2]]),
+    "plane 3x1 f0+f2 Extract": (_row(3), [0, 2], "extract", [[0], [1], [2]]),
+    "Human f12 Duplicate": (HUMAN, [12], "duplicate_face", [[12], range(18)]),
+    "Human f12 Extract": (HUMAN, [12], "extract", [[12], [*range(12), *range(13, 18)]]),
+    "Human f0+f12 Duplicate": (HUMAN, [0, 12], "duplicate_face", [[0], [12], range(18)]),
+    "Human f0+f12 Extract": (HUMAN, [0, 12], "extract", [[0], [12], [*range(1, 12), *range(13, 18)]]),
+}
+
+
+def test_piece_numbering_and_lead():
+    """polySurface1.. in Maya's order: with at most one shell left without a new face, by lowest face number
+    (copies after every other face); with two or more, the new faces' shells first, the rest last. All the pieces
+    selected, the last one active."""
+    old = option_windows.saved("duplicate_face")
+    bad = []
+    try:
+        option_windows.store("duplicate_face", {"separate": True, "offset": 0.0})
+        for what, (quads, picked, op, want) in ORDER_CASES.items():
+            _mesh(quads, picked)
+            _op(op)()
+            grp = bpy.data.objects.get("M")
+            kids = sorted((o for o in grp.children), key=lambda o: int(o.name[len("polySurface"):]))
+            got = [sorted(_centre([o.matrix_world @ p.center]) for p in o.data.polygons) for o in kids]
+            expect = [_centres(quads, faces) for faces in want]
+            names = [o.name for o in kids]
+            sel = sorted(o.name for o in bpy.context.selected_objects)
+            act = bpy.context.view_layer.objects.active
+            if (got != expect or names != ["polySurface%d" % (i + 1) for i in range(len(want))]
+                    or sel != sorted(names) or act is not kids[-1]):
+                bad.append((what, names, got, expect, sel, act.name if act else None))
+            else:
+                print("OK", what)
+    finally:
+        option_windows.store("duplicate_face", old)
+        _clean()
+    assert not bad, bad
