@@ -287,6 +287,13 @@ def bone_hidden(pb):
     return pb.hide
 
 
+def data_bone_hidden(ob, bone):
+    """Pose / Object Mode visibility of armature ``ob``'s data bone ``bone`` (a ``Bone``): its pose bone's hide
+    (``bone_hidden``); a bone with no pose bone yet is shown."""
+    pb = ob.pose.bones.get(bone.name) if ob.pose is not None else None
+    return pb is not None and bone_hidden(pb)
+
+
 def set_bone_hidden(pb, hidden):
     pb.hide = hidden
 

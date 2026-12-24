@@ -508,13 +508,18 @@ _labelled = {}      # skeleton pointer -> (key, [(pose bone name, text, side)], 
 
 
 def _names_hidden(ob):
-    """What a light update (``maya_joints_cache.light_stamp``) can change of ``ob``'s labels: its joint names and which
-    joints are hidden (``compat.bone_hidden``)."""
+    """What a light update (``maya_joints_cache.light_stamp``) can change of ``ob``'s labels: its joint names, which
+    joints are hidden (``compat.bone_hidden``) and which bone collections are shown."""
     import numpy as np
     bones = ob.pose.bones
     hide = np.zeros(len(bones), bool)
     bones.foreach_get("hide", hide)
-    return tuple(bones.keys()), hide.tobytes()
+    return tuple(bones.keys()), hide.tobytes(), tuple(c.is_visible_effectively for c in ob.data.collections_all)
+
+
+def _collection_hidden(bone):
+    from .joint_selection import _collection_hidden as hidden     # a joint in no shown bone collection is not drawn
+    return hidden(bone)
 
 
 def _pose_labels(ob, playing=False):
@@ -537,7 +542,8 @@ def _pose_labels(ob, playing=False):
     from ..ui import layer_joints
     hidden = layer_joints.state(ob)        # hidden by a display layer or a hidden joint above: no label
     out = [(pb.name, label_text(pb.bone), get_label(pb.bone)[0]) for pb in ob.pose.bones
-           if pb.bone.get(DRAW) and not compat.bone_hidden(pb) and hidden.get(pb.name) != layer_joints.HIDDEN]
+           if pb.bone.get(DRAW) and not compat.bone_hidden(pb) and not _collection_hidden(pb.bone)
+           and hidden.get(pb.name) != layer_joints.HIDDEN]
     if len(_labelled) > 32:
         _labelled.clear()
     _labelled[ptr] = (key, out, light, _names_hidden(ob))
@@ -562,13 +568,15 @@ def label_points(context):
         if ob.mode == 'EDIT':
             hidden = layer_joints.state(ob)
             bones = [(eb, eb.head) for eb in ob.data.edit_bones
-                     if not eb.hide and eb.get(DRAW) and hidden.get(eb.name) != layer_joints.HIDDEN]
+                     if not eb.hide and not _collection_hidden(eb) and eb.get(DRAW)
+                     and hidden.get(eb.name) != layer_joints.HIDDEN]
         elif ob.pose is not None:
             pbs = ob.pose.bones
             out += [(mw @ pbs[name].head, text, side) for name, text, side in _pose_labels(ob, playing)]
             continue
         else:
-            bones = [(b, b.head_local) for b in ob.data.bones if b.get(DRAW) and not b.hide]
+            bones = [(b, b.head_local) for b in ob.data.bones
+                     if b.get(DRAW) and not compat.data_bone_hidden(ob, b) and not _collection_hidden(b)]
         out += [(mw @ head, label_text(b), get_label(b)[0]) for b, head in bones]
     return out
 

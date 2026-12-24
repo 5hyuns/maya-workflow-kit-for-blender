@@ -12,7 +12,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 
-from .. import results
+from .. import compat, results
 from . import click_tool, joint_preview, naming, scene_axes, units
 from .joint_common import (SKELETON_BASE, _cb, begin_rest_edit, end_rest_edit, _InEditMode, next_joint_name,
                            stamp_last)
@@ -219,7 +219,8 @@ def pick_branch_joint(region, rv3d, armatures, coord, floor):
     best, best_d = None, None
     for arm in armatures:
         for bone in arm.data.bones:
-            if bone.hide or (bone.collections and not any(c.is_visible_effectively for c in bone.collections)):
+            if compat.data_bone_hidden(arm, bone) or (
+                    bone.collections and not any(c.is_visible_effectively for c in bone.collections)):
                 continue
             head = arm.matrix_world @ bone.head_local
             p = view3d_utils.location_3d_to_region_2d(region, rv3d, head)

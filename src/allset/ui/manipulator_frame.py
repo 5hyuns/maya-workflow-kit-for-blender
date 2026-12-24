@@ -37,16 +37,26 @@ def _curve_points(ob):
     return out
 
 
+def _collection_shown(bone):
+    return not bone.collections or any(c.is_visible_effectively for c in bone.collections)
+
+
 def _bone_shown(arm, bone):
-    """A bone (or edit bone) of armature data ``arm`` that is drawn: not hidden, in a shown bone collection."""
-    return not bone.hide and (not bone.collections or any(c.is_visible_effectively for c in bone.collections))
+    """An edit bone of armature data ``arm`` that is drawn: not hidden, in a shown bone collection."""
+    return not bone.hide and _collection_shown(bone)
+
+
+def _pose_bone_shown(pb):
+    """A pose bone that is drawn in Pose Mode: not hidden (``compat.bone_hidden``), in a shown bone collection."""
+    from .. import compat
+    return not compat.bone_hidden(pb) and _collection_shown(pb.bone)
 
 
 def _pose_moved(ob):
     """The pose bones of ``ob`` that Blender's transform moves: selected, shown, and no selected shown bone above
     them (a parent's move carries them)."""
     from .cb_nodes import bone_selected
-    picked = {pb.name for pb in ob.pose.bones if bone_selected(pb) and _bone_shown(ob.data, pb.bone)}
+    picked = {pb.name for pb in ob.pose.bones if bone_selected(pb) and _pose_bone_shown(pb)}
     out = []
     for pb in ob.pose.bones:
         if pb.name in picked and not any(p.name in picked for p in pb.parent_recursive):
@@ -66,7 +76,7 @@ def _armature_points(context):
             mw = ob.matrix_world
             pts += [mw @ pb.matrix.translation for pb in _pose_moved(ob)]
             pb = ob.pose.bones.get(ob.data.bones.active.name) if ob.data.bones.active else None
-            if ob == lead and pb is not None and _bone_shown(ob.data, pb.bone):
+            if ob == lead and pb is not None and _pose_bone_shown(pb):
                 active = mw @ pb.matrix.translation
         return pts, active
     for ob in context.objects_in_mode_unique_data or ():
@@ -277,7 +287,7 @@ def _bone_axes(context, ob, otype):
             if pb is not None and pb.parent is not None:
                 return (mw @ pb.parent.matrix.to_3x3()).normalized()
             return None
-        if around_active and pb is not None and _bone_shown(ob.data, pb.bone):
+        if around_active and pb is not None and _pose_bone_shown(pb):
             bones = [pb]
         else:
             bones = _pose_moved(ob)

@@ -91,7 +91,7 @@ def root_joints(ob):
         if compat.bone_hidden(pb) or _collection_hidden(pb.bone) or layered.get(pb.name) == layer_joints.HIDDEN:
             continue
         up = pb.bone.parent
-        while up is not None and (up.hide or _collection_hidden(up)):
+        while up is not None and (compat.data_bone_hidden(ob, up) or _collection_hidden(up)):
             up = up.parent
         if up is None:
             out.append(pb)
