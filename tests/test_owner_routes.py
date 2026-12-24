@@ -4260,3 +4260,34 @@ def test_rig_fbx_joint_axes_rows():
             }),
         ])
     _clean()
+
+
+def test_rig_fbx_export_rotate_order_rows():
+    """The rig FBX export writes each joint's Rotate Order (cb_nodes.rotate_order, the one reading the Channel Box
+    and getAttr .rotateOrder share) as its RotationOrder, its Lcl Rotation in that order."""
+    import os
+    import test_rig_fbx_export_order_one_rule as eo
+
+    def rig():
+        scene = eo._scene()
+        eo._rig(scene)
+        scene.frame_set(1)
+        for ob in scene.objects:
+            ob.select_set(True)
+        os.makedirs(eo.OUT, exist_ok=True)
+        return os.path.join(eo.OUT, "route.fbx")
+
+    def export(op):
+        def run(path):
+            _ok(_op(op, 'EXEC_DEFAULT', export_type='FBX', filepath=path, animation=True))
+        return run
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("A joint's Rotate Order in the rig FBX export", "ui.cb_nodes.rotate_order", rig, {
+                "File > Export All (FBX)": export("allset.file_export_all"),
+                "File > Export Selection (FBX)": export("allset.file_export_selection"),
+            }),
+        ])
+    _clean()

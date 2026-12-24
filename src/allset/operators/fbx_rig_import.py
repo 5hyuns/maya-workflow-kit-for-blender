@@ -45,8 +45,6 @@ KTIME = 46186158000                   # FBX ticks per second
 # FBX KeyAttrFlags (FbxAnimCurveDef)
 _CONSTANT, _LINEAR, _CUBIC = 0x02, 0x04, 0x08
 _AUTO, _TCB, _USER, _BREAK = 0x100, 0x200, 0x400, 0x800
-# FBX RotationOrder enum -> axis application order (eEulerXYZ = X first)
-_ORDERS = {0: "XYZ", 1: "XZY", 2: "YZX", 3: "YXZ", 4: "ZXY", 5: "ZYX"}
 _SCRATCH = "allset_fbx_scratch"
 
 
@@ -202,11 +200,7 @@ class Joint:
         self.default = {k: fbx_rig.get_vec(m, attr, d) for attr, k, d in self.ATTRS}
         self.pre = fbx_rig.get_vec(m, b"PreRotation")
         self.post = fbx_rig.get_vec(m, b"PostRotation")
-        order = 0
-        for p in fbx_rig._p70(m).elems:
-            if p.props and p.props[0] == b"RotationOrder":
-                order = int(p.props[4])
-        self.order = _ORDERS.get(order, "XYZ")
+        self.order = fbx_rig.rotation_order(m)
         self.keys = {}                                  # "r0" -> curve_keys
         for attr, k, _d in self.ATTRS:
             _node, cs = index.channel(uid, attr)
@@ -539,7 +533,7 @@ def model_world(index, name):
     def local(u):
         m = index.models[u]
         t = fbx_rig.get_vec(m, b"Lcl Translation")
-        r = fbx_rig.rot_matrix(fbx_rig.get_vec(m, b"Lcl Rotation"))
+        r = fbx_rig.rot_matrix(fbx_rig.get_vec(m, b"Lcl Rotation"), fbx_rig.rotation_order(m))
         pre = fbx_rig.rot_matrix(fbx_rig.get_vec(m, b"PreRotation"))
         post = fbx_rig.rot_matrix(fbx_rig.get_vec(m, b"PostRotation"))
         sc = fbx_rig.get_vec(m, b"Lcl Scaling", (1.0, 1.0, 1.0))

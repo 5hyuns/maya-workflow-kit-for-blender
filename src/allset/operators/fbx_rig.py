@@ -13,7 +13,8 @@ first into the second with Blender's bundled ``io_scene_fbx.parse_fbx`` / ``enco
    (TransformLink^-1 @ mesh world). The Null, its attribute and connections go.
 2. PreRotation = the joint's rest rotation, read from a second export of the same objects at the rest pose
    (``rest_rotations``): the writer's own axis conventions, never the current frame.
-   Lcl Rotation default and keys become Pre^-1 R(t), compat Euler (``rotation_display.euler_curve``'s rule).
+   Lcl Rotation default and keys become Pre^-1 R(t), compat Euler (``rotation_display.euler_curve``'s rule), in
+   the joint's Rotate Order, written as its ``RotationOrder`` like Maya (``cb_nodes.rotate_order``).
 
 3. Joints whose Maya frame a bone can't take (``joint_frames.MAYA_FRAME``: an oriented end joint lines up with
    the world, a Behavior-mirrored joint points X back up the chain) turn their frame by Q_j (joint axes). The local
@@ -280,13 +281,27 @@ def write_keys(node, cs, values):
                 p.props[4] = float(values[0][i])
 
 
-def rot_matrix(deg):
-    return Euler([math.radians(a) for a in deg], 'XYZ').to_matrix()
+def rot_matrix(deg, order='XYZ'):
+    return Euler([math.radians(a) for a in deg], order).to_matrix()
 
 
-def to_degrees(m3, compat=None):
-    e = m3.to_euler('XYZ', compat) if compat is not None else m3.to_euler('XYZ')
+def to_degrees(m3, compat=None, order='XYZ'):
+    e = m3.to_euler(order, compat) if compat is not None else m3.to_euler(order)
     return Vector([math.degrees(a) for a in e]), e
+
+
+# FBX RotationOrder enum (eEulerXYZ = 0 ...) of a rotate order ('XYZ' = X first, like Maya's xyz)
+FBX_ROTATION_ORDER = {"XYZ": 0, "XZY": 1, "YZX": 2, "YXZ": 3, "ZXY": 4, "ZYX": 5}
+_ROTATION_ORDERS = {v: k for k, v in FBX_ROTATION_ORDER.items()}
+
+
+def rotation_order(model):
+    """The rotate order ('XYZ' ... 'ZYX') a model's ``Lcl Rotation`` turns in: its ``RotationOrder`` (PreRotation and
+    PostRotation are always XYZ)."""
+    for p in _p70(model).elems:
+        if p.props and p.props[0] == b"RotationOrder":
+            return _ROTATION_ORDERS.get(int(p.props[4]), "XYZ")
+    return "XYZ"
 
 
 # --- rest rotations -----------------------------------------------------------------------------------------------
@@ -455,11 +470,13 @@ def _turn_keys(index, uid, attr, fn):
         write_keys(node, cs, out)
 
 
-def apply_prerotation(index, rest, turns=None):
+def apply_prerotation(index, rest, turns=None, orders=None):
     """PreRotation = rest rotation, Lcl Rotation (default and keys) = Pre^-1 R — with the frame turns of
-    ``turns`` {joint name: Q} (module doc, 3). Returns the joints changed."""
+    ``turns`` {joint name: Q} (module doc, 3). ``orders`` {joint name: rotate order 'XYZ' ... 'ZYX'}: the joint's
+    RotationOrder, its Lcl Rotation written in that order, like Maya. Returns the joints changed."""
     n = 0
     turns = turns or {}
+    orders = orders or {}
     limbs = index.limbs()
     by_uid = {uid: turns.get(name_of(m)) for uid, m in limbs.items()}
     for uid, m in index.models.items():
@@ -489,11 +506,14 @@ def apply_prerotation(index, rest, turns=None):
         def local(r, qpi=qpi, qj=qj, inv=inv):
             out = qpi @ r if qpi is not None else r
             return inv @ out @ qj if qj is not None else inv @ out
+        order = orders.get(name_of(m)) or 'XYZ'
         set_vec(m, b"PreRotation", to_degrees(pre)[0])
         set_int(m, b"RotationActive", 1, b"bool", b"")
-        set_vec(m, b"Lcl Rotation", to_degrees(local(rot_matrix(get_vec(m, b"Lcl Rotation"))))[0],
+        set_int(m, b"RotationOrder", FBX_ROTATION_ORDER[order], b"enum", b"")
+        set_vec(m, b"Lcl Rotation", to_degrees(local(rot_matrix(get_vec(m, b"Lcl Rotation"))), None, order)[0],
                 b"Lcl Rotation", b"", b"A")
-        _turn_keys(index, uid, b"Lcl Rotation", lambda v, p, local=local: to_degrees(local(rot_matrix(v)), p))
+        _turn_keys(index, uid, b"Lcl Rotation",
+                   lambda v, p, local=local, order=order: to_degrees(local(rot_matrix(v)), p, order))
         if qpi is not None:
             set_vec(m, b"Lcl Translation", qpi @ get_vec(m, b"Lcl Translation"), b"Lcl Translation", b"", b"A")
             _turn_keys(index, uid, b"Lcl Translation", lambda v, _p, qpi=qpi: qpi @ v)
@@ -543,10 +563,11 @@ def set_time_span(path, start, end, fps):
     return True
 
 
-def rewrite(path, rest_path, turns=None, parents=None, radii=None):
+def rewrite(path, rest_path, turns=None, parents=None, radii=None, orders=None):
     """Rewrite the rig FBX at ``path`` the Maya way; ``rest_path`` = the same export at the rest pose; ``turns`` =
     {joint name: Q} (joint_frames.maya_frames); ``parents`` = {joint name: parent name or None}: only those joints stay,
-    hung there (``fbx_skeleton.reparent``); ``radii`` = {joint name: Radius}, written as each joint's skeleton Size.
+    hung there (``fbx_skeleton.reparent``); ``radii`` = {joint name: Radius}, written as each joint's skeleton Size;
+    ``orders`` = {joint name: Maya Rotate Order}, written as each joint's RotationOrder (``apply_prerotation``).
     Returns (joints given a PreRotation, Nulls folded)."""
     tree, version = load(path)
     rest_tree, _v = load(rest_path)
@@ -566,7 +587,7 @@ def rewrite(path, rest_path, turns=None, parents=None, radii=None):
         folded += 1
         index = Index(tree)
     turns = {k: v for k, v in (turns or {}).items()}
-    joints = apply_prerotation(index, rest, turns)
+    joints = apply_prerotation(index, rest, turns, orders)
     turn_skin(index, turns)
     if radii:
         set_limb_radii(index, radii)
@@ -590,7 +611,7 @@ def world_matrices(index, sample=None):
                 if keys is not None:
                     cur[:] = keys[1][min(sample, len(keys[1]) - 1)]
         pre = rot_matrix(get_vec(m, b"PreRotation"))
-        return (Matrix.Translation(t) @ (pre @ rot_matrix(r)).to_4x4()
+        return (Matrix.Translation(t) @ (pre @ rot_matrix(r, rotation_order(m))).to_4x4()
                 @ Matrix.Diagonal((s.x, s.y, s.z, 1.0)))
 
     def world(uid):

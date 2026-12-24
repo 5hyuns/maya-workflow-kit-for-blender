@@ -305,8 +305,10 @@ def rig_fbx_maya(context, path, run, args, deform_only=True):
                 parents.update(own)
     from .joint_display import _get_radius
     radii = {b.name: _get_radius(b) for ob in rigs for b in ob.data.bones}
+    from ..ui import cb_nodes
+    orders = {pb.name: cb_nodes.rotate_order(pb) for ob in rigs for pb in ob.pose.bones}   # Maya's RotationOrder
     try:
-        return fbx_rig.rewrite(path, rest, ends, parents, radii)
+        return fbx_rig.rewrite(path, rest, ends, parents, radii, orders)
     finally:
         try:
             os.remove(rest)
