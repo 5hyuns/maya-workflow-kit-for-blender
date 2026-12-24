@@ -4237,3 +4237,26 @@ def test_mirror_joints_copy_rotate_rows():
             }),
         ])
     _clean()
+
+
+def test_rig_fbx_joint_axes_rows():
+    """A rig FBX joint whose Rotate keys are copied onto bone axes gets its file's axes as its Maya frame
+    (joint_frames.fix_frames, the store Orient Joint and the Joint Tool use) and its Rotate Order from them
+    (cb_nodes.joint_bone_rotation_mode), so every reader of the joint's axes gives the file's numbers."""
+    import test_rig_fbx_import_axes_one_rule as fa
+
+    def imported(path):
+        _ok(bpy.ops.allset.file_import('EXEC_DEFAULT', filepath=path))
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("A rig FBX joint's axes from its file", "operators.joint_frames.fix_frames", fa.exported_rig, {
+                "File > Import (rig FBX)": imported,
+            }),
+            ("A rig FBX joint's Rotate Order from its file", "ui.cb_nodes.joint_bone_rotation_mode",
+             fa.exported_rig, {
+                "File > Import (rig FBX)": imported,
+            }),
+        ])
+    _clean()

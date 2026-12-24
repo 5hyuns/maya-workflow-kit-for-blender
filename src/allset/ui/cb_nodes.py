@@ -233,12 +233,9 @@ def joint_channel_sign(pb, kind, axis):
 # axes are off the bone's (``joint_axis_map`` not aligned) takes the nearest bone axes; its Rotate values still compose
 # exactly in its Maya order (``joint_rotate`` / ``joint_rotation`` read and write them about its own axes).
 
-def joint_bone_rotation_mode(pb, order, pairs=None):
-    """The bone Euler mode of joint ``pb`` that turns it in Maya rotate order ``order`` ('XYZ' ... 'ZYX').
-    ``pairs``: (bone axis, sign) of Maya X, Y, Z to use instead of ``joint_axis_map`` (an imported joint's axes as
-    its file gives them, which its keyed Rotate values turn about)."""
-    if pairs is None:
-        pairs = joint_axis_map(pb)[0]
+def joint_bone_rotation_mode(pb, order):
+    """The bone Euler mode of joint ``pb`` that turns it in Maya rotate order ``order`` ('XYZ' ... 'ZYX')."""
+    pairs = joint_axis_map(pb)[0]
     return "".join("XYZ"[pairs["XYZ".index(c)][0]] for c in order)
 
 

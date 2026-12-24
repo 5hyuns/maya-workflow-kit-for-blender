@@ -22,7 +22,9 @@ What Blender's FBX reader does with a Maya rig:
    is B(t) = K . L(t) . C with L = T . Pre . R . S the FBX local matrix and K constant (rest and parent correction).
 3. Rotation: when K . Pre = C^-1 and C is a signed axis permutation (a Maya rig bound at rotate 0 — the common case),
    B's rotation is R(t) with permuted axes, so the Maya rotate curves are copied 1:1 (same keys and tangents) into
-   ``rotation_euler`` with the matching Euler order (Maya xyz -> Blender YXZ for bone Y = joint X). Otherwise the
+   ``rotation_euler`` with the matching Euler order (Maya xyz -> Blender YXZ for bone Y = joint X), and the file's joint
+   axes become the joint's Maya frame (``joint_frames.MAYA_FRAME``), so it reads the file's Rotate, Translate, Scale and
+   Rotate Order, and its jointOrient is the file's turn. Otherwise the
    rotation is keyed every frame as continuous XYZ Euler (``rotation_display.euler_curve``): imported
    rotations are Euler, like Maya's FBX import (Quaternion = resample).
 4. Translation: B's location is A . T(t) + b; copied 1:1 when A is a scaled signed permutation, else keyed every frame.
@@ -37,7 +39,7 @@ import math
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-from . import fbx_rig
+from . import fbx_rig, joint_frames
 
 KTIME = 46186158000                   # FBX ticks per second
 # FBX KeyAttrFlags (FbxAnimCurveDef)
@@ -451,10 +453,15 @@ def _rebuild(context, arm, joints, parents, scratch, f0, tree, fps):
         perm = _signed_permutation(c)          # row i of C = C^T e_i = Maya axis i in bone axes
         exact = perm is not None and _close3(k_rot @ _rot(j.pre), c.transposed()) and not any(j.post)
         rnames = j.channel_names("r")
+        if exact:
+            # the joint's axes are the file's (its Rotate keys turn about them): stored as its Maya frame, so the
+            # Channel Box, getAttr, Rotate Order and its children's Translate read the file's numbers
+            a = Matrix([[0.0] * 3 for _ in range(3)])
+            for i, (col, sign) in enumerate(perm):
+                a[col][i] = sign                          # column i = Maya axis i in bone rest axes
+            joint_frames.fix_frames(arm, {pb.name: bone.matrix_local.to_3x3().normalized() @ a})
         from ..ui import cb_nodes
-        # the file's rotate order in the joint's own axes: the file's axes when its Rotate keys are copied onto bone
-        # axes (they turn about those), else the joint's axes (the dense curves are resampled in that mode)
-        mode = cb_nodes.joint_bone_rotation_mode(pb, j.order, perm if exact else None)
+        mode = cb_nodes.joint_bone_rotation_mode(pb, j.order)    # the file's rotate order in the joint's own axes
         if exact:
             pb.rotation_mode = mode
             for i in range(3):
