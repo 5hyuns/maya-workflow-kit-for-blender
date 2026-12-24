@@ -38,10 +38,11 @@ class _ChannelAction:
             if isinstance(ob, bpy.types.Object) and ob.name in shape_only(context):
                 # a shape picked by name (select cameraShape1): its keyable attributes, like setKeyframe
                 return time_keys.keyable_shape_channels(ob)
-            keys = time_keys.keyable_attributes(ob)
-            # a deformer or creation node picked beside the object (its INPUTS name clicked open): its keyable
-            # attributes too (of a creation node the shown rows: polyCube1 without Axis, like Maya)
-            return keys + [k for k in time_keys.picked_node_keys(ob, context, shown_only=True) if k not in keys]
+            # the shape's keyable attributes, the weights shown under an open blendShape or constraint node, and a
+            # deformer or creation node picked beside the object (its INPUTS name clicked open): its keyable
+            # attributes (of a creation node the shown rows: polyCube1 without Axis), like Maya
+            return time_keys.selection_keys(ob, context, shape=True, deformers=False, constraints=True,
+                                            shown_only=True)
         return [k for k in selected_channels(context) if has_channel(ob, k)]
 
     def execute(self, context):

@@ -213,8 +213,8 @@ def _key_both(frame, text):
     assert len(rows) == 2, [(r.kind, r.name) for r in bpy.context.scene.allset_cb.rows]
     for r in rows:
         r.text = text
-    cb.set_selected_channels([])            # nothing picked: S keys every keyable channel, the open node's weights too
-    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    cb.set_selected_channels([])            # nothing picked: Key All Keyable keys the open node's weights too
+    assert bpy.ops.allset.cb_key_all() == {'FINISHED'}
 
 
 def _keyed_scrub(tag, node, world, own):

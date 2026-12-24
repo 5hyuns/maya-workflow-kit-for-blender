@@ -80,7 +80,13 @@ def _targets(args, at, mode, shape=True):
         if not nodes and not names:
             raise RuntimeError("Nothing selected")
         for node in nodes:
-            out.append((node, _node_keys(node, attrs, mode, shape)))
+            keys = _node_keys(node, attrs, mode, shape)
+            if not attrs and mode == "keyable":
+                # the weights of a blendShape node open in the Channel Box (opening it picks it, like Maya); a picked
+                # deformer or creation node comes by its name above
+                from ..operators import time_keys
+                keys = time_keys.selection_keys(node, bpy.context, shape=shape, picked=False, deformers=False)
+            out.append((node, keys))
     for n in names:
         found = cmds_node_attrs.plug(n)
         if found is not None:                 # ffd1.envelope: the Channel Box INPUTS row of the deformer node
@@ -198,7 +204,11 @@ def refresh(touched):
                 creation_keys.sync_owner(owner, frame)
             continue
         value = fc.evaluate(frame)
-        if kind == "VIS":
+        if kind == "BLEND":             # a blendShape target weight: the shape key's value
+            kb = cb.blend_target(ob, key)
+            if kb is not None:
+                kb.value = value
+        elif kind == "VIS":
             setattr(ob, cb.channel_prop(ob, path), value >= 0.5)       # hide_viewport / a joint's pose bone hide
         elif kind == "CUSTOM":
             name = key[len(cb.CUSTOM_PREFIX):]

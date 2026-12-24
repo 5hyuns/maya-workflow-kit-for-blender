@@ -112,8 +112,8 @@ def shape_keys(ob):
 
 def shown_weight_keys(context=None):
     """Channel keys of the constraint target weights the Channel Box shows under the lead's open constraint nodes
-    (pCube1W0 ...). Maya keys a constraint's weights with S when its node is selected; here the node sits in the
-    INPUTS of the object or joint it drives, so S keys the weights shown there along with the node's channels."""
+    (pCube1W0 ...). Opening a constraint node does not pick it in Maya: Key All Keyable keys the weights shown there
+    along with the node's channels, the S key does not (``time_keys.open_node_keys``)."""
     ob = lead(context)
     if ob is None:
         return []
