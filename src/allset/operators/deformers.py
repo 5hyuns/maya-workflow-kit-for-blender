@@ -819,13 +819,11 @@ def _lattice(context, v):
             md.use_apply_on_spline = True          # Maya deforms the CVs, not the finished curve
         if group:
             md.vertex_group = group
-        from . import ffd_inside
-        if ob.type in ('CURVE', 'SURFACE') and idx is None and not ffd_inside.curve_inside(ob, name):
-            idx = list(range(len(deform_points.places(ob, None))))     # some CVs outside: worked out in Python
         if deform_points.is_partial(ob, idx):
             # Maya: only the picked CVs; Blender's Lattice modifier takes a curve whole (no weights on CVs)
             from . import nonlinear_math
             nonlinear_math.add_lattice(ob, md, idx)
+        from . import ffd_inside
         ffd_inside.add(md)                      # Maya: the points outside the lattice stay
         deformer_order.place_new(ob, name)      # after the deformers made before it, ffd1Base / Inside with it
     if v["auto_parent"]:

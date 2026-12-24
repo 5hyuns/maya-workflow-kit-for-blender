@@ -4366,3 +4366,48 @@ def test_duplicate_extract_separate_rows():
     finally:
         des.option_windows.store("duplicate_face", old)
         des._clean()
+
+
+# --- the CVs of a whole curve under a lattice: inside or outside judged on every update -----------------------------
+
+def test_lattice_curve_judged_rows():
+    """Whether the CVs of a whole curve are inside a lattice's box is judged in one place
+    (operators/ffd_inside.judge_curve) when the lattice is made, on every update after the CVs move and when a file
+    is opened."""
+    import os
+    import tempfile
+
+    import test_lattice_inside_curves_one_rule as lic
+
+    def made():
+        lic._fresh()
+        mesh, nurbs, bezier = lic._scene()
+        lic._pick(mesh, nurbs, bezier)
+        return (mesh.name, nurbs.name, bezier.name)
+
+    def with_lattice():
+        names = made()
+        _ok(bpy.ops.allset.menu_item(item="Deform/Lattice"))
+        return names
+
+    def slid(names):
+        lic._slide(*(bpy.data.objects[n] for n in names))
+
+    def reopened(_names):
+        path = os.path.join(tempfile.mkdtemp(prefix="allset_ffd_"), "lattice_curves.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+        bpy.ops.wm.open_mainfile(filepath=path)
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Lattice: a whole curve's CVs judged (made)", "operators.ffd_inside.judge_curve", made, {
+                "Deform > Lattice": _menu("Deform/Lattice"),
+                "script lattice": lambda _s: cmds.lattice("pCube1", "curve1", "bezier1", divisions=(2, 5, 2)),
+            }),
+            ("Lattice: a whole curve's CVs judged (later)", "operators.ffd_inside.judge_curve", with_lattice, {
+                "update after the CVs move": slid,
+                "file opened": reopened,
+            }),
+        ])
+    lic._fresh()

@@ -12,7 +12,10 @@ So a point is inside when ``rest @ point`` is in that box (``inside``). On a mes
 ``<ffd>Inside`` right before the Base Hook keeps the ffd's weights (its vertex group) for the points inside and gives
 the others 0 for the Hook and the Lattice modifier after it; the group's own weights don't change. On the CVs of a
 curve / surface the kit works the lattice out in Python (``nonlinear_math._lattice_shape``), which takes the same
-rule. ``sync`` gives the modifier its Hook's rest matrix (after it changes: a new base, Freeze Transformations).
+rule each time it works the shape out again; a whole curve / surface whose CVs (Bezier handles too) are all inside
+keeps Blender's own Lattice modifier, and the first time one of them is outside (``judge_curve``: when the lattice is
+made and on every update, also after a file is opened) the lattice is worked out in Python from then on. ``sync`` gives
+the modifier its Hook's rest matrix (after it changes: a new base, Freeze Transformations).
 """
 
 import bpy
@@ -44,13 +47,54 @@ def base_rest(ob, name):
     return hk.matrix_inverse if hk is not None and hk.type == 'HOOK' else None
 
 
+def _curve_places(ob):
+    """Object-space places of every CV of curve / surface ``ob`` the Lattice modifier moves (Bezier: the point and
+    both handles)."""
+    if ob.type == 'CURVE':
+        for sp in ob.data.splines:
+            if sp.type == 'BEZIER':
+                for bp in sp.bezier_points:
+                    yield bp.handle_left
+                    yield bp.co
+                    yield bp.handle_right
+            else:
+                for p in sp.points:
+                    yield p.co[:3]
+        return
+    from . import deform_points
+    yield from deform_points.places(ob, None)
+
+
 def curve_inside(ob, name):
     """Every CV of curve / surface ``ob`` is inside or on the box of ffd ``name`` (no Base: True)."""
     rest = base_rest(ob, name)
     if rest is None:
         return True
+    return all(inside(rest, co) for co in _curve_places(ob))
+
+
+def _keyed(ob, path):
+    fcs = compat.id_fcurve_collection(ob) if getattr(ob, "animation_data", None) else None
+    drivers = ob.animation_data.drivers if getattr(ob, "animation_data", None) else ()
+    return any(fc.data_path == path for fc in (*(fcs or ()), *drivers))
+
+
+def judge_curve(md):
+    """Kit ffd modifier ``md`` on a whole curve / surface: when one of its CVs is outside the box of the lattice's
+    base, the lattice is worked out in Python from now on (``nonlinear_math.add_lattice``, every CV, its Envelope
+    carried over), so the CVs outside stay. True when it changed. A keyed or driven Envelope stays on Blender's
+    Lattice modifier."""
+    ob = md.id_data
+    if ob.type not in ('CURVE', 'SURFACE') or md.type != 'LATTICE' or md.object is None or ob.mode == 'EDIT':
+        return False                    # Edit Mode: the CVs are judged once it is left
+    from . import deformers, nonlinear_math
+    if deformers.base_of(md) != "ffd" or nonlinear_math.mask(ob, md.name) is not None:
+        return False
+    if curve_inside(ob, md.name) or _keyed(ob, f'modifiers["{md.name}"].strength'):
+        return False
     from . import deform_points
-    return all(inside(rest, co) for co in deform_points.places(ob, None))
+    nonlinear_math.add_lattice(ob, md, range(len(deform_points.places(ob, None))), envelope=md.strength)
+    return True
 
 
 def node_group():
@@ -135,8 +179,12 @@ def _write(gn, hk, group):
 
 def add(md):
     """Kit ffd modifier ``md`` on a mesh leaves the points outside its lattice alone: its ``<ffd>Inside`` modifier
-    right before its ``<ffd>Base`` Hook. Returns the modifier, or None (not a mesh, no Base, no weights)."""
+    right before its ``<ffd>Base`` Hook. Returns the modifier, or None (not a mesh, no Base, no weights). On a whole
+    curve / surface: ``judge_curve``."""
     ob = md.id_data
+    if ob.type in ('CURVE', 'SURFACE'):
+        judge_curve(md)
+        return None
     hk = ob.modifiers.get(md.name + "Base")
     if ob.type != 'MESH' or hk is None or hk.type != 'HOOK' or not md.vertex_group:
         return None
@@ -167,16 +215,25 @@ def sync(ob):
 
 
 def sync_all():
-    """``sync`` on every mesh that has such a modifier."""
+    """``sync`` on every mesh that has such a modifier; ``judge_curve`` on every kit ffd of a whole curve / surface
+    still on Blender's Lattice modifier."""
     for ob in bpy.data.objects:
         if ob.type == 'MESH' and any(is_part(m) for m in ob.modifiers):
             sync(ob)
+        elif ob.type in ('CURVE', 'SURFACE'):
+            for md in [m for m in ob.modifiers if m.type == 'LATTICE' and m.strength != 0.0]:
+                judge_curve(md)
 
 
 def upgrade():
-    """Kit ffd nodes on meshes made by earlier versions take their ``<ffd>Inside`` modifier."""
+    """Kit ffd nodes on meshes made by earlier versions take their ``<ffd>Inside`` modifier; on curves / surfaces
+    with CVs outside the lattice they are worked out in Python."""
     from . import deformers
     for ob in bpy.data.objects:
+        if ob.type in ('CURVE', 'SURFACE'):
+            for md in [m for m in ob.modifiers if m.type == 'LATTICE']:
+                judge_curve(md)
+            continue
         if ob.type != 'MESH':
             continue
         for md in [m for m in ob.modifiers if m.type == 'LATTICE' and deformers.base_of(m) == "ffd"]:

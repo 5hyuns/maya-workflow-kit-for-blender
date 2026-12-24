@@ -275,14 +275,35 @@ def add_lattice(ob, md, points, envelope=1.0):
 
 # --- the shape keys ---------------------------------------------------------------------------------------------
 
-def _carry_handles(basis, kb, rest, want):
-    """A Bezier point of a curve's key takes its handles along with it."""
+def _handles(block):
+    """([left handles], [right handles]) of a curve's key block (a point without handles: its own place), or None
+    when it has no Bezier point."""
+    if not any(hasattr(d, "handle_left") for d in block.data):
+        return None
+    return ([tuple(d.handle_left) if hasattr(d, "handle_left") else tuple(d.co) for d in block.data],
+            [tuple(d.handle_right) if hasattr(d, "handle_right") else tuple(d.co) for d in block.data])
+
+
+def _moved_handles(ob, md, kind, hs, pts, moved):
+    """Bezier handles ``hs`` (left, right) moved by node ``md``: a lattice moves each handle as a CV of its own (like
+    Blender's Lattice modifier on a whole curve), the other nodes carry them with their point."""
+    if kind == "ffd":
+        return tuple([tuple(p) for p in _shape(ob, md, kind, h)] for h in hs)
+    return tuple([tuple(c + m - p for c, m, p in zip(hc, mp, pp)) for hc, mp, pp in zip(h, moved, pts)] for h in hs)
+
+
+def _carry_handles(basis, kb, hs, new):
+    """The handles of key ``kb``: Basis + what node moved them by (``hs`` -> ``new``); True when one changed."""
     from mathutils import Vector
+    done = False
     for i, (b, k) in enumerate(zip(basis.data, kb.data)):
         if hasattr(k, "handle_left"):
-            d = Vector(want[3 * i:3 * i + 3]) - Vector(rest[i])
-            k.handle_left = Vector(b.handle_left) + d
-            k.handle_right = Vector(b.handle_right) + d
+            for side, h, n in (("handle_left", hs[0][i], new[0][i]), ("handle_right", hs[1][i], new[1][i])):
+                want = Vector(getattr(b, side)) + Vector(n) - Vector(h)
+                if (Vector(getattr(k, side)) - want).length > 1e-7:
+                    setattr(k, side, want)
+                    done = True
+    return done
 
 
 def _co_list(block):
@@ -515,6 +536,7 @@ def sync(ob):
     basis = blocks[0]
     rest = _co_list(basis)
     pts = rest
+    hs = _handles(basis) if ob.type == 'CURVE' else None
     order = []
     for md, kind in nodes:
         kb = blocks.get(md.name)
@@ -538,10 +560,15 @@ def sync(ob):
         if any(abs(a - b) > 1e-7 for a, b in zip(want, have)):
             update_summary.wrote()
             kb.data.foreach_set("co", want)
-            if ob.type == 'CURVE':
-                _carry_handles(basis, kb, rest, want)
             ob.data.update_tag()
             done = True
+        if hs is not None:
+            new = _moved_handles(ob, md, kind, hs, pts, moved)
+            if _carry_handles(basis, kb, hs, new):
+                update_summary.wrote()
+                ob.data.update_tag()
+                done = True
+            hs = new
         pts = moved
     return done
 
