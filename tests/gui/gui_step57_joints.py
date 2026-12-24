@@ -116,7 +116,9 @@ def s_finished():
     check(f"persp clicks land on the ground (|z| max {z:.2e})", z < 1e-4)
     ld = cb().lead()
     check(f"Channel Box lead = the root joint (Maya 2026) ({getattr(ld, 'name', None)})", ld is not None and ld.name == "joint1")
-    check("joints rotate XYZ", all(pb.rotation_mode == 'XYZ' for pb in sk.pose.bones))
+    rot = import_module(MODULE + ".ui.cb_nodes").rotate_order      # Maya Rotate Order, xyz in the joint's own axes
+    orders = [rot(pb) for pb in sk.pose.bones]
+    check(f"joints rotate XYZ ({orders})", all(o == 'XYZ' for o in orders))
     for a in win().screen.areas:
         a.tag_redraw()
 
