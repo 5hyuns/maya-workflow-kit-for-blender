@@ -63,8 +63,15 @@ def plain_values(op_id, props=None):
 
 
 def load(op):
-    """A plain ``invoke``: the saved option values into every option the caller didn't give."""
-    for name, value in saved_values(_op_id(op)).items():
+    """A plain ``invoke`` (a key, a button in an editor, the dialog): the window's values (the saved ones, else the
+    factory ones) into every option the caller didn't give, so it runs like the menu item and not with the values
+    Blender kept from the command's last run."""
+    spec = window_for(_op_id(op))
+    if spec is None:
+        return
+    for name, value in {**spec.defaults(), **saved_values(spec.op_id)}.items():
+        if value is None:
+            continue
         if not op.properties.is_property_set(name):
             try:
                 setattr(op, name, value)
