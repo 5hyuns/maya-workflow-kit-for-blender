@@ -115,43 +115,6 @@ def _input_key(post):
     return item.identifier if item is not None else None
 
 
-def _move(ob, name, index):
-    with bpy.context.temp_override(object=ob, active_object=ob):
-        bpy.ops.object.modifier_move_to_index(modifier=name, index=index)
-
-
-def place_parts(md):
-    """Put ``<node>Rest`` right before Hook ``md`` and ``<node>Envelope`` right after it (after a reorder)."""
-    ob, mods = md.id_data, md.id_data.modifiers
-    rest, post = parts(md)
-    if rest is not None:
-        r, m = mods.find(rest.name), mods.find(md.name)
-        want = m - 1 if r < m else m
-        if r != want:
-            _move(ob, rest.name, want)
-    if post is not None:
-        p, m = mods.find(post.name), mods.find(md.name)
-        want = m + 1 if p > m else m
-        if p != want:
-            _move(ob, post.name, want)
-
-
-def _after_parts(md):
-    """Blender puts a new Hook before the first modifier that doesn't need the original points, which the Envelope
-    modifiers of a cluster made earlier are: move ``md`` past those nodes, so it acts after them as before."""
-    ob, mods = md.id_data, md.id_data.modifiers
-    i = mods.find(md.name)
-    j = i + 1
-    while j < len(mods) and is_part(mods[j]) and mods[j].name.endswith(REST):
-        node = mods.get(mods[j].name[:-len(REST)])
-        post = mods.get(node.name + POST) if node is not None else None
-        if post is None:
-            break
-        j = mods.find(post.name) + 1
-    if j - 1 > i:
-        _move(ob, md.name, j - 1)
-
-
 def add_parts(md, value=1.0):
     """Give Hook ``md`` (a cluster / softMod on a mesh) its Envelope modifiers, Envelope ``value`` (the handle's
     value when it has one already: one node on several objects); the Hook's strength becomes 1. False when it can't
@@ -161,7 +124,6 @@ def add_parts(md, value=1.0):
         return False
     if has_parts(md):
         return True
-    _after_parts(md)
     rest = ob.modifiers.new(md.name + REST, 'NODES')
     rest.node_group = rest_group()
     post = ob.modifiers.new(md.name + POST, 'NODES')
@@ -169,7 +131,8 @@ def add_parts(md, value=1.0):
     for m in (rest, post):
         m.show_in_editmode = md.show_in_editmode
         m.show_expanded = False
-    place_parts(md)
+    from . import deformer_order
+    deformer_order.tidy(ob)            # <node>Rest right before the Hook, <node>Envelope right after it
     md.strength = 0.0 if _radius_zero(md) else 1.0
     if PROP not in handle:             # before the driver reads it
         handle[PROP] = float(value)

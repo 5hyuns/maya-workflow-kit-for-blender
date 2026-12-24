@@ -3789,3 +3789,62 @@ def _lattice_outside_rows(cube, curve, option_box, synced):
             "script lattice": lambda s: (cmds.lattice("curve1"), synced("curve1")(s)),
         }),
     ])
+
+
+# --- Reorder Deformers: a node's parts go with it; a new node acts after the others ----------------------------------
+
+def test_reorder_deformer_parts_rows():
+    """A lattice's ffd1Base / ffd1Inside, a wrap's wrap1Base and a cluster's cluster1Rest / cluster1Envelope stay with
+    their node (operators/deformer_order.py): the INPUTS node list's arrows reorder whole nodes (apply_order), and
+    every way to make a cluster, softMod, lattice or wrap puts the new node after the others with its parts
+    (place_new)."""
+    def clustered():
+        _clean()
+        ob = _cube()
+        _pick(ob)
+        _ok(bpy.ops.allset.cluster())
+        _pick(ob)
+        return ob
+
+    def clustered_lattice():
+        ob = clustered()
+        _ok(bpy.ops.allset.deformer(kind='LATTICE'))
+        return ob
+
+    def clustered_and_sphere():
+        ob = clustered()
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=1.5)
+        sph = bpy.context.active_object
+        sph.name = "pSphere1"
+        _pick(ob, sph)
+        return ob
+
+    def arrow(ob):
+        res = bpy.ops.allset.reorder_deformers(object=ob.name, first="cluster1", second="ffd1")
+        assert res == {'FINISHED'}, res
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Reorder Deformers: whole nodes", "operators.deformer_order.apply_order", clustered_lattice, {
+                "INPUTS node list arrow": arrow,
+            }),
+            ("New deformer after the others, with its parts", "operators.deformer_order.place_new", clustered, {
+                "Deform > Cluster": _menu("Deform/Cluster"),
+                "shelf Create Cluster": _shelf("Create Cluster"),
+                "script cluster": lambda _s: cmds.cluster("pCube1"),
+                "Deform > Soft Modification": _menu("Deform/Soft Modification Tool"),
+                "Deform > Lattice": _menu("Deform/Lattice"),
+                "shelf Create Lattice": _shelf("Create Lattice"),
+                "script lattice": lambda _s: cmds.lattice("pCube1"),
+            }),
+            ("New wrap after the others, with its Base", "operators.deformer_order.place_new",
+             clustered_and_sphere, {
+                 "Deform > Wrap": _menu("Deform/Wrap"),
+             }),
+            ("Proximity Wrap driver: its Base with the node", "operators.deformer_order.tidy",
+             clustered_and_sphere, {
+                 "Deform > Proximity Wrap": _menu("Deform/Proximity Wrap"),
+             }),
+        ])
+    _clean()

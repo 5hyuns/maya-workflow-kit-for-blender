@@ -187,11 +187,12 @@ def make_cluster(context, envelope=1.0):
     else:
         centre = _centre([ob.matrix_world @ c for ob, cos, _idx in members for c in cos], whole)
     name, handle = _handle(context, "cluster", centre)
-    from . import hook_envelope
+    from . import deformer_order, hook_envelope
     for ob, _cos, idx in members:
         md = _hook(ob, name, handle, idx)
         if not hook_envelope.add_parts(md, envelope):
             md.strength = max(0.0, min(1.0, envelope))     # a lattice / curve / surface: the Hook's strength
+        deformer_order.place_new(ob, name)               # Maya: after the deformers made before it
     handle.empty_display_type = 'SPHERE'
     _select_handle(context, handle)       # Maya: the new handle is selected
     for ob, _cos, _idx in members:
@@ -245,8 +246,9 @@ class ALLSET_OT_soft_mod(bpy.types.Operator):
         md.use_falloff_uniform = True          # the radius is a distance in the world, whatever the object's scale
         md.falloff_radius = self.radius * units.maya_unit(context.scene)
         cosine_falloff(md.falloff_curve)
-        from . import hook_envelope
+        from . import deformer_order, hook_envelope
         hook_envelope.add_parts(md, 1.0)
+        deformer_order.place_new(ob, name)
         handle.empty_display_type = 'CUBE'
         _select_handle(context, handle)
         hook_envelope.refresh(md)

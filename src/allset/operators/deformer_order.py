@@ -39,20 +39,88 @@ def movable(ob):
     return own
 
 
+# Blender modifier types that only move points (a new Hook goes after these, like Maya's new deformer after the
+# others); a Geometry Nodes modifier is a kit deformer node or a part of one
+DEFORM_TYPES = {'ARMATURE', 'CAST', 'CORRECTIVE_SMOOTH', 'CURVE', 'DISPLACE', 'HOOK', 'LAPLACIANDEFORM',
+                'LAPLACIANSMOOTH', 'LATTICE', 'MESH_DEFORM', 'SHRINKWRAP', 'SIMPLE_DEFORM', 'SMOOTH', 'SURFACE_DEFORM',
+                'WARP', 'WAVE', 'NODES'}
+
+
+def _part_key(md, part):
+    """Where ``part`` of node ``md`` sits: (side, rank); side -1 = before the node, 1 = after it."""
+    tail = part.name[len(md.name):]
+    if tail == "Rest":
+        return (-1, 0)
+    if tail == "Inside":
+        return (-1, 1)
+    if tail == "Base":                         # a lattice's base acts before it, a wrap's transform after it
+        return (-1, 2) if md.type == 'LATTICE' else (1, 0)
+    if tail.startswith("Influence"):           # wrap1Influence2, then its wrap1Influence2Base
+        k = tail[len("Influence"):]
+        base = k.endswith("Base")
+        k = k[:-len("Base")] if base else k
+        return (1, 1 + 2 * int(k) + int(base))
+    if tail == "Envelope":
+        return (1, 10 ** 6)
+    return (1, 1)                              # a skin's Weight Blended half / weight sum: right after the skin
+
+
+def node_block(ob, md):
+    """``md`` and the modifiers that are parts of its node, in the order they act: a lattice's ffd1Inside and ffd1Base
+    before it; a wrap's wrap1Base, its further influences (each with its Base) after it; a cluster's / softMod's
+    cluster1Rest before it and cluster1Envelope after it; a skin's Weight Blended half and weight sum after it."""
+    import re
+    from . import deformers, skin_method, skin_normalize_weights
+    part = re.compile(re.escape(md.name) + r"((Influence\d+)?(Base)?|Rest|Envelope|Inside)")
+    parts = [m for m in ob.modifiers if m != md and deformers.is_base(m) and part.fullmatch(m.name)]
+    parts += [m for m in ob.modifiers if m != md and (
+        (skin_method.is_part(m) and m.name == md.name + skin_method.PART_SUFFIX)
+        or (skin_normalize_weights.is_part(m) and m.name == md.name + skin_normalize_weights.SUM_SUFFIX))]
+    keyed = sorted(((_part_key(md, m), ob.modifiers.find(m.name), m) for m in parts), key=lambda t: t[:2])
+    return [m for k, _i, m in keyed if k[0] < 0] + [md] + [m for k, _i, m in keyed if k[0] > 0]
+
+
 def apply_order(ob, names):
-    """Move ``ob``'s modifiers so the movable ones follow ``names``; the others keep their stack slots."""
+    """Move ``ob``'s modifiers so the nodes ``names`` (movable, see ``movable``) follow that order, each with its parts
+    right around it (``node_block``); every other modifier keeps its stack slot. The one place that puts a node's
+    parts with it: Reorder Deformers and every creator that adds a node or a part go through here."""
     mods = ob.modifiers
-    slots = sorted(i for i, m in enumerate(mods) if m.name in set(names))
-    for slot, name in zip(slots, names):
+    blocks = [[m.name for m in node_block(ob, mods[n])] for n in names if mods.get(n) is not None]
+    seq = [n for b in blocks for n in b]
+    members = set(seq)
+    target = [m.name for m in mods]
+    slots = [i for i, n in enumerate(target) if n in members]
+    for slot, name in zip(slots, seq):
+        target[slot] = name
+    for i, name in enumerate(target):
         cur = mods.find(name)
-        if cur != slot:
-            with bpy.context.temp_override(object=ob):
-                bpy.ops.object.modifier_move_to_index(modifier=name, index=slot)
-    from . import hook_envelope           # a cluster's / softMod's Envelope modifiers go with it
-    for name in names:
-        md = mods.get(name)
-        if md is not None and md.type == 'HOOK':
-            hook_envelope.place_parts(md)
+        if cur != i:
+            mods.move(cur, i)
+
+
+def tidy(ob):
+    """Every node of ``ob`` keeps its place, its parts go right around it (after a part was added)."""
+    apply_order(ob, [m.name for m in movable(ob)])
+
+
+def place_new(ob, name):
+    """Node ``name`` just made on ``ob`` acts after the deformers made before it, like Maya's new deformer, with its
+    parts around it. Blender puts a new Hook before the first modifier that is not a plain point mover, which a
+    kit node's Geometry Nodes part is: the node moves past every later deformer node, up to the first node that
+    builds new geometry (a smooth, a bevel), which a Hook can't follow."""
+    names = [m.name for m in movable(ob)]
+    if name not in names:
+        return
+    names.remove(name)
+    mods = ob.modifiers
+    first = len(names)
+    at = mods.find(name)
+    for k, n in enumerate(names):
+        if mods.find(n) > at and mods[n].type not in DEFORM_TYPES:
+            first = k
+            break
+    names.insert(first, name)
+    apply_order(ob, names)
 
 
 def reorder_deformers(ob, a, b):

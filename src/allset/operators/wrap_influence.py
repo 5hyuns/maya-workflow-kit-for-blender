@@ -77,13 +77,6 @@ def _partition(context, ob, parts, weights):
             vg.add([i], weights[i], 'REPLACE')
 
 
-def _move_after(context, ob, names, after):
-    """Put modifiers ``names`` (in order) right after index ``after``."""
-    with context.temp_override(object=ob, active_object=ob):
-        for k, name in enumerate(names):
-            bpy.ops.object.modifier_move_to_index(modifier=name, index=after + 1 + k)
-
-
 def add_wrap_influence(context, ob, md, infl):
     parts = _influence_parts(ob, md)
     if any(sd.target == infl for sd, _hk in parts):
@@ -101,10 +94,10 @@ def add_wrap_influence(context, ob, md, infl):
     new.target = infl
     new.vertex_group = name
     _partition(context, ob, parts + [(new, None)], weights)
-    last = max(ob.modifiers.find(m.name) for sd, hk in parts for m in (sd, hk) if m is not None)
     deformers._bind(ob, new)
-    hk = deformers._base_hook(ob, name, infl, name)
-    _move_after(context, ob, [new.name, hk.name], last)
+    deformers._base_hook(ob, name, infl, name)
+    from . import deformer_order
+    deformer_order.tidy(ob)                     # wrap1Influence<k> and its Base after the node's other parts
     return new
 
 
