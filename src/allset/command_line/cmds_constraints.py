@@ -192,12 +192,8 @@ def _constrain(mtype, args, kwargs):
         if t is owner:
             raise RuntimeError(f"{mtype}: an object can't constrain itself")
     skip_by = {"t": tuple(set(skip) | set(skip_t)), "r": tuple(set(skip) | set(skip_r)), "s": tuple(skip)}
-    # a channel a driver sets: the command refuses it (the Constrain menu doesn't check drivers)
-    driven = cn.requested_keys(mtype, skip_by) & cn.driven_keys(owner)
-    if driven:
-        raise cn.AlreadyConnected(owner, mtype, sorted(driven)[0])
     # Maya's rule of every entry (operators/constraint_nodes.may_add): channels another constraint drives raise
-    # "Object is already connected.", the same type again adds to the node
+    # "Object is already connected.", the same type again adds to the node; a key or a driver is no reason to fail
     node = cn.may_add(owner, mtype, skip_by)
     w = 1.0 if weight is None else float(weight)
     _view_layer()

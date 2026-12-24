@@ -388,9 +388,11 @@ def create(context, owner, target_list, mtype, maintain_offset=None, weight=1.0,
     skip = {k: tuple(v) for k, v in (skip or {}).items()}
     node_name = new_name(owner, mtype, name)
     t0, sub0 = target_list[0]
-    # a parent over point / orient nodes: the group's Copy Location / Copy Rotation replace what those nodes set
-    # (Maya's blend with blendParent1 = 1: the parent wins), where a one-target Child Of would add to it
-    over = any(_blends_under_parent(mtype, n) for n in nodes(owner))
+    # a parent over point / orient nodes, or a node on channels a key, a driver (Set Driven Key, expression,
+    # connection) sets: the group's Copy Location / Copy Rotation replace what is there (Maya's pairBlend at weight 1:
+    # the constraint wins, the old curve or driver stays), where a one-target Child Of would add to it
+    over = any(_blends_under_parent(mtype, n) for n in nodes(owner)) or bool(
+        requested_keys(mtype, skip) & animated_keys(owner))
     if len(target_list) > 1 or over or multi.needs_joint_axes(owner, t0, sub0, ctype) or isinstance(
             owner, bpy.types.PoseBone):
         head = multi.build(context, owner, target_list, ctype, maintain_offset, weight, skip=skip)
@@ -457,10 +459,16 @@ def _driven_by_others(owner, keep):
     return set(_cb().constrained_keys(_Stack([c for c in owner.constraints if c.name not in own])))
 
 
-def driven_keys(owner):
-    """Channels of ``owner`` a driver sets."""
-    from ..ui import cb_values
-    return {c + a for c in "trs" for a in "xyz" if cb_values.driver(owner, c + a) is not None}
+def animated_keys(owner):
+    """Channels of ``owner`` (Object / PoseBone) a key or a driver sets (a quaternion / axis-angle rotation with any
+    curve: all three)."""
+    out = set()
+    for c in "trs":
+        busy = multi._animated(owner, c)
+        if c == "r" and busy and owner.rotation_mode in ('QUATERNION', 'AXIS_ANGLE'):
+            busy = {0, 1, 2}
+        out |= {c + "xyz"[i] for i in busy if 0 <= i < 3}
+    return out
 
 
 class _Stack:
@@ -497,7 +505,9 @@ def constrain(context, owner, target_list, mtype, maintain_offset=None, weight=1
     - the same type again = the existing node, the new targets added to it (the same targets: nothing new, no error);
     - channels another constraint drives = ``AlreadyConnected``, nothing made (a point / orient after
       a parent);
-    - a parent after point / orient nodes = both kept, the parent wins on its channels.
+    - a parent after point / orient nodes = both kept, the parent wins on its channels;
+    - channels a key or a driver (Set Driven Key, expression, connection) sets = no error, the node wins on them and
+      the curve or driver stays.
     Returns the Node."""
     skip = {k: tuple(v) for k, v in (skip or {}).items()}
     node = may_add(owner, mtype, skip)

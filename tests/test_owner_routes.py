@@ -3571,3 +3571,53 @@ def test_constraint_second_node_rows():
              entries(("Parent", "Point", "Orient"))),
         ])
         cm._clean()
+
+
+# --- a constraint over keys / drivers; Auto Key with the value the curve gives -------------------------------------
+
+def test_driven_channel_constraint_and_same_value_auto_key_rows():
+    """A constraint on channels a key or a driver sets never fails and wins (constraint_nodes.animated_keys decides
+    the node's build), from the Constrain menu items, their option boxes and the script commands; Auto Key compares
+    each new value with what its curve gives at the current frame (auto_key.changed_curves) from every entry, for
+    transforms and creation node attributes."""
+    import test_auto_key_one_rule as ak
+    import test_constraint_menu_command_one_rule as cm
+    import test_creation_node_writer_one_rule as cw
+    import test_driven_channels_same_value_one_rule as dv
+
+    def keyed():
+        dv._scene("keys")
+        return None
+
+    def constraints():
+        return {f"{name} {kind}": (lambda r: lambda _s: r())(make(kind))
+                for name, make in cm.ENTRIES.items() for kind in ("Parent", "Point", "Orient")}
+
+    def same(entry):
+        return lambda ob: entry(ob, "tx", 0.0)
+
+    def width(entry):
+        def run(ob):
+            try:
+                entry(ob)
+            finally:
+                cw.attribute_edit.clear()
+        return run
+
+    # a Channel Box drag / slider, the Attribute Editor drag and apply and the typed Channel Box row that end on the
+    # value already there write nothing, so Auto Key is not asked (and keys nothing: the result test checks it)
+    still = (ak._cb_drag, ak._cb_slider)
+    still_width = ("Channel Box row drag", "Channel Box virtual slider", "Attribute Editor field drag",
+                   "Channel Box typed row", "Attribute Editor apply")
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Constraint over keys or drivers", "operators.constraint_nodes.animated_keys", keyed, constraints()),
+            ("Auto Key same value, transforms", "operators.auto_key.changed_curves", ak._cube,
+             {e.__name__: same(e) for e in ak.TRANSLATE_ENTRIES if e not in still}),
+            ("Auto Key same value, creation node", "operators.auto_key.changed_curves",
+             lambda: cw._cube(keyed=True, auto=True),
+             {name: width(e) for name, e in dv.SAME_WIDTH.items() if name not in still_width}),
+        ])
+        cw._clean()
+        cm._clean()
