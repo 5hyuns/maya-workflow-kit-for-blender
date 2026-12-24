@@ -26,6 +26,9 @@ MAYA_WORLD = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))
 # - Mirror Joints Behavior: the copy's frame is -(reflection x source frame) — its X points back up the chain
 #   (joint4 (-180, -7.01, 0), joint5 (0, -14.32, 0) with translate X -8.06), Orientation: the source's frame.
 MAYA_FRAME = "allset_maya_frame"
+# A joint made by the script command joint keeps its own frame (jointOrient, radians, in the kit's Z-up world numbers):
+# the axes its children's Translate reads in (``translate_frame``); same name as cmds_rig_common.JOINT_ORIENT.
+SCRIPT_FRAME = "allset_joint_orient"
 
 
 def joint_frame(ob, eb):
@@ -103,7 +106,7 @@ def translate_frame(bone, ob=None):
     X, Y, Z): a joint made by maya.cmds ``joint`` carries a jointOrient (the world axes, in the kit's Z-up numbers
     like every script position, turned by it: an unoriented Maya joint, so a child made at 0 5 0 reads 0 5 0); any
     other joint its Maya frame (``maya_bone_frame``)."""
-    jo = bone.get("allset_joint_orient")        # cmds_rig_common.JOINT_ORIENT
+    jo = bone.get(SCRIPT_FRAME)
     if jo is None or len(jo) != 3:
         return maya_bone_frame(bone)
     from mathutils import Euler, Matrix
@@ -196,9 +199,29 @@ def orient_bones(ob, ebs, names, oj="xyz", sao="yup", aos=True, skipped=None, re
         f = out[par] @ (old[par].transposed() @ old[nm])
         frames[nm] = out[nm] = f
         set_bone_frame(ebs[nm], f)
+    # a script-made joint's own frame (``SCRIPT_FRAME``): an oriented joint now reads its children in its Maya frame
+    # like a Joint Tool joint (Maya: child Translate (length, 0, 0) after the orient); a skipped one turns with its
+    # parent
+    for nm, f in out.items():
+        if nm in todo:
+            ebs[nm].pop(SCRIPT_FRAME, None)
+        else:
+            turn_script_frame(ob, ebs[nm], f @ old[nm].transposed())
     if result is not None:
         result.update(out)
     return sum(1 for nm in out if nm in todo)
+
+
+def turn_script_frame(ob, bone, turn):
+    """Turn a script-made joint's own frame (``SCRIPT_FRAME``, kept on Bone / EditBone ``bone``) by ``turn``
+    (armature-space rotation), the turn its rest frame took."""
+    jo = bone.get(SCRIPT_FRAME)
+    if jo is None or len(jo) != 3:
+        return
+    from mathutils import Euler
+    world = ob.matrix_world.to_3x3().normalized()
+    own = world.inverted() @ Euler([float(x) for x in jo], 'XYZ').to_matrix()
+    bone[SCRIPT_FRAME] = tuple((world @ turn @ own).to_euler('XYZ'))
 
 
 def set_bone_frame(eb, frame):
