@@ -106,11 +106,21 @@ def _split_loose(context, ob):
     return [ob] + [o for o in context.selected_objects if o is not ob]
 
 
-def _split_marked(context, ob, marked):
-    """Only the shells of the faces whose int face attribute ``marked`` is set taken out of ``ob``, one object per
-    shell, like Maya's Separate of selected faces (``polySeparate -rs 1``): the rest of ``ob`` stays one object with
-    all its other shells, hidden faces included. Returns (the shells taken out, the rest) or None when every face is
-    marked."""
+def _first_number(piece, numbers):
+    """The lowest face number of ``piece``: its int face attribute ``numbers`` (the face numbers of the mesh it was
+    split from), else 0."""
+    attr = piece.data.attributes.get(numbers) if numbers else None
+    if attr is None:
+        return 0
+    return min((d.value for d in attr.data), default=0)
+
+
+def _split_marked(context, ob, marked, numbers=None):
+    """``ob`` split like Maya's Separate of selected faces (``polySeparate -rs 1``) after Duplicate / Extract: the
+    shells holding faces whose int face attribute ``marked`` is set become one object each. When at most one shell
+    holds no marked face, that shell is a piece too and every piece is numbered by its lowest face number (the int
+    face attribute ``numbers``); when two or more do, those shells stay together in ``ob`` (hidden faces included),
+    numbered after the marked shells. Returns the pieces in that order, or None without the ``marked`` attribute."""
     for o in context.selected_objects:
         o.select_set(False)
     ob.select_set(True)
@@ -118,9 +128,13 @@ def _split_marked(context, ob, marked):
     bpy.ops.object.mode_set(mode='EDIT')
     bm = bmesh.from_edit_mesh(ob.data)
     layer = bm.faces.layers.int.get(marked)
-    if layer is None or all(f[layer] for f in bm.faces):
+    first = lambda piece: _first_number(piece, numbers)      # noqa: E731
+    if layer is None:
         bpy.ops.object.mode_set(mode='OBJECT')
         return None
+    if all(f[layer] for f in bm.faces):
+        bpy.ops.object.mode_set(mode='OBJECT')
+        return sorted(_split_loose(context, ob), key=first)
     for el in (*bm.verts, *bm.edges, *bm.faces):
         el.select = False
     for f in bm.faces:
@@ -132,15 +146,31 @@ def _split_marked(context, ob, marked):
     taken = []
     for new in [o for o in context.selected_objects if o is not ob]:
         taken += _split_loose(context, new)
-    return taken, ob
+    if _shell_count(ob.data) >= 2:                           # the shells without a marked face: last, together
+        return sorted(taken, key=first) + [ob]
+    return sorted(taken + [ob], key=first)
 
 
-def separate(context, ob, marked=None):
+def _shell_count(me):
+    """How many shells (faces joined by edges) the mesh ``me`` has."""
+    parent = list(range(len(me.vertices)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for e in me.edges:
+        a, b = find(e.vertices[0]), find(e.vertices[1])
+        parent[a] = b
+    return len({find(p.vertices[0]) for p in me.polygons})
+
+
+def separate(context, ob, marked=None, numbers=None):
     """Maya Separate on one mesh object: shells -> ``polySurfaceN`` under a group with the original name. ``marked``
-    (an int face attribute): only the shells of those faces are taken out, numbered first, and the rest stays one
-    piece, numbered last (``_split_marked``)."""
-    split = _split_marked(context, ob, marked) if marked else None
-    pieces = split[0] + [split[1]] if split else _split_loose(context, ob)
+    (an int face attribute): Separate of the marked faces after Duplicate / Extract (``_split_marked``; ``numbers``
+    = the int face attribute holding the face numbers that order the pieces)."""
+    pieces = (_split_marked(context, ob, marked, numbers) if marked else None) or _split_loose(context, ob)
     if len(pieces) < 2:
         return None, pieces
     name = ob.name
