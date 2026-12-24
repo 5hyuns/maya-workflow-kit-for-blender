@@ -392,8 +392,8 @@ def _extract_pieces(bm):
 def show_pieces(context, pieces, every, params):
     """Separated Extract / Duplicate pieces: each copy in ``pieces`` keeps a polyChipOff node placing its faces by
     ``params`` (object mode). Like Maya, every piece of the separated meshes (``every``, in their numbering) is
-    selected in that order, so the last one is the lead (active); the node's manipulator and In-View Editor show on
-    the last copy while it is the lead."""
+    selected in that order, so the last one is the active object; the node of the last copy leads that selection,
+    so its manipulator and In-View Editor show while the selection stays as made (in_view_target.object_shown)."""
     unit = units.maya_unit(context.scene)
     made = [p for p in pieces if extrude.record_object(context, p, PIECE, params, unit) is not None]
     from . import pick_order
@@ -409,6 +409,7 @@ def show_pieces(context, pieces, every, params):
     if made:
         extrude.SHOWN.clear()
         extrude.SHOWN["ob"] = made[-1].name
+        extrude.SHOWN["with"] = tuple(p.name for p in picked)     # Maya: the node leads the selection it made
     return made
 
 

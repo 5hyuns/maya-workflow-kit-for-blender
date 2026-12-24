@@ -15,8 +15,8 @@ own (mesh_maya.separate, Maya's Separate of the copies): with at most one other 
 and the pieces are numbered by their lowest face number (the copies come after every other face); with two or more,
 those stay one object, numbered last. The pieces become ``polySurfaceN`` under a group with the mesh's name and are
 selected in that order, the last one the lead (active); each copy keeps the polyChipOff node
-(poly_nodes.show_pieces), whose manipulator and In-View Editor show on the last copy in object mode while it is the
-lead. Off: the copies stay in the mesh with the node's manipulator. Offset is the window's second value.
+(poly_nodes.show_pieces), and the node of the last copy leads the selection: its manipulator and In-View Editor show
+in object mode while the pieces stay selected as made. Off: the copies stay in the mesh with the node's manipulator. Offset is the window's second value.
 """
 
 import bmesh

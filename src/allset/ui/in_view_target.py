@@ -160,14 +160,24 @@ def object_node(ob):
 
 
 def object_shown(context):
-    """(object, node) T showed in object mode while that object is the selected active one, else (None, None)."""
+    """(object, node) T showed in object mode while that object is the selected active one, else (None, None). A
+    command whose node is the lead of the selection it made (``SHOWN["with"]``: Separate after Duplicate / Extract,
+    like Maya's polyChipOff) shows it while exactly that selection stays, whichever of its objects is active."""
     if getattr(context, "mode", None) != 'OBJECT' or not extrude.SHOWN:
         return None, None
     ob = getattr(context, "active_object", None)
+    name = extrude.SHOWN.get("ob")
     try:
-        if ob is None or ob.name != extrude.SHOWN.get("ob") or not ob.select_get():
+        if ob is None or not ob.select_get():
             return None, None
-    except (ReferenceError, RuntimeError):
+        if ob.name != name:
+            made = extrude.SHOWN.get("with")
+            if not made or ob.name not in made or {o.name for o in context.selected_objects} != set(made):
+                return None, None
+            ob = context.view_layer.objects.get(name)
+            if ob is None or not ob.select_get():
+                return None, None
+    except (ReferenceError, RuntimeError, AttributeError):
         return None, None
     node = object_node(ob)
     return (ob, node) if node is not None else (None, None)

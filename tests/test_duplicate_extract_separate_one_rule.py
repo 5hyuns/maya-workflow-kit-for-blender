@@ -19,6 +19,7 @@ import kit
 menus = import_module(kit.MODULE + ".marking.menus")
 modal = import_module(kit.MODULE + ".marking.modal")
 option_windows = import_module(kit.MODULE + ".operators.option_windows")
+in_view_target = import_module(kit.MODULE + ".ui.in_view_target")
 
 NAME = "Human"
 SHELLS = {"A": (0.0, 1.0), "B": (3.0, 1.0), "C": (-3.0, 0.2), "D": (6.0, 1.0)}   # x, size
@@ -128,6 +129,13 @@ def _check_separated(new_faces, rest_faces):
     assert bpy.context.view_layer.objects.active is rest
     for o in (piece, rest):
         assert "allset_duplicate_copy" not in o.data.attributes, o.name
+    # the polyChipOff node leads the selection the command made: its manipulator and In-View Editor show on the
+    # piece that holds it although the rest is active; picking only the rest ends that
+    shown, node = in_view_target.object_shown(bpy.context)
+    assert shown is piece and node is not None, (shown, node)
+    piece.select_set(False)
+    assert in_view_target.object_shown(bpy.context) == (None, None)
+    piece.select_set(True)
 
 
 def _check_kept(faces, picked_new):
