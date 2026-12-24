@@ -4366,3 +4366,30 @@ def test_duplicate_extract_separate_rows():
     finally:
         des.option_windows.store("duplicate_face", old)
         des._clean()
+
+
+def test_joint_rest_edit_keys_rows():
+    """A keyed joint keeps each channel's keys through an edit of its rest axes: every entry that changes a joint's
+    rest moves its curves through joint_rest_curves.keep_curves (run by joint_common.end_rest_edit)."""
+    import test_joint_rest_edit_keys_one_rule as rk
+
+    def scene():
+        return rk._scene()[0]
+
+    def entry(name):
+        edit, names, _posed = rk.EDITS[name]
+        return lambda arm: edit(arm, names)
+
+    win = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        run_rows([
+            ("Keep a joint's keys on its channels through a rest edit", "operators.joint_rest_curves.keep_curves",
+             scene, {
+                 "Skeleton > Orient Joint": entry("Orient Joint yzx"),
+                 "Skeleton > Insert Joint Tool": entry("Insert Joint Tool"),
+                 "script joint": entry("script joint adds a child"),
+                 "Edit mode session (Tab, Move tool)": entry("Edit mode move"),
+                 "Skeleton > Mirror Joints": entry("Mirror Joints"),
+             }),
+        ])
+    rk._clean()
