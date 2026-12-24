@@ -4339,3 +4339,30 @@ def test_joint_orient_reroot_rows():
             }),
         ])
     _clean()
+
+
+def test_duplicate_extract_separate_rows():
+    """Separate duplicated / extracted faces has one rule (duplicate_face._separate_copies: only the shells of the
+    new faces become objects) for Edit Mesh > Duplicate and Extract from every entry."""
+    import test_duplicate_extract_separate_one_rule as des
+
+    def scene():
+        return des._scene()
+
+    def entry(run):
+        return lambda _ob: run()
+
+    old = des.option_windows.saved("duplicate_face")
+    des.option_windows.store("duplicate_face", {"separate": True, "offset": 0.0})
+    win = bpy.context.window_manager.windows[0]
+    try:
+        with bpy.context.temp_override(window=win, screen=win.screen):
+            run_rows([
+                ("Separate duplicated faces", "operators.duplicate_face._separate_copies", scene,
+                 {name: entry(run) for name, run in des.DUPLICATE_ON.items()}),
+                ("Separate extracted faces", "operators.duplicate_face._separate_copies", scene,
+                 {name: entry(run) for name, run in des.EXTRACT_ON.items()}),
+            ])
+    finally:
+        des.option_windows.store("duplicate_face", old)
+        des._clean()

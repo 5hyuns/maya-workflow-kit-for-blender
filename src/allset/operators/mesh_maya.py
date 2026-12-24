@@ -93,8 +93,8 @@ def combine(context, objects):
     return ob
 
 
-def separate(context, ob):
-    """Maya Separate on one mesh object: shells -> ``polySurfaceN`` under a group with the original name."""
+def _split_loose(context, ob):
+    """``ob`` split into one object per shell (Blender's Separate by Loose Parts): ``ob`` first, then the new ones."""
     for o in context.selected_objects:
         o.select_set(False)
     ob.select_set(True)
@@ -103,7 +103,44 @@ def separate(context, ob):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.mesh.separate(type='LOOSE')
     bpy.ops.object.mode_set(mode='OBJECT')
-    pieces = [ob] + [o for o in context.selected_objects if o is not ob]
+    return [ob] + [o for o in context.selected_objects if o is not ob]
+
+
+def _split_marked(context, ob, marked):
+    """Only the shells of the faces whose int face attribute ``marked`` is set taken out of ``ob``, one object per
+    shell, like Maya's Separate of selected faces (``polySeparate -rs 1``): the rest of ``ob`` stays one object with
+    all its other shells, hidden faces included. Returns (the shells taken out, the rest) or None when every face is
+    marked."""
+    for o in context.selected_objects:
+        o.select_set(False)
+    ob.select_set(True)
+    context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(ob.data)
+    layer = bm.faces.layers.int.get(marked)
+    if layer is None or all(f[layer] for f in bm.faces):
+        bpy.ops.object.mode_set(mode='OBJECT')
+        return None
+    for el in (*bm.verts, *bm.edges, *bm.faces):
+        el.select = False
+    for f in bm.faces:
+        if f[layer]:
+            f.select_set(True)
+    bmesh.update_edit_mesh(ob.data)
+    bpy.ops.mesh.separate(type='SELECTED')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    taken = []
+    for new in [o for o in context.selected_objects if o is not ob]:
+        taken += _split_loose(context, new)
+    return taken, ob
+
+
+def separate(context, ob, marked=None):
+    """Maya Separate on one mesh object: shells -> ``polySurfaceN`` under a group with the original name. ``marked``
+    (an int face attribute): only the shells of those faces are taken out, numbered first, and the rest stays one
+    piece, numbered last (``_split_marked``)."""
+    split = _split_marked(context, ob, marked) if marked else None
+    pieces = split[0] + [split[1]] if split else _split_loose(context, ob)
     if len(pieces) < 2:
         return None, pieces
     name = ob.name

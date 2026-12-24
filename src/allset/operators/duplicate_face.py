@@ -10,8 +10,9 @@ normal, X = world X projected into it) about its own centre, Translate / Rotate 
 the centre of the selected faces' bounding box. Order: local scale, offset, local rotate, local translate, then
 world scale, rotate and translate. A vertex the joined copies share takes the mean of where each of its faces puts it.
 
-Duplicate Options: Separate duplicated faces (on by default, like Maya) splits the mesh into one object per piece
-afterwards (Mesh > Separate: the pieces become ``polySurfaceN`` under a group with the mesh's name); the copies and
+Duplicate Options: Separate duplicated faces (on by default, like Maya) then makes each copied piece an object of its
+own and leaves the rest of the mesh one object with all its other shells (the pieces become ``polySurfaceN`` under a
+group with the mesh's name, the copies first); the copies and
 the rest of the mesh are then selected, each copy keeps the polyChipOff node (poly_nodes.show_pieces) and its
 manipulator and In-View Editor show on the last copy (active) in object mode, like Maya. Off: the copies stay in the
 mesh with the node's manipulator. Offset is the window's second value.
@@ -157,13 +158,14 @@ COPY = "allset_duplicate_copy"     # face attribute marking the copies while the
 
 
 def _separate_copies(context, obs):
-    """Separate duplicated faces: every mesh in ``obs`` split into one object per piece; the copies (the pieces
-    with the ``COPY`` mark) end up selected and active, in object mode with the Move Tool."""
+    """Separate duplicated / extracted faces, like Maya: in every mesh in ``obs`` only the shells of the new faces
+    (the ``COPY`` mark) become objects of their own; the rest of the mesh stays one object with all its other shells
+    (mesh_maya.separate). The copies end up selected and active, in object mode with the Move Tool."""
     from . import mesh_maya
     bpy.ops.object.mode_set(mode='OBJECT')
     copies = []
     for ob in obs:
-        _grp, pieces = mesh_maya.separate(context, ob)
+        _grp, pieces = mesh_maya.separate(context, ob, COPY)
         for piece in pieces:
             attr = piece.data.attributes.get(COPY)
             if attr is None:
