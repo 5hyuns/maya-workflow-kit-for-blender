@@ -50,7 +50,8 @@ def _crf(quality):
     return 'HIGH' if quality >= 85 else 'MEDIUM' if quality >= 55 else 'LOW'
 
 
-SETTINGS = ("render.filepath", "render.resolution_percentage", "render.image_settings.file_format",
+SETTINGS = ("render.filepath", "render.resolution_x", "render.resolution_y", "render.resolution_percentage",
+            "render.pixel_aspect_x", "render.pixel_aspect_y", "render.image_settings.file_format",
             "render.image_settings.quality", "render.ffmpeg.format", "render.ffmpeg.codec",
             "render.ffmpeg.constant_rate_factor", "use_preview_range", "frame_preview_start", "frame_preview_end",
             "render.image_settings.media_type")
@@ -80,12 +81,25 @@ def restore_settings(scene, saved):
             pass
 
 
-def apply_settings(scene, fmt, quality, scale, frames=None, filepath=None):
-    """Point the scene's render output at the playblast: temp folder (or ``filepath``'s stem), format, scale,
-    optional frame range."""
+def window_size(width, height, scale):
+    """Maya's Display Size From Window: the view's size times Scale, made even (movie encoders need even sizes)."""
+    def even(n):
+        return max(2, int(n * scale) // 2 * 2)
+    return even(width), even(height)
+
+
+def apply_settings(scene, fmt, quality, scale, frames=None, filepath=None, window=None):
+    """Point the scene's render output at the playblast: temp folder (or ``filepath``'s stem), format, size,
+    optional frame range. ``window`` = the view's (width, height): the picture is that size times ``scale``, like
+    Maya's Display Size From Window; without it, the render resolution times ``scale``."""
     r = scene.render
     r.filepath = movie_stem(filepath) if filepath else output_path(scene)
-    r.resolution_percentage = max(1, min(100, round(scale * 100)))
+    if window:
+        r.resolution_x, r.resolution_y = window_size(window[0], window[1], scale)
+        r.resolution_percentage = 100
+        r.pixel_aspect_x = r.pixel_aspect_y = 1.0
+    else:
+        r.resolution_percentage = max(1, min(100, round(scale * 100)))
     if fmt == 'MOVIE':
         compat.set_file_format(r.image_settings, 'FFMPEG')
         r.ffmpeg.format = 'MPEG4'
@@ -306,7 +320,8 @@ class ALLSET_OT_playblast(bpy.types.Operator):
         movie = None
         a, b = playback_range(scene)
         try:
-            apply_settings(scene, self.format, self.quality, self.scale, frames, target)
+            apply_settings(scene, self.format, self.quality, self.scale, frames, target,
+                           window=(region.width, region.height) if region is not None else None)
             with context.temp_override(area=area, region=region):
                 bpy.ops.render.opengl(animation=True)
             movie = movie_path(scene)
