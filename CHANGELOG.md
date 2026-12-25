@@ -65,6 +65,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Conform and Reverse** (#1001): Conform follows the direction most faces of a piece have and selects the faces it
   flipped; Reverse keeps each face's first vertex and, in face mode, hardens the edges to the other faces.
 - **Smooth Level**: the Attribute Editor field takes levels above 4; Page Up / Page Down stay within 0 to 4.
+- **Surfaces > Planar** (#1008): fills a curve in its own plane and refuses a curve that is not planar.
+- **UV loop selection and Invert Pinning** (#1009): Grow / Shrink Along Loop stop at UV cuts, To UV Edge Loop walks the
+  shell border, and Invert Pinning flips every UV of the mesh.
 - **UV Grow and Convert Selection** (#996): Grow / Shrink on UVs (menu, > / <, marking menu) follow the Select menu's rule
   and stop at UV cuts; Convert Selection goes to what the selection touches.
 - **UV Editor Select All / Inverse in Object Mode** (#997): they select or invert objects, like Maya.
