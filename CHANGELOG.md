@@ -63,6 +63,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Channel Box middle-drag slider** (#1003): Translate follows the axis on screen in units at the object's depth, an
   axis facing the screen does not move, Scale multiplies along the axis, and Rotate turns like the Rotate
   manipulator (0.36° a pixel along the first drag direction, the sign from where the drag starts).
+- **Shelf double-click** (#1026): a button with an option box runs a moment after the click, so a quick double-click
+  opens only the option box; a button without one runs at once and twice on a double-click.
+- **Set Driven Key window opening** (#1027): opening loads the selection as driven, and a click on a driven node selects
+  it in the scene.
 - **Set Driven Key** (#1015): Key keys the picked attributes of the picked driven nodes only.
 - **Reset Weights to Default** (#1016) with vertices selected resets only those vertices.
 - **Preferred Angle in the joint marking menu** (#1017) follows the option window; Set and Assume share one option.
