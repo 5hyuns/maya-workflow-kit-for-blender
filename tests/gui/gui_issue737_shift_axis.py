@@ -86,7 +86,7 @@ for _f in (mv(0.40, 0.50), e('LEFT_ALT', 'PRESS', 0.40, 0.50), e('LEFTMOUSE', 'P
 
 @step
 def s_free():
-    check("Alt+LMB tumbles (Blender's free tumble)", running('VIEW3D_OT_rotate'))
+    check("Alt+LMB tumbles (the kit's tumble)", running('ALLSET_OT_tumble_drag'))
 
 
 step(e('LEFT_SHIFT', 'PRESS', 0.46, 0.52, shift=True))
@@ -94,8 +94,8 @@ step(e('LEFT_SHIFT', 'PRESS', 0.46, 0.52, shift=True))
 
 @step
 def s_shift_down():
-    check("Shift mid-tumble: the one-axis tumble runs", running('ALLSET_OT_view_axis_lock'))
-    check("and Blender's tumble ended", not running('VIEW3D_OT_rotate'))
+    check("Shift mid-tumble: the tumble goes on (one axis)", running('ALLSET_OT_tumble_drag'))
+    check("and no Blender tumble runs", not running('VIEW3D_OT_rotate'))
     keep("shift")()
 
 
@@ -115,7 +115,7 @@ step(e('LEFT_SHIFT', 'RELEASE', 0.463, 0.66))
 
 @step
 def s_shift_up():
-    check("Shift let go: the free tumble again", running('VIEW3D_OT_rotate'))
+    check("Shift let go: the free tumble again", running('ALLSET_OT_tumble_drag'))
     check("the one-axis tumble ended", not running('ALLSET_OT_view_axis_lock'))
     keep("free")()
 
@@ -137,7 +137,8 @@ for _f in (e('LEFTMOUSE', 'RELEASE', 0.56, 0.68), e('LEFT_ALT', 'RELEASE', 0.56,
 @step
 def s_a_done():
     check("nothing left running after the drag",
-          not running('VIEW3D_OT_rotate') and not running('ALLSET_OT_view_axis_lock'))
+          not running('VIEW3D_OT_rotate') and not running('ALLSET_OT_view_axis_lock')
+          and not running('ALLSET_OT_tumble_drag'))
     start_view()
 
 
@@ -149,7 +150,7 @@ for _f in (mv(0.40, 0.50), e('LEFT_ALT', 'PRESS', 0.40, 0.50), e('LEFT_SHIFT', '
 
 @step
 def s_b_locked():
-    check("Alt+Shift+LMB: the one-axis tumble", running('ALLSET_OT_view_axis_lock'))
+    check("Alt+Shift+LMB: the one-axis tumble", running('ALLSET_OT_tumble_drag'))
     keep("b")()
 
 
@@ -158,7 +159,7 @@ step(e('LEFT_SHIFT', 'RELEASE', 0.48, 0.52))
 
 @step
 def s_b_free():
-    check("Shift let go during an Alt+Shift drag: the free tumble", running('VIEW3D_OT_rotate'))
+    check("Shift let go during an Alt+Shift drag: the free tumble", running('ALLSET_OT_tumble_drag'))
 
 
 for _f in (mv(0.48, 0.56), mv(0.48, 0.62), e('LEFTMOUSE', 'RELEASE', 0.48, 0.62),
@@ -170,7 +171,8 @@ for _f in (mv(0.48, 0.56), mv(0.48, 0.62), e('LEFTMOUSE', 'RELEASE', 0.48, 0.62)
 def s_b_done():
     a, b = C["b"][0], euler()
     check(f"the drag after Shift went up tilted the view freely ({a.x:.4f} -> {b.x:.4f})", abs(b.x - a.x) > 0.02)
-    check("nothing left running", not running('VIEW3D_OT_rotate') and not running('ALLSET_OT_view_axis_lock'))
+    check("nothing left running", not running('VIEW3D_OT_rotate') and not running('ALLSET_OT_view_axis_lock')
+          and not running('ALLSET_OT_tumble_drag'))
     start_view()
 
 

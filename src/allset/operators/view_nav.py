@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Maya navigation in the 3D views: Alt+LMB tumble (not in axis-aligned ortho views), Alt+MMB track, Alt+RMB dolly,
 Alt+LMB+MMB dolly that carries on as tumble / track when one button is let go (``allset.nav_chord``), Alt+LMB
-tumble under Emulate 3 Button Mouse, and Alt+Shift drags locked to one axis. Entry points ``start_tumble``,
+tumble under Emulate 3 Button Mouse, and Alt+Shift drags locked to one axis. The tumble itself is
+``allset.tumble_drag`` (Maya's rates, one axis while Shift is held). Entry points ``start_tumble``,
 ``start_track``, ``chord_held`` / ``chord_mode``, ``dolly_distance``; the 2D editors are in view_nav_2d.
 """
 
 import math
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Quaternion, Vector
 
 from .. import live_refs
 
@@ -111,7 +112,7 @@ class ALLSET_OT_track_view(bpy.types.Operator):
 # navigation of the buttons now held with a new watcher in front of it, then passes the event on: the modal keymaps
 # end Blender's tumble / track / zoom on it ("View3D Rotate / Move / Zoom Modal" CONFIRM items) and the chord dolly
 # ends on either release.
-NAV_MODALS = {"VIEW3D_OT_rotate", "VIEW3D_OT_move", "VIEW3D_OT_zoom", "ALLSET_OT_dolly"}
+NAV_MODALS = {"VIEW3D_OT_rotate", "VIEW3D_OT_move", "VIEW3D_OT_zoom", "ALLSET_OT_dolly", "ALLSET_OT_tumble_drag"}
 CHORD_BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE')
 CHORD_MODES = {frozenset({'LEFTMOUSE'}): 'TUMBLE', frozenset({'MIDDLEMOUSE'}): 'TRACK',
                frozenset(CHORD_BUTTONS): 'DOLLY'}
@@ -140,23 +141,35 @@ def nav_button(event, default):
     return event.type if event.type in {'LEFTMOUSE', 'MIDDLEMOUSE'} else default
 
 
-def start_tumble(context, chord=False, button='LEFTMOUSE'):
-    """Start Blender's tumble (not in a locked ortho view); ``chord``: LMB is held, watch the middle button.
-    ``button``: the button held for it (Shift then keeps the drag on one axis until that button is let go)."""
+def start_tumble(context, chord=False, button='LEFTMOUSE', shift_lock=False):
+    """Start the Maya tumble (not in a locked ortho view): every tumble entry comes here (Alt+LMB, the emulated
+    3-button Alt+LMB, the Tumble Tool, Alt+Shift+LMB, the chord carrying on as a tumble). ``chord``: LMB is held,
+    watch the middle button. ``button``: the button held for it. ``shift_lock``: Shift is down, the drag starts on
+    one axis (Alt+Shift+LMB). With Snap Tumble to Axis Views on, a free tumble is Blender's (its Shift snaps)."""
     from .. import preferences
-    if tumble_locked(context.region_data, preferences.get(context).lock_ortho_tumble):
+    prefs = preferences.get(context)
+    if tumble_locked(context.region_data, prefs.lock_ortho_tumble):
         return
     _SNAPPED.pop(context.region_data.as_pointer(), None)    # the tumble turns it away from the snapped view
     camera_navigation(context)
+    if prefs.tumble_snap and not shift_lock:
+        _start_blender_tumble(context, chord)
+        return
+    if not bpy.ops.allset.tumble_drag.poll():
+        return                  # a quad view's locked panel
+    started = bpy.ops.allset.tumble_drag('INVOKE_DEFAULT', button=button, shift_lock=shift_lock)
+    if 'RUNNING_MODAL' in started and chord and not shift_lock:
+        bpy.ops.allset.nav_chord('INVOKE_DEFAULT', held={'LEFTMOUSE'})
+
+
+def _start_blender_tumble(context, chord):
+    """Blender's tumble, for Snap Tumble to Axis Views (#737): its Shift snaps to the nearest axis view."""
     started = bpy.ops.view3d.rotate('INVOKE_DEFAULT')
     if 'RUNNING_MODAL' not in started:
         return
     from . import camera_nav_undo
     camera_nav_undo.watch(context)       # #775: through a camera no undo step (in front of Blender's, behind ours)
-    if preferences.get(context).tumble_snap:
-        bpy.ops.allset.tumble_snap_watch('INVOKE_DEFAULT')
-    else:
-        bpy.ops.allset.nav_shift_watch('INVOKE_DEFAULT', mode='TUMBLE', button=button)
+    bpy.ops.allset.tumble_snap_watch('INVOKE_DEFAULT')
     if chord:
         bpy.ops.allset.nav_chord('INVOKE_DEFAULT', held={'LEFTMOUSE'})
 
@@ -559,18 +572,9 @@ def locked_offset(axis, dx, dy):
     return (dx, 0) if axis == 'H' else (0, dy)
 
 
-def tumble_rotation(axis, dx, dy, rotation0, sensitivity):
-    """Blender turntable rotation (view3d_navigate_rotate: Z by x, view right axis by y),
-    one axis only. Returns the new ``view_rotation``."""
-    from mathutils import Quaternion
-    if axis == 'H':
-        return Quaternion((0.0, 0.0, 1.0), -sensitivity * dx) @ rotation0
-    right = rotation0 @ Vector((1.0, 0.0, 0.0))
-    return Quaternion(right, sensitivity * dy) @ rotation0
-
-
 class ALLSET_OT_view_axis_lock(bpy.types.Operator):
     """Tumble or track the view along one axis only (Maya Alt+Shift+drag)"""
+    # the tumble is ``allset.tumble_drag`` (one axis while Shift is held); this modal is the one-axis track
     bl_idname = "allset.view_axis_lock"
     bl_label = "Axis-Locked Tumble/Track"
     bl_options = {'BLOCKING'}
@@ -585,17 +589,16 @@ class ALLSET_OT_view_axis_lock(bpy.types.Operator):
         return context.region_data is not None and context.area is not None and context.area.type == 'VIEW_3D'
 
     def invoke(self, context, event):
-        from .. import preferences
         rv3d = context.region_data
-        if self.mode == "TUMBLE" and tumble_locked(rv3d, preferences.get(context).lock_ortho_tumble):
+        if self.mode == "TUMBLE":       # Alt+Shift+LMB: the Maya tumble, on one axis while Shift is held
+            button = event.type if event.type in CHORD_BUTTONS else 'LEFTMOUSE'
+            start_tumble(context, button=self.button if self.button in CHORD_BUTTONS else button, shift_lock=True)
             return {'FINISHED'}
         self._button = event.type if self.button == "NONE" else self.button
         self._start = (event.mouse_region_x, event.mouse_region_y)
         self._rot0 = rv3d.view_rotation.copy()
         self._loc0 = rv3d.view_location.copy()
         self._axis = None
-        inputs = context.preferences.inputs
-        self._sens = inputs.view_rotate_sensitivity_turntable / max(context.preferences.system.ui_scale, 0.1)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
@@ -607,9 +610,6 @@ class ALLSET_OT_view_axis_lock(bpy.types.Operator):
             if self._axis is None:
                 return
         ox, oy = locked_offset(self._axis, dx, dy)
-        if self.mode == "TUMBLE":
-            rv3d.view_rotation = tumble_rotation(self._axis, ox, oy, self._rot0, self._sens)
-            return
         from bpy_extras.view3d_utils import region_2d_to_location_3d
         sx, sy = self._start
         a = region_2d_to_location_3d(context.region, rv3d, (sx, sy), self._loc0)
@@ -623,15 +623,270 @@ class ALLSET_OT_view_axis_lock(bpy.types.Operator):
         elif event.type == self._button and event.value == 'RELEASE':
             return {'FINISHED'}
         elif event.type in SHIFT_KEYS and event.value == 'RELEASE' and self._button in CHORD_BUTTONS:
-            # Maya: letting go of Shift tumbles / tracks freely again, the button still held (#737)
-            if self.mode == "TUMBLE":
-                start_tumble(context, chord=self._button == 'LEFTMOUSE', button=self._button)
-            else:
-                start_track(context, chord=self._button == 'MIDDLEMOUSE', button=self._button)
+            # Maya: letting go of Shift tracks freely again, the button still held (#737)
+            start_track(context, chord=self._button == 'MIDDLEMOUSE', button=self._button)
             return {'FINISHED'}
         elif event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             rv3d = context.region_data
             rv3d.view_rotation, rv3d.view_location = self._rot0, self._loc0
             context.area.tag_redraw()
             return {'CANCELLED'}
+        return {'RUNNING_MODAL'}
+
+
+# --- the Maya tumble: one owner for every tumble entry ----------------------------------------------------------
+# Maya tumbles a view 1.5 times as far up / down (around the view's own sideways axis) as sideways (around the world
+# up axis) for the same mouse distance, whatever the panel size, around the center of interest. Blender's rotate turns
+# both ways by its one turntable sensitivity (Preferences > Navigation), so the kit tumbles the view itself: sideways
+# by that sensitivity (Blender's default is Maya's sideways speed), up / down by 1.5 times it. Like Blender's rotate
+# it turns around the selection with Orbit Around Selection on, leaves an axis-aligned orthographic view with Auto
+# Perspective on, wraps the cursor at the view's edge (Continuous Grab) and is no undo step; through a camera it moves
+# the camera.
+# Shift held at any time keeps the drag on one axis, chosen by the movement after Shift went down; Shift let go
+# tumbles freely again (#737). Esc / RMB put the view back where the drag began.
+TUMBLE_PITCH_RATIO = 1.5
+
+
+def tumble_rates(context):
+    """(sideways, up / down) radians per pixel of the Maya tumble: Blender's turntable sensitivity per UI-scaled
+    pixel sideways, TUMBLE_PITCH_RATIO times it up / down."""
+    prefs = context.preferences
+    rate = prefs.inputs.view_rotate_sensitivity_turntable / max(prefs.system.ui_scale or 1.0, 0.1)
+    return rate, rate * TUMBLE_PITCH_RATIO
+
+
+def upside_down(q):
+    """-1.0 when the view ``q`` is upside down (the sideways turn goes the other way round, as in Blender), else 1."""
+    return -1.0 if (q @ Vector((0.0, 1.0, 0.0))).z < 0.0 else 1.0
+
+
+def turntable(q, dx, dy, rate, reverse=None):
+    """``q`` (a view rotation) turned by a drag of (dx, dy) px: around the world Z axis by dx and around the view's
+    own X axis by dy. ``rate``: radians per pixel, one number or (sideways, up / down); ``reverse``: the sideways
+    direction (default: from ``q``, reversed while the view is upside down)."""
+    rx, ry = rate if isinstance(rate, tuple) else (rate, rate)
+    if reverse is None:
+        reverse = upside_down(q)
+    x_axis = q @ Vector((1.0, 0.0, 0.0))
+    turned = Quaternion((0.0, 0.0, 1.0), -dx * rx * reverse) @ Quaternion(x_axis, dy * ry) @ q
+    turned.normalize()
+    return turned
+
+
+class CameraTumble:
+    """A tumble in a camera view moves the camera (Lock Camera to View): the camera turns like ``turntable``
+    around the point on its axis at the depth of the view centre, its top parent moves instead when the camera's
+    Camera Parent Lock is on, and locked channels stay. Every step is taken from the press, so the drag can be put
+    back exactly."""
+
+    def __init__(self, context, camera):
+        rv = context.region_data
+        m = camera.matrix_world.normalized()
+        self.camera = camera.name
+        self.rotation = m.to_quaternion()
+        eye = m.translation
+        forward = self.rotation @ Vector((0.0, 0.0, -1.0))
+        depth = forward.dot(rv.view_location - eye)
+        if depth < 1e-6:                           # the view centre behind the camera
+            depth = 1.0
+        self.pivot = eye + forward * depth
+        self.view = (rv.view_location.copy(), rv.view_distance)
+        rv.view_location, rv.view_distance = self.pivot, depth     # the view centre on the camera's axis
+        target = camera
+        if camera.use_camera_lock_parent:
+            while target.parent is not None:
+                target = target.parent
+        self.name = target.name
+        self.world = target.matrix_world.copy()
+        self.basis = target.matrix_basis.copy()
+        self.channels = (target.location.copy(), target.rotation_euler.copy(), target.rotation_quaternion.copy(),
+                         tuple(target.rotation_axis_angle), target.scale.copy())
+
+    def turn(self, dx, dy, rate):
+        """The camera after a drag of (dx, dy) px from the press (``rate`` as for ``turntable``)."""
+        ob = bpy.data.objects.get(self.name)
+        if ob is None:
+            return
+        spin = (turntable(self.rotation, dx, dy, rate) @ self.rotation.inverted()).to_matrix().to_4x4()
+        ob.matrix_world = Matrix.Translation(self.pivot) @ spin @ Matrix.Translation(-self.pivot) @ self.world
+        loc, eul, quat, axis_angle, scale = self.channels
+        if ob.rotation_mode not in {'QUATERNION', 'AXIS_ANGLE'}:     # the Euler angles nearest the old ones
+            ob.rotation_euler = ob.rotation_euler.to_matrix().to_euler(ob.rotation_mode, eul)
+        for i in range(3):
+            if ob.lock_location[i]:
+                ob.location[i] = loc[i]
+            if ob.lock_rotation[i]:
+                ob.rotation_euler[i] = eul[i]
+                ob.rotation_quaternion[i + 1] = quat[i + 1]
+                ob.rotation_axis_angle[i + 1] = axis_angle[i + 1]
+            if ob.lock_scale[i]:
+                ob.scale[i] = scale[i]
+        if ob.lock_rotations_4d and ob.lock_rotation_w:
+            ob.rotation_quaternion[0] = quat[0]
+            ob.rotation_axis_angle[0] = axis_angle[0]
+
+    def cancel(self, context):
+        ob = bpy.data.objects.get(self.name)
+        if ob is not None:
+            ob.matrix_basis = self.basis
+        rv = context.region_data
+        rv.view_location, rv.view_distance = self.view
+
+
+def orbit_pivot(context):
+    """The point the tumble turns around when Blender's Orbit Around Selection is on (read, never written): the
+    middle of the selected points in edit mode, of the selected bones in pose mode, of the selected objects'
+    origins otherwise; None (the view centre, Maya's center of interest) when it is off or nothing is selected."""
+    if not context.preferences.inputs.use_rotate_around_active:
+        return None
+    points = []
+    ob = context.active_object
+    if context.mode == 'EDIT_MESH' and ob is not None and ob.type == 'MESH':
+        import bmesh
+        mw = ob.matrix_world
+        points = [mw @ v.co for v in bmesh.from_edit_mesh(ob.data).verts if v.select and not v.hide]
+    elif context.mode == 'POSE' and ob is not None and ob.pose is not None:
+        mw = ob.matrix_world
+        points = [mw @ pb.head for pb in ob.pose.bones if pb.bone.select]
+    if not points:
+        points = [o.matrix_world.translation for o in (context.selected_objects or ())]
+    if not points:
+        return None
+    return sum(points, Vector()) / len(points)
+
+
+class ALLSET_OT_tumble_drag(bpy.types.Operator):
+    """Tumble the view (Maya Alt+LMB); locked in axis-aligned ortho views"""
+    bl_idname = "allset.tumble_drag"
+    bl_label = "Tumble"
+    bl_options = {'BLOCKING', 'GRAB_CURSOR', 'INTERNAL'}
+
+    button: bpy.props.EnumProperty(items=[(b, b, "") for b in CHORD_BUTTONS], options={'SKIP_SAVE'})
+    shift_lock: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
+
+    @classmethod
+    def poll(cls, context):
+        rv3d = context.region_data
+        return rv3d is not None and context.area is not None and context.area.type == 'VIEW_3D' \
+            and not rv3d.lock_rotation
+
+    def invoke(self, context, event):
+        rv3d = context.region_data
+        self._rates = tumble_rates(context)
+        self._last = (event.mouse_x, event.mouse_y)
+        self._total = [0.0, 0.0]          # the drag that turns the view, from the press (one axis while Shift)
+        self._view0 = (rv3d.view_perspective, rv3d.view_rotation.copy(), rv3d.view_location.copy(),
+                       rv3d.view_distance)
+        self._camera = None
+        if rv3d.view_perspective == 'CAMERA':
+            from . import camera_nav_undo
+            cam = camera_nav_undo.view_camera(context)
+            if cam is not None:
+                self._camera = CameraTumble(context, cam)
+                camera_nav_undo.begin(cam)
+            else:
+                rv3d.view_perspective = 'PERSP'
+        elif (rv3d.view_perspective == 'ORTHO' and rv3d.is_orthographic_side_view
+              and context.preferences.inputs.use_auto_perspective):
+            rv3d.view_perspective = 'PERSP'           # Blender's Auto Perspective, as its rotate does
+        self._rot0 = rv3d.view_rotation.copy()
+        self._loc0 = rv3d.view_location.copy()
+        self._reverse = upside_down(self._camera.rotation if self._camera is not None else self._rot0)
+        self._pivot = orbit_pivot(context) if self._camera is None else None
+        self._shift = self.shift_lock or bool(event.shift)
+        self._axis = None
+        self._since_shift = [0.0, 0.0]
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def _move(self, dx, dy):
+        if not self._shift:
+            self._total[0] += dx
+            self._total[1] += dy
+            return
+        if self._axis is None:
+            self._since_shift[0] += dx
+            self._since_shift[1] += dy
+            self._axis = choose_axis(*self._since_shift)
+            if self._axis is None:
+                return
+            dx, dy = self._since_shift
+        ox, oy = locked_offset(self._axis, dx, dy)
+        self._total[0] += ox
+        self._total[1] += oy
+
+    def _apply(self, context):
+        tx, ty = self._total
+        if self._camera is not None:
+            self._camera.turn(tx, ty, self._rates)
+            return
+        rv3d = context.region_data
+        rot = turntable(self._rot0, tx, ty, self._rates, self._reverse)
+        rv3d.view_rotation = rot
+        if self._pivot is not None:      # the view centre turns around the selection with the view
+            turn = rot @ self._rot0.inverted()
+            rv3d.view_location = self._pivot + turn @ (self._loc0 - self._pivot)
+
+    def _restore(self, context):
+        rv3d = context.region_data
+        if self._camera is not None:
+            self._camera.cancel(context)
+            return
+        persp, rot, loc, dist = self._view0
+        rv3d.view_rotation, rv3d.view_location, rv3d.view_distance = rot, loc, dist
+        rv3d.view_perspective = persp
+
+    def _end(self):
+        if self._camera is not None:
+            # Maya: a camera move is no undo step (#775); an undo of anything else leaves the camera here
+            from . import camera_nav_undo
+            camera_nav_undo.end(bpy.data.objects.get(self._camera.camera))
+
+    def modal(self, context, event):
+        if context.region_data is None:
+            self._end()
+            return {'CANCELLED'}
+        if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            x, y = event.mouse_x, event.mouse_y
+            dx, dy = x - self._last[0], y - self._last[1]
+            self._last = (x, y)
+            if dx or dy:
+                self._move(dx, dy)
+                self._apply(context)
+                context.area.tag_redraw()
+            return {'RUNNING_MODAL'}
+        if event.type in SHIFT_KEYS and event.value in {'PRESS', 'RELEASE'}:
+            shift = event.value == 'PRESS'
+            if shift != self._shift:
+                self._shift, self._axis, self._since_shift = shift, None, [0.0, 0.0]
+                if not shift:
+                    return self._shift_released(context)
+            return {'RUNNING_MODAL'}
+        if event.type == self.button and event.value == 'RELEASE':
+            self._end()
+            return {'FINISHED'}
+        if (event.type in CHORD_BUTTONS and event.type != self.button and event.value in {'PRESS', 'DOUBLE_CLICK'}
+                and any(op.bl_idname in {"ALLSET_OT_dolly", "ALLSET_OT_nav_chord"}
+                        for op in live_refs.running_modals(context.window))):
+            self._end()          # Alt+LMB+MMB: the chord watcher in front has started the dolly
+            return {'FINISHED'}
+        if (event.type == 'ESC' or event.type == 'RIGHTMOUSE') and event.value == 'PRESS':
+            self._restore(context)
+            self._end()
+            context.area.tag_redraw()
+            return {'CANCELLED'}
+        return {'RUNNING_MODAL'}
+
+    def _shift_released(self, context):
+        """Shift let go: free again; an Alt+Shift drag gets the chord watcher of a free tumble now."""
+        if not self.shift_lock:
+            return {'RUNNING_MODAL'}
+        self.shift_lock = False
+        from .. import preferences
+        if preferences.get(context).tumble_snap:      # the free tumble of Snap Tumble to Axis Views is Blender's
+            self._end()
+            _start_blender_tumble(context, self.button == 'LEFTMOUSE')
+            return {'FINISHED'}
+        if self.button == 'LEFTMOUSE':
+            bpy.ops.allset.nav_chord('INVOKE_DEFAULT', held={'LEFTMOUSE'})
         return {'RUNNING_MODAL'}

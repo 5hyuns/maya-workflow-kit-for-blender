@@ -106,7 +106,8 @@ def add_case(label, first, second, chord=True):
             moved = (C["loc0"] - rv.view_location).length
             check(f"{label}: tracks ({moved:.3f}), distance kept", moved > 0.05 and abs(rv.view_distance - C["d0"]) < 1e-4)
         check(f"{label}: nothing left running ({modal_names()})",
-              not any(n in {"VIEW3D_OT_rotate", "VIEW3D_OT_move", "ALLSET_OT_dolly", "ALLSET_OT_nav_chord"}
+              not any(n in {"VIEW3D_OT_rotate", "VIEW3D_OT_move", "ALLSET_OT_dolly", "ALLSET_OT_nav_chord",
+                           "ALLSET_OT_tumble_drag"}
                       for n in modal_names()))
 
     for fn in (prepare, press1, move1, press2, move2, move3, during, release, verify):

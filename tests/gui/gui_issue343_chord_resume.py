@@ -14,8 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sim import check, ev, load_maya_layout, run, setup, step, win  # noqa: E402
 
 C = {}
-NAV_OPS = {"VIEW3D_OT_rotate", "VIEW3D_OT_move", "VIEW3D_OT_zoom", "ALLSET_OT_dolly", "ALLSET_OT_nav_chord"}
-RUNS = {"TRACK": "VIEW3D_OT_move", "TUMBLE": "VIEW3D_OT_rotate", "DOLLY": "ALLSET_OT_dolly"}
+NAV_OPS = {"VIEW3D_OT_rotate", "VIEW3D_OT_move", "VIEW3D_OT_zoom", "ALLSET_OT_dolly", "ALLSET_OT_nav_chord",
+           "ALLSET_OT_tumble_drag"}
+RUNS = {"TRACK": "VIEW3D_OT_move", "TUMBLE": "ALLSET_OT_tumble_drag", "DOLLY": "ALLSET_OT_dolly"}
 NAMES = {'LEFTMOUSE': "LMB", 'MIDDLEMOUSE': "MMB"}
 DRAG = 60          # px per drag, alternating right / left so the mouse stays in the view
 GUI_TIMEOUT = 300

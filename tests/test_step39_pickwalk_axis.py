@@ -112,11 +112,11 @@ def test_axis_choice_and_locked_offsets():
     assert view.choose_axis(10, 6) == 'H' and view.choose_axis(3, -9) == 'V'
     assert view.locked_offset('H', 10, 6) == (10, 0) and view.locked_offset('V', 10, 6) == (0, 6)
     rot0 = Quaternion((1, 0, 0), math.radians(60))       # looking down at an angle
-    h = view.tumble_rotation('H', 50, 0, rot0, 0.01)
+    h = view.turntable(rot0, 50, 0, 0.01)        # the one-axis tumble keeps only dx (or dy)
     # horizontal: turntable about world Z, the view's tilt (angle to Z) is kept
     z = Vector((0, 0, 1))
     assert abs((h @ Vector((0, 0, 1))).angle(z) - (rot0 @ Vector((0, 0, 1))).angle(z)) < 1e-6
-    v = view.tumble_rotation('V', 0, 50, rot0, 0.01)
+    v = view.turntable(rot0, 0, 50, 0.01)
     # vertical: about the view's right axis, which stays put
     right0 = rot0 @ Vector((1, 0, 0))
     assert ((v @ Vector((1, 0, 0))) - right0).length < 1e-6

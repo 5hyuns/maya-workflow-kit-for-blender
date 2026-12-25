@@ -42,7 +42,7 @@ def idle():
 
 
 def rotating():
-    return any(o.bl_idname == 'VIEW3D_OT_rotate' for o in win().modal_operators)
+    return any(o.bl_idname in {'VIEW3D_OT_rotate', 'ALLSET_OT_tumble_drag'} for o in win().modal_operators)
 
 
 @step
