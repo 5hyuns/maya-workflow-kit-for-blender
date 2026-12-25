@@ -356,8 +356,8 @@ def move(*args, **kwargs):
     values, names = _split_values(args)
     v = Vector([_to_bu(x) for x in values])
     for ob in _objects(names):
-        if os_ and relative:      # along the object's own axes (its rotate), in its parent's units
-            ob.location = ob.location + ob.rotation_euler.to_matrix() @ v
+        if os_ and relative:      # along the object's own axes (its rotate, any rotation mode), in its parent's units
+            ob.location = ob.location + ob.matrix_basis.to_3x3().normalized() @ v
             continue
         # Maya ``move -a`` puts the rotate pivot at the point: the kit's pivot is the origin
         mw = ob.matrix_world.copy()

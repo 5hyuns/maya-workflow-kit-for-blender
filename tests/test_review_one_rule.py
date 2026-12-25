@@ -95,3 +95,26 @@ def test_status_line_rename_numbers_several_joints():
     assert arm.name == "skeleton1", arm.name
     bpy.ops.object.mode_set(mode='OBJECT')
 
+
+# --- cmds.move -os -r: the object's own axes in every rotation mode ------------------------------------------------
+
+def test_move_object_space_follows_every_rotation_mode():
+    _clear()
+    q = Quaternion((0, 0, 1), math.radians(90))
+    moved = {}
+    for mode in ('XYZ', 'QUATERNION', 'AXIS_ANGLE'):
+        ob = _empty("n_" + mode, mode)
+        if mode == 'XYZ':
+            ob.rotation_euler = q.to_euler('XYZ')
+        elif mode == 'QUATERNION':
+            ob.rotation_quaternion = q
+        else:
+            axis, angle = q.to_axis_angle()
+            ob.rotation_axis_angle = (angle, *axis)
+        bpy.context.view_layer.update()
+        cmds.move(1, 0, 0, ob.name, os=True, r=True)
+        moved[mode] = Vector(ob.location)
+    for mode, v in moved.items():
+        assert (v - moved['XYZ']).length < 1e-5, (mode, tuple(v), tuple(moved['XYZ']))
+    assert abs(moved['XYZ'].y - cmds.linear_factor()) < 1e-5 and abs(moved['XYZ'].x) < 1e-5, tuple(moved['XYZ'])
+
