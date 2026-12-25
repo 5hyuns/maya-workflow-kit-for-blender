@@ -455,7 +455,10 @@ class ALLSET_GGT_xform(GizmoGroup):
                 props.orient_axis = 'Z'
                 props.release_confirm = True
             elif role == 'TRACKBALL':
-                props = gz.target_set_operator("transform.trackball")
+                # like Maya, the free rotate turns the sphere point under the press to the one under the mouse
+                props = gz.target_set_operator("allset.manip_rotate" if kit_rotate else "transform.trackball")
+                if kit_rotate:
+                    props.trackball = True
                 props.release_confirm = True
             if groups and props.bl_rna.identifier in {'TRANSFORM_OT_translate', 'TRANSFORM_OT_rotate',
                                                      'TRANSFORM_OT_trackball'}:
