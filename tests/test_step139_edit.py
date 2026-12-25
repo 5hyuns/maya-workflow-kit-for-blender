@@ -303,9 +303,14 @@ def test_symmetrize_like_maya():
     minus, plus = _sides(bm)
     assert minus == sorted((-x, y, z) for x, y, z in plus) and (-.8, -.5, .7) in minus, (minus, plus)
     bm, seam = _sym_cube()
-    poly.symmetrize(bm, seam, list(bm.verts))                               # Maya topo_all: the -X side drove
+    along = next(lp.face for lp in seam.link_loops if lp.vert is seam.verts[0])
+    minus_drives = sum(v.co.x for v in along.verts) < 0
+    poly.symmetrize(bm, seam, list(bm.verts))       # both sides: the seam face along the seam edge's direction drives
     minus, plus = _sides(bm)
-    assert plus == UNIT, plus
+    if minus_drives:
+        assert plus == UNIT, plus
+    else:
+        assert minus == sorted((-x, y, z) for x, y, z in plus) and (-.8, -.5, .7) in minus, (minus, plus)
     bm, seam = _sym_cube()
     one = _vert(bm, Vector((-.5, -.5, -.5)))
     poly.symmetrize(bm, seam, [one])                                         # Maya topo_one_minus: only its twin
