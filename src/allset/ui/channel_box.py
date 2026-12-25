@@ -69,7 +69,8 @@ from .cb_selection import (selected_channels, set_selected_channels, _slider, _v
                            SELECTION_EDITORS, redraw_selection, _visible_channels, value_cell, selection_column,
                            set_selection_column)
 from .cb_slider import (SLIDER_STEP, SPEEDS, SPEED_FACTOR, slider_delta, slider_targets, drag_limit, ROT_DEG_PER_PX,
-                        AXIS_MIN_SHARE, node_axes, screen_axis, projected_delta, rotate_delta, slider_apply, _unit_dirs,
+                        AXIS_MIN_SHARE, node_axes, scale_axes, screen_axis, projected_delta, scale_factor, SCALE_PX,
+                        rotate_delta, slider_apply, _unit_dirs,
                         ALLSET_OT_cb_virtual_slider)
 from .cb_menus import (_ChannelAction, _op, _act_key, _act_breakdown, _act_mute, _act_delete, _act_break, _act_lock,
                        _act_hide, _act_keyable, _act_duplicate, CHANNEL_OPS, ALLSET_OT_cb_show_all,
