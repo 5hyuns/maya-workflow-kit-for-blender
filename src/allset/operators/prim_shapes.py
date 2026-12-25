@@ -9,7 +9,7 @@ face layouts and UVs follow Maya's for the default and varied attributes
 
 A polygon shape = ``Mesh(verts, faces, uvs, hard, edges)``: ``uvs`` one (u, v) per face corner (or None), ``hard`` the
 edges Maya marks hard (frozenset vertex pairs) or ``ALL``, ``edges`` Maya's edge ids as vertex pairs in Maya's order
-(polyCube / polyCylinder) or None. A NURBS shape = list of ``Patch`` (one per Maya shape:
+(polyCube / polyCylinder / polyPlane / polySphere) or None. A NURBS shape = list of ``Patch`` (one per Maya shape:
 nurbsSquare / nurbsCube are a group of four / six).
 
 Code: prim_nodes (creation node table, ``Mesh`` / ``Patch``), prim_poly (Cube ... Prism, shared vector helpers),

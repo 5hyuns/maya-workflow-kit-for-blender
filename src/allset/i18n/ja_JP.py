@@ -5564,6 +5564,7 @@ STRINGS = {
     'Clear the selection and go back to object mode (Maya Alt+D)': '選択をクリアしてオブジェクトモードに戻る (Maya Alt+D)',
     'Click a curve of another selected animation layer: that layer becomes the last picked one (its curves become\neditable)': '選択した別のアニメーションレイヤのカーブをクリック: そのレイヤが最後に選んだレイヤになります (そのカーブが\n編集可能になります)',
     "Click a mesh edge on the symmetry seam: the selected components' counterparts on the other side take their\nmirrored positions (Maya Edit Mesh > Symmetrize). Esc / right click cancels": '対称の継ぎ目上のメッシュエッジをクリック: 選択コンポーネントの反対側の対応部分がミラーした\n位置に移動します (Maya の メッシュの編集 > 対称化)。Esc / 右クリックでキャンセル',
+    "Click a mesh edge on the symmetry seam: the selected components and their counterparts on the other side\ntrade places (Maya Edit Mesh > Flip). Esc / right click cancels": '対称の継ぎ目上のメッシュエッジをクリック: 選択コンポーネントと反対側の対応部分が\n入れ替わります (Maya の メッシュの編集 > 反転)。Esc / 右クリックでキャンセル',
     'Click a point on the object to move, then a point on the target, then press Enter: the object moves\nthere and turns so the surfaces face each other (Maya Modify > Snap Together Tool)': '移動するオブジェクト上の点をクリックし、次にターゲット上の点をクリックして Enter: オブジェクトは\nそこへ移動し、サーフェス同士が向き合うように回転します (Maya の 修正 > スナップ結合ツール)',
     'Click an edge and drag: an edge loop on each side of its edge loop (Maya Offset Edge Loop). Without a click:\nthe selected edges': 'エッジをクリックしてドラッグ: そのエッジループの両側にエッジループ (Maya エッジループをオフセット)。クリックなし:\n選択エッジ',
     'Click an edge to insert an edge loop at that point, drag to slide it along the ring (Maya Insert Edge Loop)': 'エッジをクリックするとその位置にエッジループを挿入、ドラッグでリングに沿ってスライド (Maya エッジループの挿入)',

@@ -5564,6 +5564,7 @@ STRINGS = {
     'Clear the selection and go back to object mode (Maya Alt+D)': '清除选择并返回对象模式 (Maya Alt+D)',
     'Click a curve of another selected animation layer: that layer becomes the last picked one (its curves become\neditable)': '单击另一个选定动画层的曲线：该层成为最后选取的层 (其曲线变为\n可编辑)',
     "Click a mesh edge on the symmetry seam: the selected components' counterparts on the other side take their\nmirrored positions (Maya Edit Mesh > Symmetrize). Esc / right click cancels": '单击对称接缝上的一条网格边：选定组件在另一侧的对应组件移到\n镜像位置 (Maya 编辑网格 > 对称化)。Esc / 右键单击取消',
+    "Click a mesh edge on the symmetry seam: the selected components and their counterparts on the other side\ntrade places (Maya Edit Mesh > Flip). Esc / right click cancels": '单击对称接缝上的一条网格边：选定组件与另一侧的对应组件\n互换位置 (Maya 编辑网格 > 翻转)。Esc / 右键单击取消',
     'Click a point on the object to move, then a point on the target, then press Enter: the object moves\nthere and turns so the surfaces face each other (Maya Modify > Snap Together Tool)': '先单击要移动对象上的一点，再单击目标上的一点，然后按 Enter：对象移到\n该处并转动，使两个表面相对 (Maya 修改 > 捕捉到一起工具)',
     'Click an edge and drag: an edge loop on each side of its edge loop (Maya Offset Edge Loop). Without a click:\nthe selected edges': '单击一条边并拖动：在其循环边两侧各生成一条循环边 (Maya 偏移循环边)。不单击时：\n作用于选定的边',
     'Click an edge to insert an edge loop at that point, drag to slide it along the ring (Maya Insert Edge Loop)': '单击一条边在该处插入循环边，拖动可沿环滑动 (Maya 插入循环边)',

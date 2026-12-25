@@ -12,8 +12,9 @@ import bpy
 # --- Symmetrize --------------------------------------------------------------------------------
 # Maya: with symmetry off (as in a new scene) Edit Mesh > Symmetrize enters "Select Symmetry
 # Edge" ("Select a mesh edge for symmetry"), the mesh unchanged; the clicked edge = a topological symmetry seam, then
-# each selected component's counterpart takes the mirrored position (the selected side drives; with both sides
-# selected the side of the lowest-index selected vertex drives, Maya's -X side on a cube).
+# each selected component's counterpart takes the mirrored position. The selected side drives; with both sides
+# selected the selection is taken together with its mirror and the side of the seam face that runs along the seam
+# edge from its first point to its second drives (on a cube the -X side).
 # Object mode / nothing selected: "No components selected for Symmetrize."
 
 SYMMETRIZE_NO_COMPONENTS = "No components selected for Symmetrize."
@@ -88,27 +89,61 @@ def mirror_plane(bm, m, seam):
     return c, d.cross(nrm).normalized()
 
 
-def symmetrize(bm, seam, selected):
-    """Move the counterparts of ``selected`` vertices to their mirror positions about ``seam``. Returns the number
-    of moved vertices, or None when the mesh isn't symmetric about that edge."""
+def _driving(bm, seam, selected):
+    """(vertex -> mirror vertex, the selected vertices of the driving side, plane point, plane normal) for Symmetrize
+    and Flip about ``seam``: the selected side drives; with both sides selected the selection and its mirror drive
+    from the side of the seam face whose corners run along the seam edge from its first point to its second, like
+    Maya. None when the mesh isn't symmetric about that edge; ``SEAM_NOT_PLANAR`` when the seam vertices don't lie on
+    one plane."""
     res = topo_mirror(bm, seam)
     if res is None:
         return None
     m, side = res
     src = [v for v in selected if v in side]
-    if not src:
-        return 0
-    sides = {side[v] for v in src}
-    drive = side[min(src, key=lambda v: v.index)] if len(sides) > 1 else sides.pop()
     c, n = mirror_plane(bm, m, seam)
-    moved = 0
+    tol = 1e-4 * max((e.calc_length() for e in bm.edges), default=1.0)
+    if any(abs((v.co - c).dot(n)) > tol for v, w in m.items() if v is w):
+        return SEAM_NOT_PLANAR
+    sides = {side[v] for v in src}
+    if len(sides) < 2:
+        return m, src, c, n
+    along = next(lp.face for lp in seam.link_loops if lp.vert is seam.verts[0])
+    drive = 0 if along is seam.link_faces[0] else 1        # topo_mirror's side of link_faces[0] is 0
+    out = {v if side[v] == drive else m[v] for v in src}
+    return m, sorted(out, key=lambda v: v.index), c, n
+
+
+SEAM_NOT_PLANAR = "seam not planar"
+
+
+def symmetrize(bm, seam, selected):
+    """Move the counterparts of ``selected`` vertices to their mirror positions about ``seam``. Returns the number
+    of moved vertices, None when the mesh isn't symmetric about that edge, or ``SEAM_NOT_PLANAR``."""
+    res = _driving(bm, seam, selected)
+    if res is None or res == SEAM_NOT_PLANAR:
+        return res
+    m, src, c, n = res
     for v in src:
-        if side[v] != drive:
-            continue
+        m[v].co = v.co - 2.0 * (v.co - c).dot(n) * n
+    return len(src)
+
+
+def flip(bm, seam, selected):
+    """Maya Edit Mesh > Flip: each selected vertex of the driving side and its counterpart trade places, each
+    mirrored about the plane of ``seam``. Returns the number of flipped pairs, None when the mesh isn't symmetric
+    about that edge, or ``SEAM_NOT_PLANAR``."""
+    res = _driving(bm, seam, selected)
+    if res is None or res == SEAM_NOT_PLANAR:
+        return res
+    m, src, c, n = res
+    new = {}
+    for v in src:
         w = m[v]
-        w.co = v.co - 2.0 * (v.co - c).dot(n) * n
-        moved += 1
-    return moved
+        new[w] = v.co - 2.0 * (v.co - c).dot(n) * n
+        new[v] = w.co - 2.0 * (w.co - c).dot(n) * n
+    for v, co in new.items():
+        v.co = co
+    return len(src)
 
 
 def _selected_verts(bm):
@@ -156,13 +191,8 @@ def pick_edge(context, region, rv3d, mouse):
     return None if best is None else (best[1], best[2])
 
 
-class ALLSET_OT_symmetrize(bpy.types.Operator):
-    """Click a mesh edge on the symmetry seam: the selected components' counterparts on the other side take their
-    mirrored positions (Maya Edit Mesh > Symmetrize). Esc / right click cancels"""
-    bl_idname = "allset.symmetrize"
-    bl_label = "Symmetrize"
-    bl_options = {'REGISTER', 'UNDO'}
-
+class _SeamPick:
+    """Symmetrize and Flip: wait for a click on a seam edge (Maya's "Select Symmetry Edge"), then ``_apply``."""
     object_name: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
     edge: bpy.props.IntProperty(default=-1, options={'SKIP_SAVE', 'HIDDEN'})
 
@@ -177,7 +207,7 @@ class ALLSET_OT_symmetrize(bpy.types.Operator):
 
     def execute(self, context):
         if not self._has_components(context):
-            self.report({'WARNING'}, SYMMETRIZE_NO_COMPONENTS)
+            self.report({'WARNING'}, self.no_components)
             return {'CANCELLED'}
         ob = bpy.data.objects.get(self.object_name) if self.object_name else context.edit_object
         if ob is None or ob.mode != 'EDIT' or self.edge < 0:
@@ -187,9 +217,13 @@ class ALLSET_OT_symmetrize(bpy.types.Operator):
         bm.edges.ensure_lookup_table()
         if self.edge >= len(bm.edges):
             return {'CANCELLED'}
-        moved = symmetrize(bm, bm.edges[self.edge], _selected_verts(bm))
+        moved = self._apply(bm, bm.edges[self.edge], _selected_verts(bm))
         if moved is None:
             self.report({'WARNING'}, "The mesh is not topologically symmetric about that edge")
+            return {'CANCELLED'}
+        if moved == SEAM_NOT_PLANAR:
+            self.report({'WARNING'}, f"Symmetry seam must be planar to use {self.bl_label}. Flatten the seam along "
+                                     "the symmetry axis and try again.")     # Maya's message
             return {'CANCELLED'}
         bmesh.update_edit_mesh(ob.data)
         return {'FINISHED'}
@@ -198,7 +232,7 @@ class ALLSET_OT_symmetrize(bpy.types.Operator):
         if self.edge >= 0:
             return self.execute(context)
         if not self._has_components(context):
-            self.report({'WARNING'}, SYMMETRIZE_NO_COMPONENTS)
+            self.report({'WARNING'}, self.no_components)
             return {'CANCELLED'}
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set(SYMMETRIZE_PROMPT)
@@ -234,3 +268,32 @@ class ALLSET_OT_symmetrize(bpy.types.Operator):
             self.object_name, self.edge = found[0].name, found[1]
             return self.execute(context)
         return {'PASS_THROUGH'}
+
+
+FLIP_NO_COMPONENTS = "No components selected for Flip."
+
+
+class ALLSET_OT_symmetrize(_SeamPick, bpy.types.Operator):
+    """Click a mesh edge on the symmetry seam: the selected components' counterparts on the other side take their
+    mirrored positions (Maya Edit Mesh > Symmetrize). Esc / right click cancels"""
+    bl_idname = "allset.symmetrize"
+    bl_label = "Symmetrize"
+    bl_options = {'REGISTER', 'UNDO'}
+    no_components = SYMMETRIZE_NO_COMPONENTS
+
+    @staticmethod
+    def _apply(bm, seam, selected):
+        return symmetrize(bm, seam, selected)
+
+
+class ALLSET_OT_symmetry_flip(_SeamPick, bpy.types.Operator):
+    """Click a mesh edge on the symmetry seam: the selected components and their counterparts on the other side
+    trade places (Maya Edit Mesh > Flip). Esc / right click cancels"""
+    bl_idname = "allset.symmetry_flip"
+    bl_label = "Flip"
+    bl_options = {'REGISTER', 'UNDO'}
+    no_components = FLIP_NO_COMPONENTS
+
+    @staticmethod
+    def _apply(bm, seam, selected):
+        return flip(bm, seam, selected)

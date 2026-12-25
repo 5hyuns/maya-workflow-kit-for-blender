@@ -20,7 +20,7 @@ from .poly_smooth import SMOOTH, ALLSET_OT_smooth, ALLSET_OT_smooth_edit, smooth
 from .poly_remesh import REMESH, ALLSET_OT_remesh, ALLSET_OT_remesh_edit, remesh  # noqa: F401
 from .poly_average import AVERAGE, ALLSET_OT_average_vertices, ALLSET_OT_average_vertices_edit, average  # noqa: F401
 from .poly_symmetrize import (SYMMETRIZE_NO_COMPONENTS, SYMMETRIZE_PROMPT, ALLSET_OT_symmetrize,  # noqa: F401
-                              mirror_plane, pick_edge, symmetrize, topo_mirror)
+                              ALLSET_OT_symmetry_flip, flip, mirror_plane, pick_edge, symmetrize, topo_mirror)
 
 
 # --- Circularize -------------------------------------------------------------------------------
@@ -571,4 +571,4 @@ class ALLSET_OT_merge(bpy.types.Operator):
 
 classes = (ALLSET_OT_circularize, ALLSET_OT_connect, ALLSET_OT_make_hole, ALLSET_OT_merge, ALLSET_OT_smooth,
            ALLSET_OT_smooth_edit, ALLSET_OT_remesh, ALLSET_OT_remesh_edit, ALLSET_OT_symmetrize,
-           ALLSET_OT_average_vertices, ALLSET_OT_average_vertices_edit)
+           ALLSET_OT_symmetry_flip, ALLSET_OT_average_vertices, ALLSET_OT_average_vertices_edit)

@@ -852,7 +852,7 @@ MAP.update({
     # Edit Mesh
     "Edit Mesh/Detach": "allset.detach",
     "Edit Mesh/Transform": ("v3d", "allset.transform_component", {}),   # polyMoveFace / Edge / Vertex
-    "Edit Mesh/Flip": ("v3d", "transform.mirror", {"orient_type": 'LOCAL', "constraint_axis": (True, False, False)}),
+    "Edit Mesh/Flip": "allset.symmetry_flip",     # pick the seam edge first, like Symmetrize
     "Edit Mesh/Edit Edge Flow": "allset.edge_flow",
     "Edit Mesh/Wedge": "allset.wedge",
     "Edit Mesh/Split Mesh with Projected Curve": ("v3d", "mesh.knife_project", {}),
@@ -1096,6 +1096,7 @@ OBJECT_MODE = {
                        "to wedge about.",
     "Edit Mesh/Connect": "Can't perform polyConnectComponents1 on selection",
     "Edit Mesh/Symmetrize": "No components selected for Symmetrize.",     # Maya's message
+    "Edit Mesh/Flip": "No components selected for Flip.",
     "Edit Mesh/Flip Triangle Edge": "Select edges to flip.",
     "Edit Mesh/Spin Edge Backward": "Select edges to spin.",
     "Edit Mesh/Spin Edge Forward": "Select edges to spin.",

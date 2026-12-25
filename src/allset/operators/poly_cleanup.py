@@ -100,8 +100,9 @@ def _names(ob, faces, edges, verts):
     return out
 
 
-def clean(bm, o, ob):
-    """Cleanup matching polygons on ``bm``; returns the affected components' Maya names (read before the edit)."""
+def clean(bm, o, ob, made_out=None):
+    """Cleanup matching polygons on ``bm``; returns the affected components' Maya names (read before the edit).
+    ``made_out`` (a list), when given, gets the indices of the triangles the tessellation made."""
     tri, lamina, zero_f, zero_map, zero_e, nm_e, nm_v = find(bm, o)
     hit = _names(ob, list({*tri, *lamina, *zero_f, *zero_map}), list({*zero_e, *nm_e}), list(nm_v))
     if lamina:
@@ -122,7 +123,19 @@ def clean(bm, o, ob):
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     tri = [f for f in tri if f.is_valid and len(f.verts) > 3]
     if tri:
-        bmesh.ops.triangulate(bm, faces=tri)
+        from .triangulate import triangulate_faces     # Mesh > Triangulate's triangles, in the face's place
+        bm.faces.index_update()
+        ids = [f.index for f in tri]
+        mark = bm.faces.layers.int.new("_cleanup_made")   # the triangles inherit it from their face
+        bm.faces.ensure_lookup_table()
+        tri = [bm.faces[i] for i in ids]
+        for f in tri:
+            f[mark] = 1
+        triangulate_faces(bm, tri)
+        bm.faces.index_update()
+        if made_out is not None:
+            made_out.extend(f.index for f in bm.faces if f[mark])
+        bm.faces.layers.int.remove(mark)
     return hit
 
 
@@ -182,6 +195,7 @@ class ALLSET_OT_poly_cleanup(bpy.types.Operator):
         o = self._values()
         edit = context.mode == 'EDIT_MESH'
         names = []
+        tris = {}       # object -> indices of the triangles Cleanup made (Maya shows them picked)
         for ob in obs:
             if edit:
                 bm = bmesh.from_edit_mesh(ob.data)
@@ -194,13 +208,19 @@ class ALLSET_OT_poly_cleanup(bpy.types.Operator):
                 _select(bm, hit)
                 names += _names(ob, *hit)
             else:
-                names += clean(bm, o, ob)
+                made = []
+                names += clean(bm, o, ob, made)
+                if made:
+                    tris[ob.name] = made
             if edit:
                 bmesh.update_edit_mesh(ob.data)
             else:
                 bm.to_mesh(ob.data)
                 bm.free()
                 ob.data.update()
+        if not names:
+            self.report({'WARNING'}, "No items found to cleanup.")     # Maya's warning
+            return {'FINISHED'}
         if self.operation == 'SELECT' and not edit:
             # Maya shows the matching components: component mode on the meshes that have some
             for ob in context.view_layer.objects:
@@ -208,6 +228,20 @@ class ALLSET_OT_poly_cleanup(bpy.types.Operator):
                     ob.select_set(ob in obs)
             context.view_layer.objects.active = obs[0]
             bpy.ops.object.mode_set(mode='EDIT')
+        if tris:
+            # like Maya, the triangles Cleanup made are shown picked in component (face) mode
+            if not edit:
+                for ob in context.view_layer.objects:
+                    if ob is not None:
+                        ob.select_set(ob.name in tris)
+                context.view_layer.objects.active = bpy.data.objects[next(iter(tris))]
+                bpy.ops.object.mode_set(mode='EDIT')
+            context.tool_settings.mesh_select_mode = (False, False, True)
+            for ob in context.objects_in_mode:
+                bm = bmesh.from_edit_mesh(ob.data)
+                bm.faces.ensure_lookup_table()
+                _select(bm, ([bm.faces[i] for i in tris.get(ob.name, ())], [], []))
+                bmesh.update_edit_mesh(ob.data)
         if self.operation == 'SELECT':
             ts = context.tool_settings
             any_e = any(".e[" in n or ".vtx[" in n for n in names)
