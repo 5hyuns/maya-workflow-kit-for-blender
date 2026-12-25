@@ -156,15 +156,15 @@ def _selected(ob):
             {f.index for f in bm.faces if f.select})
 
 
-def test_uvs_to_faces_takes_the_faces_they_contain():
+def test_uvs_to_faces_takes_the_faces_they_touch():
     ob = _grid()
-    # the four UVs of the bottom-left face plus one more UV beside it
+    # the four UVs of the bottom-left face plus one more UV beside it: every face with one of them
     _select_uvs(ob, lambda v: (round(v.co.x), round(v.co.y)) in {(0, 0), (1, 0), (0, 1), (1, 1), (2, 0)})
     _run("UV_CONVERT/To Faces/To Faces")
     ts = bpy.context.scene.tool_settings
     assert ts.use_uv_select_sync and tuple(ts.mesh_select_mode) == (False, False, True)
     _v, _e, faces = _selected(ob)
-    assert faces == {0}, faces
+    assert faces == {0, 1, 2, 4, 5}, faces
 
 
 def test_uvs_to_edges_and_vertices_take_what_they_touch():
@@ -230,4 +230,4 @@ def test_menu_bar_convert_selection_converts():
     ts = bpy.context.scene.tool_settings
     assert ts.use_uv_select_sync and tuple(ts.mesh_select_mode) == (False, False, True)
     _v, _e, faces = _selected(ob)
-    assert faces == {0}, faces
+    assert faces == {0, 1, 2, 4, 5}, faces

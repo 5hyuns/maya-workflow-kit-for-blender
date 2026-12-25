@@ -676,7 +676,7 @@ STRINGS = {
     'Blue Pencil Frame': 'Blue Pencil フレーム',
     'Centre of the selected UVs in U: type a value to move them there': '選択した UV の U の中心: 値を入力するとそこへ移動',
     'Centre of the selected UVs in V: type a value to move them there': '選択した UV の V の中心: 値を入力するとそこへ移動',
-    "Convert the selection like Maya's UV Editor Ctrl+RMB menu: to the vertices, edges or UVs it touches, or to\nthe faces it contains, in that component type": 'Maya の UV エディタの Ctrl+RMB メニューのように選択を変換: 接する頂点、エッジ、UV、または含まれるフェースへ。そのコンポーネントタイプに切り替えます',
+    "Convert the selection like Maya's UV Editor Convert Selection: to the vertices, edges, faces or UVs it\ntouches, in that component type": 'Maya の UV エディタの Convert Selection のように選択を変換: 接する頂点、エッジ、フェース、または UV へ。そのコンポーネントタイプに切り替えます',
     'Closest along normal': '法線に沿って最も近い',
     'Closest to point': 'ポイントに最も近い',
     'Color borders': 'カラー境界',

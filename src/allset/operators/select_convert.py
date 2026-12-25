@@ -580,11 +580,12 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
         return {'FINISHED'}
 
 
-# UV Editor Ctrl+RMB menu (marking/menus.UV_CONVERT): Maya converts to the vertices, edges and UVs the selection
-# touches and to the faces it contains (a face whose every corner is selected), then picks that component type.
+# UV Editor Select > Convert Selection and its Ctrl+RMB menu (marking/menus.UV_CONVERT): like Maya, the vertices,
+# edges, faces and UVs the selection touches, then that component type. A UV touches only the faces it belongs to
+# and their edges beside it (a UV on one side of a cut does not reach the faces on the other side).
 UV_CONVERT_TO = (('VERTEX', "To Vertices", "The vertices the selection touches"),
                  ('EDGE', "To Edges", "The edges the selection touches"),
-                 ('FACE', "To Faces", "The faces the selection contains (every corner selected)"),
+                 ('FACE', "To Faces", "The faces the selection touches"),
                  ('UV', "To UVs", "The UVs of the selection"))
 
 
@@ -594,19 +595,23 @@ def uv_convert(bm, uv, loops, kind_in, elems, to):
     if to == 'VERTEX':
         return verts_of(kind_in, elems)
     if to == 'EDGE':
+        if loops is not None:       # a UV: the edges on either side of it in its own faces
+            return {e for lp in loops for e in (lp.edge, lp.link_loop_prev.edge) if not e.hide}
         return touching_edges(kind_in, elems)
     if to == 'FACE':
-        if loops is not None:
-            return {f for f in bm.faces if f.select and not f.hide and all(lp in loops for lp in f.loops)}
-        return set(elems) if kind_in == 'FACE' else contained_faces(bm, kind_in, elems)
+        if loops is not None:       # a UV: the faces it belongs to
+            return {lp.face for lp in loops if not lp.face.hide}
+        if kind_in == 'FACE':
+            return set(elems)
+        return {f for x in elems for f in x.link_faces if not f.hide}
     if loops is not None:       # UVs to UVs: the same UVs
         return set(loops)
     return uv_loops(kind_in, elems, uv) if uv is not None else set()
 
 
 class ALLSET_OT_uv_convert(bpy.types.Operator):
-    """Convert the selection like Maya's UV Editor Ctrl+RMB menu: to the vertices, edges or UVs it touches, or to
-    the faces it contains, in that component type"""
+    """Convert the selection like Maya's UV Editor Convert Selection: to the vertices, edges, faces or UVs it
+    touches, in that component type"""
     bl_idname = "allset.uv_convert"
     bl_label = "Convert Selection"
     bl_options = {'REGISTER', 'UNDO'}

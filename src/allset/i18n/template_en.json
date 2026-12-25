@@ -13819,7 +13819,7 @@
    "Maya click modifiers in this editor (Ctrl+Shift adds, Ctrl deselects; a Graph Editor click on a selected key\nkeeps the selection): remembers the selection, lets Blender's click run (the press stays free for a drag), then\nwrites Maya's result": "Maya click modifiers in this editor (Ctrl+Shift adds, Ctrl deselects; a Graph Editor click on a selected key\nkeeps the selection): remembers the selection, lets Blender's click run (the press stays free for a drag), then\nwrites Maya's result"
   },
   "Tooltips/operators/select_convert": {
-   "Convert the selection like Maya's UV Editor Ctrl+RMB menu: to the vertices, edges or UVs it touches, or to\nthe faces it contains, in that component type": "Convert the selection like Maya's UV Editor Ctrl+RMB menu: to the vertices, edges or UVs it touches, or to\nthe faces it contains, in that component type",
+   "Convert the selection like Maya's UV Editor Convert Selection: to the vertices, edges, faces or UVs it\ntouches, in that component type": "Convert the selection like Maya's UV Editor Convert Selection: to the vertices, edges, faces or UVs it\ntouches, in that component type",
    "Maya Select menu conversion (Grow / Shrink Along Loop, perimeters, face path, shell borders, UVs)": "Maya Select menu conversion (Grow / Shrink Along Loop, perimeters, face path, shell borders, UVs)"
   },
   "Tooltips/operators/select_priority": {

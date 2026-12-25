@@ -676,7 +676,7 @@ STRINGS = {
     'Blue Pencil Frame': '蓝铅笔帧',
     'Centre of the selected UVs in U: type a value to move them there': '所选 UV 在 U 上的中心: 输入数值即可移到该处',
     'Centre of the selected UVs in V: type a value to move them there': '所选 UV 在 V 上的中心: 输入数值即可移到该处',
-    "Convert the selection like Maya's UV Editor Ctrl+RMB menu: to the vertices, edges or UVs it touches, or to\nthe faces it contains, in that component type": '像 Maya 的 UV 编辑器 Ctrl+RMB 菜单一样转换所选项: 转为其接触的顶点、边或 UV, 或其包含的面, 并切换到该组件类型',
+    "Convert the selection like Maya's UV Editor Convert Selection: to the vertices, edges, faces or UVs it\ntouches, in that component type": '像 Maya 的 UV 编辑器 Convert Selection 一样转换所选项: 转为其接触的顶点、边、面或 UV, 并切换到该组件类型',
     'Closest along normal': '沿法线最近',
     'Closest to point': '最近点',
     'Color borders': '颜色边界',
