@@ -61,7 +61,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   centre handle and D / Insert pivot drags count from the press too; a middle-drag with an axis active moves by the
   mouse travel along the axis on screen.
 - **Channel Box middle-drag slider** (#1003): Translate follows the axis on screen in units at the object's depth, an
-  axis facing the screen does not move, and Scale multiplies along the axis.
+  axis facing the screen does not move, Scale multiplies along the axis, and Rotate turns like the Rotate
+  manipulator (0.36° a pixel along the first drag direction, the sign from where the drag starts).
+- **Set Driven Key** (#1015): Key keys the picked attributes of the picked driven nodes only.
+- **Reset Weights to Default** (#1016) with vertices selected resets only those vertices.
+- **Preferred Angle in the joint marking menu** (#1017) follows the option window; Set and Assume share one option.
 - **Unbind Skin, Bake history** (#1004): the bind pose stays.
 - **setAttr limits** (#1005): a user attribute below its minimum is refused with the same message as deformer attributes.
 - **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
