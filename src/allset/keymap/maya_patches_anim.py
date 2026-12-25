@@ -25,8 +25,8 @@ def patch_key_stepping(kd):
     # deformed object, round from the last key to the first
     _add(kd, "Frames", "allset.key_jump", make_event("PERIOD"), {"next": True}, shadows=keep)
     _add(kd, "Frames", "allset.key_jump", make_event("COMMA"), {"next": False}, shadows=keep)
-    _add(kd, "Frames", "screen.frame_offset", make_event("PERIOD", alt=True, repeat=True), {"delta": 1})
-    _add(kd, "Frames", "screen.frame_offset", make_event("COMMA", alt=True, repeat=True), {"delta": -1})
+    _add(kd, "Frames", "allset.frame_step", make_event("PERIOD", alt=True, repeat=True), {"next": True})
+    _add(kd, "Frames", "allset.frame_step", make_event("COMMA", alt=True, repeat=True), {"next": False})
     # Maya Previous / Next Blue Pencil Frame = Alt+< / Alt+> (the < > characters as for Grow / Shrink: Shift+, /
     # Shift+. on a US keyboard, a < > key of its own types < plain and > with Shift)
     for event, forward in ((make_event("COMMA", shift=True, alt=True), False), (make_event("GRLESS", alt=True), False),
