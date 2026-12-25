@@ -13224,7 +13224,7 @@
   },
   "Tooltips/operators/driven_key": {
    "Close the Set Driven Key window (driven values posed but not keyed go back to the curve)": "Close the Set Driven Key window (driven values posed but not keyed go back to the curve)",
-   "Key: record (driver value, driven value) for every loaded driven attribute": "Key: record (driver value, driven value) for every loaded driven attribute",
+   "Key: record (driver value, driven value) for the picked attributes of every picked driven node": "Key: record (driver value, driven value) for the picked attributes of every picked driven node",
    "Load the lead (Driver) or every selected object / joint (Driven, with its blendShape and constraint\nnodes); the channels selected in the Channel Box become the selected attributes": "Load the lead (Driver) or every selected object / joint (Driven, with its blendShape and constraint\nnodes); the channels selected in the Channel Box become the selected attributes",
    "Maya Set Driven Key window: load a driver and driven channels, pose, Key (Key > Set Driven Key > Set...)": "Maya Set Driven Key window: load a driver and driven channels, pose, Key (Key > Set Driven Key > Set...)",
    "Pick an attribute (Driven: Ctrl adds / removes) or a driven node in the Set Driven Key lists": "Pick an attribute (Driven: Ctrl adds / removes) or a driven node in the Set Driven Key lists",
@@ -13867,7 +13867,7 @@
   "Tooltips/operators/skin_bind": {
    "Maya Bind Skin Options question for a mesh that already has a skin": "Maya Bind Skin Options question for a mesh that already has a skin",
    "Maya Bind Skin: the selected skeleton and meshes, in any order (closest distance weights, no parenting)": "Maya Bind Skin: the selected skeleton and meshes, in any order (closest distance weights, no parenting)",
-   "Maya Reset Default Weights: give the skinned mesh its bind weights again (closest distance, the joints it is\nbound to, at most as many influences as each vertex has now, at least 5)": "Maya Reset Default Weights: give the skinned mesh its bind weights again (closest distance, the joints it is\nbound to, at most as many influences as each vertex has now, at least 5)",
+   "Maya Reset Default Weights: give the skinned mesh its bind weights again (closest distance, the joints it is\nbound to, at most as many influences as each vertex has now, at least 5); with vertices picked in Edit Mode,\nonly those (like Maya with vertices selected)": "Maya Reset Default Weights: give the skinned mesh its bind weights again (closest distance, the joints it is\nbound to, at most as many influences as each vertex has now, at least 5); with vertices picked in Edit Mode,\nonly those (like Maya with vertices selected)",
    "Maya Skin > Move Skinned Joints: reposition the joints of a skinned skeleton without deforming the mesh (the\nnew place becomes the bind). Run it again, press F8 or pick another tool mode to go back to posing": "Maya Skin > Move Skinned Joints: reposition the joints of a skinned skeleton without deforming the mesh (the\nnew place becomes the bind). Run it again, press F8 or pick another tool mode to go back to posing",
    "Maya Unbind Skin: remove the Armature modifier (and, by default, the joint weight groups)": "Maya Unbind Skin: remove the Armature modifier (and, by default, the joint weight groups)",
    "No: leave the mesh with its one skin": "No: leave the mesh with its one skin"
@@ -14654,7 +14654,7 @@
   },
   "Tooltips/ui/set_driven_key": {
    "Attribute rows: a click picks (Driven: Ctrl adds); selected rows are drawn pressed.": "Attribute rows: a click picks (Driven: Ctrl adds); selected rows are drawn pressed.",
-   "Driven node rows (the node whose attributes the right list shows is pressed). A loaded object's\nblendShape and constraint nodes follow it (Maya: any keyable attribute can be driven).": "Driven node rows (the node whose attributes the right list shows is pressed). A loaded object's\nblendShape and constraint nodes follow it (Maya: any keyable attribute can be driven)."
+   "Driven node rows (the picked nodes are pressed: Key keys them; a click picks one, Ctrl adds / removes). A\nloaded object's blendShape and constraint nodes follow it (Maya: any keyable attribute can be driven).": "Driven node rows (the picked nodes are pressed: Key keys them; a click picks one, Ctrl adds / removes). A\nloaded object's blendShape and constraint nodes follow it (Maya: any keyable attribute can be driven)."
   },
   "Tooltips/ui/shape_editor": {
    "Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)": "Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)",
