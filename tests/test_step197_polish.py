@@ -125,7 +125,10 @@ def test_cleanup_triangulates_quads_and_selects():
     assert sum(p.select for p in ob.data.polygons) == 6
     assert len(ob.data.polygons) == 6                      # select only: geometry untouched
     assert bpy.ops.allset.poly_cleanup('EXEC_DEFAULT', quads=True) == {'FINISHED'}
+    assert bpy.context.mode == 'EDIT_MESH'                 # like Maya: face mode, the new triangles picked
+    bpy.ops.object.mode_set(mode='OBJECT')
     assert len(ob.data.polygons) == 12 and all(len(p.vertices) == 3 for p in ob.data.polygons)
+    assert all(p.select for p in ob.data.polygons)
     assert command_line._result["text"].startswith(f"Result: {ob.name}.f[0:5]"), command_line._result["text"]
 
 
