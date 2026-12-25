@@ -166,7 +166,9 @@ def poly_sphere(a):
         j = (i + 1) % sx
         faces.append([last + i, last + j, top])
         uvs.append([(i / sx, (sy - 1) / sy), ((i + 1) / sx, (sy - 1) / sy), ((i + 0.5) / sx, 1.0)])
-    return Mesh(_orient(_shifted(verts, _baseline(a, r)), a), faces, uvs, _soft_by_angle(verts, faces))
+    # polySphere numbers its edges like polyCylinder: rings, ring to ring, the bottom pole's spokes, the top pole's
+    return Mesh(_orient(_shifted(verts, _baseline(a, r)), a), faces, uvs, _soft_by_angle(verts, faces),
+                _cylinder_edges(sy - 1, sx, (bottom, top)))
 
 
 def _cap(verts, faces, uvs, rim, centre_y, sc, r, top, uv_c, uv_r, dome=0.0, centre_dv=0.0):
@@ -430,7 +432,9 @@ def poly_plane(a):
     dz = -_baseline(a, h / 2)   # the plane's Height runs along Z: -1 puts its -Z edge on the origin
     if dz:
         verts = [(x, y, z + dz) for x, y, z in verts]
-    return Mesh(_orient(verts, a), faces, uvs, ())
+    # polyPlane's edge ids: every edge from its lower point to its higher one, sorted by those two points
+    edges = sorted({(min(f[k], f[k - 1]), max(f[k], f[k - 1])) for f in faces for k in range(4)})
+    return Mesh(_orient(verts, a), faces, uvs, (), edges)
 
 
 def _apex_uv(i, j, n, rows):

@@ -22,21 +22,124 @@ def _edit_bm(context):
     return ob, bmesh.from_edit_mesh(ob.data)
 
 
+def _fan_order(v, ids):
+    """Maya's order of the faces around vertex ``v`` and the face that keeps ``v``: (kept face, the other faces in
+    the order their new vertices are numbered), or None when ``v`` isn't one fan of faces. The fan starts at
+    Maya's first edge of ``v`` (bevel_numbering.vertex_edges, ``ids`` = Maya edge ids); each face follows the one
+    that leaves ``v`` along the edge it comes in by. A closed fan keeps ``v`` in the face that runs along that first
+    edge the way the edge runs, an open fan in its first face; the new vertices go to the last face, then the
+    first, second, ..."""
+    from .bevel_numbering import vertex_edges
+    edges = vertex_edges(v, ids)
+    if edges is None:
+        return None
+    out_face = {lp.edge: lp.face for lp in v.link_loops}
+    faces = [out_face[e] for e in edges if e in out_face]
+    if len(faces) != len(v.link_faces) or len(faces) < 2:
+        return None
+    closed = len(faces) == len(edges)
+    kept = faces[0] if (not closed or edges[0].verts[0] is v) else faces[-1]
+    return kept, [f for f in [faces[-1]] + faces[:-1] if f is not kept]
+
+
+def _renumber(bm, targets):
+    """Sort ``bm.verts`` so that each vertex in ``targets`` ({vertex: index}) gets that index; every other vertex
+    keeps its order."""
+    bm.verts.index_update()
+    n = len(bm.verts)
+    taken = set(targets.values())
+    rest = iter(i for i in range(n) if i not in taken)
+    order = {v: targets[v] if v in targets else next(rest) for v in bm.verts}
+    bm.verts.sort(key=lambda v: order[v])
+    bm.verts.index_update()
+    bm.verts.ensure_lookup_table()
+
+
+def _detach_verts(bm, verts):
+    """Detach ``verts`` with Maya's numbering: in index order, each vertex's kept face keeps it and the other faces
+    get new vertices numbered on from the end of the mesh in Maya's fan order (``_fan_order``, planned on the mesh
+    before any of them is detached)."""
+    from .bevel_numbering import maya_edge_ids
+    bm.verts.index_update()
+    ids = maya_edge_ids(bm)
+    plans = [(v, v.index, _fan_order(v, ids), [(lp.face, list(lp.face.loops).index(lp)) for lp in v.link_loops])
+             for v in sorted(verts, key=lambda x: x.index)]
+    nxt = len(bm.verts)
+    for v, _i, _p, _c in plans:
+        for part in bmesh.utils.vert_separate(v, list(v.link_edges)):
+            part.select = True
+    targets = {}
+    for _v, index, plan, corners in plans:
+        if plan is None:
+            continue
+        at = {f: f.loops[k].vert for f, k in corners}
+        kept, new = plan
+        targets[at[kept]] = index
+        for f in new:
+            targets[at[f]] = nxt
+            nxt += 1
+    if targets:
+        _renumber(bm, targets)
+
+
+def _detach_edges(bm, edges):
+    """Split ``edges`` open with Maya's numbering: around each split vertex the piece of faces that holds the
+    highest face index keeps the vertex; the other pieces get new vertices numbered on from the end of the mesh as
+    they first come up face by face (in face order), along each face's split edges (in corner order), at each
+    edge's first point, then its second."""
+    bm.verts.index_update()
+    bm.faces.index_update()
+    n0 = len(bm.verts)
+    split = set(edges)
+    seen = []
+    for f in sorted({f for e in edges for f in e.link_faces}, key=lambda x: x.index):
+        for lp in f.loops:
+            if lp.edge in split:
+                for v in lp.edge.verts:
+                    if v not in seen:
+                        seen.append(v)
+    corners = {v: [(lp.face, list(lp.face.loops).index(lp)) for lp in v.link_loops] for v in seen}
+    order = []      # (face, edge, its two points) in the order the new points come up
+    for f in sorted({f for e in edges for f in e.link_faces}, key=lambda x: x.index):
+        for lp in f.loops:
+            if lp.edge in split:
+                order.append((f, tuple(lp.edge.verts)))
+    old = {v: v.index for v in seen}
+    bmesh.ops.split_edges(bm, edges=list(edges))
+    targets = {}
+    nxt = n0
+    pieces = {}
+    for v, cs in corners.items():
+        part = {}
+        for f, k in cs:
+            part.setdefault(f.loops[k].vert, []).append(f.index)
+        if len(part) > 1:
+            keep = max(part, key=lambda p: max(part[p]))
+            targets[keep] = old[v]
+            pieces[v] = {f: f.loops[k].vert for f, k in cs}
+    for f, pair in order:
+        for v in pair:
+            p = pieces.get(v, {}).get(f)
+            if p is not None and p not in targets:
+                targets[p] = nxt
+                nxt += 1
+    if targets and len(targets) == len(set(targets.values())):
+        _renumber(bm, targets)
+
+
 def detach(bm, mode):
     """Maya Detach of vertices (each face around a selected vertex gets its own vertex) or edges (split
-    open). Like Maya, every vertex (edge) the detach leaves where a picked one was stays picked. Returns how many
-    elements were detached."""
+    open), numbered like Maya (``_detach_verts``, ``_detach_edges``). Like Maya, every vertex (edge) the detach
+    leaves where a picked one was stays picked. Returns how many elements were detached."""
     if mode == 'VERT':
         verts = [v for v in bm.verts if v.select and len(v.link_faces) > 1]
-        for v in verts:
-            for part in bmesh.utils.vert_separate(v, list(v.link_edges)):
-                part.select = True
+        _detach_verts(bm, verts)
         return len(verts)
     if mode == 'EDGE':
         edges = [e for e in bm.edges if e.select and not e.is_boundary]
         if edges:
             picked = {frozenset(v.co.to_tuple() for v in e.verts) for e in edges}
-            bmesh.ops.split_edges(bm, edges=edges)
+            _detach_edges(bm, edges)
             # each picked edge and its copy (the edge on the same two points)
             for e in bm.edges:
                 if frozenset(v.co.to_tuple() for v in e.verts) in picked:
