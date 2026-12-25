@@ -394,8 +394,8 @@ def move(*args, **kwargs):
     values, names = _split_values(args)
     v = Vector([_to_bu(x) for x in values])
     for ob in _objects(names):
-        if os_ and relative:      # along the object's own axes (its rotate), in its parent's units
-            loc = ob.location + ob.rotation_euler.to_matrix() @ v
+        if os_ and relative:      # along the object's own axes (its rotate, any rotation mode), in its parent's units
+            loc = ob.location + ob.matrix_basis.to_3x3().normalized() @ v
         else:
             # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the
             # kit's pivot offset (delta_location) stays on top of it

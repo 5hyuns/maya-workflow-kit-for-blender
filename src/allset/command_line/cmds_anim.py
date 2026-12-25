@@ -203,6 +203,13 @@ def refresh(touched):
             if owner is not None:
                 creation_keys.sync_owner(owner, frame)
             continue
+        if cb._non_euler_rot(ob, kind):   # a quaternion / axis-angle node: all its rotation components
+            from .. import rotation_display
+            rpath = rotation_display.curve_path(ob)
+            fcs = cb._fcurves(ob)
+            comps = [fcs.find(rpath, index=i) if fcs is not None else None for i in range(4)]
+            setattr(ob, rpath, [c.evaluate(frame) if c is not None else v for c, v in zip(comps, getattr(ob, rpath))])
+            continue
         value = fc.evaluate(frame)
         if kind == "BLEND":             # a blendShape target weight: the shape key's value
             kb = cb.blend_target(ob, key)
@@ -291,9 +298,11 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
         return _insert_row_key(ob, key, frame, value, keytype)
     if cb.joint_curve_indices(ob, key) is not None:
         return _insert_joint_key(ob, key, frame, value, keytype)
-    internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     path = cb.channel_prop(ob, path)        # a joint's Visibility: its pose bone's hide
     from ..operators import references
+    if cb._non_euler_rot(ob, kind):
+        return _insert_rotation_key(ob, key, idx, frame, value, keytype)
+    internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
     if not ob.keyframe_insert(path, index=idx, frame=frame, keytype=keytype):
         return False
@@ -351,6 +360,26 @@ def _insert_row_key(ob, key, frame, value, keytype):
     finally:
         if not now:
             cb.set_value(ob, key, old)
+
+
+def _insert_rotation_key(ob, key, idx, frame, value, keytype):
+    """Rotate X / Y / Z key on a quaternion / axis-angle node: like the S key, all the rotation's components
+    (``value`` in degrees replaces that axis of the shown Rotate X / Y / Z for this key only)."""
+    from .. import rotation_display
+    from ..operators import graph_key_menu, references
+    path = rotation_display.curve_path(ob)
+    saved = tuple(getattr(ob, path))
+    if value is not None:
+        rotation_display.set_component(ob, idx, to_internal(key, value))
+    references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
+    try:
+        ok = ob.keyframe_insert(path, index=-1, frame=frame, keytype=keytype)
+    finally:
+        if value is not None:
+            setattr(ob, path, saved)
+    if ok:
+        graph_key_menu.after_insert(ob, path, -1, frame)
+    return ok
 
 
 # --- setKeyframe / cutKey / keyframe -------------------------------------------------------------------------------
