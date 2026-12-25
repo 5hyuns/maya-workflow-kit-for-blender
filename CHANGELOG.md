@@ -68,6 +68,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Preferred Angle in the joint marking menu** (#1017) follows the option window; Set and Assume share one option.
 - **Unbind Skin, Bake history** (#1004): the bind pose stays.
 - **setAttr limits** (#1005): a user attribute below its minimum is refused with the same message as deformer attributes.
+- **Quad Draw fill** (#1018): face points run counter-clockwise on screen and are numbered like Maya whatever the dot
+  order, and every Quad Draw face gets its own UVs.
 - **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
   Grid is on.
 - **Extrude Local Scale / Rotate and side edges** (#1000): faces scale and rotate about Maya's length-weighted face centre,
