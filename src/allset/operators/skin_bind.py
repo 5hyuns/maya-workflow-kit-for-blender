@@ -398,8 +398,9 @@ def unbind(context, mesh, history="DELETE"):
         del mesh[NORMALIZE_PROP]
     from . import skin_basics, skin_follow
     skin_follow.detach(mesh, keep_shape=history == "BAKE")
-    for arm in arms:
-        skin_basics.forget_bind_pose(arm)
+    if history != "BAKE":           # Maya: Bake history keeps the bind pose (Go to Bind Pose still works)
+        for arm in arms:
+            skin_basics.forget_bind_pose(arm)
     return arms
 
 
