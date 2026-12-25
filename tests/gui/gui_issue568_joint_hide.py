@@ -162,8 +162,9 @@ act("ctrl_z", keys('Z', ctrl=True),
 act("pick2", pick(1), lambda: None)
 act("ctrl_h2", keys('H', ctrl=True), lambda: None)
 act("ctrl_shift_h", keys('H', ctrl=True, shift=True),
-    lambda: check(f"Ctrl+Shift+H (Show Last Hidden) shows them, joint2 selected ({hidden()}, {selected()})",
-                  hidden() == [] and C["names"][1] in selected()))
+    lambda: check(f"Ctrl+Shift+H (Show Last Hidden) shows them, the selection stays empty ({hidden()}, {selected()})",
+                  hidden() == [] and selected() == []))
+act("pick2b", pick(1), lambda: None)
 act("ctrl_h3", keys('H', ctrl=True), lambda: None)
 act("menu_last", menu("Display/Show/Show Last Hidden"),
     lambda: check(f"Display > Show > Show Last Hidden in Pose mode ({C['menu']}, {hidden()})",
