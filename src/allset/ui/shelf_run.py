@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Running a shelf button (``allset.shelf_button``): a factory button runs its Blender action, a menu button its
 Maya menu item, a typed action (operator, menu, tool, UI operator, Python) runs in a matching editor after its
-mode / object-type check, a script button its Python. Double-click or Ctrl+click = the option box (``option_box``,
-``take_back_run``). Also the button tooltips (``button_tooltip``, ``record_tooltip``). Related: shelf_store.py."""
+mode / object-type check, a script button its Python. A button with a double-click command (``double_click_kind``)
+runs ``RUN_DELAY_S`` after the click; a double-click or Ctrl+click = the option box (``option_box``,
+``take_back_run``), like Maya. Also the button tooltips (``button_tooltip``, ``record_tooltip``). Related: shelf_store.py."""
 
 import time
 
@@ -225,6 +226,7 @@ def _run_menu_checked(context, target, option=False):
 
 
 OPTIONS_TIP = i18n.mark("Double-click or Ctrl+click: options")
+CTRL_OPTIONS_TIP = i18n.mark("Ctrl+click: options")      # a button with no double-click command
 
 
 def record_tooltip(b):
@@ -262,14 +264,15 @@ def button_tooltip(shelf, label, mapped):
     path = shelf_map.menu_path(shelf, label)
     n = button_notice(shelf, label) if not mapped else (notices.NOTICES.get(path) if path else None)
     name = i18n.tip(label)
+    tip = i18n.tip(OPTIONS_TIP if shelf_map.double_click(shelf, -1, label) else CTRL_OPTIONS_TIP)
     if n is None:
         text = i18n.compose("{label} (Maya shelf)", label=name)
-        return f"{text}\n" + i18n.tip(OPTIONS_TIP) if mapped else text
+        return f"{text}\n" + tip if mapped else text
     substitute, line = i18n.tip(n[0]), i18n.tip(n[1])
     notices.show(f"{name}: {line}")
     if mapped:
         head = i18n.compose("{label} (Maya shelf)  →  Blender: {substitute}", label=name, substitute=substitute)
-        return f"{head}\n{line}\n" + i18n.tip(OPTIONS_TIP)
+        return f"{head}\n{line}\n" + tip
     head = i18n.compose("{label} (Maya shelf, greyed)  →  {substitute}", label=name, substitute=substitute)
     return f"{head}\n{line}"
 
@@ -296,7 +299,76 @@ def run_script(context, label, script):
 # --- operators -------------------------------------------------------------------------------------
 
 DOUBLE_CLICK_S = 0.35     # Blender's default double-click time (Preferences > Input)
+RUN_DELAY_S = 0.25        # a button with a double-click command runs this long after the click
 _last_click = {}
+_pending = {}             # (shelf, index) -> the timer function of a click whose run is waiting
+
+
+def double_click_kind(shelf, index):
+    """What a double-click on button ``index`` of ``shelf`` runs, like Maya's doubleClickCommand: "options" (the
+    option box), "run" (the command again) or None (no double-click command: a click runs at once). User buttons
+    for a menu item or a command have options; Python script buttons have none."""
+    b = button_record(shelf, index)
+    if b is not None:
+        if b.get("menu"):
+            return "options"
+        if b.get("type") == "action":
+            return None if (b.get("action") or {}).get("type") in {"python", "separator", None} else "options"
+        return None
+    if shelf.startswith(USER_PREFIX):
+        return None
+    for i, label, action, _icon in all_buttons(shelf):
+        if i == index:
+            return shelf_map.double_click(shelf, index, label) if action is not None else None
+    return None
+
+
+def defer_run(context, shelf, index):
+    """Run the button ``RUN_DELAY_S`` after its click (``run_pending``), in the window / editor it was clicked in;
+    a second click before then takes the run back (``cancel_pending``)."""
+    from .. import live_refs
+    key = (shelf, index)
+    refs = (live_refs.pointer(getattr(context, "window", None)), live_refs.pointer(getattr(context, "area", None)),
+            live_refs.pointer(getattr(context, "region", None)))
+
+    def fire():
+        if _pending.get(key) is fire:
+            run_pending(key, refs)
+        return None
+    cancel_pending(key)
+    _pending[key] = fire
+    bpy.app.timers.register(fire, first_interval=RUN_DELAY_S)
+
+
+def cancel_pending(key=None):
+    """Drop the waiting run of button ``key`` (None: every waiting run); True when there was one."""
+    keys = list(_pending) if key is None else [key]
+    found = False
+    for k in keys:
+        fire = _pending.pop(k, None)
+        if fire is None:
+            continue
+        found = True
+        if bpy.app.timers.is_registered(fire):
+            bpy.app.timers.unregister(fire)
+    return found
+
+
+def run_pending(key, refs=(0, 0, 0)):
+    """The delayed run of a click: the button's command, in the window / area / region of the click when they are
+    still open."""
+    from .. import live_refs
+    _pending.pop(key, None)
+    shelf, index = key
+    win = live_refs.window(refs[0])
+    area = live_refs.area(refs[1], win) if win is not None else None
+    region = live_refs.region(area, refs[2])
+    override = {k: v for k, v in (("window", win), ("area", area), ("region", region)) if v is not None}
+    try:
+        with bpy.context.temp_override(**override):
+            bpy.ops.allset.shelf_button(shelf=shelf, index=index)
+    except RuntimeError as ex:
+        print(f"Shelf button: {ex}")
 
 
 class ALLSET_OT_shelf_button(bpy.types.Operator):
@@ -328,16 +400,26 @@ class ALLSET_OT_shelf_button(bpy.types.Operator):
         _last_click.update(key=key, time=now)
         limit = getattr(context.preferences.inputs, "mouse_double_click_time", DOUBLE_CLICK_S * 1000) / 1000.0
         second = last[0] == key and now - last[1] <= limit
+        kind = double_click_kind(self.shelf, self.index)
         if event.value == 'DOUBLE_CLICK' or second:
-            # Maya doubleClickCommand = the item's option box; the first click
-            # already ran the command once (was screen.redo_last, which shows nothing since shelf runs
-            # are not registered). The gizmo may see two presses instead of a double click.
+            # The gizmo may see two presses instead of a double click.
             _last_click.clear()
+            if kind is None:            # no double-click command: the second click runs the command again (Maya)
+                return self.execute(context)
+            waited = cancel_pending(key)
+            if kind == "run":           # the double-click command is the command itself: one run within the delay
+                return self.execute(context)
+            # Maya doubleClickCommand = the item's option box. Within RUN_DELAY_S the first click's run had not
+            # happened and is dropped (the box only); after it, the box opens beside that run.
             self.option = True
-            self.double = True
+            self.double = not waited
             return self.execute(context)
         if event.ctrl:
             self.option = True          # Ctrl+click: the option box without running first
+            return self.execute(context)
+        if kind is not None:            # a button with a double-click command runs a moment after the click
+            defer_run(context, self.shelf, self.index)
+            return {'FINISHED'}
         return self.execute(context)
 
     def execute(self, context):

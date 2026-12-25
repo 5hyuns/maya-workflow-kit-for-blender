@@ -1,5 +1,5 @@
-"""A shelf double-click = the button's option box (the first click ran the command once), and Maya's shelf
-overflow (rows that wrap, one shown, a scroll bar / the wheel move one row), like Maya.
+"""A shelf double-click = the button's option box (a button with a double-click command runs a moment after the
+click, so a quick double-click gives the box only), and Maya's shelf overflow (rows that wrap, one shown, a scroll bar / the wheel move one row), like Maya.
 """
 
 from importlib import import_module
@@ -21,6 +21,7 @@ def _fresh():
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     shelf._last_click.clear()
+    shelf.cancel_pending()
 
 
 def _index(shelf_id, label):
@@ -61,7 +62,7 @@ def _click(shelf_id, index, value='PRESS', ctrl=False):
     return shelf.ALLSET_OT_shelf_button.invoke(op, bpy.context, ev)
 
 
-def test_double_click_runs_once_then_opens_the_option_window():
+def test_double_click_opens_the_option_window_only():
     _fresh()
     i = _index("Polygons", "Polygon Cube")
     path = shelf.menu_path_of("Polygons", "Cube", shelf.all_buttons("Polygons")[i][2])
@@ -72,12 +73,14 @@ def test_double_click_runs_once_then_opens_the_option_window():
     shelf_run.bpy = _Ops(log)
     try:
         assert _click("Polygons", i) == {'FINISHED'}
+        assert ("Polygons", i) in shelf._pending, "the click's run waits"
         assert _click("Polygons", i) == {'FINISHED'}         # second press within the double-click time
     finally:
         shelf_run.bpy = saved
+    assert not shelf._pending
     cubes = [o for o in bpy.data.objects if o.type == 'MESH']
-    assert len(cubes) == 1, [o.name for o in cubes]
-    assert log == [("option_box", path)], log      # no redo_last, no undo (an option window doesn't run again)
+    assert not cubes, [o.name for o in cubes]      # the first click's run was dropped: the box only, like Maya
+    assert log == [("option_box", path)], log      # no undo either
 
 
 def test_double_click_event_and_ctrl_click():
@@ -115,8 +118,10 @@ def test_two_far_apart_clicks_run_twice():
     _fresh()
     i = _index("Polygons", "Polygon Cube")
     _click("Polygons", i)
+    shelf.run_pending(("Polygons", i))       # the timer RUN_DELAY_S after the click
     shelf._last_click["time"] -= 1.0          # long after
     _click("Polygons", i)
+    shelf.run_pending(("Polygons", i))
     assert len([o for o in bpy.data.objects if o.type == 'MESH']) == 2
 
 

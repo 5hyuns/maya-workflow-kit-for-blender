@@ -24,16 +24,23 @@ def _edit_bm(context):
 
 def detach(bm, mode):
     """Maya Detach of vertices (each face around a selected vertex gets its own vertex) or edges (split
-    open). Returns how many elements were detached."""
+    open). Like Maya, every vertex (edge) the detach leaves where a picked one was stays picked. Returns how many
+    elements were detached."""
     if mode == 'VERT':
         verts = [v for v in bm.verts if v.select and len(v.link_faces) > 1]
         for v in verts:
-            bmesh.utils.vert_separate(v, list(v.link_edges))
+            for part in bmesh.utils.vert_separate(v, list(v.link_edges)):
+                part.select = True
         return len(verts)
     if mode == 'EDGE':
         edges = [e for e in bm.edges if e.select and not e.is_boundary]
         if edges:
+            picked = {frozenset(v.co.to_tuple() for v in e.verts) for e in edges}
             bmesh.ops.split_edges(bm, edges=edges)
+            # each picked edge and its copy (the edge on the same two points)
+            for e in bm.edges:
+                if frozenset(v.co.to_tuple() for v in e.verts) in picked:
+                    e.select = True
         return len(edges)
     return 0
 

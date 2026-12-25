@@ -377,8 +377,13 @@ class ALLSET_OT_quad_draw(bpy.types.Operator):
                 _redraw(context)
                 return {'FINISHED'}
             plan = self._fill_plan
-            if plan is not None and self._sym is not None:self._sym.prepare_topology(local=True)
-            if plan is None or apply_fill(ob, plan[0], renumber=self._sym is None) is None:
+            if plan is None:
+                # like Maya: no quad around the mouse (three points, empty space) makes nothing and says nothing
+                _close_symmetry(self)
+                _redraw(context)
+                return {'CANCELLED'}
+            if self._sym is not None:self._sym.prepare_topology(local=True)
+            if apply_fill(ob, plan[0], renumber=self._sym is None) is None:
                 _close_symmetry(self)
                 self.report({'INFO'}, "Quad Draw: no valid local face; check overlap, folded corners and border connections")
                 _redraw(context)

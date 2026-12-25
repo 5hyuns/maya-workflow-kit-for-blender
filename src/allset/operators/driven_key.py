@@ -246,6 +246,11 @@ class ALLSET_OT_sdk_window(bpy.types.Operator):
     def execute(self, context):
         st = state(context)
         st.open = True
+        if not load_driven(context, st):    # Maya: opening (or opening again) loads the selection as driven
+            st.driven.clear()               # nothing selected: an empty driven list
+            st.driven_index = 0
+            st.driven_attrs = ""
+        refresh_items(st)
         if hasattr(bpy.ops.allset, "dock_show"):
             try:   # the window is drawn under the Channel Box in the sidebar dock
                 bpy.ops.allset.dock_show(dock='CHANNEL_BOX')
@@ -267,6 +272,33 @@ def blend_pick(node, sel):
         return None, []
     have = set(channels(key))
     return key, [SHAPE + n for n in names if SHAPE + n in have]
+
+
+def load_driven(context, st):
+    """Load every selected object / joint as driven (with its blendShape and constraint nodes); the channels
+    selected in the Channel Box become the selected attributes; one loaded node is picked, of several none (Maya).
+    The one rule for Load Driven and for opening the window (Maya loads the selection as driven when it opens).
+    False (nothing changed) when nothing is selected."""
+    nodes = cb.targets(context)
+    if not nodes:
+        return False
+    sel = cb.selected_channels(context)
+    st.driven.clear()
+    st.driven_index = 0
+    for node in nodes:
+        store(st.driven.add(), node)
+        for extra in extra_nodes(node):
+            store(st.driven.add(), extra, node if is_key(extra) else None)
+    avail = set(channels(nodes[0]))
+    picked = [k for k in sel if k in avail]
+    key, weights = blend_pick(nodes[0], sel)
+    if not picked and weights:      # picked blendShape weights: their node is the one shown
+        st.driven_index = next((i for i, n in enumerate(driven_nodes(st)) if n == key), 0)
+        picked = weights
+    st.driven_attrs = ",".join(picked)
+    if len(nodes) == 1:             # Maya: one loaded node is picked, of several none
+        st.driven[min(st.driven_index, len(st.driven) - 1)].picked = True
+    return True
 
 
 class ALLSET_OT_sdk_load(bpy.types.Operator):
@@ -294,30 +326,44 @@ class ALLSET_OT_sdk_load(bpy.types.Operator):
             else:
                 store(st.driver, node)
             st.driver_attr = picked
-        else:
-            nodes = cb.targets(context)
-            if not nodes:
-                self.report({'WARNING'}, "Select the driven objects (or joints) first")
-                return {'CANCELLED'}
-            st.driven.clear()
-            for node in nodes:
-                store(st.driven.add(), node)
-                for extra in extra_nodes(node):
-                    store(st.driven.add(), extra, node if is_key(extra) else None)
-            st.driven_index = 0
-            avail = set(channels(nodes[0]))
-            picked = [k for k in sel if k in avail]
-            key, weights = blend_pick(nodes[0], sel)
-            if not picked and weights:      # picked blendShape weights: their node is the one shown
-                st.driven_index = next((i for i, n in enumerate(driven_nodes(st)) if n == key), 0)
-                picked = weights
-            st.driven_attrs = ",".join(picked)
-            if len(nodes) == 1:             # Maya: one loaded node is picked, of several none
-                st.driven[min(st.driven_index, len(st.driven) - 1)].picked = True
+        elif not load_driven(context, st):
+            self.report({'WARNING'}, "Select the driven objects (or joints) first")
+            return {'CANCELLED'}
         refresh_items(st)
         _watch(st)
         _redraw(context)
         return {'FINISHED'}
+
+
+def select_picked(context, st, clicked=-1):
+    """Make the driven nodes picked in the window's node list the scene selection, like Maya (a click selects that
+    node, Ctrl adds / removes it); the clicked node is the lead when it is picked. A blendShape or constraint node
+    stands for the object / joint it belongs to."""
+    order = [i for i, item in enumerate(st.driven) if item.picked and i != clicked]
+    if 0 <= clicked < len(st.driven) and st.driven[clicked].picked:
+        order.append(clicked)
+    picks = []
+    for i in order:
+        item = st.driven[i]
+        ref = (item.object, item.bone)
+        if item.object is not None and ref not in picks:
+            picks.append(ref)
+    arm = cb.pose_armature(context)
+    if arm is not None and all(ob == arm and bone for ob, bone in picks):
+        bones = [bone for _ob, bone in picks if bone in arm.pose.bones]
+        for pb in arm.pose.bones:
+            want = pb.name in bones
+            if cb.bone_selected(pb) != want:
+                cb.set_bone_selected(pb, want)
+        if bones:
+            arm.data.bones.active = arm.data.bones[bones[-1]]
+        return
+    from . import dag
+    obs = []
+    for ob, _bone in picks:
+        if ob not in obs:
+            obs.append(ob)
+    dag.set_picked(context, obs)
 
 
 class ALLSET_OT_sdk_pick(bpy.types.Operator):
@@ -350,6 +396,7 @@ class ALLSET_OT_sdk_pick(bpy.types.Operator):
                     item.picked = i == self.index
             st.driven_index = self.index
             refresh_items(st)
+            select_picked(context, st, self.index)
         else:
             keys = driven_keys(st)
             if self.toggle:

@@ -179,9 +179,14 @@ def joint(*args, **kwargs):
         eb.parent = ebs[parent]
     else:
         ebs[made].name = jname
-    if parent is not None:
-        joint_frames.set_maya_frame(arm, ebs[parent], frame)
-    joint_frames.set_maya_frame(arm, ebs[jname], frame)
+    ebs[jname][JOINT_ORIENT] = (0.0, 0.0, 0.0)
+    local = arm.matrix_world.to_3x3().normalized().inverted() @ frame
+    for nm in ((parent, jname) if parent is not None else (jname,)):
+        # each bone rolled onto its joint's own axes (a script joint's: its jointOrient), so its Rotate curves hold
+        # the joint's Rotate values
+        own = joint_frames.translate_frame(ebs[nm], arm) if JOINT_ORIENT in ebs[nm] else local
+        joint_frames.fit_roll(ebs[nm], own)
+        joint_frames.set_maya_frame(arm, ebs[nm], frame)
     with context.temp_override(active_object=arm, object=arm):
         joints.finish(context, arm, [jname])
     bone = arm.data.bones[jname]

@@ -10910,6 +10910,7 @@
    "Standard Surface Material": "Standard Surface Material"
   },
   "Labels/ui/shelf_run": {
+   "Ctrl+click: options": "Ctrl+click: options",
    "Double-click or Ctrl+click: options": "Double-click or Ctrl+click: options",
    "Maya menu: {path}": "Maya menu: {path}",
    "Shelf Button": "Shelf Button",

@@ -252,6 +252,43 @@ NOTICES.update({f"Rendering/{kind} Material": NOTICES["Rendering/OpenPBR Surface
                 for kind in ("Anisotropic", "Blinn", "Lambert", "Phong", "Phong E")})
 
 
+# Factory buttons with no double-click command in Maya: a click runs at once and a second click runs the command
+# again (every other factory button runs its command a moment after the click, and a double-click opens its
+# options instead). FXCaching's second "Delete Cache" (nCloth) is one, the first (fluid) has options.
+NO_DOUBLE_CLICK = {
+    "Curves": ("Add Points Tool", "Curve Editing Tool"),
+    "Polygons": ("Polygon Type", "SVG", "Content Browser", "Center Pivot", "Delete By Type: History",
+                 "Freeze Transformations", "Smart Extrude", "Merge to Center", "Flip Triangle Edge", "Collapse"),
+    "Sculpting": ("Convert To Frozen", "Base Meshes", "Pose Editor"),
+    "UVEditing": ("Planar Mapping", "Cylindrical Mapping", "Spherical Mapping", "Automatic Mapping", "Contour Stretch",
+                  "Auto Seams", "Cut UV Edges", "Delete UVs", "UV Editor...", "UV Set Editor"),
+    "Rigging": ("Create Locator", "Quick Rig", "Human IK"),
+    "Animation": ("Motion Trail Editor", "Ghost Selected", "Unghost Selected", "Open Ghosting Editor",
+                  "Bake Animation"),
+    "Rendering": ("Edit Material Attributes", "Standard Surface Material", "OpenPBR Surface Material",
+                  "Anisotropic Material", "Blinn Material", "Lambert Material", "Phong Material", "Phong E Material",
+                  "Layered Material", "Ramp Material", "Shading Map", "Surface Material", "Use Background",
+                  "Render Diagnostics", "Cancel Batch Render", "Show Batch Render", "Render Sequence"),
+    "FX": ("Create Hair", "Paint Hair Tool Options", "Make Selected Curves Dynamic", "Current Position",
+           "Start Position", "Rest Position", "To Hair Systems", "To Follicles", "To Start Curves", "To Rest Curves",
+           "Scale Hair Tool", "To Start Curve End CVs", "To Rest Curve End CVs", "From Current", "Current and Start",
+           "Current and Rest", "Remove nCloth", "Display Input Mesh", "Display Current Mesh", "Interactive playback"),
+    "FXCaching": ("Set Initial State", "Clear Initial State", "Create New Cache", "Enable All Caches On Selected",
+                  "Disable All Caches On Selected", "Merge Caches", "Replace Cache Frame"),
+}
+NO_DOUBLE_CLICK_AT = {("FXCaching", 5)}         # the nCloth "Delete Cache"
+# Factory buttons whose double-click command is the button's own command (not its options): Set Driven Key.
+DOUBLE_CLICK_RUNS = {"Rigging": ("Set Driven Key",)}
+
+
+def double_click(shelf, index, label):
+    """What a double-click on factory button ``index`` (``label``) of ``shelf`` runs, like Maya: "options" (its
+    option box), "run" (the command itself), or None (no double-click command)."""
+    if (shelf, index) in NO_DOUBLE_CLICK_AT or label in NO_DOUBLE_CLICK.get(shelf, ()):
+        return None
+    return "run" if label in DOUBLE_CLICK_RUNS.get(shelf, ()) else "options"
+
+
 def menu_path(shelf, label):
     """The Maya menu item behind a shelf button (``MENU``), or None."""
     return MENU.get(f"{shelf}/{label}")

@@ -224,14 +224,23 @@ def turn_script_frame(ob, bone, turn):
     bone[SCRIPT_FRAME] = tuple((world @ turn @ own).to_euler('XYZ'))
 
 
-def set_bone_frame(eb, frame):
-    """Give edit bone ``eb`` the Maya frame ``frame`` (armature space): roll its Z onto Maya Y (or the axis least along
-    the bone), the rest into ``MAYA_FRAME``."""
+def fit_roll(eb, frame):
+    """Roll edit bone ``eb`` so Maya frame ``frame`` (armature space, columns X, Y, Z) lies on its axes the same way
+    round: with the Maya axis k nearest the bone pointing down it, the bone's Z goes on Maya axis k + 1 (Maya X down
+    the bone: Z on Maya Y), so every Maya axis is a bone axis in its own direction and each Rotate X / Y / Z curve
+    holds the joint's Rotate value itself (``ui/cb_nodes.joint_axis_map``). With axis k pointing up the bone (a joint
+    whose X points away from its child) only that axis can't: Z goes on Maya axis k + 2. The one roll rule of every
+    joint made or oriented with a Maya frame."""
     y = (eb.tail - eb.head).normalized()
-    target = frame.col[1]
-    if abs(y.dot(target)) > 0.999:
-        target = frame.col[2] if abs(y.dot(frame.col[2])) < abs(y.dot(frame.col[0])) else frame.col[0]
-    eb.align_roll(target)
+    dots = [y.dot(frame.col[i]) for i in range(3)]
+    k = max(range(3), key=lambda i: abs(dots[i]))
+    eb.align_roll(frame.col[(k + 1) % 3] if dots[k] >= 0.0 else frame.col[(k + 2) % 3])
+
+
+def set_bone_frame(eb, frame):
+    """Give edit bone ``eb`` the Maya frame ``frame`` (armature space): its roll (``fit_roll``), the rest into
+    ``MAYA_FRAME``."""
+    fit_roll(eb, frame)
     from .joint_edit import _set_local_frame
     _set_local_frame(eb, frame)
 

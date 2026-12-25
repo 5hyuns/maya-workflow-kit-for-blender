@@ -178,10 +178,9 @@ def test_fill_order_picks_the_four_around_the_mouse():
     poly = [SCREEN_SQUARE[i] for i in ring]
     assert qd._area(poly) > 0, "counter-clockwise on screen"
     assert qd.fill_order(SCREEN_SQUARE, (2000, 2000)) is None
-    tri = qd.fill_order([(0, 0), (100, 0), (50, 100)], (50, 30))
-    assert sorted(tri) == [0, 1, 2]
-    ring = qd.fill_order(SCREEN_SQUARE[:4], (60, 40), banned={frozenset((0, 1, 2, 3))})
-    assert ring is not None and len(ring) == 3, "an existing face's 4 points: the triangle around the mouse"
+    assert qd.fill_order([(0, 0), (100, 0), (50, 100)], (50, 30)) is None, "like Maya, three points make no face"
+    assert qd.fill_order(SCREEN_SQUARE[:4], (60, 40), banned={frozenset((0, 1, 2, 3))}) is None, \
+        "an existing face's 4 points: no triangle in it"
 
 
 def test_fill_face_from_dots_and_neighbour_winding():

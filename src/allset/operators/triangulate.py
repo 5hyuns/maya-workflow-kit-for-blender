@@ -15,9 +15,12 @@ from .poly_smooth_linear import ear_triangles
 
 def triangulate_faces(bm, faces):
     """Split ``faces`` of ``bm`` into triangles in place; UVs and other corner values, material and smoothing carry
-    over. Returns the new triangles."""
+    over. Like Maya, a face's triangles take its place in the face order (the later faces move up). Returns the new
+    triangles."""
     made = []
     gone = []
+    bm.faces.index_update()
+    place = {f: (f.index, 0) for f in bm.faces}
     for f in list(faces):
         loops = list(f.loops)
         n = len(loops)
@@ -30,10 +33,14 @@ def triangulate_faces(bm, faces):
                 lp.copy_from(loops[k])
             tri.select = f.select
             tri.hide = f.hide
+            place[tri] = (f.index, len(made) + 1)
             made.append(tri)
         gone.append(f)
     if gone:
         bmesh.ops.delete(bm, geom=gone, context='FACES_ONLY')
+        step = len(made) + 1
+        bm.faces.sort(key=lambda f: place[f][0] * step + place[f][1])
+        bm.faces.index_update()
     for tri in made:
         if tri.select:
             for e in tri.edges:

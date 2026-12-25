@@ -180,7 +180,9 @@ def _own_target(context):
     copied = [key for node in key_scope._CLIPBOARD["nodes"] for key in node]
     if len(free) != 1 or not copied:
         return True
-    return any(free[0].data_path.endswith(rel) and free[0].array_index == index for _part, rel, index in copied)
+    from ..ui import graph_channels
+    axis = graph_channels.clip_axis(free[0])        # the clipboard names channels (``key_scope.clip_curve``)
+    return any(free[0].data_path.endswith(rel) and axis == index for _part, rel, index in copied)
 
 
 def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge",
