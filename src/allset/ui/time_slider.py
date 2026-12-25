@@ -442,10 +442,11 @@ def _shows_keys(node):
 
 def tick_nodes(context):
     """Nodes whose keys the Time Slider shows: the selected ones, like Maya (nothing selected = no ticks). Blender
-    keeps an active object after it is deselected; its keys are not shown."""
-    from . import channel_box
+    keeps an active object after it is deselected; its keys are not shown. The key commands' nodes
+    (``key_nodes.nodes``: objects and joints picked together are both)."""
+    from ..operators import key_nodes
     object_type = bpy.types.Object      # looked up once (``key_frames``)
-    return [n for n in channel_box.targets(context) if not isinstance(n, object_type) or _shows_keys(n)]
+    return [n for n in key_nodes.nodes(context) if not isinstance(n, object_type) or _shows_keys(n)]
 
 
 _HELD = {}      # region pointer -> its keys while a move or a time drag runs without playback (``_shown_keys``)

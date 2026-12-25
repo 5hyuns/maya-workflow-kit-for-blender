@@ -8114,6 +8114,7 @@ STRINGS = {
     'UV Manipulator Drag': 'UV 操纵器拖动',
     'Copy the selected keys in the Graph Editor, the keys of driven-key curves too': '复制曲线编辑器中选定的关键帧 (受驱动关键帧曲线的关键帧也包括)',
     'Move Keys': '移动关键帧',
+    'Move the selected keys in time by whole frames': '按整帧在时间上移动所选关键帧',
     'Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet': '删除曲线编辑器 (受驱动关键帧曲线的关键帧也包括) 或摄影表中选定的关键帧',
     "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay": '同时选中了锁定动画层的关键帧时, Blender 自身的关键帧拖动: 这些关键帧保持不动',
     'Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya': '拖动 UV 编辑器操纵器: 拖动中按下或松开 X / V / J 立即改变捕捉 (与 Maya 相同)',

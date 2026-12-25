@@ -224,15 +224,16 @@ def test_keymap_patches():
     data = maya_patches.apply(ic_data.generate())
     kd = patch.KeyconfigData(data)
     dope = kd.items("Dopesheet")
-    first = [(it[0], patch.event_key(it[1])) for it in dope[:14]]
+    first = [(it[0], patch.event_key(it[1])) for it in dope[:17]]
     # the range drag (passes through off the range) and the double-click (whole visible range, #335) sit in front
     # of time_scrub; Delete / Backspace over the Time Slider delete the selection (not the Timeline's keys);
     # Ctrl+C / Ctrl+V take the keys copied last, Delete in the Dope Sheet keeps a locked layer's keys, the right
-    # button opens Maya's key area menu
+    # button opens Maya's key area menu, the W / left / middle key moves are watched (whole frames, like Maya)
     assert {f[0] for f in first} == {"allset.time_range_drag", "allset.time_range_all", "allset.time_scrub",
                                      "allset.time_slider_menu", "allset.time_slider_delete",
                                      "allset.graph_driven_copy", "allset.graph_driven_paste",
-                                     "allset.graph_driven_delete", "allset.key_editor_menu"}, first
+                                     "allset.graph_driven_delete", "allset.key_editor_menu",
+                                     "allset.graph_move_snap"}, first
     for key in ("DEL", "BACK_SPACE"):
         assert kd.find("Dopesheet", "allset.time_slider_delete", type=key)
     assert kd.find("Dopesheet", "allset.time_scrub", type="LEFTMOUSE", shift=True)

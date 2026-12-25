@@ -8113,6 +8113,7 @@ STRINGS = {
     'UV Manipulator Drag': 'UV マニピュレータのドラッグ',
     'Copy the selected keys in the Graph Editor, the keys of driven-key curves too': 'グラフエディタで選択したキーをコピー (ドリブン キー カーブのキーも)',
     'Move Keys': 'キーを移動',
+    'Move the selected keys in time by whole frames': '選択したキーを時間方向にフレーム単位で移動します',
     'Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet': 'グラフエディタ (ドリブン キー カーブのキーも) またはドープシートで選択したキーを削除',
     "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay": 'ロックされたアニメーション レイヤのキーも選択されているときの Blender 自身のキー ドラッグ: そのキーは動きません',
     'Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya': 'UV エディタのマニピュレータをドラッグ: ドラッグ中に X / V / J を押す・離すとすぐにスナップが変わります (Maya と同じ)',

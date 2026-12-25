@@ -210,6 +210,10 @@ def patch_graph_keys_2(kd):
     for button in ("MIDDLEMOUSE", "LEFTMOUSE"):
         _add(kd, "Graph Editor", "allset.graph_move_snap", make_event(button, "CLICK_DRAG"), first=True,
              shadows=("Graph Editor",))
+    # Maya's Dope Sheet moves keys by whole frames, its time snap on or off: the same watcher on Blender's W / MMB /
+    # LMB key moves there
+    for event in (make_event("W"), make_event("MIDDLEMOUSE", "CLICK_DRAG"), make_event("LEFTMOUSE", "CLICK_DRAG")):
+        _add(kd, "Dopesheet", "allset.graph_move_snap", event, first=True, shadows=("Dopesheet",))
     # Scale Keys box, Shift on a corner: scale in time or value only (a Shift press off the corners / sides passes
     # through); added before the Shift press watcher below, which therefore still runs first
     _add(kd, "Graph Editor", "allset.graph_scale_box", make_event("LEFTMOUSE", shift=True), first=True,
