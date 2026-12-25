@@ -129,8 +129,8 @@ def _smooth_cube():
 
 
 def test_smooth_preview_is_display_only():
-    """Like Maya, the 3 key shows the smooth preview, 0 turns it off like 1, and Delete History with the preview on keeps
-    both the preview and the mesh's own points (the preview is not history)."""
+    """Like Maya, the 3 key shows the smooth preview, 0 turns it off like 1, and Delete History with the preview on
+    keeps both the preview and the mesh's own points (the preview is not history)."""
     display = import_module(kit.MODULE + ".operators.display")
     ob = _smooth_cube()
     assert display.preview_mode(ob) == 3, display.preview_mode(ob)
@@ -204,7 +204,8 @@ def test_create_polygon_points_normal_and_uvs():
     pts = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 2.0, 0.0), (0.0, 2.0, 0.0)]
     ob = pd.create_polygon_object(bpy.context, [Vector(p) for p in pts], s)
     me = ob.data
-    assert ob.name == "polySurface1" and [tuple(v.co) for v in me.vertices] == pts, (ob.name, [tuple(v.co) for v in me.vertices])
+    got = [tuple(v.co) for v in me.vertices]
+    assert ob.name == "polySurface1" and got == pts, (ob.name, got)
     assert [tuple(p.vertices) for p in me.polygons] == [(0, 1, 2, 3)]
     assert (me.polygons[0].normal - Vector((0.0, 0.0, 1.0))).length < 1e-6, tuple(me.polygons[0].normal)
     assert _uv_rows(me) == [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], _uv_rows(me)
@@ -310,7 +311,8 @@ def test_reverse_keeps_the_first_vertex_and_the_edges():
     assert bpy.ops.allset.menu_item(item="Mesh Display/Reverse") == {'FINISHED'}
     bpy.ops.object.mode_set(mode='OBJECT')
     me = ob.data
-    assert [tuple(p.vertices) for p in me.polygons][1] == (1, 4, 5, 2) and _ups(ob) == [1, -1, 1, 1] and _picked(ob) == [1]
+    assert [tuple(p.vertices) for p in me.polygons][1] == (1, 4, 5, 2)
+    assert _ups(ob) == [1, -1, 1, 1] and _picked(ob) == [1], (_ups(ob), _picked(ob))
     hard = sorted(tuple(sorted(e.vertices)) for e in me.edges if e.use_edge_sharp)
     assert hard == [(1, 4), (4, 5)], hard
 
