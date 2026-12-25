@@ -66,6 +66,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Joint Rotate curves** (#1028): for Joint Tool joints, Orient Joint in every axis order and script joints along the
   positive world axes, the Graph Editor's Rotate X / Y / Z curves hold the Channel Box Rotate values; Copy / Paste Keys
   go by channel, so joint keys paste onto an object's or another joint's same Rotate channel.
+- **RP IK on four joints or more** (#1029): the kit solves the chain by Maya's rules from the preferred angle each
+  time (bend along the fastest way to shorten, straighten evenly, then turn to the pole vector plane with Twist); every
+  entry that moves the handle gives the same pose. Three-joint chains are unchanged.
+- **UV > Planar** (#1030) fills 0-1 in U and in V on every entry; Normal-Based and Best Plane keep the ratio.
+- **UV Editor Frame All / Frame Selection** fill the view like Maya, and Frame Selection with nothing picked frames all.
 - **Shelf double-click** (#1026): a button with an option box runs a moment after the click, so a quick double-click
   opens only the option box; a button without one runs at once and twice on a double-click.
 - **Set Driven Key window opening** (#1027): opening loads the selection as driven, and a click on a driven node selects
