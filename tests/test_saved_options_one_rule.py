@@ -245,7 +245,8 @@ def test_menu_item_arguments_win_over_saved_values():
 
 def test_values_kept_under_the_older_name_still_apply():
     """Options stored by an earlier kit version (Orient Joint, Mirror Joints, Connect Joint, Prune Small Weights)
-    are taken by the plain click, then kept under the command's one name."""
+    are taken by the plain click, then kept under the command's one name and the older one (an earlier version
+    still finds them); Reset Settings removes both."""
     old = {"allset.orient_joint": ("op_orient_joint", {"world": "X+", "children": False}),
            "allset.mirror_joints": ("op_mirror_joints", {"plane": "YZ", "function": "ORIENTATION"}),
            "allset.connect_joint": ("op_connect_joint", {"mode": "PARENT"}),
@@ -262,11 +263,16 @@ def test_values_kept_under_the_older_name_still_apply():
         for k, v in values.items():
             assert _same(got[k], v), (op_id, k, got[k], v)
         data = json.loads(prefs.option_settings)
-        assert key not in data and oow.window_for(op_id).key in data, (op_id, data)
+        new_key = oow.window_for(op_id).key
+        assert new_key in data and data.get(key) == data[new_key], (op_id, data)
+        for k, v in values.items():
+            assert _same(data[key][k], v), (op_id, k, data[key])
         with _recording(op_id):
             with _window(op_id) as holder:
                 _action('RESET')
             assert _same(_click(path)[name], _factory(op_id, name)), op_id
+        data = json.loads(prefs.option_settings)
+        assert key not in data and new_key not in data, (op_id, data)
 
 
 def test_window_values_start_from_a_value_for_every_option():

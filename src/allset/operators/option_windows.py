@@ -245,7 +245,8 @@ def _load(prefs):
     return data
 
 
-# a command's option values kept under an older name by earlier versions: read once, then kept under the window's key
+# a command's option values kept under an older name by earlier versions: taken when the window's key has none; every
+# store writes them under both names, so an earlier version still finds the values last used
 _OLDER_NAMES = {"op_allset_orient_joint": "op_orient_joint", "op_allset_mirror_joints": "op_mirror_joints",
                 "op_allset_connect_joint": "op_connect_joint",
                 "op_allset_prune_small_weights": "op_prune_small_weights"}
@@ -259,7 +260,6 @@ def saved(key):
     if out is None and older is not None and isinstance(data.get(older), dict):
         out = data[older]
         store(key, out)
-        store(older, None)
     window = _BY_KEY.get(key)
     if out is not None and window is not None:
         out = {**out, **_pref_values(window, prefs, out)}
@@ -292,14 +292,19 @@ def store(key, values):
             prefs.property_unset(attr)       # Reset Settings: the preference's default too
         elif name in values and getattr(prefs, attr) != values[name]:
             setattr(prefs, attr, values[name])
+    older = _OLDER_NAMES.get(key)
     if values is None:
         data.pop(key, None)
+        if older is not None:
+            data.pop(older, None)
     else:
         from . import option_windows_display
         if key == option_windows_display.KEY:
             values = option_windows_display.with_unit(values, data.get(key))
         skip = set(window.pref_fields) | set(getattr(window, "not_kept", ())) if window is not None else set()
         data[key] = {k: v for k, v in values.items() if k not in skip}
+        if older is not None:
+            data[older] = dict(data[key])
     prefs.option_settings = json.dumps(data)
     # Python-set add-on preferences don't mark the preferences changed: Auto-Save Preferences would skip them
     bpy.context.preferences.is_dirty = True
