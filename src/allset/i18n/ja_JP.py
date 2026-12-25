@@ -810,6 +810,7 @@ STRINGS = {
     'Exposure: switch between 0 and the last exposure': '露出: 0 と直前の露出を切り替え',
     'Drag a key': 'キーをドラッグ',
     'Double-click or Ctrl+click: options': 'ダブルクリックまたは Ctrl+click: オプション',
+    'Ctrl+click: options': 'Ctrl+click: オプション',
     'Display the grid': 'グリッドを表示',
     'Display the UVs as wireframe': 'UV をワイヤーフレームで表示',
     'Display texture borders': 'テクスチャ境界を表示',

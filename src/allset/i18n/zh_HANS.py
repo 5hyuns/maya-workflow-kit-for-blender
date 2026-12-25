@@ -810,6 +810,7 @@ STRINGS = {
     'Exposure: switch between 0 and the last exposure': '曝光：在 0 和上次的曝光之间切换',
     'Drag a key': '拖动关键帧',
     'Double-click or Ctrl+click: options': '双击或 Ctrl+click：选项',
+    'Ctrl+click: options': 'Ctrl+click：选项',
     'Display the grid': '显示栅格',
     'Display the UVs as wireframe': '以线框显示 UV',
     'Display texture borders': '显示纹理边界',

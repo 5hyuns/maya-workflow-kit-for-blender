@@ -1,6 +1,7 @@
 """In the Maya Workflow Kit layout (a 1280 px window): the Poly Modeling shelf wraps into a second row at UI
 scale 1.0 (and above), the wheel over the icons / the scroll bar's arrow shows it (the last button is reachable and runs), and a
-double-click on Polygon Cube makes one cube and opens Polygon Cube Options. Shots with ``--shots``."""
+double-click on Polygon Cube makes no cube (its run waits RUN_DELAY_S and the double-click drops it) and opens
+Polygon Cube Options, like Maya. Shots with ``--shots``."""
 
 import os
 import sys
@@ -162,7 +163,7 @@ step(redraw)
 @step
 def s_dialog():
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
-    check(f"double-click on Polygon Cube makes one cube ({len(meshes)})", len(meshes) == 1)
+    check(f"double-click on Polygon Cube makes no cube ({len(meshes)})", len(meshes) == 0)
     shot("dclick")
     check(f"... and opens Polygon Cube Options ({C['calls']})", C["calls"] == ["Create/Polygon Primitives/Cube"])
     ev('ESC', 'PRESS', x=win().width // 2, y=win().height // 2)

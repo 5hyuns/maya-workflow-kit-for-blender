@@ -13,13 +13,13 @@ Maya's shelf behaviour, tab order and buttons.
 - The shelf row is a 64 px shelf: its header = the shelf
   tabs, its WINDOW region = 32 px kit-made colour icons (``shelf_icons``) drawn and clicked as gizmos
   (``ALLSET_GGT_shelf``: a gizmo map runs before the image editor's tool keymap, gives hover and the
-  operator's tooltip). Click = command; a second click within the double-click time or Ctrl+click =
-  options (Adjust Last Operation), like Maya's doubleClickCommand. ``IMAGE_HT_header.draw`` / ``IMAGE_HT_tool_header.draw`` are swapped while
+  operator's tooltip). Click = command (``shelf_run.RUN_DELAY_S`` later on a button with a double-click
+  command); a second click within the double-click time or Ctrl+click = options, like Maya's doubleClickCommand. ``IMAGE_HT_header.draw`` / ``IMAGE_HT_tool_header.draw`` are swapped while
   the add-on is enabled and restored on unregister; unmarked Image Editors draw as
   usual.
 - Factory buttons: ``shelf_data`` (generated) + ``shelf_map`` (Blender action, icon),
   run with ``marking.modal.run_action``. Click = command, double-click (or Ctrl+click)
-  = options (Adjust Last Operation of that run), like Maya's doubleClickCommand.
+  = options, like Maya's doubleClickCommand (``shelf_map.double_click``).
 - User shelves: ``shelves.json`` in the extension's user directory; a button runs
   its Python script (Maya ``-sourceType python``).
 - Every factory button keeps its Maya slot. Buttons without a
@@ -51,7 +51,8 @@ from .shelf_store import (USER_PREFIX, DEFAULT_USER, _user, _package, store_path
                           set_current)  # noqa: F401
 from .shelf_run import (ShelfContextError, _run_in_editor_space, OPTIONS_TIP, record_tooltip, button_notice,
                         button_tooltip, run_script, DOUBLE_CLICK_S, _last_click, ALLSET_OT_shelf_button,
-                        menu_path_of, take_back_run, option_box)  # noqa: F401
+                        menu_path_of, take_back_run, option_box, RUN_DELAY_S, double_click_kind, defer_run,
+                        cancel_pending, run_pending, _pending)  # noqa: F401
 from .shelf_edit_ops import (ALLSET_OT_shelf_select, ALLSET_OT_shelf_step, ALLSET_OT_shelf_new, ALLSET_OT_shelf_delete,
                              ALLSET_OT_shelf_load, ALLSET_OT_shelf_save_all,
                              _valid_icon, ALLSET_OT_shelf_add_button, ALLSET_OT_shelf_edit_button,
@@ -739,6 +740,7 @@ def unregister():
     _tab_rects.clear()
     _gear_tex.clear()
     _last_click.clear()
+    cancel_pending()
     _row.clear()
     unpatch_image_headers()
     for cls in reversed(classes):
