@@ -409,10 +409,10 @@ def register():
         name="Extrude Distance", get=_extrude_get, set=_extrude_set, min=0.0, soft_max=100.0,
         subtype='DISTANCE', unit='LENGTH', options={'SKIP_SAVE'},
         description="Whole depth of the type, front to back (the text's Extrude grows both ways from its middle)")
-    from ..operators.display import SMOOTH_LEVELS
+    from ..operators.display import SMOOTH_LEVEL_MAX, SMOOTH_LEVELS
     bpy.types.Object.allset_smooth_level = bpy.props.IntProperty(
         name="Division Levels", get=_smooth_level_get, set=_smooth_level_set, min=SMOOTH_LEVELS[0],
-        max=SMOOTH_LEVELS[1], options={'SKIP_SAVE'},
+        max=SMOOTH_LEVEL_MAX, soft_max=SMOOTH_LEVELS[1], options={'SKIP_SAVE'},
         description="Smooth mesh preview division level (Page Up / Page Down)")
     from . import ae_rows, notices
     ae_rows.register_node_fields()
