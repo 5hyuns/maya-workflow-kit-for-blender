@@ -63,6 +63,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Channel Box middle-drag slider** (#1003): Translate follows the axis on screen in units at the object's depth, an
   axis facing the screen does not move, Scale multiplies along the axis, and Rotate turns like the Rotate
   manipulator (0.36° a pixel along the first drag direction, the sign from where the drag starts).
+- **Joint Rotate curves** (#1028): for Joint Tool joints, Orient Joint in every axis order and script joints along the
+  positive world axes, the Graph Editor's Rotate X / Y / Z curves hold the Channel Box Rotate values; Copy / Paste Keys
+  go by channel, so joint keys paste onto an object's or another joint's same Rotate channel.
 - **Shelf double-click** (#1026): a button with an option box runs a moment after the click, so a quick double-click
   opens only the option box; a button without one runs at once and twice on a double-click.
 - **Set Driven Key window opening** (#1027): opening loads the selection as driven, and a click on a driven node selects
