@@ -50,6 +50,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **Set Key with an INPUTS node opened** (#991): with a blendShape node opened in the Channel Box, Set Key (S), Key > Set
+  Key, Key All Keyable and setKeyframe also key its target weight; with a constraint node opened, Set Key keys only the
+  object's channels and Key All Keyable keys the constraint weight.
+- **Key Selected on a grey row** (#992): Key Selected and Breakdown Selected key a selected row that is shown but not
+  keyable, and Breakdown All keys every row the Channel Box shows.
 - **Joint Visibility keys** (#983): a joint's Visibility is a keyable channel like Maya's. Set Key (S), Key All
   Keyable and Key Selected key it, the key holds its value until the next one, and the Channel Box row shows it keyed.
 - **Joints under a hidden joint** (#984): the Joint Tool no longer picks a joint whose parent joint is hidden.
