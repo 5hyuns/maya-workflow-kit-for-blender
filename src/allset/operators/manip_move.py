@@ -584,11 +584,11 @@ class DragOffset:
             # X: the pivot onto the world grid point nearest the mouse (on the handle's axis / plane)
             return grid_offset(self._mouse_offset(context, x, y, from_pivot=True), self._center, step,
                                self._project)
-        # J: whole steps along the handle's axes (world axes for the centre)
+        # J: whole steps along the handle's axes (world axes for the centre); Absolute rounds only the coordinates
+        # the handle moves, the others stay where they are
         from .snap_align import step_kind
         return step_offset(delta, self._center, self._step_frame, step,
-                           step_kind(context.scene.tool_settings, 'TRANSLATE') == 'ABSOLUTE',
-                           lambda v: self._constrain(context, v))
+                           step_kind(context.scene.tool_settings, 'TRANSLATE') == 'ABSOLUTE', self._project)
 
     def _mouse_offset(self, context, x, y, from_pivot=False):
         """World offset of the drag for the mouse at window (x, y), unsnapped; ``from_pivot``: the offset that puts
