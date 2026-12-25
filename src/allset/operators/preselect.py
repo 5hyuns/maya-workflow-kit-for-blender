@@ -522,7 +522,7 @@ def _handles_block(context, region, rv3d, mouse, cs):
             if t is not None:
                 tips.append((t.x, t.y))
         # #591: the plane handles (Move and Scale) off the axis lines, at their pick size
-        at, half_pick = manipulator.PLANE_AT, manipulator.PLANE_HALF * 1.4
+        at, half_pick = manipulator.PLANE_AT, manipulator.PLANE_PICK_HALF
         for i, j in ((0, 1), (1, 2), (0, 2)):
             u, v = frame.col[i] * unit, frame.col[j] * unit
             quad = [view3d_utils.location_3d_to_region_2d(region, rv3d, center + u * (at + su * half_pick)
