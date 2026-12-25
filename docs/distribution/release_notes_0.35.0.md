@@ -89,6 +89,8 @@ These still differ and are planned for later versions:
 - Smooth Linear with odd divisions above 1, Triangulate of almost regular polygons, Mirror with a scale pivot, Conform
   without a live surface, Make Hole, Bevel with 3 segments or more, Quad Draw on points sunk deep into the surface.
 - Shortest Edge Path when several paths have the same length; Backface Culling as a mesh attribute.
+- The Channel Box Translate of a parent-constrained object (#1037), and the Scale of a nonlinear deformer handle in a
+  centimetre scene (#1038).
 
 ## Contributors
 
