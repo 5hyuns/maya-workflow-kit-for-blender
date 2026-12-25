@@ -1,6 +1,7 @@
 """A 3-bone RP chain saved with the pieces earlier kit versions used to solve it (a hidden helper empty and a Copy
 Rotation per bone, the IK influence driven to Ik Blend x (1 - kit)): the first update removes them, the IK constraint
-gets its plain Ik Blend driver back and Blender's IK moves the chain to the handle."""
+gets its plain Ik Blend driver back and the kit's solve of a chain of four joints (``ik_rp.solve_chain``) moves the
+chain to the handle."""
 
 from importlib import import_module
 
@@ -34,7 +35,7 @@ def _old_pieces(arm, handle, names):
     return con
 
 
-def test_older_pieces_go_and_blender_ik_solves():
+def test_older_pieces_go_and_the_kit_solves():
     ik_rp = import_module(kit.MODULE + ".operators.ik_rp")
     _cyl, arm, handle, names = t385.build(t385.CHAINS["clicked"])
     con = _old_pieces(arm, handle, names)
@@ -42,9 +43,11 @@ def test_older_pieces_go_and_blender_ik_solves():
     t385.move_handle(handle, goal)
     assert ik_rp.MULTI not in handle.keys()
     assert not any(ik_rp.ROT_OWNER in o.keys() for o in bpy.data.objects)
-    assert not any(c.type == 'COPY_ROTATION' for pb in arm.pose.bones for c in pb.constraints)
+    rots = [c for pb in arm.pose.bones for c in pb.constraints if c.type == 'COPY_ROTATION']
+    assert all(c.name == ik_rp.SOLVE_CON and c.target.get(ik_rp.SOLVE_OF) == handle for c in rots), rots
+    assert len(rots) == len(names) - 1, rots
     paths = [d.data_path for d in arm.animation_data.drivers]
-    assert not any("constraints" in p and con.name not in p for p in paths), paths
+    assert not any("constraints" in p and con.name not in p and ik_rp.SOLVE_CON not in p for p in paths), paths
     fc = arm.animation_data.drivers.find(con.path_from_id("influence"))
     assert fc.driver.expression in ("ikBlend", "ikBlend * (1 - hold)"), fc.driver.expression
     assert "kit" not in {v.name for v in fc.driver.variables}
