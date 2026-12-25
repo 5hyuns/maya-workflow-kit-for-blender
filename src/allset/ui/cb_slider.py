@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The virtual slider: a middle drag in a view changes the selected channels (translate along the axis as drawn,
-rotate by mouse distance, other channels by step and speed).
+rotate along the drag's first direction, other channels by step and speed).
 Entry points: ALLSET_OT_cb_virtual_slider, slider_targets, slider_apply, drag_limit.
 Related: cb_selection.py (arming), cb_values.py."""
 
@@ -73,7 +73,7 @@ def drag_limit(ob, key, value):
     return max(rna.soft_min, min(rna.soft_max, value))
 
 
-ROT_DEG_PER_PX = 0.36     # a selected rotate channel turns 0.36 degrees per px, right / down = more (like Maya)
+ROT_DEG_PER_PX = 0.36     # degrees per px of a middle drag on a selected rotate channel (rotate_delta)
 AXIS_MIN_SHARE = 0.15     # (kept for callers) share of the longest axis below which an axis counts as end-on
 SCALE_PX = 180.0          # a selected scale channel grows by its value once per this many px along its axis
 
@@ -145,9 +145,90 @@ def scale_factor(axis_px, dx, dy, ui_scale=1.0):
     return 1.0 + (dx * ax + dy * ay) / n / (SCALE_PX * ui_scale)
 
 
-def rotate_delta(dx, dy):
-    """Radians for a mouse move on a selected rotate channel: right and down turn it up, left and up down."""
-    return math.radians(ROT_DEG_PER_PX) * (dx - dy)
+def rotate_delta(dx, dy, tangent=None, direction=None):
+    """Radians for a mouse move (dx, dy) from the press point on a selected rotate channel, like a middle drag with
+    that axis of the Rotate manipulator: 0.36 degrees per px counted along the drag's first direction ``direction``
+    (moves across it don't count, back to the press point = no change), plus when that direction goes the way the
+    node turns on screen for a plus change (``tangent``, rotate_tangent), minus otherwise. Without a tangent:
+    right and down turn it up, left and up down."""
+    if tangent is None:
+        return math.radians(ROT_DEG_PER_PX) * (dx - dy)
+    if direction is None:
+        return 0.0
+    ux, uy = direction
+    return math.radians(ROT_DEG_PER_PX) * rotate_sign(tangent, direction) * (dx * ux + dy * uy)
+
+
+def rotate_sign(tangent, direction):
+    """+1 when a drag in ``direction`` (region px, y up) goes with ``tangent``, -1 against it, 0 with no tangent. A
+    drag square to the tangent counts as if the tangent were turned a little clockwise on screen."""
+    tx, ty = tangent
+    if tx == 0.0 and ty == 0.0:
+        return 0
+    ux, uy = direction
+    dot = ux * tx + uy * ty
+    if abs(dot) < 1e-6 * math.hypot(tx, ty):
+        dot = ux * ty - uy * tx
+    return 1 if dot > 0.0 else -1 if dot < 0.0 else 0
+
+
+ROT_NEAR_PX = 6.0         # a press closer than this to the node (or to an axis seen edge-on) uses the axis' turn
+ROT_LOCK_PX = 3.0         # the drag's direction is taken once the mouse is this far from the press point
+
+
+def rotate_axis(ob, key, eps=1e-3):
+    """(world centre, unit world axis) that a plus change of the rotate channel ``key`` of an object or joint turns
+    it about (Euler order, parent and joint orient included), None when it can't be told. The channel is written
+    and put back without the Channel Box's write hooks."""
+    from . import cb_values
+    is_pose = isinstance(ob, bpy.types.PoseBone)
+    try:
+        world = (ob.id_data.matrix_world @ ob.matrix) if is_pose else ob.matrix_world.copy()
+        saved = {n: tuple(getattr(ob, n)) for n in ("rotation_euler", "rotation_quaternion", "rotation_axis_angle",
+                                                    "location", "scale")}
+        mode = ob.rotation_mode
+        basis0 = ob.matrix_basis.copy()
+        hooks = cb_values.WRITE_HOOKS[:]
+        cb_values.WRITE_HOOKS[:] = []
+        try:
+            set_value(ob, key, get_value(ob, key) + eps)
+            basis1 = ob.matrix_basis.copy()
+        finally:
+            cb_values.WRITE_HOOKS[:] = hooks
+            ob.rotation_mode = mode
+            for n, v in saved.items():
+                setattr(ob, n, v)
+        moved = world @ basis0.inverted() @ basis1
+    except (ValueError, AttributeError, TypeError, KeyError, RuntimeError):
+        return None
+    turn = moved.to_3x3().normalized().to_quaternion() @ world.to_3x3().normalized().to_quaternion().inverted()
+    axis, angle = turn.to_axis_angle()
+    if angle < 1e-9 or axis.length < 1e-9:
+        return None
+    if angle > math.pi:
+        axis = -axis
+    return world.translation.copy(), axis.normalized()
+
+
+def rotate_tangent(region, rv3d, centre, axis, mouse):
+    """Region px a point under the press point ``mouse`` (region px) moves per radian of a plus turn about ``axis``
+    through ``centre`` (the point taken on the view plane through the centre). A press near the centre, or an axis
+    lying in the view, uses the turn of the point on the ring nearest the viewer instead; (0, 0) for an axis that
+    faces the view there."""
+    from bpy_extras.view3d_utils import location_3d_to_region_2d, region_2d_to_location_3d
+    from mathutils import Vector
+    c2 = location_3d_to_region_2d(region, rv3d, centre)
+    if c2 is None:
+        return 0.0, 0.0
+    p = region_2d_to_location_3d(region, rv3d, Vector(mouse), centre)
+    t = screen_axis(region, rv3d, centre, axis.cross(p - centre)) if p is not None else None
+    if t is None or t.length < ROT_NEAR_PX:
+        toward = rv3d.view_rotation @ Vector((0.0, 0.0, 1.0))
+        across = screen_axis(region, rv3d, centre, rv3d.view_rotation @ Vector((1.0, 0.0, 0.0)))
+        t = screen_axis(region, rv3d, centre, axis.cross(toward))
+        if t is None or across is None or t.length < 1e-3 * across.length:
+            return 0.0, 0.0
+    return t.x, t.y
 
 
 def slider_apply(starts, dx, speed=1.0, ctrl=False, shift=False, hyperbolic=False):
@@ -192,9 +273,11 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
         self._drags = {}
         self._axes = {}
         self._dx = self._dy = 0
+        self._dir = None
         self._last = event.mouse_x, event.mouse_y
         self._scene, self._frame = context.scene, context.scene.frame_current
         self._object = context.active_object
+        self._leads = [n for n in (context.active_object, getattr(context, "active_pose_bone", None)) if n is not None]
         self._window = context.window.as_pointer()
         self._mode = context.mode
         self._tool = _view3d_tool(context)
@@ -210,7 +293,11 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
             if rv3d is None or context.area.type != 'VIEW_3D':
                 continue
             if kind == "ROT" and not _non_euler_rot(ob, kind):
-                self._axes[(ob, key)] = "ROT"
+                found = rotate_axis(ob, key)
+                tangent = (rotate_tangent(region, rv3d, found[0], found[1], (event.mouse_region_x,
+                                                                             event.mouse_region_y))
+                           if found is not None else None)
+                self._axes[(ob, key)] = ("ROT", tangent)
                 continue
             axes = scale_axes(ob, key) if kind == "SCALE" else node_axes(ob, key)
             if axes is None:
@@ -228,6 +315,16 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
         self._finished = False
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
+
+    def _rot_sign(self, pair, tangent):
+        """(tangent, direction) for rotate_delta: the tangent of the lead's same channel (one manipulator turns every
+        selected node the same way), a pair's own when the lead has none."""
+        if tangent is None:
+            return None, None
+        lead = next((p for p in self._starts if p[1] == pair[1] and p[0] in self._leads
+                     and isinstance(self._axes.get(p), tuple) and self._axes[p][0] == "ROT"
+                     and self._axes[p][1] is not None), None)
+        return (self._axes[lead][1] if lead is not None else tangent), self._dir
 
     @staticmethod
     def _pass(context, event):
@@ -300,14 +397,17 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
                     sy = 0
                 self._dx += sx
                 self._dy += sy
+                if self._dir is None and math.hypot(self._dx, self._dy) >= ROT_LOCK_PX:
+                    n = math.hypot(self._dx, self._dy)
+                    self._dir = (self._dx / n, self._dy / n)      # the first direction of the drag (rotate)
                 from .. import preferences
                 prefs = preferences.get(context)
                 pending = {ob: dict(node.params) for ob, node in self._nodes.items()}
                 for pair, start in self._starts.items():
                     ob, key = pair
                     how = self._axes.get(pair)
-                    if how == 'ROT':
-                        value = start+rotate_delta(self._dx, self._dy)
+                    if how is not None and how[0] == "ROT":
+                        value = start+rotate_delta(self._dx, self._dy, *self._rot_sign(pair, how[1]))
                     elif how is not None and how[0] == "SCALE":
                         value = start*scale_factor(how[1:], self._dx, self._dy,
                                                    context.preferences.system.ui_scale or 1.0)

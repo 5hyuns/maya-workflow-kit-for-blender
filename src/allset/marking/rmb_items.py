@@ -156,7 +156,9 @@ class ALLSET_OT_mm_joint(bpy.types.Operator):
             return {'CANCELLED'}
         if self.action in {'SET_PREFERRED', 'ASSUME_PREFERRED'}:
             bones = bones or [b for b in arm.pose.bones if b.parent is None]     # no joint: the whole skeleton
-            (rig_maya.set_preferred if self.action == 'SET_PREFERRED' else rig_maya.assume_preferred)(bones, True)
+            from ..operators.option_windows_misc196 import preferred_hierarchy     # the option window's Options
+            (rig_maya.set_preferred if self.action == 'SET_PREFERRED' else rig_maya.assume_preferred)(
+                bones, preferred_hierarchy())
             return {'FINISHED'}
         if self.action == 'HIERARCHY':
             bones = [x for b in bones for x in (b, *b.children_recursive)]

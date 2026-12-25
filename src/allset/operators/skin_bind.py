@@ -430,9 +430,27 @@ class ALLSET_OT_unbind_skin(bpy.types.Operator):
         return {'FINISHED'} if meshes else {'CANCELLED'}
 
 
+def _vertex_weights(mesh, indices):
+    """{vertex index: {group index: weight}} of the vertices ``indices``."""
+    verts = mesh.data.vertices
+    return {i: {g.group: g.weight for g in verts[i].groups} for i in indices}
+
+
+def _put_vertex_weights(mesh, kept):
+    """Give the vertices in ``kept`` (``_vertex_weights``) those weights back in every vertex group."""
+    for vg in mesh.vertex_groups:
+        gone = [i for i, w in kept.items() if vg.index not in w]
+        if gone:
+            vg.remove(gone)
+        for i, w in kept.items():
+            if vg.index in w:
+                vg.add([i], w[vg.index], 'REPLACE')
+
+
 class ALLSET_OT_reset_skin_weights(bpy.types.Operator):
     """Maya Reset Default Weights: give the skinned mesh its bind weights again (closest distance, the joints it is
-    bound to, at most as many influences as each vertex has now, at least 5)"""
+    bound to, at most as many influences as each vertex has now, at least 5); with vertices picked in Edit Mode,
+    only those (like Maya with vertices selected)"""
     bl_idname = "allset.reset_skin_weights"
     bl_label = "Reset Default Weights"
     bl_options = {'REGISTER', 'UNDO'}
@@ -445,10 +463,16 @@ class ALLSET_OT_reset_skin_weights(bpy.types.Operator):
         mode = mesh.mode
         if mode == 'EDIT':
             bpy.ops.object.mode_set(mode='OBJECT')
+        verts = mesh.data.vertices
+        picked = {v.index for v in verts if v.select} if mode == 'EDIT' else set()
+        kept = (_vertex_weights(mesh, [i for i in range(len(verts)) if i not in picked])
+                if picked and len(picked) < len(verts) else None)
         md = armature_modifier(mesh)
         bones = {vg.name for vg in mesh.vertex_groups if md.object.data.bones.get(vg.name) is not None}
-        most = max((sum(1 for g in v.groups if g.weight > 0) for v in mesh.data.vertices), default=0)
+        most = max((sum(1 for g in v.groups if g.weight > 0) for v in verts), default=0)
         _bind_closest(md.object, mesh, bones or None, max(5, most))
+        if kept:
+            _put_vertex_weights(mesh, kept)
         mesh.data.update()
         if mode == 'EDIT':
             bpy.ops.object.mode_set(mode='EDIT')

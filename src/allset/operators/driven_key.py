@@ -61,6 +61,7 @@ class ALLSET_PG_sdk_node(bpy.types.PropertyGroup):
     bone: StringProperty()
     kind: StringProperty()     # '' object / joint, 'KEY' its blendShape, 'CON' its constraint ``sub``
     sub: StringProperty()
+    picked: BoolProperty()     # driven list: picked in the window (Key keys the picked nodes)
 
 
 class ALLSET_PG_sdk_item(bpy.types.PropertyGroup):
@@ -92,6 +93,11 @@ def driver_node(st):
 
 def driven_nodes(st):
     return [n for n in (item_node(i) for i in st.driven) if n is not None]
+
+
+def picked_nodes(st):
+    """The driven nodes picked in the window's node list: Key keys their picked attributes (Maya)."""
+    return [n for n in (item_node(i) for i in st.driven if i.picked) if n is not None]
 
 
 def driven_keys(st):
@@ -306,6 +312,8 @@ class ALLSET_OT_sdk_load(bpy.types.Operator):
                 st.driven_index = next((i for i, n in enumerate(driven_nodes(st)) if n == key), 0)
                 picked = weights
             st.driven_attrs = ",".join(picked)
+            if len(nodes) == 1:             # Maya: one loaded node is picked, of several none
+                st.driven[min(st.driven_index, len(st.driven) - 1)].picked = True
         refresh_items(st)
         _watch(st)
         _redraw(context)
@@ -333,6 +341,13 @@ class ALLSET_OT_sdk_pick(bpy.types.Operator):
         if self.which == 'DRIVER':
             st.driver_attr = self.key
         elif self.which == 'NODE':
+            if not 0 <= self.index < len(st.driven):
+                return {'CANCELLED'}
+            if self.toggle:                 # Ctrl / Shift: add or remove the node (Maya)
+                st.driven[self.index].picked = not st.driven[self.index].picked
+            else:
+                for i, item in enumerate(st.driven):
+                    item.picked = i == self.index
             st.driven_index = self.index
             refresh_items(st)
         else:
@@ -347,7 +362,7 @@ class ALLSET_OT_sdk_pick(bpy.types.Operator):
 
 
 class ALLSET_OT_sdk_key(bpy.types.Operator):
-    """Key: record (driver value, driven value) for every loaded driven attribute"""
+    """Key: record (driver value, driven value) for the picked attributes of every picked driven node"""
     bl_idname = "allset.sdk_key"
     bl_label = "Key"
     bl_options = {'REGISTER', 'UNDO'}
@@ -361,12 +376,10 @@ class ALLSET_OT_sdk_key(bpy.types.Operator):
         st = state(context)
         drv = driver_node(st)
         count = 0
-        for node in driven_nodes(st):
-            if node == drv:
-                continue
+        for node in picked_nodes(st):            # the driver's other channels can be driven by it too (Maya)
             avail = set(channels(node))
             for key in driven_keys(st):
-                if key in avail:
+                if key in avail and not (node == drv and key == st.driver_attr):
                     set_key(node, key, drv, st.driver_attr)
                     count += 1
         context.view_layer.update()

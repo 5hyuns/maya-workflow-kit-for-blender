@@ -113,10 +113,22 @@ def _run_contour(context, v):
     return bpy.ops.allset.uv_contour('EXEC_DEFAULT')
 
 
+PREFERRED_KEYS = ("set_preferred_angle", "assume_preferred_angle")
+
+
 def _preferred(op_name):
     def run(context, v):
+        from . import option_windows
+        for key in PREFERRED_KEYS:      # Maya keeps one Options value for Set and Assume Preferred Angle
+            option_windows.store(key, {**(option_windows.saved(key) or {}), "options": v["options"]})
         return getattr(bpy.ops.allset, op_name)('EXEC_DEFAULT', hierarchy=v["options"] == "Hierarchy")
     return run
+
+
+def preferred_hierarchy():
+    """Set / Assume Preferred Angle's Options value (one for both, like Maya): True = Hierarchy."""
+    from . import option_windows
+    return option_windows.current(PREFERRED_KEYS[0])["options"] == "Hierarchy"
 
 
 def _run_add_influence(context, v):
