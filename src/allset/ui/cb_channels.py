@@ -199,14 +199,15 @@ def paste_selected(context, frame=None):
             pairs = [(k, rec) for k, (_c, rec) in zip(keys, clip)]
         else:
             held = key_nodes.channel_box_locked(ob)
-            for (part, rel, index), records in clip:     # each onto its own channel
+            for (part, rel, axis), records in clip:     # each onto its own channel
+                index, sign = key_scope.clip_curve(ob, part, rel, axis)
                 fc = key_scope._target_curve(ob, part, rel, index, frame)
                 if fc is None:
                     continue
                 if not key_nodes.may_edit(fc, 'CHANNEL', held):
                     key_scope.drop_empty(fc)            # made just now
                     continue
-                n += paste_onto(fc, records, frame, not len(fc.keyframe_points))
+                n += paste_onto(fc, key_scope.signed_records(records, sign), frame, not len(fc.keyframe_points))
             node_curves.sync([ob])
             continue
         for key, records in pairs:
@@ -214,7 +215,10 @@ def paste_selected(context, frame=None):
                 continue
             fc, made = _ensure_curve(ob, key, frame)
             if fc is not None:
-                n += paste_onto(fc, records, frame, made)
+                # the clipboard holds the channel's values: a joint's Rotate curve may run the other way
+                from . import cb_nodes
+                sign = cb_nodes.curve_channel(ob, fc.data_path, fc.array_index)[1]
+                n += paste_onto(fc, key_scope.signed_records(records, sign), frame, made)
         node_curves.sync([ob])          # a deformer node's attribute: its copies on the node's other objects follow
     return n
 

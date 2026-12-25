@@ -84,11 +84,29 @@ def _joint_axis(fc):
     """The Maya axis (0 - 2) a joint's Translate / Rotate / Scale curve stands for: the channel that keys it
     (``cb_nodes.joint_curve_axis``: a joint whose X runs down the bone keys Rotate X on the bone's Y curve); the
     curve's own index for any other curve."""
-    path, idx = fc.data_path, fc.array_index
-    kind = _JOINT_KINDS.get(path.rsplit(".", 1)[-1])
-    bone = _bone_name(path) if kind is not None and 0 <= idx < 3 else None
-    if bone is None:
+    idx = fc.array_index
+    kind = _JOINT_KINDS.get(fc.data_path.rsplit(".", 1)[-1])
+    pb = _joint_of(fc) if kind is not None and 0 <= idx < 3 else None
+    if pb is None:
         return idx
+    from . import cb_nodes
+    return cb_nodes.joint_curve_axis(pb, kind, idx)
+
+
+def clip_axis(fc):
+    """The channel axis the animation clipboard names curve ``fc`` by (``cb_nodes.curve_channel``)."""
+    pb = _joint_of(fc) if fc.data_path.startswith(_BONES) else None
+    if pb is None:
+        return fc.array_index
+    from . import cb_nodes
+    return cb_nodes.curve_channel(pb, fc.data_path, fc.array_index)[0]
+
+
+def _joint_of(fc):
+    """The pose bone a bone curve ``fc`` animates, or None."""
+    bone = _bone_name(fc.data_path)
+    if bone is None:
+        return None
     owner = getattr(fc, "id_data", None)
     if not isinstance(owner, bpy.types.Object):
         def find():
@@ -97,11 +115,7 @@ def _joint_axis(fc):
             return next((o for o in arms if o.animation_data is not None and o.animation_data.action == owner),
                         arms[0] if arms else None)
         owner = _memo_get(("joint axis owner", bone, owner.as_pointer() if owner is not None else 0), find)
-    pb = owner.pose.bones.get(bone) if owner is not None and owner.pose is not None else None
-    if pb is None:
-        return idx
-    from . import cb_nodes
-    return cb_nodes.joint_curve_axis(pb, kind, idx)
+    return owner.pose.bones.get(bone) if owner is not None and owner.pose is not None else None
 
 
 def attr_label(fc):
