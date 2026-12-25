@@ -17,7 +17,9 @@ Maya UV Editor hotkeys (context polyTexturePlacementPanel) and View menu:
   theme's UV wire colour, i.e. the same edge, thicker.
 - Ctrl+1 UVEditor_ToggleUVIsolateViewSelected -> ``allset.uv_isolate``.
 - A / F (Frame All / Frame Selection) -> ``allset.uv_frame``: the UVs the editor shows (object mode: the selected
-  meshes'), not the 0-1 image area; F in edit mode = the selected UVs (Blender's ``image.view_selected``).
+  meshes'), not the 0-1 image area; F in edit mode = the selected UVs (nothing selected: all of them). Like Maya the
+  framed box fills 1 / 1.3 of the view (a margin of 15 % of the box on each side); a single UV is framed as 0.1 of
+  UV space.
 - Shaded (5, View > Shaded) also colours each shown face by its UV winding, like Maya's shaded UV display:
   counter-clockwise (front-facing) faces blue, clockwise (flipped) faces red; Wireframe (4) turns it off
   (``WindowManager.allset_uv_face_colors``).
@@ -876,8 +878,8 @@ class ALLSET_OT_uv_move_shell(bpy.types.Operator):
 
 # --- A / F: Frame All / Frame Selection -------------------------------------------------------------------------
 
-FRAME_FILL = 0.8        # share of the view the framed UVs fill (a margin all round)
-FRAME_MIN_SPAN = 0.02   # a single UV (or a line of UVs) is framed as at least this much UV space
+FRAME_FILL = 1 / 1.3    # share of the view the framed UVs fill (15 % of the box as a margin on each side)
+FRAME_POINT_SPAN = 0.1  # a side with no length (one UV, a line of UVs) is framed as this much UV space
 
 
 def shown_uv_bounds(context, selected_only=False):
@@ -925,8 +927,8 @@ def frame_view(context, bounds):
     u1, v1 = v2d.region_to_view(region.width, region.height)
     cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
     bu0, bv0, bu1, bv1 = bounds
-    du = max(bu1 - bu0, FRAME_MIN_SPAN)
-    dv = max(bv1 - bv0, FRAME_MIN_SPAN)
+    du = bu1 - bu0 if bu1 - bu0 > 1e-9 else FRAME_POINT_SPAN
+    dv = bv1 - bv0 if bv1 - bv0 > 1e-9 else FRAME_POINT_SPAN
     # the pan offset is in image pixels: UV units x the image size (the view's pixels per UV over its zoom)
     zoom = context.space_data.zoom
     size_u = region.width / max(u1 - u0, 1e-9) / max(zoom[0], 1e-9)
@@ -953,13 +955,16 @@ class ALLSET_OT_uv_frame(bpy.types.Operator):
 
     def execute(self, context):
         space = context.space_data
-        if space.mode != 'UV' or (self.selected and context.mode == 'EDIT_MESH'):
-            # an image (not UVs) or the selected UVs in edit mode: Blender's own framing
+        if space.mode != 'UV':
+            # an image (not UVs): Blender's own framing
             op = bpy.ops.image.view_selected if self.selected else bpy.ops.image.view_all
             if op.poll():
                 op()
             return {'FINISHED'}
-        bounds = shown_uv_bounds(context)
+        bounds = None
+        if self.selected and context.mode == 'EDIT_MESH':
+            bounds = shown_uv_bounds(context, selected_only=True)      # nothing selected: all, like Frame All
+        bounds = bounds or shown_uv_bounds(context)
         if bounds is None:
             if bpy.ops.image.view_all.poll():
                 bpy.ops.image.view_all()
