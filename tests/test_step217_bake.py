@@ -124,7 +124,7 @@ def _curve(ob, path, index):
 
 def _check_keys(box, case):
     curves = {(fc.data_path, fc.array_index) for fc in kit.fcurves(box)}
-    want = {(p, i) for p, i, _s in CHANNELS.values()}
+    want = {(p, i) for p, i, _s in CHANNELS.values()} | {("hide_viewport", 0)}      # Visibility is baked too
     assert curves == want, (case, sorted(curves))          # no kit-internal / quaternion curves left
     for attr, frames in WANT_KEYS[case].items():
         path, index, _sign = CHANNELS[attr]

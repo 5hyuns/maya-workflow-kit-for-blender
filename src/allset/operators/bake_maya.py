@@ -19,7 +19,8 @@ has no disconnect; the constraint stays and shows as off) and every driver on a 
 the baked curve; Maya's bake replaces any input connection). Limit constraints stay: Maya's transform
 limits are attributes, not constraint nodes. Rule 6 = an IK constraint (kit IK handle, operators/ik_handle.py)
 whose chain holds a baked bone and whose target is not baked gets influence 0 (ikBlend = influence).
-Visibility (rule 1) is not baked: Maya visibility = ``hide_viewport``, which no constraint drives.
+Visibility is a keyable channel too (rule 1): it gets a stepped key on each sample (``_bake_visibility``). A channel
+locked in the Channel Box is not baked: its curve stays as it was, or it gets none (``_locked_curves``).
 """
 
 import bpy
@@ -81,7 +82,7 @@ def _trim(fcurve, start, end, step, keep_unbaked):
     return len(drop)
 
 
-def _default_tangents(fcurve, start, end):
+def _default_tangents(fcurve, start, end, owner=None):
     """Maya's baked keys get the default in / out tangents (Auto unless changed), like any new key; Blender's bake
     writes linear keys."""
     from . import graph_key_menu, maya_tangents
@@ -90,11 +91,78 @@ def _default_tangents(fcurve, start, end):
         if start - _EPS <= kp.co[0] <= end + _EPS:
             kp.interpolation = 'BEZIER'
             kp.handle_left_type = kp.handle_right_type = maya_tangents.AUTO
-            graph_key_menu.apply_default(fcurve, kp)
+            graph_key_menu.apply_default(fcurve, kp, owner)
             hit = True
     if hit:
         fcurve.update()
         maya_tangents.apply(fcurve)
+
+
+def _locked_curves(owners):
+    """{(owner ID, data path, index): [key data] or None} of the owners' channels locked in the Channel Box: their
+    curves' keys before the bake (None = no curve), so the bake can leave them as they were, like Maya."""
+    from ..ui import channel_box as cb
+    out = {}
+    for o in owners:
+        for key in cb.MAIN_BY_KEY:
+            if key == "v" or not cb.has_channel(o, key) or not cb.is_locked(o, key):
+                continue
+            path, idx, _kind = cb.channel_path(key)
+            if path is None:
+                continue
+            if path.startswith("rotation_") and getattr(o, "rotation_mode", "XYZ") in ('QUATERNION', 'AXIS_ANGLE') \
+                    and not all(cb.is_locked(o, k) for k in ("rx", "ry", "rz")):
+                continue        # one rotation curve for Rotate X / Y / Z: baked unless all three are locked
+            if len(cb.joint_curve_indices(o, key) or ()) > 1:
+                continue        # a joint channel read from several bone curves: they are baked
+            fcs = cb.channel_fcurves(o, key)
+            if fcs:
+                for fc in fcs:
+                    out[(o.id_data, fc.data_path, fc.array_index)] = [
+                        (tuple(k.co), tuple(k.handle_left), tuple(k.handle_right), k.interpolation,
+                         k.handle_left_type, k.handle_right_type, k.type) for k in fc.keyframe_points]
+            elif idx is not None and idx >= 0 and not path.startswith("rotation_"):
+                out[(o.id_data, _prefix(o) + path, idx)] = None
+            elif path == "rotation_euler" and getattr(o, "rotation_mode", "XYZ") not in ('QUATERNION', 'AXIS_ANGLE'):
+                out[(o.id_data, _prefix(o) + path, idx)] = None
+    return out
+
+
+def _restore_locked(locked):
+    for (idb, path, idx), keys in locked.items():
+        coll = compat.id_fcurve_collection(idb)
+        fc = coll.find(path, index=idx) if coll is not None else None
+        if fc is None:
+            continue
+        if keys is None:
+            coll.remove(fc)
+            continue
+        pts = fc.keyframe_points
+        pts.clear()
+        pts.add(len(keys))
+        for kp, (co, hl, hr, interp, lt, rt, typ) in zip(pts, keys):
+            kp.co, kp.interpolation, kp.type = co, interp, typ
+            kp.handle_left_type, kp.handle_right_type = lt, rt
+            kp.handle_left, kp.handle_right = hl, hr
+        fc.update()
+
+
+def _bake_visibility(context, owners, start, end, step, keep_unbaked):
+    """Maya bakes Visibility like every keyable channel: a stepped key with its value on each sample."""
+    from ..ui import channel_box as cb
+    keyed = [o for o in owners if cb.has_channel(o, "v") and cb.is_keyable(o, "v") and not cb.is_locked(o, "v")]
+    if not keyed:
+        return
+    scene = context.scene
+    now = scene.frame_current
+    for f in samples(start, end, step):
+        scene.frame_set(f)
+        for o in keyed:
+            cb.keyframe(o, "v")
+    scene.frame_set(now)
+    for o in keyed:
+        for fc in cb.channel_fcurves(o, "v"):
+            _trim(fc, start, end, step, keep_unbaked)
 
 
 def _ik_chain(pb, con):
@@ -124,6 +192,7 @@ def bake(context, objects=None, bones=None, start=1, end=10, step=1, keep_unbake
     before = {}
     for idb in ids:
         before[idb] = {(fc.data_path, fc.array_index) for fc in compat.id_fcurves(idb)}
+    locked = _locked_curves(owners)
     res = bpy.ops.nla.bake('EXEC_DEFAULT', frame_start=int(start), frame_end=int(end), step=max(1, int(step)),
                            only_selected=True, visual_keying=True, clear_constraints=False, clear_parents=False,
                            use_current_action=True, clean_curves=False, bake_types={'POSE'} if pose else {'OBJECT'},
@@ -148,7 +217,9 @@ def bake(context, objects=None, bones=None, start=1, end=10, step=1, keep_unbake
                     coll.remove(fc)
                 continue
             _trim(fc, start, end, step, keep_unbaked)
-            _default_tangents(fc, start, end)
+            _default_tangents(fc, start, end, idb)
+    _restore_locked(locked)
+    _bake_visibility(context, owners, start, end, step, keep_unbaked)
     # rule 5: the constraint (and any driver) no longer drives the baked channels
     muted = drivers = iks = 0
     for o in owners:
