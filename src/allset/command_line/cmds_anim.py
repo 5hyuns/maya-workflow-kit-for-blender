@@ -114,7 +114,13 @@ def refresh(touched):
             continue
         value = fc.evaluate(frame)
         path, idx, kind = cb.channel_path(key)
-        if kind == "VIS":
+        if cb._non_euler_rot(ob, kind):
+            from .. import rotation_display
+            rpath = rotation_display.curve_path(ob)
+            fcs = cb._fcurves(ob)
+            comps = [fcs.find(rpath, index=i) if fcs is not None else None for i in range(4)]
+            setattr(ob, rpath, [c.evaluate(frame) if c is not None else v for c, v in zip(comps, getattr(ob, rpath))])
+        elif kind == "VIS":
             ob.hide_viewport = value >= 0.5
         elif kind == "CUSTOM":
             name = key[len(cb.CUSTOM_PREFIX):]
@@ -147,8 +153,10 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
         if value is not None or abs(frame - scene.frame_current) > EPS:
             raise RuntimeError(f"{ob.name} is in an animation layer: key it at the current time without -value")
         return bool(cb.keyframe(ob, key, keytype))
-    internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     from ..operators import references
+    if cb._non_euler_rot(ob, kind):
+        return _insert_rotation_key(ob, key, idx, frame, value, keytype)
+    internal = _internal_value(ob, key) if value is None else to_internal(key, value)
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
     if not ob.keyframe_insert(path, index=idx, frame=frame, keytype=keytype):
         return False
@@ -160,6 +168,26 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
     if fc is not None:
         fc.update()
     return True
+
+
+def _insert_rotation_key(ob, key, idx, frame, value, keytype):
+    """Rotate X / Y / Z key on a quaternion / axis-angle node: like the S key, all the rotation's components
+    (``value`` in degrees replaces that axis of the shown Rotate X / Y / Z for this key only)."""
+    from .. import rotation_display
+    from ..operators import graph_key_menu, references
+    path = rotation_display.curve_path(ob)
+    saved = tuple(getattr(ob, path))
+    if value is not None:
+        rotation_display.set_component(ob, idx, to_internal(key, value))
+    references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
+    try:
+        ok = ob.keyframe_insert(path, index=-1, frame=frame, keytype=keytype)
+    finally:
+        if value is not None:
+            setattr(ob, path, saved)
+    if ok:
+        graph_key_menu.after_insert(ob, path, -1, frame)
+    return ok
 
 
 # --- setKeyframe / cutKey / keyframe -------------------------------------------------------------------------------

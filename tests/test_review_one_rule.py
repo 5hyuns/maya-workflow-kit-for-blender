@@ -118,3 +118,30 @@ def test_move_object_space_follows_every_rotation_mode():
         assert (v - moved['XYZ']).length < 1e-5, (mode, tuple(v), tuple(moved['XYZ']))
     assert abs(moved['XYZ'].y - cmds.linear_factor()) < 1e-5 and abs(moved['XYZ'].x) < 1e-5, tuple(moved['XYZ'])
 
+
+# --- setKeyframe on a quaternion / axis-angle node = the S key ---------------------------------------------------
+
+def _rotation_paths(ob):
+    ad = ob.animation_data
+    if ad is None or ad.action is None:
+        return set()
+    return {fc.data_path for fc in kit.fcurves(ob)}
+
+
+def test_set_keyframe_keys_the_rotation_the_s_key_keys():
+    for mode, path in (('QUATERNION', "rotation_quaternion"), ('AXIS_ANGLE', "rotation_axis_angle")):
+        _clear()
+        by_s, by_cmd, by_time = _empty("s", mode), _empty("c", mode), _empty("t", mode)
+        channel_box.keyframe(by_s, "rx")
+        cmds.setKeyframe(by_cmd.name, at="rx")
+        cmds.setKeyframe(by_time.name, at="rx", t=10, v=30)
+        for ob in (by_s, by_cmd, by_time):
+            paths = _rotation_paths(ob)
+            assert paths == {path}, (mode, ob.name, paths)
+        bpy.context.scene.frame_set(10)
+        rot = getattr(by_time, path)
+        q = Quaternion(rot) if mode == 'QUATERNION' else Quaternion(rot[1:], rot[0])
+        want = Euler((math.radians(30), 0, 0)).to_quaternion()
+        assert q.rotation_difference(want).angle < 1e-4, (mode, tuple(rot))
+        bpy.context.scene.frame_set(1)
+
