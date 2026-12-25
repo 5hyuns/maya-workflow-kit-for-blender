@@ -1121,6 +1121,8 @@ _NO_PARENT = "Cannot parent components or objects in the underworld."
 EDIT_MODE = {
     "Select/All": ("run", ("mesh.select_all", {"action": 'SELECT'})),       # every face, still component mode
     "Select/Inverse": ("run", ("mesh.select_all", {"action": 'INVERT'})),
+    "UV Editor/Select/All": ("run", ("uv.select_all", {"action": 'SELECT'})),        # every UV / component
+    "UV Editor/Select/Inverse": ("run", ("uv.select_all", {"action": 'INVERT'})),
     "Select/Deselect All": ("run", "allset.select_none"),       # SelectNone: select -cl + object mode
     "Select/Hierarchy": ("none",),
     "Select/Similar": ("run", "allset.select_similar"),         # SelectSimilar on components

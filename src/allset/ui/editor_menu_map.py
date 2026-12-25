@@ -341,9 +341,11 @@ MAP = {
     f"{UV}/Create/Cylindrical": "allset.uv_cylindrical",
     f"{UV}/Create/Planar": ("allset.uv_planar", {"axis": 'X'}),
     f"{UV}/Create/Spherical": "allset.uv_spherical",
-    f"{UV}/Select/All": ("uv.select_all", {"action": 'SELECT'}),
+    # All / Inverse = the main Select menu's commands: on objects in Object Mode (menu_map.EDIT_MODE: the UVs or
+    # components in component mode); Clear clears components only, in Object Mode it leaves the objects alone
+    f"{UV}/Select/All": ("allset.select_all", {"action": 'SELECT'}),
     f"{UV}/Select/Clear": ("uv.select_all", {"action": 'DESELECT'}),
-    f"{UV}/Select/Inverse": ("uv.select_all", {"action": 'INVERT'}),
+    f"{UV}/Select/Inverse": ("allset.select_all", {"action": 'INVERT'}),
     **{f"{UV}/Select/Components/{label}": ("allset.uv_component", {"mode": mode})
        for label, mode in (("Vertex", "VERTEX"), ("Edge", "EDGE"), ("Face", "FACE"), ("UV", "UV"),
                            ("UV Shell", "SHELL"))},
