@@ -2,7 +2,8 @@
 RMB on the target weight's name (pCube1W0) selects that channel and opens the Channels menu; Key Selected (K) keys
 the weight on pCube2, and the row then shows the keyed state. Then the follow-up report: type 0 in the weight and
 press S over the viewport, go to frame 10 on the Time Slider, type 1 and press S with the mouse still over the
-Channel Box, and scrub the Time Slider — the weight follows its keys and pCube2 follows Maya's one-target rule: its
+Channel Box — like Maya, S keys pCube2's own channels and not the open constraint node's weight, so each time the
+weight is keyed with Channels > Key All Keyable — and scrub the Time Slider: the weight follows its keys and pCube2 follows Maya's one-target rule: its
 own place at weight 0 (frame 1), fully on pCube1 for any weight above 0 (frame 2 on). Screenshots with
 ALLSET_GUI_SHOTS (or --shots)."""
 
@@ -274,15 +275,26 @@ def type_weight(text, frame, where):
         fc = cb().fcurve(child(), KEY)
         keys = [(round(k.co.x), round(k.co.y, 6)) for k in fc.keyframe_points] if fc is not None else None
         over = "the viewport" if where == "view" else "the Channel Box"
-        check(f"S over {over} keys the open constraint node's weight at frame {frame} ({keys})",
-              keys is not None and (frame, float(text)) in keys)
+        check(f"S over {over} does not key the open constraint node's weight, like Maya ({keys})",
+              keys is None or frame not in [k[0] for k in keys])
         tx_keys = [round(k.co.x) for k in cb().fcurve(child(), "tx").keyframe_points] \
             if cb().fcurve(child(), "tx") is not None else []
         check(f"... and pCube2's own channels, like S over the viewport (Translate X keys {tx_keys})",
               frame in tx_keys)
         redraw()
 
-    for fn in (s_click, s_press, s_type, s_enter, s_typed, s_key, s_keyed):
+    def s_key_all():
+        cb().set_selected_channels([])
+        bpy.ops.allset.cb_key_all()     # Channels > Key All Keyable: the open node's weight too
+        redraw()
+
+    def s_keyed_all():
+        fc = cb().fcurve(child(), KEY)
+        keys = [(round(k.co.x), round(k.co.y, 6)) for k in fc.keyframe_points] if fc is not None else None
+        check(f"Key All Keyable keys the open constraint node's weight at frame {frame} ({keys})",
+              keys is not None and (frame, float(text)) in keys)
+
+    for fn in (s_click, s_press, s_type, s_enter, s_typed, s_key, s_keyed, s_key_all, s_keyed_all):
         step(fn)
 
 
