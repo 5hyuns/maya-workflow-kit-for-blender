@@ -17,6 +17,9 @@ LINE_START = 0.0
 # arrow units along both axes: a 1 px rim in the
 # axis colour around a translucent fill (pixels over the #767676 top face: red #b6655f, blue #5f63db).
 PLANE_AT, PLANE_HALF = 0.60, 0.08
+# a plane handle is picked on its drawn square only: next to an axis handle that ends beside it (an axis pointing
+# away from the viewer) a press on the axis handle takes the axis
+PLANE_PICK_HALF = PLANE_HALF
 CUBE_AT, CUBE_HALF = 0.85, 0.05
 CENTER_CUBE_HALF = 0.06
 PIVOT_RING_R = 0.32      # pivot orientation rings
@@ -123,7 +126,7 @@ def shapes(kind):
     if kind == 'PLANE':      # fill first, then the rim (ALLSET_GT_maya_handle.draw)
         rim = [(x + PLANE_AT, y + PLANE_AT, z) for x, y, z in _square_outline(PLANE_HALF)]
         return ([('TRIS', _square(PLANE_AT, PLANE_AT, PLANE_HALF)), ('LINES', rim)],
-                ('TRIS', _square(PLANE_AT, PLANE_AT, PLANE_HALF * 1.4)))
+                ('TRIS', _square(PLANE_AT, PLANE_AT, PLANE_PICK_HALF)))
     if kind == 'CENTER':
         return ([('LINES', _square_outline(CENTER_HALF))], ('TRIS', _square(0, 0, CENTER_HALF * 1.2)))
     if kind == 'CENTER_CUBE':

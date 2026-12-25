@@ -11,6 +11,7 @@ API (used by the marking-menu step): subclass ``TapHoldBinding``, then
 """
 
 import bpy
+from mathutils import Vector
 
 from . import keystate
 
@@ -151,9 +152,47 @@ def maya_soft_radius(scene):
 
 
 def radius_from_drag(start_size, dx):
-    """B + LMB / MMB drag: doubles the radius every 100 px to the right. Relative, so it feels
-    the same at every radius."""
+    """A radius drag outside a 3D View (B in the UV Editor, the UV brushes): doubles the radius every 100 px to the
+    right. Relative, so it feels the same at every radius."""
     return max(1e-4, start_size * 2.0 ** (dx / 100.0))
+
+
+def soft_radius_from_drag(start_size, dx, px_world, button):
+    """Maya's B drag in a 3D View: with LMB the radius grows (right) or shrinks (left) by the drag's length at the
+    selection's depth (``px_world`` = scene length of one pixel there); with MMB the radius is the drag's length
+    to the right, counted from 0. ``px_world`` None (no 3D View): ``radius_from_drag``."""
+    if px_world is None:
+        return radius_from_drag(start_size, dx)
+    if button == 'MIDDLEMOUSE':
+        return max(1e-4, dx * px_world)
+    return max(1e-4, start_size + dx * px_world)
+
+
+def selection_px_world(context):
+    """Scene length of one pixel of this 3D View at the depth of the selection's centre (of the view's centre
+    without a selection); None outside a 3D View."""
+    from bpy_extras import view3d_utils
+    region, rv3d = getattr(context, "region", None), getattr(context, "region_data", None)
+    area = getattr(context, "area", None)
+    if region is None or rv3d is None or area is None or area.type != 'VIEW_3D':
+        return None
+    from ..ui import manipulator_frame
+    try:
+        pts = (manipulator_frame._object_points(context) if context.mode == 'OBJECT'
+               else manipulator_frame._edit_points(context))[0]
+    except (AttributeError, ReferenceError, TypeError):
+        pts = []
+    if pts:
+        centre = sum(pts, Vector()) / len(pts)
+    else:
+        centre = rv3d.view_location.copy()
+    a = view3d_utils.location_3d_to_region_2d(region, rv3d, centre)
+    if a is None:
+        a = Vector((region.width / 2.0, region.height / 2.0))
+    p0 = view3d_utils.region_2d_to_location_3d(region, rv3d, a, centre)
+    p1 = view3d_utils.region_2d_to_location_3d(region, rv3d, a + Vector((1.0, 0.0)), centre)
+    length = (p1 - p0).length
+    return length if length > 0.0 else None
 
 
 class SoftSelectBinding(TapHoldBinding):
@@ -178,12 +217,16 @@ class SoftSelectBinding(TapHoldBinding):
         soft_select.set_on(True, context)
         ts = context.scene.tool_settings
         self._start_size = ts.proportional_size
+        self._button = getattr(event, "type", 'LEFTMOUSE')
+        self._px_world = selection_px_world(context)
         self._show(context, event, ts.proportional_size)
         return 'DRAG'
 
     def drag(self, context, event, start):
         ts = context.scene.tool_settings
-        ts.proportional_size = radius_from_drag(self._start_size, event.mouse_x - start[0])
+        ts.proportional_size = soft_radius_from_drag(self._start_size, event.mouse_x - start[0],
+                                                     getattr(self, "_px_world", None),
+                                                     getattr(self, "_button", 'LEFTMOUSE'))
         self._show(context, event, ts.proportional_size)
 
     def drag_end(self, context):

@@ -404,6 +404,19 @@ def xray_face_pick(context, region, event):
     return True
 
 
+_cleared = {}       # view layer pointer -> (view layer, name of the active object cleared for a pick)
+
+
+def _put_back_active():
+    for view_layer, name in list(_cleared.values()):
+        try:
+            if view_layer.objects.active is None and name in view_layer.objects:
+                view_layer.objects.active = view_layer.objects[name]
+        except ReferenceError:
+            pass
+    _cleared.clear()
+
+
 class ALLSET_OT_select_priority(bpy.types.Operator):
     """Click selection with Maya's priority: IK handles, joints and curves win over meshes"""
     bl_idname = "allset.select_priority"
@@ -557,7 +570,10 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
     def _toggle_pick(self, context, event, mouse):
         """An Object-mode Shift+click that no kit pick took: Blender's pick with Maya's toggle. Blender's toggle
         first makes a selected object that is not the active one active and keeps it; Maya takes it out of the
-        selection at once (the lead stays). Any other click passes through to Blender's own pick."""
+        selection at once (the lead stays). A plain click: ``_nearest_pick``; any other click passes through to
+        Blender's own pick."""
+        if context.mode == 'OBJECT' and not event.shift and not event.ctrl:
+            return ALLSET_OT_select_priority._nearest_pick(self, context, event, mouse)
         if context.mode != 'OBJECT' or not event.shift or event.ctrl:
             return {'PASS_THROUGH'}
         view_layer = context.view_layer
@@ -573,6 +589,20 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
             view_layer.objects.active = lead if lead is not None and lead.select_get() else None
         active = view_layer.objects.active
         return ALLSET_OT_select_priority._finish_pick(self, context, event, active is not None and active.select_get())
+
+    def _nearest_pick(self, context, event, mouse):
+        """An Object-mode click that no kit pick took passes through to Blender's pick of the object under the mouse.
+        Maya picks the front one again on every click there; Blender's pick goes on to the one behind when the active
+        object is under the mouse, so the active object is cleared for the pick and put back when the pick made no
+        other one active (``_put_back_active``, a timer: after the event, before anything is drawn)."""
+        view_layer = context.view_layer
+        lead = view_layer.objects.active
+        if lead is not None and getattr(context, "window", None) is not None:
+            _cleared[view_layer.as_pointer()] = (view_layer, lead.name)
+            view_layer.objects.active = None
+            if not bpy.app.timers.is_registered(_put_back_active):
+                bpy.app.timers.register(_put_back_active, first_interval=0.0)
+        return {'PASS_THROUGH'}
 
     def _pose_miss(self, context, event, ob, mouse):
         """A Pose-mode click that hit no control (#171). Maya has no selection mode to leave: a click whose

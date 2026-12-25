@@ -38,8 +38,8 @@ from .selection_wire_show import antialiasing
 
 # the split-out parts, also read through this module by operators, other UI and the tests
 from .manipulator_shapes import (CENTER_HALF, CONE_LEN, CONE_R, CUBE_AT, CUBE_HALF, PIVOT_RING_R,  # noqa: F401
-                                 PLANE_AT, PLANE_HALF, RING_STEPS, _bar, _box, _cone, _disc, _ring, _square,
-                                 _square_outline, front_arcs, shapes)
+                                 PLANE_AT, PLANE_HALF, PLANE_PICK_HALF, RING_STEPS, _bar, _box, _cone, _disc, _ring,
+                                 _square, _square_outline, front_arcs, shapes)
 from .manipulator_frame import (SLOT, _axis_rot, _edit_points, _has_selection, _object_points,  # noqa: F401
                                 _ring_rot, axes_of, center_of, follow_centre, gimbal_axes, gimbal_rings, pivot_axes,
                                 pivot_edit, pivot_frame, slot_type)
