@@ -74,6 +74,14 @@ def fill_order(xy, mouse, nearest=6, banned=()):
     return None
 
 
+def fill_ring(ring, xy, mouse):
+    """Maya's order of a Shift+click fill: counter-clockwise on screen (``ring`` already is), starting after the
+    point nearest the mouse, so that point comes last."""
+    ring = tuple(ring)
+    near = min(range(len(ring)), key=lambda k: (xy[ring[k]][0] - mouse[0]) ** 2 + (xy[ring[k]][1] - mouse[1]) ** 2)
+    return ring[near + 1:] + ring[:near + 1]
+
+
 def fill_face(bm, ring):
     """The fill polygon: ``ring`` items are BMVerts or local Vectors (new vertices), counter-clockwise as seen by the
     viewer (= Blender's front side). The face is flipped if it runs along a shared edge the same way as its neighbour
