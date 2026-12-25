@@ -74,7 +74,8 @@ def drag_limit(ob, key, value):
 
 
 ROT_DEG_PER_PX = 0.36     # a selected rotate channel turns 0.36 degrees per px, right / down = more (like Maya)
-AXIS_MIN_SHARE = 0.15     # an axis seen nearly end-on (shorter than this share of the longest) drags sideways
+AXIS_MIN_SHARE = 0.15     # (kept for callers) share of the longest axis below which an axis counts as end-on
+SCALE_PX = 180.0          # a selected scale channel grows by its value once per this many px along its axis
 
 
 def node_axes(ob, key):
@@ -99,6 +100,16 @@ def node_axes(ob, key):
     return world.translation.copy(), parent @ axis
 
 
+def scale_axes(ob, key):
+    """(world origin, unit world direction) of the scale channel ``key`` of an object: its own axis, the way the
+    Scale manipulator draws it. None for other channels and for joints."""
+    _path, index, kind = channel_path(key) if key in MAIN_BY_KEY else (None, -1, None)
+    if kind != "SCALE" or index < 0 or not isinstance(ob, bpy.types.Object):
+        return None
+    axis = ob.matrix_world.to_3x3().col[index].copy()
+    return (ob.matrix_world.translation.copy(), axis.normalized()) if axis.length > 1e-12 else None
+
+
 def screen_axis(region, rv3d, origin, direction):
     """Region px moved per unit along ``direction`` at ``origin`` (None when it can't be projected)."""
     from bpy_extras.view3d_utils import location_3d_to_region_2d
@@ -110,12 +121,28 @@ def screen_axis(region, rv3d, origin, direction):
     return (b - a) / eps
 
 
-def projected_delta(axis_px, dx, dy):
-    """Units along an axis for a mouse move (dx, dy): the move projected on the axis as drawn, like dragging that
-    axis of the Move manipulator (vertical moves count)."""
+def projected_delta(axis_px, dx, dy, px_per_unit=None):
+    """Units along an axis for a mouse move (dx, dy), like dragging that axis of the Move manipulator (vertical moves
+    count): the move counted along the axis's screen direction ``axis_px`` (px per unit), turned into units at
+    ``px_per_unit`` px per unit (Maya: a length across the view at the node, so an axis leaning away from the view
+    moves as far as one across it; default the axis's own px per unit, the same in an orthographic view). An axis seen
+    end-on doesn't move."""
     ax, ay = axis_px
-    n = ax * ax + ay * ay
-    return (dx * ax + dy * ay) / n if n > 0.0 else 0.0
+    n = math.hypot(ax, ay)
+    if n <= 0.0:
+        return 0.0
+    return (dx * ax + dy * ay) / n / (px_per_unit or n)
+
+
+def scale_factor(axis_px, dx, dy, ui_scale=1.0):
+    """Factor of a selected scale channel for a mouse move (dx, dy), like dragging that axis of the Scale manipulator:
+    the move counted along the axis's screen direction, the value once more per ``SCALE_PX`` px (left = less). An axis
+    seen end-on doesn't scale."""
+    ax, ay = axis_px
+    n = math.hypot(ax, ay)
+    if n <= 0.0:
+        return 1.0
+    return 1.0 + (dx * ax + dy * ay) / n / (SCALE_PX * ui_scale)
 
 
 def rotate_delta(dx, dy):
@@ -172,6 +199,7 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
         self._mode = context.mode
         self._tool = _view3d_tool(context)
         region, rv3d = context.region, context.region_data
+        from mathutils import Vector
         for ob, key in pairs:
             kind = channel_path(key)[2]
             if key.startswith(MODEL_PREFIX):
@@ -184,14 +212,17 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
             if kind == "ROT" and not _non_euler_rot(ob, kind):
                 self._axes[(ob, key)] = "ROT"
                 continue
-            axes = node_axes(ob, key)
+            axes = scale_axes(ob, key) if kind == "SCALE" else node_axes(ob, key)
             if axes is None:
                 continue
             px = screen_axis(region, rv3d, *axes)
-            longest = max((v.length for v in (screen_axis(region, rv3d, axes[0], d) for d in
-                                               _unit_dirs(axes[1])) if v is not None), default=0.0)
-            if px is not None and px.length > AXIS_MIN_SHARE * longest > 0.0:
-                self._axes[(ob, key)] = (px.x, px.y)
+            # a length across the view at the node: px per unit of a channel whose axis lies in the view
+            across = screen_axis(region, rv3d, axes[0], rv3d.view_rotation @ Vector((axes[1].length, 0.0, 0.0)))
+            if px is None or across is None:
+                continue
+            if px.length < 1e-4 * across.length:
+                px.x = px.y = 0.0                       # seen end-on: Maya's drag doesn't move it
+            self._axes[(ob, key)] = ("SCALE", px.x, px.y) if kind == "SCALE" else (px.x, px.y, across.length)
         if not attribute_edit.claim(context, self):
             return {'CANCELLED'}
         self._finished = False
@@ -277,8 +308,11 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
                     how = self._axes.get(pair)
                     if how == 'ROT':
                         value = start+rotate_delta(self._dx, self._dy)
+                    elif how is not None and how[0] == "SCALE":
+                        value = start*scale_factor(how[1:], self._dx, self._dy,
+                                                   context.preferences.system.ui_scale or 1.0)
                     elif how is not None:
-                        value = start+projected_delta(how, self._dx, self._dy)
+                        value = start+projected_delta(how[:2], self._dx, self._dy, how[2])
                     else:
                         value = self._drags[pair].move(sx/(context.preferences.system.ui_scale or 1.0),
                                                       SPEED_FACTOR[prefs.cb_speed], event.ctrl,

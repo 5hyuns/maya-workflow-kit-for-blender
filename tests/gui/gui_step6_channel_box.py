@@ -51,12 +51,15 @@ def s_setup():
 
 @step
 def s_drag():
-    # Translate X follows its axis as drawn in this view (like the Move manipulator's X arrow); read one tick after
-    # the dock split, when the viewport has its new size
+    # Translate X follows its axis as drawn in this view (like the Move manipulator's X arrow), a length across the
+    # view at the cube per unit; read one tick after the dock split, when the viewport has its new size
+    from mathutils import Vector
     _area, region = view3d()
     origin, direction = C["cb"].node_axes(cube(), "tx")
     axis = C["cb"].screen_axis(region, region.data, origin, direction)
-    C["want"] = C["cb"].projected_delta((axis.x, axis.y), 100, 0)
+    across = C["cb"].screen_axis(region, region.data, origin,
+                                 region.data.view_rotation @ Vector((direction.length, 0.0, 0.0)))
+    C["want"] = C["cb"].projected_delta((axis.x, axis.y), 100, 0, across.length)
     mmb_drag(100)
 
 

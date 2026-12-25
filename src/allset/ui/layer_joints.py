@@ -40,6 +40,7 @@ _ROOTS = {}         # kit skeleton object pointer -> (key, first root joint name
 _PLAYING = [False]  # animation playback runs: a layer with Playback off hides its joints
 _SIGS = {}          # skeleton object pointer -> ``_signature`` when its state was read
 _SIG_DATA = {}      # skeleton object pointer -> its armature data pointer, for the skeletons in ``_SIGS``
+_SIG_OBS = {}       # skeleton object pointer -> the object, for the skeletons in ``_SIGS`` (``_on_frame``)
 # skeleton object / armature data pointers an update touched since their signature was last compared (a pose drag,
 # a joint's Visibility set from Python: updates that only move skip the comparison)
 _DIRTY = (set(), set())
@@ -99,6 +100,7 @@ def bump(redraw=True):
     _ROOTS.clear()
     _SIGS.clear()
     _SIG_DATA.clear()
+    _SIG_OBS.clear()
     _DIRTY[0].clear()
     _DIRTY[1].clear()
     try:
@@ -265,8 +267,10 @@ def _cached(store, ob, fn):
         if len(_SIGS) > 64:
             _SIGS.clear()
             _SIG_DATA.clear()
+            _SIG_OBS.clear()
         _SIGS[ptr] = _signature(ob)
         _SIG_DATA[ptr] = ob.data.as_pointer()
+        _SIG_OBS[ptr] = ob
     return out
 
 
@@ -394,13 +398,28 @@ def _on_depsgraph(scene, depsgraph=None):
 
 
 @persistent
+def _on_frame(*_args):
+    """A frame change runs no depsgraph update handler, and a Visibility key can hide or show a joint there (Maya: a
+    joint keyed hidden is not drawn and not picked): the skeletons whose state is kept are compared again."""
+    if not _SIGS:
+        return
+    try:
+        if all(_signature(_SIG_OBS[p]) == sig for p, sig in _SIGS.items() if p in _SIG_OBS):
+            return
+    except (ReferenceError, AttributeError, KeyError):
+        pass
+    bump(redraw=False)
+
+
+@persistent
 def _on_reload(*_args):
     bump()
 
 
 def _handlers():
     h = bpy.app.handlers     # playback start / end: display_layers.on_playback_pre / _post call set_playing
-    return ((h.undo_post, _on_reload), (h.redo_post, _on_reload), (h.load_post, _on_reload))
+    return ((h.undo_post, _on_reload), (h.redo_post, _on_reload), (h.load_post, _on_reload),
+            (h.frame_change_post, _on_frame))
 
 
 def register():
@@ -422,6 +441,7 @@ def unregister():
     _ROOTS.clear()
     _SIGS.clear()
     _SIG_DATA.clear()
+    _SIG_OBS.clear()
     _DIRTY[0].clear()
     _DIRTY[1].clear()
     _PLAYING[0] = False

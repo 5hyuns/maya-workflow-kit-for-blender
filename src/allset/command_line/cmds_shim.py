@@ -825,15 +825,10 @@ def setAttr(attr, *values, **kwargs):
     for k, v in zip(keys, values):
         if _cb().is_locked(ob, k):
             raise RuntimeError(f"The attribute '{ob.name}.{name}' is locked or connected and cannot be modified.")
-        if k.startswith(_cb().CUSTOM_PREFIX) and isinstance(v, (int, float)) and not isinstance(v, bool):
-            # Maya refuses a value outside the attribute's limits (Maya: "past its maximum value of 10")
+        if k.startswith(_cb().CUSTOM_PREFIX):
+            from . import cmds_node_attrs      # Maya refuses a value outside the attribute's limits
             lo, hi = _limits(ob, k[len(_cb().CUSTOM_PREFIX):])
-            if hi is not None and v > hi:
-                raise RuntimeError(f"setAttr: Cannot set the attribute '{ob.name}.{name}' past its maximum value "
-                                   f"of {hi:g}.")
-            if lo is not None and v < lo:
-                raise RuntimeError(f"setAttr: Cannot set the attribute '{ob.name}.{name}' past its minimum value "
-                                   f"of {lo:g}.")
+            cmds_node_attrs.refuse_past_limits(f"{ob.name}.{name}", v, lo, hi)
         _set_key(ob, k, v)
     _auto_key_channels(ob, keys)
     return None

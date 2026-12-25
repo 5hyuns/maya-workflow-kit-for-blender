@@ -184,12 +184,16 @@ def s_slider():
     check(f"a middle drag in the viewport changes Translate X ({C['tx_before']:.4f} -> {cube().location.x:.4f})",
           tx_moved())
     C["loc"] = tuple(cube().location)
-    # the drag follows Translate X as drawn in this view: a straight-up move changes it by the move projected on
-    # the X axis on screen (like dragging the Move manipulator's X arrow)
+    # the drag follows Translate X as drawn in this view: a straight-up move changes it by the move counted along
+    # the X axis on screen, a length across the view at the cube per unit (like dragging the Move manipulator's X
+    # arrow)
+    from mathutils import Vector
     _area, region = view3d()
     origin, direction = cb().node_axes(cube(), "tx")
     axis = cb().screen_axis(region, region.data, origin, direction)
-    C["want_up"] = cb().projected_delta((axis.x, axis.y), 0, 60)
+    across = cb().screen_axis(region, region.data, origin,
+                              region.data.view_rotation @ Vector((direction.length, 0.0, 0.0)))
+    C["want_up"] = cb().projected_delta((axis.x, axis.y), 0, 60, across.length)
     C["tx_axis"] = (round(axis.x, 1), round(axis.y, 1))
 
 
