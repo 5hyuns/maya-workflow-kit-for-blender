@@ -265,17 +265,20 @@ def fk_end(arm, pb, con):
 # --- keys ---------------------------------------------------------------------------------------------------------
 
 def _key(owner, path, frame, group, index=-1, interp=None):
-    """Key ``path`` with Maya's auto tangents (Auto Clamped + Continuous Acceleration) or ``interp``."""
-    owner.keyframe_insert(path, index=index, frame=frame, group=group)
+    """Key ``path`` with the Default In / Out Tangent like the S key, or ``interp``."""
+    if not owner.keyframe_insert(path, index=index, frame=frame, group=group):
+        return
+    from . import graph_key_menu
+    graph_key_menu.after_insert(owner, path, index, frame)
+    if interp is None:
+        return
     from .. import compat
     full = owner.path_from_id(path) if owner is not owner.id_data else path
     for fc in compat.id_fcurves(owner.id_data):
         if fc.data_path == full and (index < 0 or fc.array_index == index):
-            fc.auto_smoothing = 'CONT_ACCEL'
-            if interp is not None:
-                for kp in fc.keyframe_points:
-                    if abs(kp.co.x - frame) < 1e-6:
-                        kp.interpolation = interp
+            for kp in fc.keyframe_points:
+                if abs(kp.co.x - frame) < 1e-6:
+                    kp.interpolation = interp
             fc.update()
 
 

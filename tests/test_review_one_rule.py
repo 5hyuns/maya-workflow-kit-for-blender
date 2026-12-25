@@ -145,3 +145,28 @@ def test_set_keyframe_keys_the_rotation_the_s_key_keys():
         assert q.rotation_difference(want).angle < 1e-4, (mode, tuple(rot))
         bpy.context.scene.frame_set(1)
 
+
+# --- Set IK/FK Key = the S key's Default In / Out Tangent --------------------------------------------------------
+
+def test_ik_fk_keys_get_the_default_tangents():
+    _clear()
+    p = preferences.get()
+    old = p.default_in_tangent, p.default_out_tangent
+    p.default_in_tangent = p.default_out_tangent = 'LINEAR'
+    try:
+        by_s, by_ik = _empty("s"), _empty("ik")
+        for frame, x in ((1, 0.0), (10, 5.0), (20, 1.0)):
+            bpy.context.scene.frame_set(frame)
+            by_s.location.x = by_ik.location.x = x
+            channel_box.keyframe(by_s, "tx")
+            ik_fk._key(by_ik, "location", frame, by_ik.name)
+        bpy.context.scene.frame_set(1)
+
+        def shape(ob):
+            fc = next(fc for fc in kit.fcurves(ob) if fc.data_path == "location" and fc.array_index == 0)
+            return [(kp.handle_left_type, kp.handle_right_type, kp.interpolation,
+                     round(kp.handle_left.y, 5), round(kp.handle_right.y, 5)) for kp in fc.keyframe_points]
+        assert shape(by_ik) == shape(by_s), (shape(by_ik), shape(by_s))
+        assert shape(by_s)[1][0] == 'VECTOR', shape(by_s)
+    finally:
+        p.default_in_tangent, p.default_out_tangent = old
