@@ -7187,6 +7187,12 @@
    "YZ": "YZ",
    "ZX": "ZX"
   },
+  "Labels/operators/normals_conform": {
+   "Conform": "Conform",
+   "Conform / Reverse": "Conform / Reverse",
+   "Normals": "Normals",
+   "Reverse": "Reverse"
+  },
   "Labels/operators/normals_maya": {
    "Average Normals": "Average Normals",
    "Distance": "Distance",
@@ -13619,6 +13625,9 @@
    "Multi-Cut hover preview: the point / loop under the mouse (passes the event on)": "Multi-Cut hover preview: the point / loop under the mouse (passes the event on)",
    "Reset the Multi-Cut options to their default values, like Maya (Tool Settings > Reset Tool)": "Reset the Multi-Cut options to their default values, like Maya (Tool Settings > Reset Tool)",
    "Slice the mesh through its middle along this world plane, with the Slice Tool options": "Slice the mesh through its middle along this world plane, with the Slice Tool options"
+  },
+  "Tooltips/operators/normals_conform": {
+   "Conform or reverse the face normals of the selected meshes or faces (Maya Mesh Display > Conform / Reverse)": "Conform or reverse the face normals of the selected meshes or faces (Maya Mesh Display > Conform / Reverse)"
   },
   "Tooltips/operators/normals_maya": {
    "Average the normals of the selected vertices, joining vertices closer than the distance (Maya Mesh Display >\nAverage)": "Average the normals of the selected vertices, joining vertices closer than the distance (Maya Mesh Display >\nAverage)",

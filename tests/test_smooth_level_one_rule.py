@@ -1,5 +1,6 @@
-"""The smooth preview's division level (Maya smoothLevel) keeps one range whichever way it is set, like Maya:
-Page Up / Page Down and the Attribute Editor's Division Levels field stop at the same ends."""
+"""The smooth preview's division level (Maya smoothLevel), like Maya: Page Up / Page Down step it between 0 and 4,
+the Attribute Editor's Division Levels field and the owner take higher levels too (up to SMOOTH_LEVEL_MAX), and Page
+Up leaves a level above 4 as it is while Page Down lowers it."""
 from importlib import import_module
 
 import bpy
@@ -40,6 +41,13 @@ def test_page_keys_and_the_field_share_the_range():
     owner_top = _level(ob)
     ob.allset_smooth_level = lo
     field_bottom = _level(ob)
-    assert keys_top == field_top == owner_top == hi, (keys_top, field_top, owner_top)
+    assert keys_top == hi and field_top == owner_top == hi + 3, (keys_top, field_top, owner_top)
     assert keys_bottom == field_bottom == lo, (keys_bottom, field_bottom)
     assert ob.allset_smooth_level == lo
+    ob.allset_smooth_level = display.SMOOTH_LEVEL_MAX + 5
+    assert _level(ob) == display.SMOOTH_LEVEL_MAX, _level(ob)
+    ob.allset_smooth_level = hi + 3
+    bpy.ops.allset.smooth_level(delta=1)
+    assert _level(ob) == hi + 3, _level(ob)
+    bpy.ops.allset.smooth_level(delta=-1)
+    assert _level(ob) == hi + 2, _level(ob)

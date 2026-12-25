@@ -129,9 +129,9 @@ classes += light_link_select.classes
 from . import poly_mirror
 classes += poly_mirror.classes
 
-from . import color_sets_maya, normals_maya  # noqa: E402  Mesh Display normals and colour sets
+from . import color_sets_maya, normals_conform, normals_maya  # noqa: E402  Mesh Display normals and colour sets
 
-classes += normals_maya.classes + color_sets_maya.classes
+classes += normals_maya.classes + color_sets_maya.classes + normals_conform.classes
 
 from . import poly_cleanup  # noqa: E402  Mesh > Cleanup... (Maya polyCleanup)
 

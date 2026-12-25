@@ -417,8 +417,8 @@ MAP = {
     "Mesh Tools/Crease Tool": ("tool", "allset.crease_tool", True),
     # --- Mesh Display ---
     "Mesh Display/Average": "allset.average_normals",     # Maya distance rule (normals_maya.py)
-    "Mesh Display/Conform": "mesh.normals_make_consistent",
-    "Mesh Display/Reverse": "mesh.flip_normals",
+    "Mesh Display/Conform": ("allset.mesh_normals", {"how": 'CONFORM'}),   # normals_conform (objects and faces)
+    "Mesh Display/Reverse": ("allset.mesh_normals", {"how": 'REVERSE'}),
     "Mesh Display/Set to Face": "allset.set_to_face_normal",
     "Mesh Display/Set Vertex Normal": "allset.set_vertex_normal",
     # Maya polySoftEdge: edges selected = those, object = every edge

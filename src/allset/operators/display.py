@@ -290,14 +290,19 @@ class ALLSET_OT_smooth_preview(bpy.types.Operator):
         return {'FINISHED'}
 
 
-SMOOTH_LEVELS = (0, 4)   # preview Subsurf levels kept in this range
+SMOOTH_LEVELS = (0, 4)   # Page Up / Page Down move the preview level within this range
+SMOOTH_LEVEL_MAX = 11    # the level itself (Attribute Editor Division Levels) goes up to this (Blender's highest)
 
 
 def change_smoothing_level(ob, delta):
-    """Maya PgUp / PgDn (Maya hotkeys): the smooth preview's
-    division level. An object without a preview gets a hidden one that keeps the level
-    (Maya's smoothLevel shows only in 3 mode too). Returns the new level."""
-    return set_smoothing_level(ob, _hidden_preview(ob).levels + delta)
+    """Maya PgUp / PgDn (Maya hotkeys): the smooth preview's division level, one step within ``SMOOTH_LEVELS``
+    (Page Up stops at 4, Page Down at 0; a level typed above 4 stays until Page Down lowers it). An object without
+    a preview gets a hidden one that keeps the level (Maya's smoothLevel shows only in 3 mode too). Returns the new
+    level."""
+    cur = _hidden_preview(ob).levels
+    lo, hi = SMOOTH_LEVELS
+    level = (cur if cur >= hi else min(hi, cur + delta)) if delta > 0 else max(lo, cur + delta)
+    return set_smoothing_level(ob, level)
 
 
 def _hidden_preview(ob):
@@ -310,12 +315,11 @@ def _hidden_preview(ob):
 
 
 def set_smoothing_level(ob, level):
-    """Maya smoothLevel: the smooth preview's division level, kept in ``SMOOTH_LEVELS`` (the one writer: PgUp / PgDn
+    """Maya smoothLevel: the smooth preview's division level, 0 to ``SMOOTH_LEVEL_MAX`` (the one writer: PgUp / PgDn
     and the Attribute Editor's Division Levels). An object without a preview gets a hidden one that keeps the level.
     Returns the new level."""
     mod = _hidden_preview(ob)
-    lo, hi = SMOOTH_LEVELS
-    level = max(lo, min(hi, int(level)))
+    level = max(SMOOTH_LEVELS[0], min(SMOOTH_LEVEL_MAX, int(level)))
     if mod.levels != level:
         mod.levels = level
     return mod.levels
