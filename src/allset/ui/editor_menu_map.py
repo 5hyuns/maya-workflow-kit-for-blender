@@ -349,8 +349,9 @@ MAP = {
                            ("UV Shell", "SHELL"))},
     f"{UV}/Select/Overlapping": "uv.select_overlap",
     f"{UV}/Select/Shortest Edge Path Tool": "uv.shortest_path_select",
-    f"{UV}/Select/Grow": "uv.select_more",
-    f"{UV}/Select/Shrink": "uv.select_less",
+    # the main Select menu's Grow / Shrink (one Maya command): also on UVs, which do not reach across a cut
+    f"{UV}/Select/Grow": "allset.grow_selection",
+    f"{UV}/Select/Shrink": "allset.shrink_selection",
     # To Vertices / Edges / Faces / UVs convert the selection and switch the component type (like the Ctrl+RMB menu)
     **{f"{UV}/Select/Convert Selection/{label}": ("allset.uv_convert", {"to": to})
        for label, to in (("To Vertices", "VERTEX"), ("To Edges", "EDGE"), ("To Faces", "FACE"), ("To UVs", "UV"))},

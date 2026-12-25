@@ -44,7 +44,7 @@ CONVERT_KEYS = (("F9", "VERT"), ("F10", "EDGE"), ("F11", "FACE"))
 GROW_KEYS = (make_event("PERIOD", shift=True, repeat=True), make_event("GRLESS", shift=True, repeat=True))
 SHRINK_KEYS = (make_event("COMMA", shift=True, repeat=True), make_event("GRLESS", repeat=True))
 GROW_SHRINK = (("Mesh", "allset.grow_selection", "allset.shrink_selection"),
-               ("UV Editor", "uv.select_more", "uv.select_less"))
+               ("UV Editor", "allset.grow_selection", "allset.shrink_selection"))
 
 
 def patch_mesh_components(kd):
