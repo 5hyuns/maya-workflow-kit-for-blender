@@ -51,13 +51,13 @@ def _uvs(ob):
 
 
 def _expected(ob, view):
-    """U / V = the view's right / up, the longer side over 0-1, the shorter one centred."""
+    """U / V = the view's right / up, each spanning 0-1."""
     right, up = view.col[0], view.col[1]
     flat = {v.index: (v.co.dot(right), v.co.dot(up)) for v in ob.data.vertices}
     us, vs = [f[0] for f in flat.values()], [f[1] for f in flat.values()]
-    size = max(max(us) - min(us), max(vs) - min(vs))
+    su, sv = max(us) - min(us), max(vs) - min(vs)
     cu, cv = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
-    return {i: ((u - cu) / size + 0.5, (v - cv) / size + 0.5) for i, (u, v) in flat.items()}
+    return {i: ((u - cu) / su + 0.5, (v - cv) / sv + 0.5) for i, (u, v) in flat.items()}
 
 
 def _run(**values):

@@ -59,7 +59,7 @@ def s_planar():
 @step
 def s_rows():
     hist = bpy.context.window_manager.allset_history
-    check("Projection Width row shows 2", abs(float(hist.projection_width_text) - 2.0) < 1e-6)
+    check("Projection Width row shows 1", abs(float(hist.projection_width_text) - 1.0) < 1e-6)
     if SHOTS:
         screenshot(os.path.join(SHOTS, "gui_issue748_planar.png"))
     hist.projection_width_text = "4"

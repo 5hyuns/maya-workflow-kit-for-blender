@@ -445,7 +445,7 @@ MAP = {
     # --- UV ---
     "UV/UV Editor": _editor('UV'),
     "UV/Planar": ("allset.uv_planar", {"axis": 'X'}),    # the option window's defaults: X axis, bounding box
-    "UV/Normal-Based": "allset.uv_planar",
+    "UV/Normal-Based": ("allset.uv_planar", {"keep_ratio": True}),
     "UV/Automatic": "allset.uv_automatic",      # Maya polyAutoProjection
     "UV/Camera-based": ("v3d", "uv.project_from_view", {}),
     "UV/Cylindrical": "allset.uv_cylindrical",     # on the selection's centre, around the up axis (#442)
@@ -967,7 +967,7 @@ MAP.update({
     # UV
     "UV/UV Set Editor": _props('DATA'),
     "UV/Assign Checker Shader": "allset.checker_shader",
-    "UV/Best Plane": "allset.uv_planar",
+    "UV/Best Plane": ("allset.uv_planar", {"keep_ratio": True}),
     "UV/Contour Stretch": "allset.uv_contour",    # Follow Active Quads + stretch to 0-1
     "UV/Split UVs": "allset.uv_split",        # SplitUV = polySplitTextureUV, like UV Editor Cut/Sew > Split
     "UV/Auto Seams": "allset.uv_auto_seams",  # Maya UV > Auto Seams

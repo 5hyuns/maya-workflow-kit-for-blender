@@ -58,15 +58,15 @@ def test_planar_rows_and_start_values():
     # the projection manipulator shows (T), not the In-View Editor box
     assert rec.spec.in_view and not rec.spec.box
     p = rec.params
-    # X axis: centre of the selection, projection turned a quarter about Y, the longer side (2) both ways
+    # X axis: centre of the selection, projection turned a quarter about Y, width / height = the box's sides (1, 2)
     for k, v in (("projection_center_x", 1.0), ("projection_center_y", 2.0), ("projection_center_z", 3.0),
-                 ("rotate_x", 0.0), ("rotate_y", 90.0), ("rotate_z", 0.0), ("projection_width", 2.0),
+                 ("rotate_x", 0.0), ("rotate_y", 90.0), ("rotate_z", 0.0), ("projection_width", 1.0),
                  ("projection_height", 2.0), ("image_center_x", 0.5), ("image_center_y", 0.5),
                  ("image_scale_u", 1.0), ("image_scale_v", 1.0), ("rotation_angle", 0.0)):
         assert _close(p[k], v), (k, p[k], v)
     us = [u for u, _v in _uvs(ob)]
     vs = [v for _u, v in _uvs(ob)]
-    assert _close(min(us), 0.25) and _close(max(us), 0.75), (min(us), max(us))     # the 1 deep side, centred
+    assert _close(min(us), 0.0) and _close(max(us), 1.0), (min(us), max(us))       # the 1 deep side fills 0-1 too
     assert _close(min(vs), 0.0) and _close(max(vs), 1.0), (min(vs), max(vs))
 
 
@@ -74,7 +74,7 @@ def test_typed_values_project_again_in_object_mode():
     ob = _box()
     assert bpy.ops.allset.menu_item(item="UV/Planar") == {'FINISHED'}
     hist = bpy.context.window_manager.allset_history
-    assert _close(float(hist.projection_width_text), 2.0), hist.projection_width_text
+    assert _close(float(hist.projection_width_text), 1.0), hist.projection_width_text
     hist.projection_width_text = "4"                     # typed in the Channel Box
     rec = in_view.cb_record(bpy.context, ob)
     assert rec is not None and _close(rec.params["projection_width"], 4.0), rec and rec.params
