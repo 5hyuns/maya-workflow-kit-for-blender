@@ -556,4 +556,42 @@ class ALLSET_OT_key_jump(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (ALLSET_OT_set_key, ALLSET_OT_time_keys, ALLSET_OT_time_set_range, ALLSET_OT_key_jump)
+
+def step_frame(current, forward, span):
+    """Maya Next / Previous Frame: one frame on inside the playback range ``span`` (start, end), round to the other
+    end past it (by the range's length, so a time between frames stays between frames); from a time outside the
+    range it goes to the range start (next) or end (previous)."""
+    a, b = span
+    t = float(current)
+    if t < a - 1e-6 or t > b + 1e-6:
+        return float(a if forward else b)
+    t += 1 if forward else -1
+    length = b - a + 1
+    if t > b + 1e-6:
+        t -= length
+    elif t < a - 1e-6:
+        t += length
+    return t
+
+
+class ALLSET_OT_frame_step(bpy.types.Operator):
+    """Go to the next / previous frame of the playback range (Maya Alt+. / Alt+,)"""
+    bl_idname = "allset.frame_step"
+    bl_label = "Next / Previous Frame"
+    bl_options = {'UNDO_GROUPED'}
+    bl_undo_group = "Frame Change"
+
+    next: BoolProperty(name="Next", default=True, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene is not None
+
+    def execute(self, context):
+        from ..ui.time_slider_view import playback_range
+        scene = context.scene
+        set_time(scene, step_frame(scene.frame_float, self.next, playback_range(scene)))
+        return {'FINISHED'}
+
+classes = (ALLSET_OT_set_key, ALLSET_OT_time_keys, ALLSET_OT_time_set_range, ALLSET_OT_key_jump,
+           ALLSET_OT_frame_step)

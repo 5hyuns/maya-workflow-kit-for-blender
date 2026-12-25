@@ -21,7 +21,7 @@ def draw_transport(layout, context, field=4.5, icons=1.0):
     row = layout.row(align=True)
     row.scale_x = icons
     row.operator("screen.frame_jump", text="", icon='REW').end = False
-    row.operator("screen.frame_offset", text="", icon='TRIA_LEFT_BAR').delta = -1
+    row.operator("allset.frame_step", text="", icon='TRIA_LEFT_BAR').next = False
     row.operator("allset.key_jump", text="", icon='PREV_KEYFRAME').next = False
     # allset.play: playback started from the viewport (ui/playback_redraw.py: the shelf isn't redrawn every frame)
     if screen.is_animation_playing:
@@ -32,7 +32,7 @@ def draw_transport(layout, context, field=4.5, icons=1.0):
         row.operator("allset.play", text="", icon='PLAY_REVERSE').reverse = True
         row.operator("allset.play", text="", icon='PLAY')
     row.operator("allset.key_jump", text="", icon='NEXT_KEYFRAME').next = True
-    row.operator("screen.frame_offset", text="", icon='TRIA_RIGHT_BAR').delta = 1
+    row.operator("allset.frame_step", text="", icon='TRIA_RIGHT_BAR').next = True
     row.operator("screen.frame_jump", text="", icon='FF').end = True
 
 

@@ -22,8 +22,8 @@ def test_stepping_keys():
         k = _kmis("Frames", key)
         assert [i.idname for i in k] == ["allset.key_jump"] and k[0].properties.next is nxt, key
         k = _kmis("Frames", key, alt=True)
-        assert [i.idname for i in k] == ["screen.frame_offset"], key
-        assert k[0].properties.delta == (1 if nxt else -1) and k[0].repeat, key
+        assert [i.idname for i in k] == ["allset.frame_step"], key
+        assert k[0].properties.next is nxt and k[0].repeat, key
     # the pies that took . and , before the Frames keymap is reached are gone
     assert _kmis("3D View", "PERIOD") == [] and _kmis("3D View", "COMMA") == []
     assert _kmis("Image", "PERIOD") == []
