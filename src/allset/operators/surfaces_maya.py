@@ -515,10 +515,12 @@ def _curve_points(data):
     return [round(c, 6) for c in out]
 
 
-def record_planar(ob, curve):
-    ob[SURF_KEY] = json.dumps({"op": "planar", "curves": [curve.name], "ids": _input_ids([curve]), "opts": {},
-                               "curve_matrix": [list(r) for r in curve.matrix_world],
-                               "base": _curve_points(ob.data)})
+def record_planar(ob, curve, frame=None):
+    rec = {"op": "planar", "curves": [curve.name], "ids": _input_ids([curve]), "opts": {},
+           "curve_matrix": [list(r) for r in curve.matrix_world], "base": _curve_points(ob.data)}
+    if frame is not None and frame != Matrix.Identity(4):
+        rec["frame"] = [list(r) for r in frame]       # the curve's plane (curve_tools.plane_frame)
+    ob[SURF_KEY] = json.dumps(rec)
     return ob
 
 
@@ -560,6 +562,9 @@ def rebuild_planar(context, ob, rec):
         data = new
     else:
         return False
+    if "frame" in rec:
+        from .curve_tools import to_frame
+        to_frame(data, Matrix(rec["frame"]))
     m0 = Matrix(rec["curve_matrix"])
     if m0 != src.matrix_world:
         ob.matrix_world = src.matrix_world @ m0.inverted() @ ob.matrix_world

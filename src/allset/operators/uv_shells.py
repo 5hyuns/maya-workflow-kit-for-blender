@@ -755,6 +755,18 @@ class ALLSET_OT_uv_delete(_ShellOp, bpy.types.Operator):
         return delete_uvs(delete_faces(bm, uv, synced, context.scene.tool_settings.uv_select_mode), uv)
 
 
+def invert_pins(bm, uv):
+    """Maya Invert Pinning: every UV of the mesh (shown faces), picked or not, pinned <-> unpinned. Returns the
+    number of UVs."""
+    _index_loops(bm)
+    pts = uv_points(bm, uv, [l for f in bm.faces if not f.hide for l in f.loops])
+    for loops in pts:
+        on = not any(l[uv].pin_uv for l in loops)
+        for l in loops:
+            l[uv].pin_uv = on
+    return len(pts)
+
+
 @undo_steps.no_redo_panel
 class ALLSET_OT_uv_pin_selection(_ShellOp, bpy.types.Operator):
     """Pin, unpin or invert the pins of the selected UVs; an edge gives the UVs of its ends on the faces beside it
@@ -767,6 +779,8 @@ class ALLSET_OT_uv_pin_selection(_ShellOp, bpy.types.Operator):
                        options={'SKIP_SAVE'})
 
     def run(self, context, bm, uv, synced):
+        if self.mode == 'INVERT':
+            return invert_pins(bm, uv)
         pts = selected_points(bm, uv, synced)
         for loops in pts:
             on = self.mode == 'PIN' or (self.mode == 'INVERT' and not any(l[uv].pin_uv for l in loops))

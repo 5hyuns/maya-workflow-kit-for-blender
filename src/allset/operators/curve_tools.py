@@ -2,8 +2,8 @@
 """Maya Curves / Surfaces commands Blender can build.
 
 Results in Maya (defaults of the commands):
-- Planar on a closed curve -> ``planarTrimmedSurface1``; here a copy of the curve filled in 2D (Blender fills
-  closed 2D curves; the curve is flattened onto its local XY plane).
+- Planar on a closed planar curve -> ``planarTrimmedSurface1``; here a copy of the curve filled in 2D (Blender fills
+  closed 2D curves), placed in the curve's own plane; a curve that is not planar is left out, like Maya.
 - Loft / Extrude: real NURBS surfaces (operators/surfaces_maya.py).
 - Bevel Plus on a closed curve -> ``bevelPolygon1`` (a **mesh**, the curve kept): width 0.1, depth 0.1, extrude
   depth 0.25 in Maya units.
@@ -19,12 +19,15 @@ The curves come in the order they were picked, the lead last (modify_maya.select
 """
 
 import bpy
+from mathutils import Matrix, Vector
 
 from .. import undo_steps
 from . import naming, units
 
 # Maya Bevel Plus defaults (bevelPlus node): bevel width / depth 0.1, extrude depth 0.25.
 BEVEL_WIDTH, BEVEL_DEPTH, EXTRUDE_DEPTH = 0.1, 0.1, 0.25
+# Planar: how far (Maya units) a control point may sit off the curve's plane (Maya's planarTrimSurface tolerance)
+PLANAR_TOLERANCE = 0.01
 
 
 def _curves(context):
@@ -55,17 +58,78 @@ def _object_mode(context):
 
 # --- Planar -------------------------------------------------------------------------------------
 
-def planar(context, ob):
+def _control_points(data):
+    """Local positions of every control point (Bezier anchors and handles, NURBS / poly CVs)."""
+    out = []
+    for sp in data.splines:
+        if sp.type == 'BEZIER':
+            for p in sp.bezier_points:
+                out += [Vector(p.co), Vector(p.handle_left), Vector(p.handle_right)]
+        else:
+            out += [Vector(p.co[:3]) for p in sp.points]
+    return out
+
+
+def plane_frame(data, tolerance):
+    """The frame (curve-local Matrix) whose XY plane holds every control point of ``data``, or None when they do
+    not lie in one plane (Maya's Planar takes only planar curves). The identity when they lie in the local XY
+    plane already."""
+    pts = _control_points(data)
+    if not pts:
+        return None
+    if all(abs(p.z) <= tolerance for p in pts):
+        return Matrix.Identity(4)
+    c = sum(pts, Vector()) / len(pts)
+    n = Vector()
+    for a, b in zip(pts, pts[1:] + pts[:1]):           # Newell's normal of the control polygon
+        n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+    if n.length < 1e-12:                                  # a straight polygon: the widest pair of directions
+        d = [p - c for p in pts]
+        n = max((x.cross(y) for x in d for y in d), key=lambda v: v.length)
+        if n.length < 1e-12:
+            return None
+    n.normalize()
+    if any(abs((p - c).dot(n)) > tolerance for p in pts):
+        return None
+    x = Vector((1.0, 0.0, 0.0)) - n * n.x
+    if x.length < 1e-6:
+        x = Vector((0.0, 1.0, 0.0)) - n * n.y
+    x.normalize()
+    y = n.cross(x)
+    m = Matrix((x, y, n)).transposed().to_4x4()
+    m.translation = c
+    return m
+
+
+def to_frame(data, frame):
+    """Move the control points of ``data`` into ``frame``'s local space."""
+    inv = frame.inverted()
+    for sp in data.splines:
+        if sp.type == 'BEZIER':
+            for p in sp.bezier_points:
+                p.co, p.handle_left, p.handle_right = inv @ p.co, inv @ p.handle_left, inv @ p.handle_right
+        else:
+            for p in sp.points:
+                p.co = (*(inv @ Vector(p.co[:3])), p.co[3])
+
+
+def planar(context, ob, frame=None):
+    """Maya Planar: a filled copy of a closed planar curve, in the curve's own plane (a curve off its local XY
+    plane is filled in its plane, not flattened)."""
+    if frame is None:
+        frame = plane_frame(ob.data, PLANAR_TOLERANCE * units.maya_unit())
     data = ob.data.copy()
+    if frame != Matrix.Identity(4):
+        to_frame(data, frame)
     data.dimensions = '2D'
     data.fill_mode = 'BOTH'
     data.extrude = data.bevel_depth = 0.0
     data.bevel_mode = 'ROUND'
     data.bevel_object = None
     new = bpy.data.objects.new("planarTrimmedSurface", data)
-    new.matrix_world = ob.matrix_world
+    new.matrix_world = ob.matrix_world @ frame
     from . import surfaces_maya
-    return surfaces_maya.record_planar(_link_new(context, new, "planarTrimmedSurface", select=False), ob)
+    return surfaces_maya.record_planar(_link_new(context, new, "planarTrimmedSurface", select=False), ob, frame)
 
 
 class ALLSET_OT_surface_planar(bpy.types.Operator):
@@ -76,11 +140,13 @@ class ALLSET_OT_surface_planar(bpy.types.Operator):
 
     def execute(self, context):
         _object_mode(context)
-        obs = [ob for ob in _curves(context) if _closed(ob.data)]
-        if not obs:
+        tol = PLANAR_TOLERANCE * units.maya_unit()
+        picks = [(ob, plane_frame(ob.data, tol)) for ob in _curves(context) if _closed(ob.data)]
+        picks = [(ob, f) for ob, f in picks if f is not None]
+        if not picks:
             self.report({'WARNING'}, "No valid items selected.  Select planar curves.")   # Maya's message
             return {'CANCELLED'}
-        made = [planar(context, ob) for ob in obs]
+        made = [planar(context, ob, f) for ob, f in picks]
         _select(context, made)
         return {'FINISHED'}
 
