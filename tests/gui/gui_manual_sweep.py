@@ -1975,7 +1975,7 @@ def _m76_3_tweak_check():
 @named("m76_4_off")
 def _m76_4_off():
     check(f"[M76-4] Selection Priority off: Blender's depth pick, the mesh in front wins ({sel()})", sel() == ["pCube1"])
-    # meshes overlapping on screen: Blender's repeated-click cycling (still with the option on)
+    # meshes overlapping on screen: like Maya, a click there again keeps the front one (still with the option on)
     prefs().select_priority = True
     C["circle"].hide_set(True)
     b = create('CUBE')
@@ -1995,8 +1995,8 @@ def _m76_4_cycle1():
 
 @named("m76_4_cycle2")
 def _m76_4_cycle2():
-    check(f"[M76-4] a second click on overlapping meshes picks the other one ({C['first']} -> {sel()})",
-          len(C["first"]) == 1 and len(sel()) == 1 and sel() != C["first"])
+    check(f"[M76-4] a second click on overlapping meshes keeps the front one, like Maya ({C['first']} -> {sel()})",
+          len(C["first"]) == 1 and sel() == C["first"])
     # [M76-2] a rig: a bone in front of the mesh, an IK handle over the bone
     for o in list(bpy.context.scene.objects):
         if o.name not in ("pCube1",):
