@@ -511,6 +511,23 @@ def maya_plan(bm, picked, divisions=1, together=True):
             "faces": out_faces + side_faces, "div": div}
 
 
+def flip_edge(e):
+    """Turn edge ``e`` round (its second vertex becomes its first); faces, UVs and the edge's data stay. Returns the
+    edge that replaces it."""
+    new_edge, mid = bmesh.utils.edge_split(e, e.verts[1], 0.5)
+    bmesh.utils.vert_collapse_edge(mid, e)
+    return new_edge
+
+
+def orient_edges(bm, pairs):
+    """Make each existing edge of ``pairs`` ((first vertex, second vertex)) run from its first vertex to its second,
+    like Maya's edge of the same number (Blender's region extrusion makes the side edges either way round)."""
+    for a, b in pairs:
+        e = bm.edges.get((a, b))
+        if e is not None and e.verts[0] is b:
+            flip_edge(e)
+
+
 def renumber(bm, plan, levels, src, caps, moved, lineage=None):
     """Sort the extruded mesh's vertices, edges and faces into ``plan``'s (Maya's) order; caps / moved come back as
     fresh references (a bmesh sort moves the data under existing ones). Left as it is when the kit's result doesn't
@@ -532,6 +549,7 @@ def renumber(bm, plan, levels, src, caps, moved, lineage=None):
             elem[("o", v[src] - 1)] = v
     try:
         vrank = {elem[d]: i for i, d in enumerate(plan["verts"])}
+        orient_edges(bm, [(elem[a], elem[b]) for a, b in plan["edges"]])
         edge_of = {frozenset(e.verts): e for e in bm.edges}
         face_of = {frozenset(f.verts): f for f in bm.faces}
         erank = {edge_of[frozenset((elem[a], elem[b]))]: i for i, (a, b) in enumerate(plan["edges"])}
