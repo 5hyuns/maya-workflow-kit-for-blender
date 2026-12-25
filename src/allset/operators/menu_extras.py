@@ -9,7 +9,7 @@
   "selected only" set.
 - ``allset.uv_planar``: UV > Planar = project the selected faces along the scene's X / Y / Z axis;
   Normal-Based / Best Plane = on the plane of their average normal. Both in scene space (the object's
-  move / turn / scale count), fitted to the selection's bounding box.
+  move / turn / scale count), fitted to the selection's bounding box (Planar: U and V each span 0-1).
 """
 
 import os
@@ -308,7 +308,7 @@ def planar_uvs(points, normal):
     points = [Vector(p) for p in points]
     if not points:
         return []
-    return planar_point_uvs(points, planar_start(points, normal))
+    return planar_point_uvs(points, planar_start(points, normal, keep_ratio=True))
 
 
 def view_frame(context):
@@ -328,10 +328,10 @@ def view_frame(context):
     return tuple(Vector(m[i]).normalized() for i in range(3))
 
 
-def planar_params(ob, faces, normal=None, unit=1.0, frame=None):
+def planar_params(ob, faces, normal=None, unit=1.0, frame=None, keep_ratio=False):
     """Planar node attributes (uv_projection.PROJ_FIELDS) for ``faces`` of ``ob`` in scene space: along ``normal`` (a
     scene direction) or a view's ``frame`` (``view_frame``), or the plane of the faces' average scene normal when both
-    are None."""
+    are None. U and V each span 0-1 unless ``keep_ratio`` (uv_projection.planar_start)."""
     mw = ob.matrix_world
     if normal is None and frame is None:
         nm = mw.to_3x3().inverted_safe().transposed()
@@ -343,7 +343,7 @@ def planar_params(ob, faces, normal=None, unit=1.0, frame=None):
         if normal.length < 1e-12:
             normal = sum((nm @ f.normal for f in faces), Vector())
     from .uv_projection import planar_start
-    return planar_start([mw @ v.co for f in faces for v in f.verts], normal, unit, frame)
+    return planar_start([mw @ v.co for f in faces for v in f.verts], normal, unit, frame, keep_ratio)
 
 
 def project_faces(ob, faces, layer, normal=None, unit=1.0):
@@ -373,6 +373,8 @@ class ALLSET_OT_uv_planar(bpy.types.Operator):
                               ('Z', "Z", "Along the Z axis"),
                               ('CAMERA', "Camera", "Along the view of the 3D View")),
                        name="Project Along", options={'SKIP_SAVE'})
+    # Planar Mapping fills 0-1 in U and V; Normal-Based and Best Plane keep the faces' width / height ratio
+    keep_ratio: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -389,7 +391,8 @@ class ALLSET_OT_uv_planar(bpy.types.Operator):
             self.report({'ERROR'}, i18n.tip(NO_3D_VIEW))
             return {'CANCELLED'}
         if not record_projection(context, PLANAR,
-                                 lambda ob, faces, unit: planar_params(ob, faces, fixed, unit, frame)):
+                                 lambda ob, faces, unit: planar_params(ob, faces, fixed, unit, frame,
+                                                                       self.keep_ratio)):
             self.report({'WARNING'}, "Select faces (or a mesh) to project.")
             return {'CANCELLED'}
         return {'FINISHED'}

@@ -40,13 +40,13 @@ def points():
 
 
 def along(rotation):
-    """U / V = right / up of ``rotation``, the longer side over 0-1, the shorter one centred."""
+    """U / V = right / up of ``rotation``, each spanning 0-1."""
     m = rotation.to_matrix()
     flat = {i: (p.dot(m.col[0]), p.dot(m.col[1])) for i, p in points().items()}
     us, vs = zip(*flat.values())
-    size = max(max(us) - min(us), max(vs) - min(vs))
+    su, sv = max(us) - min(us), max(vs) - min(vs)
     cu, cv = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
-    return {i: ((u - cu) / size + 0.5, (v - cv) / size + 0.5) for i, (u, v) in flat.items()}
+    return {i: ((u - cu) / su + 0.5, (v - cv) / sv + 0.5) for i, (u, v) in flat.items()}
 
 
 def same(a, b, tol=1e-3):

@@ -390,20 +390,24 @@ def planar_frame(normal):
     return u, n.cross(u).normalized(), n
 
 
-def planar_start(points, normal, unit=1.0, frame=None):
-    """Planar node attributes fitting ``points`` (Blender scene positions) on the plane of ``normal`` in 0-1 keeping
-    the aspect ratio: the longer side spans 0-1 and the shorter side is centred on 0.5. ``frame``: the projection's
-    own U / V / normal directions (a view's right / up / back) instead of those ``normal`` gives."""
+def planar_start(points, normal, unit=1.0, frame=None, keep_ratio=False):
+    """Planar node attributes fitting ``points`` (Blender scene positions) on the plane of ``normal`` in 0-1: like
+    Maya's Planar Mapping, U and V each span 0-1 (projection width / height = the points' extent along U / V).
+    ``keep_ratio``: one size for both, so the longer side spans 0-1 and the shorter side is centred on 0.5.
+    ``frame``: the projection's own U / V / normal directions (a view's right / up / back) instead of those
+    ``normal`` gives."""
     u, v, n = frame or planar_frame(normal)
     flat = [(p.dot(u), p.dot(v)) for p in points]
     x0, x1 = min(f[0] for f in flat), max(f[0] for f in flat)
     y0, y1 = min(f[1] for f in flat), max(f[1] for f in flat)
     size = max(x1 - x0, y1 - y0) or 1.0
+    # a side with no extent (a face seen edge-on) keeps the other side's size
+    width, height = (size, size) if keep_ratio else ((x1 - x0) or size, (y1 - y0) or size)
     lo, hi = _bbox(points)
     c = u * (x0 + x1) / 2 + v * (y0 + y1) / 2 + n * ((lo + hi) / 2).dot(n)
     mc = to_maya(c, unit)
     params = {"projection_center_x": mc.x, "projection_center_y": mc.y, "projection_center_z": mc.z,
-              "projection_width": size / unit, "projection_height": size / unit}
+              "projection_width": width / unit, "projection_height": height / unit}
     params.update(_frame_rotation(u, v, n))
     params.update(_IMAGE_START)
     return params

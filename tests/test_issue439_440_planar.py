@@ -1,5 +1,6 @@
-"""#439 / #440: Planar projection X / Y / Z follow the scene's axes, and the shorter side of the projection is
-centred in 0-1 (the longer side spans 0-1)."""
+"""#439 / #440: Planar projection X / Y / Z follow the scene's axes, and like Maya's Planar Mapping the projection
+fills the 0-1 tile in U and in V (no UVs left at the bottom or left edge). planar_uvs keeps the ratio: the shorter side
+is centred in 0-1 (the longer side spans 0-1)."""
 import bmesh
 import bpy
 from mathutils import Vector
@@ -49,18 +50,18 @@ def _check(axis, u_of, v_of, u_span, v_span):
 
 
 def test_x_projects_along_x():
-    # sees Y (2) x Z (1): U along +Y spans 0-1, V along +Z centred
-    _check('X', lambda c: (c[1] - 6) / 2, lambda c: (c[2] - 10.5) / 2 + 0.25, (0.0, 1.0), (0.25, 0.75))
+    # sees Y (2) x Z (1): U along +Y and V along +Z each span 0-1
+    _check('X', lambda c: (c[1] - 6) / 2, lambda c: (c[2] - 10.5) / 1, (0.0, 1.0), (0.0, 1.0))
 
 
 def test_y_projects_along_y():
-    # sees X (3) x Z (1): U along +X spans 0-1, V along +Z centred
-    _check('Y', lambda c: (c[0] - 3.5) / 3, lambda c: (c[2] - 10.5) / 3 + 1 / 3, (0.0, 1.0), (0.333, 0.667))
+    # sees X (3) x Z (1): U along +X and V along +Z each span 0-1
+    _check('Y', lambda c: (c[0] - 3.5) / 3, lambda c: (c[2] - 10.5) / 1, (0.0, 1.0), (0.0, 1.0))
 
 
 def test_z_projects_along_z():
-    # sees X (3) x Y (2): U along +X spans 0-1, V along +Y centred
-    _check('Z', lambda c: (c[0] - 3.5) / 3, lambda c: (c[1] - 6) / 3 + 1 / 6, (0.0, 1.0), (0.167, 0.833))
+    # sees X (3) x Y (2): U along +X and V along +Y each span 0-1
+    _check('Z', lambda c: (c[0] - 3.5) / 3, lambda c: (c[1] - 6) / 2, (0.0, 1.0), (0.0, 1.0))
 
 
 def test_option_window_axes_match():

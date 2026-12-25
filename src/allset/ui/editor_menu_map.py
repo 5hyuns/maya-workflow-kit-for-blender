@@ -334,10 +334,10 @@ MAP = {
     f"{UV}/Edit/Unpin Selection": ("allset.uv_pin_selection", {"mode": 'UNPIN'}),
     f"{UV}/Create/Assign Checker Shader": "allset.checker_shader",
     f"{UV}/Create/Automatic": "allset.uv_automatic",
-    f"{UV}/Create/Best Plane": "allset.uv_planar",          # same actions as the main UV menu (U2)
+    f"{UV}/Create/Best Plane": ("allset.uv_planar", {"keep_ratio": True}),  # same actions as the main UV menu (U2)
     f"{UV}/Create/Contour Stretch": "allset.uv_contour",
     f"{UV}/Create/Camera-based": ("v3d", "uv.project_from_view", {}),
-    f"{UV}/Create/Normal-based": "allset.uv_planar",
+    f"{UV}/Create/Normal-based": ("allset.uv_planar", {"keep_ratio": True}),
     f"{UV}/Create/Cylindrical": "allset.uv_cylindrical",
     f"{UV}/Create/Planar": ("allset.uv_planar", {"axis": 'X'}),
     f"{UV}/Create/Spherical": "allset.uv_spherical",

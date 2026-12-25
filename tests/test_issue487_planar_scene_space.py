@@ -45,9 +45,9 @@ def test_planar_x_follows_the_scene_on_a_turned_scaled_object():
     for co, uvs in _uvs(ob).items():
         assert len(uvs) == 1, (co, uvs)
         u, v = next(iter(uvs))
-        # sees scene Y (3) x Z (1): U along +Y spans 0-1, V along +Z centred
+        # sees scene Y (3) x Z (1): U along +Y and V along +Z each span 0-1
         assert abs(u - (co[1] - 3.5) / 3) < 1e-3, (co, u)
-        assert abs(v - ((co[2] - 5.5) / 3 + 1 / 3)) < 1e-3, (co, v)
+        assert abs(v - (co[2] - 5.5)) < 1e-3, (co, v)
 
 
 def test_planar_menu_click_matches_the_option_window_defaults():
