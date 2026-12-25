@@ -265,7 +265,10 @@ def _offset_value(kp, dv):
     kp.handle_right.y += dv
 
 
-def _points(ref, rng, pad=0.0):
+def _points(ref, rng, pad=0.0, inside=None):
+    """The curve's keys in ``rng`` (``pad`` wider on both sides), or those ``inside(key)`` picks."""
+    if inside is not None:
+        return [kp for kp in ref.fc.keyframe_points if inside(kp)]
     if rng is None:
         return list(ref.fc.keyframe_points)
     return [kp for kp in ref.fc.keyframe_points if rng[0] - pad - EPS <= kp.co.x <= rng[1] + pad + EPS]
@@ -295,7 +298,7 @@ def _insert(fc, t, value, rec=None):
     return kp
 
 
-def copy_scope(context, scope, method="Keys", pad=0.0):
+def copy_scope(context, scope, method="Keys", pad=0.0, inside=None):
     """Maya copyKey: the scope's keys onto the animation clipboard. ``method`` Keys / Segments (Segments adds keys
     where the curve crosses the range ends). The clipboard's time origin is the range start, or the first key with
     Time range All (a copy of 4..12 pasted at 30 puts the key at 5 on 31).
@@ -313,7 +316,7 @@ def copy_scope(context, scope, method="Keys", pad=0.0):
         origin, span = rng[0], rng[1] - rng[0]
     copied = []
     for ref in refs:
-        pts = _points(ref, rng, pad)
+        pts = _points(ref, rng, pad, inside)
         recs = [_key_record(kp, origin) for kp in pts]
         if method == "Segments" and rng is not None and len(ref.fc.keyframe_points):
             have = {round(kp.co.x, 4) for kp in pts}

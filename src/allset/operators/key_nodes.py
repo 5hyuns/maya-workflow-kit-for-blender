@@ -85,7 +85,9 @@ def time_range(context=None):
 
 
 def _in(kp, a, b):
-    return a - 0.5 <= kp.co.x < b + 0.5
+    """A key in the Time Slider range of whole frames a..b: Maya's range runs from frame a up to (not including)
+    frame b + 1, the cells the frames are drawn in, so a key between frames belongs to the frame before it."""
+    return a - 1e-4 <= kp.co.x < b + 1 - 1e-4
 
 
 # --- locks --------------------------------------------------------------------------------

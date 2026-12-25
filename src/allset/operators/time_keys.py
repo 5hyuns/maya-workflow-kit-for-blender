@@ -256,8 +256,9 @@ def delete_keys(context, a, b):
 
 def copy_keys(context, a, b):
     """Time Slider copy: the nodes' keys in a..b onto the animation clipboard (see ``copy_scope``)."""
-    # Time Slider frames are whole: a key within half a frame of the range counts (like ``_in``)
-    return copy_scope(context, KeyScope(time_range="Start/End", start=a, end=b, slider=True), pad=0.5 - EPS)
+    # the keys of the range's frame cells (``_in``)
+    return copy_scope(context, KeyScope(time_range="Start/End", start=a, end=b, slider=True),
+                      inside=lambda kp: _in(kp, a, b))
 
 
 def paste_keys(context, frame):
@@ -444,6 +445,7 @@ class ALLSET_OT_time_keys(bpy.types.Operator):
             n = paste_keys(context, frame)
         elif act == "DELETE":
             n = delete_keys(context, a, b)
+            context.window_manager.allset_time_range_on = False     # Maya: the highlight goes with the keys
         elif act == "SNAP":
             n = snap_keys(context, a, b)
         elif act in ("TO_KEY", "TO_BREAKDOWN"):
