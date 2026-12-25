@@ -10,7 +10,7 @@ from bpy.app.handlers import persistent
 from ..operators import view as view_ops
 from . import camera_bookmarks
 from .panel_cameras import _look_through_panel_camera, _space, camera_locked, panel_camera, view_camera
-from .panel_menu_data import ALL_TYPES, ARRANGEMENTS, LAYOUTS, LIGHTING, RENDERER, SHADING, SHOW, VIEW
+from .panel_menu_data import ALL_TYPES, ARRANGEMENTS, LAYOUTS, LIGHTING, RENDERER, SHADING, SHOW, SHOW_VIEWPORT, VIEW
 
 
 # Maya camera display toggles (Maya panel toolbar) -> Blender camera data.
@@ -286,7 +286,7 @@ def state(context, key):
 
 RADIO = {"SHADE_WIRE", "SHADE_SMOOTH", "LIGHT_DEFAULT", "LIGHT_ALL", "LIGHT_FLAT", "RENDER_VP2",
          "RENDER_ENGINE", "RENDER_EEVEE", "RENDER_CYCLES", "TUMBLE_SELECTION", "TUMBLE_COI", "LAYOUT_SINGLE", "LAYOUT_FOUR"}
-SET_KEYS = [s[1] for menu in (VIEW, SHADING, LIGHTING, SHOW, RENDERER, LAYOUTS) for s in menu
+SET_KEYS = [s[1] for menu in (VIEW, SHADING, LIGHTING, SHOW, SHOW_VIEWPORT, RENDERER, LAYOUTS) for s in menu
             if s[0] == "set"] + ["LAYOUT_SINGLE", "LAYOUT_FOUR"]     # the Tool Box / hotbox layouts
 # keys only the panel toolbar uses (ui/panel_toolbar.py)
 TOOLBAR_KEYS = ["FILM_GATE", "RES_GATE", "GATE_MASK", "FIELD_CHART", "SAFE_ACTION", "SAFE_TITLE", "ISOLATE",

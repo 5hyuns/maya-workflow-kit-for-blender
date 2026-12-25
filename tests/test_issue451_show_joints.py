@@ -56,8 +56,8 @@ def _hidden(rig):
 
 
 def test_joints_row_is_the_kit_switch():
-    assert ("set", "SHOW_JOINTS", "Joints") in pmd.SHOW
-    assert not any(r[0] == "prop" and r[-1] == "Joints" for r in pmd.SHOW)
+    assert ("set", "SHOW_JOINTS", "Joints") in pmd.SHOW_VIEWPORT
+    assert not any(r[0] == "prop" and r[-1] == "Joints" for r in pmd.SHOW_VIEWPORT)
 
 
 def test_joints_off_keeps_curve_controls():
