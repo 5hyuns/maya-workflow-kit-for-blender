@@ -70,6 +70,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **setAttr limits** (#1005): a user attribute below its minimum is refused with the same message as deformer attributes.
 - **Quad Draw fill** (#1018): face points run counter-clockwise on screen and are numbered like Maya whatever the dot
   order, and every Quad Draw face gets its own UVs.
+- **Show Last Hidden and Show > All** (#1019): Show Last Hidden leaves the selection as it was (objects and joints),
+  and Show > All keeps the last hidden list.
+- **Playblast size** (#1020): the picture is the view's size times Scale.
+- **Panel Show menu** (#1021): object types are under Show > Viewport, in Maya's groups and order.
 - **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
   Grid is on.
 - **Extrude Local Scale / Rotate and side edges** (#1000): faces scale and rotate about Maya's length-weighted face centre,
