@@ -511,17 +511,24 @@ class ALLSET_OT_time_set_range(bpy.types.Operator):
         return {'FINISHED'}
 
 
-def jump_frame(frames, current, forward):
-    """Maya Next / Previous Key: the first key frame after (before) ``current``; past the last (first) key it goes
-    round to the first (last). None without keys."""
-    whole = sorted({int(round(f)) for f in frames})
-    if not whole:
+def jump_frame(frames, current, forward, span=None):
+    """Maya Next / Previous Key: the first key time after (before) ``current``; past the last (first) key it goes
+    round to the first (last). ``span`` (start, end): only the keys the Time Slider shows, those in the playback
+    range, count (Maya). A key between frames is gone to where it is. None without keys."""
+    times = sorted({round(float(f), 3) for f in frames
+                    if span is None or span[0] - 1e-6 <= f <= span[1] + 1e-6})
+    if not times:
         return None
     if forward:
-        later = [f for f in whole if f > current]
-        return later[0] if later else whole[0]
-    earlier = [f for f in whole if f < current]
-    return earlier[-1] if earlier else whole[-1]
+        later = [f for f in times if f > current + 1e-6]
+        return later[0] if later else times[0]
+    earlier = [f for f in times if f < current - 1e-6]
+    return earlier[-1] if earlier else times[-1]
+
+
+def set_time(scene, t):
+    """Current time ``t``: a time between frames is kept (frame + subframe), like Maya's current time."""
+    scene.frame_float = float(round(t)) if abs(t - round(t)) < 1e-6 else float(t)
 
 
 class ALLSET_OT_key_jump(bpy.types.Operator):
@@ -539,11 +546,13 @@ class ALLSET_OT_key_jump(bpy.types.Operator):
 
     def execute(self, context):
         from ..ui import time_slider
+        from ..ui.time_slider_view import playback_range
+        scene = context.scene
         frames = [f for f, _bd in time_slider.key_frames(time_slider.tick_nodes(context))]
-        frame = jump_frame(frames, context.scene.frame_current, self.next)
+        frame = jump_frame(frames, scene.frame_float, self.next, playback_range(scene))
         if frame is None:
             return {'CANCELLED'}
-        context.scene.frame_current = frame
+        set_time(scene, frame)
         return {'FINISHED'}
 
 
