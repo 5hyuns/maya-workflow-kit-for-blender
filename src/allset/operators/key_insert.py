@@ -4,7 +4,8 @@
 Maya runtime commands:
 InsertKeyTranslate / Rotate / Scale = ``cmds.setKeyframe(insert=True, attribute="translate" / ...)``, InsertKey =
 Insert Key (curves with selected Graph Editor keys, else the Graph Editor's curves, else the selection's),
-Nudge (a moved key replaces the one it lands on; a driven key moves one frame's worth of its driver's value) =
+Nudge (a key landing on another key's time stays just beside it, both kept; a driven key moves one frame's worth of
+its driver's value) =
 ``cmds.keyframe(animation="keys", relative=True, option="over", timeChange=±1)``, SelectNext/PreviousKey
 (from the last selected key: find the next / previous key, select only it, go there).
 
@@ -201,8 +202,8 @@ def passes_keys(fc, xs, dx):
 
 def move_keys(fc, xs, dx, step=1.0, land='REPLACE', tangents=True):
     """The one owner for moving keys in time (Nudge Keys, the script command keyframe -timeChange): the keys at
-    frames ``xs`` move by dx. ``land`` = what a key landing on another key's time does, like Maya: 'REPLACE' (Nudge,
-    as the drags) replaces it (``time_range.clashes``); 'BESIDE' (keyframe -timeChange) keeps both, the moved key just
+    frames ``xs`` move by dx. ``land`` = what a key landing on another key's time does, like Maya: 'REPLACE' (as the
+    drags) replaces it (``time_range.clashes``); 'BESIDE' (Nudge, keyframe -timeChange) keeps both, the moved key just
     beside the other on the side it came from. ``step`` = one frame along the curve's axis. Afterwards the keys take
     Maya's tangent shapes again (``key_scope.after_move``) unless ``tangents`` is False (the caller does that)."""
     pts = fc.keyframe_points
@@ -245,7 +246,7 @@ def _nudge_driven(fc, xs, frames, scene):
     dx = frames * step
     auto = [fc.keyframe_points[i].co.x for i in gdk.auto_indices(fc)]
     auto = [x + dx if _matches(x, xs) else x for x in auto]
-    move_keys(fc, xs, dx, step, tangents=False)
+    move_keys(fc, xs, dx, step, land='BESIDE', tangents=False)
     gdk.keep_auto(fc, {i for i, kp in enumerate(fc.keyframe_points) if _matches(kp.co.x, auto)})
     time_keys._maya_auto(fc)
     fc.update()
@@ -261,7 +262,7 @@ def nudge(context, dx):
             xs = [kp.co.x for kp in fc.keyframe_points if kp.select_control_point]
             if xs:
                 n += len(xs)
-                move_keys(fc, xs, dx)
+                move_keys(fc, xs, dx, land='BESIDE')
         for fc in _driven_curves(context):
             xs = [kp.co.x for kp in fc.keyframe_points if kp.select_control_point]
             if xs:
@@ -272,7 +273,7 @@ def nudge(context, dx):
     for node in time_keys.nodes(context):
         for fc, keys in time_keys.keys_in(node, a, b, 'KEYS'):
             n += len(keys)
-            move_keys(fc, [kp.co.x for kp in keys], dx)
+            move_keys(fc, [kp.co.x for kp in keys], dx, land='BESIDE')
     if n:
         wm = context.window_manager
         if getattr(wm, "allset_time_range_on", False):

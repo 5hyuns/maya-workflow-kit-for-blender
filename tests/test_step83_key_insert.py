@@ -160,7 +160,7 @@ def test_bone_channel_prefix():
 
 def test_move_keys_overwrites_and_nudge_follows_time():
     _ob, fc = _animated()
-    ki.move_keys(fc, [10.0], 10)                       # onto the key at 20: Maya -option over
+    ki.move_keys(fc, [10.0], 10)                       # onto the key at 20: the drags' rule replaces it
     assert [round(kp.co.x) for kp in fc.keyframe_points] == [1, 20, 30]
     assert abs(fc.keyframe_points[1].co.y - 5.0) < 1e-6
     ob, fc = _animated()

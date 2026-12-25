@@ -346,7 +346,7 @@ ENTRIES = {
     "InsertKeyScale": _e("KIT", ("Screen", "allset.insert_key", {"channels": "SCALE"}), note="있는 Scale 곡선에만, 모양 그대로"),
     "NudgeSelectedKeysForward": _e("KIT", ("Screen", "allset.nudge_keys", {"delta": 1}),
                                    note="Graph Editor / Dope Sheet 선택 키, 그 밖 = 선택 노드의 현재 시간 (또는 Shift 범위) 키 + 시간도 같이"),
-    "NudgeSelectedKeysBackward": _e("KIT", ("Screen", "allset.nudge_keys", {"delta": -1}), note="겹치는 키는 덮어씀 (Maya -o over)"),
+    "NudgeSelectedKeysBackward": _e("KIT", ("Screen", "allset.nudge_keys", {"delta": -1}), note="다른 키 시간에 닿으면 그 바로 옆에 놓임, 둘 다 남음 (Maya -o over)"),
     "SelectNextKey": _e("KIT", ("Screen", "allset.select_key", {"direction": "NEXT"}),
                         note="선택 키 (없으면 현재 시간) 다음 키로 가서 그 키만 선택"),
     "SelectPreviousKey": _e("KIT", ("Screen", "allset.select_key", {"direction": "PREVIOUS"})),

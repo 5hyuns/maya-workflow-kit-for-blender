@@ -222,17 +222,18 @@ def shape_key_nodes(context):
 
 
 def set_key(context, breakdown=False, channels="", animated_only=False):
-    """S: key every keyable channel of every node (or the active keying set); ``channels`` = one of CHANNEL_SETS
+    """S: key every keyable channel of every node (or the active keying set); ``breakdown`` (Set Breakdown Key):
+    breakdown keys, on the shapes' keyable attributes too; ``channels`` = one of CHANNEL_SETS
     (Shift+W / E / R) keys only those. ``animated_only`` (Key > Set Key on Animated): only the selected nodes'
-    channels that already have animation, with the same rules (a locked channel is not keyed). Count of channels
-    keyed."""
+    channels that already have animation, their shapes' animated attributes too (a camera's animated Focal Length),
+    with the same rules (a locked channel is not keyed). Count of channels keyed."""
     scene = context.scene
     keytype = 'BREAKDOWN' if breakdown else 'KEYFRAME'
     if animated_only:
         cb = _cb()
         count = 0
         for node in shape_key_nodes(context):
-            for key in selection_keys(node, context):
+            for key in selection_keys(node, context, shape=True):
                 if cb.is_keyable(node, key) and animated(node, key):
                     count += bool(cb.keyframe(node, key, keytype))
         return count
@@ -273,8 +274,9 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
             keys = keyable_channels(node)
         else:
             # the attributes of the deformer and blendShape nodes open in the Channel Box (#339) and of the nodes picked
-            # beside it, on every node that has the same deformer (like a typed value)
-            keys = selection_keys(node, context)
+            # beside it, on every node that has the same deformer (like a typed value); Set Breakdown Key also keys
+            # the shape's keyable attributes (Maya -shape 1: a camera's Focal Length), S and Set Key don't
+            keys = selection_keys(node, context, shape=breakdown)
         for key in keys:
             if (only is None or key in only) and cb.is_keyable(node, key):
                 count += bool(cb.keyframe(node, key, keytype))
@@ -314,13 +316,18 @@ def snap_keys(context, a, b):
     return snap_curves([pair for node in nodes(context) for pair in keys_in(node, a, b, 'CHANNEL')])
 
 
-def convert_keys(pairs, ktype):
+def convert_keys(pairs, ktype, context=None):
     """Maya Convert to Key / Convert to Breakdown on [(fcurve, [keyframe points])]: ``ktype`` 'KEYFRAME' /
-    'BREAKDOWN'; a curve a lock keeps from key-type edits (``key_nodes.may_edit`` 'TANGENT') is left as it is. Every
-    entry (Time Slider, Graph Editor / Dope Sheet Keys menu, Shift+S marking menu) runs this. Count converted."""
+    'BREAKDOWN'; a curve a lock keeps from key-type edits (``key_nodes.may_edit`` 'TANGENT') is left as it is, and so
+    is a channel locked in the Channel Box (Maya converts nothing there). Every entry (Time Slider, Graph Editor / Dope
+    Sheet Keys menu, Shift+S marking menu) runs this. Count converted."""
+    from .key_nodes import channel_box_locked
+    held = set()
+    for node in nodes(context):
+        held |= channel_box_locked(node)
     n = 0
     for fc, pts in pairs:
-        if not may_edit(fc, 'TANGENT'):
+        if not may_edit(fc, 'TANGENT') or fc.as_pointer() in held:
             continue
         for kp in pts:
             kp.type = ktype
@@ -330,7 +337,7 @@ def convert_keys(pairs, ktype):
 
 def set_key_type(context, a, b, ktype):
     """Time Slider Convert to Key / Breakdown: the selection's keys in the range (``convert_keys``)."""
-    return convert_keys([p for node in nodes(context) for p in keys_in(node, a, b)], ktype)
+    return convert_keys([p for node in nodes(context) for p in keys_in(node, a, b)], ktype, context)
 
 
 def inbetween(context, frame, delta):

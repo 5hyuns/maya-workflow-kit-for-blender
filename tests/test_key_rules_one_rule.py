@@ -270,16 +270,18 @@ def test_a_locked_layer_drag_says_so():
 
 # --- what a moved key replaces ------------------------------------------------------------------------------------
 
-def test_slider_drag_and_nudge_replace_the_same_key():
+def test_slider_drag_replaces_the_key_a_nudge_keeps():
+    """A Time Slider drag onto another key replaces it; Nudge Keys keeps both (Maya keyframe -option over)."""
     ob = _fresh()
     _pick(ob, (10,))
     with Editor():
         insert.nudge(bpy.context, 10)
     nudged = _keys(ob)
+    assert len(nudged) == 3 and 19.95 < nudged[1][0] < 20 and nudged[2] == (20, 8), nudged
     ob = _fresh()
     fc = _fc(ob)
     time_range.Drag([(fc, [1])], 10, 10).finish('MOVE', 10, 20)
-    assert nudged == _keys(ob) == [(1, 0), (20, 5)], (nudged, _keys(ob))
+    assert _keys(ob) == [(1, 0), (20, 5)], _keys(ob)
 
 
 def test_a_graph_drag_replaces_the_key_it_is_dropped_on():

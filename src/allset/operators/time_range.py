@@ -4,9 +4,10 @@
 
 The maths is bpy-free (``zone``, ``map_frame``, ``new_range``); ``Drag`` edits the F-curves of the range's keys from
 a snapshot of every key on each update, because sorting moves the points and a KeyframePoint reference would then
-point at another key. ``clashes`` is the one rule for which keys a moved key replaces (the Time Slider range, Nudge
-Keys and the Graph Editor drags). While dragging the points are only sorted (``keyframe_points.sort`` + ``handles_recalc``):
-``FCurve.update()`` also merges keys on the same frame, which would eat a key the range passes over.
+point at another key. ``clashes`` is the one rule for which keys a moved key replaces (the Time Slider range and the
+Graph Editor drags; Nudge Keys keeps both keys, ``key_insert.move_keys``). While dragging the points are only sorted
+(``keyframe_points.sort`` + ``handles_recalc``): ``FCurve.update()`` also merges keys on the same frame, which would
+eat a key the range passes over.
 """
 
 from bisect import bisect_left

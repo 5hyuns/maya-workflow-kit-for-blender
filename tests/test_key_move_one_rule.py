@@ -1,6 +1,6 @@
 """Moving keys in time follows one rule from Nudge Keys, the Time Slider and Graph Editor drags and the script command
-keyframe -timeChange, like Maya: a dragged or nudged key replaces the key it lands on, keyframe -timeChange keeps both
-keys (the moved one just beside the other) and refuses to pass a key unless -option over; a locked channel keeps its
+keyframe -timeChange, like Maya: a dragged key replaces the key it lands on, Nudge Keys and keyframe -timeChange keep
+both keys (the moved one just beside the other) and refuses to pass a key unless -option over; a locked channel keeps its
 keys; the keys take Maya's tangent shapes again after the move."""
 
 from importlib import import_module
@@ -43,13 +43,18 @@ def _cmds(ob, **kw):
 
 
 def test_a_key_moved_onto_another_key():
-    """Drags and Nudge Keys replace the key at the time they land on; keyframe -timeChange keeps both keys."""
+    """A drag replaces the key at the time it lands on; Nudge Keys and keyframe -timeChange keep both keys, the moved
+    one just beside the other (Maya keyframe -option over)."""
+    ob = _fresh()
+    _graph_drag(ob, 10.0)
+    assert _keys(ob) == [(1, 0), (20, 5)], ("graph drag", _keys(ob))
     for name, run in (("graph nudge", lambda ob: _graph_nudge_by(ob, 10)),
-                      ("time slider nudge", lambda ob: _slider_nudge_by(ob, 10)),
-                      ("graph drag", lambda ob: _graph_drag(ob, 10.0))):
+                      ("time slider nudge", lambda ob: _slider_nudge_by(ob, 10))):
         ob = _fresh()
         run(ob)
-        assert _keys(ob) == [(1, 0), (20, 5)], (name, _keys(ob))
+        got = _keys(ob)
+        assert len(got) == 3 and got[0] == (1, 0) and got[2] == (20, 8), (name, got)
+        assert got[1][1] == 5 and 19.95 < got[1][0] < 20, (name, got)
     for kw in ({"tc": 20}, {"r": True, "tc": 10}, {"tc": 20, "o": "over"}):
         ob = _fresh()
         assert _cmds(ob, **kw) == 1, kw

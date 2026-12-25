@@ -15,7 +15,8 @@ Who may edit a key (``may_edit``, ``editable``), like Maya:
 CHANNEL = edits that name a node's channels: the Time Slider's drag / Delete / Cut / Snap / Inbetween and the Key menu.
 KEYS = moving, adding or deleting picked keys: the Graph Editor (drag, Stats fields), Nudge Keys. PLUG = the script
 command ``keyframe -edit`` on a node's attribute (``pCube1.tx``): the Channel Box lock keeps it out, a layer lock does
-not (it edits the BaseAnimation curve then: ``plug_curve``). TANGENT = tangent and key types.
+not (it edits the BaseAnimation curve then: ``plug_curve``). TANGENT = tangent and key types (key types also stay
+on a channel locked in the Channel Box: ``time_keys.convert_keys``).
 Paste: in a key editor CHANNEL, from the Time Slider and the Key menu KEYS.
 Blender's own key commands know only Lock Channel: ``locks_held`` puts the other locks on the curves while one runs.
 Used by key_scope and time_keys (which re-exports these names for key_insert, graph_key_menu and ui/time_slider).
