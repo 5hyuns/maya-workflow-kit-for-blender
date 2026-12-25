@@ -529,7 +529,7 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
                     if name is not None:
                         selected = joint_selection.select(context, ob, name, event.shift, event.ctrl)
                         return self._finish_pick(context, event, selected)
-                return {'PASS_THROUGH'}
+                return ALLSET_OT_select_priority._toggle_pick(self, context, event, mouse)
             if context.mode == 'POSE':
                 # Priority can be disabled without disabling direct joint selection in the rig.
                 ob = context.active_object
@@ -538,7 +538,7 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
                     selected = joint_selection.select(context, ob, name, event.shift, event.ctrl)
                     return self._finish_pick(context, event, selected)
                 return self._pose_miss(context, event, ob, mouse)
-            return {'PASS_THROUGH'}
+            return ALLSET_OT_select_priority._toggle_pick(self, context, event, mouse)
         ob = context.scene.objects[best[0]]
         if ob.type == 'ARMATURE':
             name = pick_joint(context, ob, mouse, radius)
@@ -553,6 +553,26 @@ class ALLSET_OT_select_priority(bpy.types.Operator):
             apply(context, ob, event.shift, event.ctrl)
             selected = ob.select_get()
         return self._finish_pick(context, event, selected)
+
+    def _toggle_pick(self, context, event, mouse):
+        """An Object-mode Shift+click that no kit pick took: Blender's pick with Maya's toggle. Blender's toggle
+        first makes a selected object that is not the active one active and keeps it; Maya takes it out of the
+        selection at once (the lead stays). Any other click passes through to Blender's own pick."""
+        if context.mode != 'OBJECT' or not event.shift or event.ctrl:
+            return {'PASS_THROUGH'}
+        view_layer = context.view_layer
+        before = {o.name for o in context.selected_objects}
+        lead = view_layer.objects.active
+        res = native_pick(context, mouse, True, False)
+        if 'FINISHED' not in res:
+            return {'PASS_THROUGH'} if 'PASS_THROUGH' in res else {'CANCELLED'}
+        active = view_layer.objects.active
+        if ({o.name for o in context.selected_objects} == before and active is not None and active != lead
+                and active.name in before):
+            active.select_set(False)
+            view_layer.objects.active = lead if lead is not None and lead.select_get() else None
+        active = view_layer.objects.active
+        return ALLSET_OT_select_priority._finish_pick(self, context, event, active is not None and active.select_get())
 
     def _pose_miss(self, context, event, ob, mouse):
         """A Pose-mode click that hit no control (#171). Maya has no selection mode to leave: a click whose
