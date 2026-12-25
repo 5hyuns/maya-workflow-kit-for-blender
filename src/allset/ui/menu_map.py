@@ -1104,6 +1104,7 @@ OBJECT_MODE = {
     "Edit Mesh/Extrude": ('ALL', 'FACE'),
     "Mesh/Fill Hole": ('ALL', 'EDGE'),
     "Mesh/Quadrangulate": ('ALL', 'FACE'),
+    "Mesh/Unsmooth": ('ALL', 'FACE'),             # like Maya, unsmooths the selected meshes
     # Maya's UV projections convert an object selection to all its faces
     # (Maya 2026); Automatic / Contour Stretch / Planar / Cylindrical / Spherical do that in their own operator
     # (the UV Editor's Create menu runs the same one).
