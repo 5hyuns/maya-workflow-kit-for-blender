@@ -167,7 +167,7 @@ def test_hide_show_last_and_selected():
     _vis('HIDE_UNSELECTED')                 # hides c (a is already hidden)
     assert c.hide_viewport and not b.hide_viewport
     _vis('SHOW_LAST')                       # last hide = c only
-    assert not c.hide_viewport and a.hide_viewport and c.select_get()
+    assert not c.hide_viewport and a.hide_viewport and not c.select_get()   # Maya: the selection stays as it is
     bpy.context.view_layer.objects.active = a   # e.g. picked in the Outliner
     _vis('SHOW_SELECTED')
     assert not a.hide_viewport and a.select_get()

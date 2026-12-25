@@ -178,11 +178,13 @@ def _outliner_pick(context, view_layer):
     return out or None
 
 
-def _show(objects, view_layer, select=True):
+def _show(objects, view_layer, select=True, keep_last=False):
+    """Show ``objects`` (and select them with ``select``); ``keep_last``: they stay in the "last hidden" set (Maya's
+    Show > All leaves that set as it was)."""
     shown = 0
     for ob in objects:
         ob.hide_viewport = False
-        for key in (KEPT, LAST):
+        for key in ((KEPT,) if keep_last else (KEPT, LAST)):
             if key in ob:
                 del ob[key]
         if not select:
@@ -288,10 +290,10 @@ def apply(context, action, dependent=None, kind='NONE'):
         picks = hidden_picks(context)               # hidden while selected, and still the selection
         return _show([ob for ob in hidden if ob in picks or ob == act], vl) + sum(
             joint_visibility.show_roots(ob) for ob in skeletons)
-    if action == 'SHOW_LAST':        # the last hide may have been joints (Pose / Edit mode)
-        return _show([ob for ob in hidden if LAST in ob], vl) + joint_visibility.show_last(context, in_mode=False)
+    if action == 'SHOW_LAST':        # the last hide may have been joints (Pose / Edit mode); the selection stays
+        return _show([ob for ob in hidden if LAST in ob], vl, select=False) + joint_visibility.show_last(context)
     if action == 'SHOW_ALL':         # hidden joints too
-        return _show(hidden, vl, select=False) + joint_visibility.show_all(context)
+        return _show(hidden, vl, select=False, keep_last=True) + joint_visibility.show_all(context)
     if action == 'HIDE_ALL':
         return _hide([ob for ob in objs if not _hidden(ob)], objs)
     if action == 'HIDE_TYPE':
@@ -312,9 +314,9 @@ def _apply_joints(context, action, kind):
     others = [ob for ob in objs if ob.session_uid not in editing]
     hidden = [ob for ob in others if ob.hide_viewport]
     if action == 'SHOW_LAST':
-        return _show([ob for ob in hidden if LAST in ob], vl) + joint_visibility.show_last(context, in_mode=False)
+        return _show([ob for ob in hidden if LAST in ob], vl, select=False) + joint_visibility.show_last(context)
     if action == 'SHOW_ALL':
-        return _show(hidden, vl, select=False) + joint_visibility.show_all(context)
+        return _show(hidden, vl, select=False, keep_last=True) + joint_visibility.show_all(context)
     if action == 'SHOW_TYPE':
         n = _show([ob for ob in of_kind(context, kind) if ob.hide_viewport and ob.session_uid not in editing], vl,
                   select=False)

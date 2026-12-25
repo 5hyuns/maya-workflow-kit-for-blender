@@ -92,7 +92,7 @@ def test_selection_highlighting_off_draws_no_wire():
     assert ctx.space_data.overlay.show_outline_selected is False and wire.highlighted(ctx) == []
     pm.apply(ctx, "SELECTION_HILITE")
     assert ctx.space_data.overlay.show_outline_selected is True
-    assert ("set", "SELECTION_HILITE", "Selection Highlighting") in pmd.SHOW
+    assert ("set", "SELECTION_HILITE", "Selection Highlighting") in pmd.SHOW_VIEWPORT
 
 
 def test_pose_mode_control_pick_doesnt_highlight_the_child_mesh():
@@ -135,7 +135,7 @@ def test_nurbs_curves_hides_curve_shaped_bone_controls_and_back():
 def test_show_menu_row_icon_equals_view_flag_equals_controls():
     rig, _body = _rig()
     ctrl = rig.pose.bones["ctrl"]
-    assert ("set", "SHOW_NURBS_CURVES", "NURBS Curves") in pmd.SHOW
+    assert ("set", "SHOW_NURBS_CURVES", "NURBS Curves") in pmd.SHOW_VIEWPORT
     space = SimpleNamespace(type='VIEW_3D', show_object_viewport_curve=True, shading=None, overlay=None)
     ctx = SimpleNamespace(space_data=space, scene=bpy.context.scene)
     assert pm.state(ctx, "SHOW_NURBS_CURVES") is True

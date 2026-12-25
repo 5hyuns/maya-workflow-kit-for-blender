@@ -79,7 +79,7 @@ def test_hide_selection_hides_the_joint_and_the_joints_below():
     assert _selected(arm) == [], "hidden joints are deselected"
 
 
-def test_show_last_hidden_brings_back_the_hidden_joint_selected():
+def test_show_last_hidden_brings_back_the_hidden_joint():
     arm, n = _chain()
     _pick(arm, [n[2]])
     _vis('HIDE')
@@ -88,7 +88,7 @@ def test_show_last_hidden_brings_back_the_hidden_joint_selected():
     assert _hidden(arm) == sorted([n[2], n[3], n[4]])
     _vis('SHOW_LAST')
     assert _hidden(arm) == sorted([n[2], n[3]]), _hidden(arm)
-    assert n[4] in _selected(arm)
+    assert _selected(arm) == [], "the joint comes back unselected (Maya keeps the selection)"
 
 
 def test_show_last_hidden_from_object_mode():

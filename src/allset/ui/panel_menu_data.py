@@ -148,19 +148,26 @@ LIGHTING = [
 ]
 
 # Maya object type -> SpaceView3D.show_object_viewport_<type> (None = no Blender filter, "@" = an overlay flag,
-# "!" = a kit ``set`` key: ui/panel_state.state / apply).
-SHOW_TYPES = (
-    ("Controllers", None), ("NURBS Curves", "!SHOW_NURBS_CURVES"), ("NURBS Surfaces", "surf"),
-    ("NURBS CVs", None), ("NURBS Hulls", None), ("Polygons", "mesh"), ("Subdiv Surfaces", None),
-    ("Planes", None), ("Lights", "!SHOW_LIGHTS"), ("Cameras", "!SHOW_CAMERAS"), ("Image Planes", "!SHOW_IMAGE_PLANES"),
-    ("Joints", "!SHOW_JOINTS"), ("IK Handles", "!SHOW_IK_HANDLES"), ("Deformers", "lattice"), ("Dynamics", None),
-    ("Particle Instancers", None), ("Fluids", "volume"), ("Hair Systems", "curves"),
-    ("Follicles", None), ("nCloths", None), ("nParticles", None), ("nRigids", None),
-    ("Dynamic Constraints", None), ("Locators", "!SHOW_LOCATORS"), ("Dimensions", None),
-    ("Pivots", "@show_object_origins"), ("Handles", None), ("Texture Placements", None),
-    ("Strokes", None), ("Motion Trails", "@show_motion_paths"), ("Plugin Shapes", None),
-    ("Clip Ghosts", None), ("Grease Pencil", "grease_pencil"),
+# "!" = a kit ``set`` key: ui/panel_state.state / apply). Maya's Show > Viewport submenu: its groups, in its order.
+SHOW_GROUPS = (
+    ("Curves & Surfaces", (
+        ("Construction Planes", None), ("Dimensions", None), ("NURBS Curves", "!SHOW_NURBS_CURVES"),
+        ("NURBS CVs", None), ("NURBS Surfaces", "surf"), ("NURBS Hulls", None), ("Polygons", "mesh"),
+        ("Subdiv Surfaces", None))),
+    ("FX", (
+        ("Dynamics", None), ("Dynamic Constraints", None), ("Fluids", "volume"), ("Follicles", None),
+        ("Hair Systems", "curves"), ("nCloths", None), ("nParticles", None), ("nRigids", None),
+        ("Particle Instancers", None))),
+    ("Rigging & Animation", (
+        ("Clip Ghosts", None), ("Controllers", None), ("Deformers", "lattice"), ("Handles", None),
+        ("IK Handles", "!SHOW_IK_HANDLES"), ("Joints", "!SHOW_JOINTS"), ("Locators", "!SHOW_LOCATORS"),
+        ("Motion Trails", "@show_motion_paths"), ("Pivots", "@show_object_origins"))),
+    ("Lighting, Shading & Rendering", (
+        ("Cameras", "!SHOW_CAMERAS"), ("Image Planes", "!SHOW_IMAGE_PLANES"), ("Lights", "!SHOW_LIGHTS"),
+        ("Strokes", None), ("Texture Placements", None))),
 )
+SHOW_TYPES = tuple(row for _group, rows in SHOW_GROUPS for row in rows) + (
+    ("Grease Pencil", "grease_pencil"), ("Plugin Shapes", None))
 ALL_TYPES = ("mesh", "curve", "surf", "meta", "font", "curves", "pointcloud", "volume", "armature",
              "lattice", "empty", "grease_pencil", "camera", "light", "speaker", "light_probe")
 
@@ -175,19 +182,25 @@ def _show_row(label, target):
     return ("prop", "space", f"show_object_viewport_{target}", label)
 
 
+SHOW_VIEWPORT = [
+    *[row for group, rows in SHOW_GROUPS for row in (_sep(group), *[_show_row(label, t) for label, t in rows])],
+    _sep("Viewport Utilities"),
+    ("prop", "overlay", "show_text", "HUD"),
+    _grey("Hold-Outs"),
+    ("set", "GRID", "Grid"),               # Maya grid (ui/maya_grid.py)
+    ("prop", "space", "show_gizmo", "Manipulators"),
+    ("set", "SELECTION_HILITE", "Selection Highlighting"),   # kit wire + Blender outline
+    _sep("Plugins"),
+    _show_row("Grease Pencil", "grease_pencil"),
+    _show_row("Plugin Shapes", None),
+]
+
 SHOW = [
     ("menu", "Isolate Select", "ALLSET_MT_panel_isolate"),
     _sep(),
+    ("menu", "Viewport", "ALLSET_MT_panel_show_viewport"),     # the object types of the view (Maya 2026)
     ("set", "SHOW_ALL", "All"),
     ("set", "SHOW_NONE", "None"),
-    _sep(),
-    *[_show_row(label, t) for label, t in SHOW_TYPES],
-    _sep(),
-    ("prop", "space", "show_gizmo", "Manipulators"),
-    ("set", "GRID", "Grid"),               # Maya grid (ui/maya_grid.py)
-    ("prop", "overlay", "show_text", "HUD"),
-    _grey("Hold-Outs"),
-    ("set", "SELECTION_HILITE", "Selection Highlighting"),   # kit wire + Blender outline
 ]
 
 ISOLATE = [
@@ -317,6 +330,7 @@ MENUS = {
     "ALLSET_MT_panel_lighting": ("Lighting", LIGHTING),
     "ALLSET_MT_panel_show": ("Show", SHOW),
     "ALLSET_MT_panel_isolate": ("Show/Isolate Select", ISOLATE),
+    "ALLSET_MT_panel_show_viewport": ("Show/Viewport", SHOW_VIEWPORT),
     "ALLSET_MT_panel_renderer": ("Renderer", RENDERER),
     "ALLSET_MT_panel_panels": ("Panels", PANELS),
     "ALLSET_MT_panel_layouts": ("Panels/Layouts", LAYOUTS),

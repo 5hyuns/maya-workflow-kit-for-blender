@@ -844,17 +844,17 @@ PANEL_MENU = {
     _PM + "Lighting/Use No Lights": (
         "Use Flat Lighting", "Blender's views always light the scene (studio, flat or scene lights): Use Flat Lighting "
         "shows the plain colours."),
-    **{_PM + f"Show/{t}": _NO_FILTER for t in (
-        "Controllers", "Subdiv Surfaces", "Planes", "Dynamics", "Particle Instancers",
+    **{_PM + f"Show/Viewport/{t}": _NO_FILTER for t in (
+        "Controllers", "Subdiv Surfaces", "Construction Planes", "Dynamics", "Particle Instancers",
         "Follicles", "nCloths", "nParticles", "nRigids", "Dynamic Constraints", "Dimensions", "Handles",
         "Texture Placements", "Strokes", "Plugin Shapes", "Clip Ghosts")},
     # #104: in Blender 4.5 overlay display_handle NONE and vertex_opacity 0 change no pixel of a
     # NURBS surface / curve hull or CVs in Edit Mode, so no overlay toggle can stand in for these
-    **{_PM + f"Show/{t}": (
+    **{_PM + f"Show/Viewport/{t}": (
         "Edit Mode", "Blender draws a curve's or surface's control points and control polygon (hull) only in Edit "
         "Mode, and always there: they can't be shown in Object Mode or hidden per view.") for t in (
         "NURBS CVs", "NURBS Hulls")},
-    _PM + "Show/Hold-Outs": (
+    _PM + "Show/Viewport/Hold-Outs": (
         "Object Properties > Visibility > Holdout", "Blender holdouts are a render setting per object / collection; "
         "views don't filter them."),
     _PM + "Renderer/Legacy Default Viewport": (

@@ -25,13 +25,13 @@ def test_main_uv_delete_uvs_works_like_the_marking_menu():
 
 
 def test_show_rows_for_ik_handles_and_image_planes():
-    rows = {r[-1]: r for r in panel_menu_data.SHOW if r[0] != "-"}
+    rows = {r[-1]: r for r in panel_menu_data.SHOW_VIEWPORT if r[0] != "-"}
     assert rows["IK Handles"][:2] == ("set", "SHOW_IK_HANDLES")
     assert rows["Image Planes"][:2] == ("set", "SHOW_IMAGE_PLANES")
     for label in ("IK Handles", "Image Planes"):
-        assert not notices.greyed_notice(panel_menu_data.item_path("ALLSET_MT_panel_show", label)), label
+        assert not notices.greyed_notice(panel_menu_data.item_path("ALLSET_MT_panel_show_viewport", label)), label
     for label in ("NURBS CVs", "NURBS Hulls"):            # Blender draws control points only in Edit Mode
-        assert notices.greyed_notice(panel_menu_data.item_path("ALLSET_MT_panel_show", label)), label
+        assert notices.greyed_notice(panel_menu_data.item_path("ALLSET_MT_panel_show_viewport", label)), label
 
 
 def test_show_ik_handles_hides_only_its_own():
