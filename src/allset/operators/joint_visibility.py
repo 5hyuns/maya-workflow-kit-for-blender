@@ -156,9 +156,9 @@ def _hide(ob, bones):
         _select(ob, b, False)
 
 
-def _show(ob, bones, select):
+def _show(ob, bones, select, keep_last=False):
     for b in bones:
-        for key in (OWN, LAST, KEPT):
+        for key in ((OWN, KEPT) if keep_last else (OWN, LAST, KEPT)):
             if key in b:
                 del b[key]
         if select:
@@ -171,18 +171,19 @@ def show_all(context, in_mode=False):
     for ob in _armatures(context, in_mode):
         normalize(ob)
         n += sum(1 for b in _bones(ob) if _hidden_now(ob, b))
-        _show(ob, [b for b in _bones(ob) if b.get(OWN)], select=False)
+        _show(ob, [b for b in _bones(ob) if b.get(OWN)], select=False, keep_last=True)
         apply(ob)
     return n
 
 
 def show_last(context, in_mode=False):
-    """The joints the latest hide hid come back selected (Show Last Hidden); returns their count."""
+    """The joints the latest hide hid come back (Show Last Hidden; the selection stays as it is, like Maya);
+    returns their count."""
     n = 0
     for ob in _armatures(context, in_mode):
         normalize(ob)
         last = [b for b in _bones(ob) if b.get(LAST)]
-        _show(ob, last, select=ob.mode in {'POSE', 'EDIT'})
+        _show(ob, last, select=False)
         apply(ob)
         n += len(last)
     return n
