@@ -214,8 +214,9 @@ def test_new_joints_rotate_xyz():
 
 def test_a_joint_saved_with_bone_mode_xyz_keeps_its_pose():
     """A joint whose bone Euler mode is 'XYZ' (files saved before this rule): its pose and Rotate values stay, and it
-    reads the Maya order that mode turns it in (a Joint Tool joint: zxy; a script joint along X: yxz)."""
-    for scene, want in (("Joint Tool chain along X", 'ZXY'), ("script chain along X", 'YXZ')):
+    reads the Maya order that mode turns it in (a Joint Tool joint and a script joint along X, whose bones are rolled
+    onto their axes the same way: zxy)."""
+    for scene, want in (("Joint Tool chain along X", 'ZXY'), ("script chain along X", 'ZXY')):
         pb = _joint(scene)
         pb.rotation_mode = 'XYZ'
         pb.rotation_euler = [math.radians(x) for x in (5.0, 15.0, 25.0)]

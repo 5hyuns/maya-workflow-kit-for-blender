@@ -227,6 +227,43 @@ def joint_channel_sign(pb, kind, axis):
     return joint_axis_map(pb)[0][axis][1] if kind == "ROT" else 1.0
 
 
+# --- a curve as a Maya channel: the animation clipboard copies and pastes channels, like Maya (rotateX onto rotateX)
+# A joint's Rotate / Scale curve is the bone component its channel lies on (``joint_channel_index``), its values the
+# channel's turned by ``joint_channel_sign``; any other curve is its own channel. A joint whose axes don't lie on its
+# bone's (``joint_axis_map`` not aligned) mixes its Rotate over three curves: they stay bone curves.
+
+_CURVE_KINDS = {"rotation_euler": "ROT", "scale": "SCALE"}
+
+
+def _channel_kind(node, path, index):
+    kind = _CURVE_KINDS.get(path.rsplit(".", 1)[-1])
+    if kind is None or not is_bone(node) or not 0 <= index < 3:
+        return None
+    if kind == "ROT" and (node.rotation_mode not in MAYA_ROTATE_ORDERS or not joint_axis_map(node)[1]):
+        return None
+    return kind
+
+
+def curve_channel(node, path, index):
+    """(channel axis, sign) of component ``index`` of ``node``'s curve ``path`` ("rotation_euler", or ending so): a
+    joint's Rotate / Scale curve gives the Maya axis it keys and the sign that turns its values into that channel's
+    values; any other curve (index, 1.0)."""
+    kind = _channel_kind(node, path, index)
+    if kind is None:
+        return index, 1.0
+    axis = joint_curve_axis(node, kind, index)
+    return axis, joint_channel_sign(node, kind, axis)
+
+
+def channel_curve(node, path, axis):
+    """(component index, sign) of ``node``'s curve ``path`` that keys channel ``axis`` (the inverse of
+    ``curve_channel``)."""
+    kind = _channel_kind(node, path, axis)
+    if kind is None:
+        return axis, 1.0
+    return joint_channel_index(node, kind, axis), joint_channel_sign(node, kind, axis)
+
+
 # --- Rotate Order: one owner for the Channel Box and Attribute Editor menus, setAttr / getAttr .rotateOrder, Reorder
 # Rotation, new joints, Mirror Joints and rig FBX import ---------------------------------------------------------------
 # Maya's rotate order xyz turns about X first, then Y, then Z: Blender's Euler mode 'XYZ' does the same, so an object's

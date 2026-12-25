@@ -328,13 +328,36 @@ def copy_scope(context, scope, method="Keys", pad=0.0, inside=None):
     return _fill_clipboard(copied, span, origin)
 
 
+def signed_records(recs, sign):
+    """Key records with their values (and handle heights) times ``sign``."""
+    if sign > 0.0:
+        return recs
+    return [(r[0], -r[1]) + tuple(r[2:6]) + ((r[6][0], -r[6][1]), (r[7][0], -r[7][1])) for r in recs]
+
+
+def clip_curve(node, part, rel, axis):
+    """(component index, sign) of ``node``'s curve that a clipboard curve ``(part, rel, axis)`` pastes into: the
+    clipboard holds channels, like Maya (a joint's Rotate X keys paste onto Rotate X, with its values,
+    ``cb_nodes.channel_curve``)."""
+    if part != "node":
+        return axis, 1.0
+    from ..ui import cb_nodes
+    return cb_nodes.channel_curve(node, rel, axis)
+
+
 def _fill_clipboard(copied, span, origin):
-    """``copied`` = [(CurveRef, key records)] becomes the animation clipboard. Count of keys."""
+    """``copied`` = [(CurveRef, key records)] becomes the animation clipboard: per node {(part, relative path,
+    channel axis): key records in the channel's values} (``clip_curve``). Count of keys."""
+    from ..ui import cb_nodes
     per_node = {}
     n = 0
     for ref, recs in copied:
         if recs:
-            per_node.setdefault(ref.node.as_pointer(), {})[ref.key] = recs
+            part, rel, index = ref.key
+            sign = 1.0
+            if part == "node":
+                index, sign = cb_nodes.curve_channel(ref.node, rel, index)
+            per_node.setdefault(ref.node.as_pointer(), {})[(part, rel, index)] = signed_records(recs, sign)
             n += len(recs)
     _CLIPBOARD.update(nodes=list(per_node.values()), span=span, start=origin)
     return n
@@ -378,7 +401,8 @@ def _target_curve(node, part, rel, index, t0):
         getattr(node, "data", None) if part == "data" else getattr(getattr(node, "data", None), "shape_keys", None))
     if owner is None:
         return None
-    path = pre + rel
+    # a joint's curve (".rotation_euler" after its bone path) onto an object and back: the same attribute, like Maya
+    path = (pre + (rel if rel[:1] in (".", "[") else "." + rel)) if pre else rel.lstrip(".")
     if part == "driver":
         ad = owner.animation_data
         return ad.drivers.find(path, index=index) if ad is not None else None
@@ -433,14 +457,16 @@ def paste_scope(context, frame=None, time_range="Current", start=0.0, end=10.0, 
         if curves is None:
             break
         held = channel_box_locked(node) if edit == 'CHANNEL' else ()
-        for (part, rel, index), recs in curves.items():
+        for (part, rel, axis), recs in curves.items():
+            index, sign = clip_curve(node, part, rel, axis)
+            recs = signed_records(recs, sign)
             fc = _target_curve(node, part, rel, index, t + time_offset + recs[0][0])
             if fc is None:
                 continue
             if not may_edit(fc, edit, held):
                 drop_empty(fc)          # made just now
                 continue
-            dv = value_offset * value_unit(fc)
+            dv = sign * value_offset * value_unit(fc)
             pts = list(fc.keyframe_points)
             if method == "Insert":
                 _remove_points(fc, [kp for kp in pts if abs(kp.co.x - t) <= EPS])
