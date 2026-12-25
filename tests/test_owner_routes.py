@@ -324,9 +324,7 @@ def _rows_key_moves():
         "Shift+0 (Nudge Keys)": nudge_key,
         "script keyframe -timeChange": keyframe_tc,
     }
-    lands = {
-        "Graph Editor nudge": graph_nudge,
-        "Time Slider Nudge Keys": slider_nudge,
+    lands = {           # Nudge Keys keeps both keys (move_keys 'BESIDE', the "Move keys in time" row)
         "Graph Editor drag": rules._graph_drag,
         "Time Slider drag": rules._slider_drag,
     }
