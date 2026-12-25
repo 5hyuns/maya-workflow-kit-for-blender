@@ -50,6 +50,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
+  Grid is on.
 - **Extrude Local Scale / Rotate and side edges** (#1000): faces scale and rotate about Maya's length-weighted face centre,
   and the side edges always run from the old vertex to the new one.
 - **Conform and Reverse** (#1001): Conform follows the direction most faces of a piece have and selects the faces it
