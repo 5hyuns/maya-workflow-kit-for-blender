@@ -50,6 +50,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **UV Grow and Convert Selection** (#996): Grow / Shrink on UVs (menu, > / <, marking menu) follow the Select menu's rule
+  and stop at UV cuts; Convert Selection goes to what the selection touches.
+- **UV Editor Select All / Inverse in Object Mode** (#997): they select or invert objects, like Maya.
+- **3D Cut and Sew** (#998): Ctrl+click sews like Sew UV Edges; the UVs meet halfway and shells stay in place.
+- **Unfold** (#999): each shell keeps its own UV area.
 - **Next / Previous Key** (#993): . and , go through the keys in the playback range only, round to the first key after
   the last, and stop on a key between frames at its own time.
 - **Next / Previous Frame** (#994): Alt+. and Alt+, go round the playback range, and from outside it go to its start or end.
