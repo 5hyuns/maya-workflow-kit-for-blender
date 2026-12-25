@@ -16,8 +16,8 @@ from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
 from . import multi_cut, poly_draw, preselect, quad_draw_symmetry
-from .quad_draw_geometry import (DOT_LAYER, _indices, clear_dots, component_loop, dot_layer, dots, fill_face,
-                                 width_preview)
+from .quad_draw_geometry import (DOT_LAYER, _indices, clear_dots, component_loop, dot_layer, dots, face_uvs,
+                                 fill_face, fill_ring, width_preview)
 from .quad_draw_surface import _screen_xy, _ui_scale, reference_objects, surface_offset
 
 TOOL = "allset.quad_draw_tool"
@@ -242,6 +242,7 @@ def fill_plan(context, region, rv3d, mouse, ob):
     ring=screen.plan(mouse,visible)
     if ring is None:
         return None
+    ring=fill_ring(ring,screen.xy,mouse)
     if context.scene.allset_symmetry.on and context.scene.allset_symmetry.about=='TOPOLOGY':
         info=topology_preview(context,ob)
         if info and any(c.bm.verts[i].link_faces and i not in info['pairs'] for i in ring):return None
@@ -261,16 +262,23 @@ def fill_plan(context, region, rv3d, mouse, ob):
     return list(ring),[Vector(c.co[i]) for i in ring]
 
 
-def apply_fill(ob, ring):
+def apply_fill(ob, ring, renumber=True):
     """Make the fill face through vertex indices ``ring`` (``fill_plan``); its dots become plain vertices. Returns the
-    face or None."""
+    face or None. Like Maya: the face points run in ``ring`` order, a mesh's first face from ``ring[0]``, a later one
+    from the last point; with ``renumber`` the dots become the mesh's last points, numbered in ``ring`` order."""
     bm = bmesh.from_edit_mesh(ob.data)
     bm.verts.ensure_lookup_table()
-    verts = [bm.verts[i] for i in ring]
-    face = fill_face(bm, verts)
+    first = not bm.faces
+    lay = dot_layer(bm)
+    if renumber and lay is not None:
+        ring = _renumber_dots(bm, lay, ring)
+    order = [bm.verts[i] for i in ring]
+    if not first:
+        order = order[-1:] + order[:-1]
+    face = fill_face(bm, order)
     if face is None:
         return None
-    lay = dot_layer(bm)
+    face_uvs(bm, [face])
     for v in face.verts:
         if lay is not None:
             v[lay] = 0
@@ -279,6 +287,27 @@ def apply_fill(ob, ring):
     bmesh.update_edit_mesh(ob.data)
     preselect.invalidate()
     return face
+
+
+def _renumber_dots(bm, lay, ring):
+    """Put the dots of ``ring`` after the mesh's points, in ``ring`` order (other dots after them), like the points
+    Maya adds with a fill. Reorders ``bm.verts`` (held BMVert wrappers then point at other vertices); returns
+    ``ring`` as new indices."""
+    bm.verts.index_update()
+    loose = lambda v: v[lay] and not v.link_edges
+    used = {}
+    for i in ring:
+        if loose(bm.verts[i]):
+            used.setdefault(i, len(used))
+    if not used:
+        return list(ring)
+    group = lambda v: (1, used[v.index]) if v.index in used else ((2, v.index) if loose(v) else (0, v.index))
+    order = sorted(range(len(bm.verts)), key=lambda i: group(bm.verts[i]))
+    new = {old: k for k, old in enumerate(order)}
+    bm.verts.sort(key=lambda v: new[v.index])
+    bm.verts.index_update()
+    bm.verts.ensure_lookup_table()
+    return [new[i] for i in ring]
 
 
 def _begin_symmetry(operator,context,ob,coordinate_only=False):

@@ -74,6 +74,28 @@ def fill_order(xy, mouse, nearest=6, banned=()):
     return None
 
 
+def fill_ring(ring, xy, mouse):
+    """Maya's order of a Shift+click fill: counter-clockwise on screen (``ring`` already is), starting after the
+    point nearest the mouse, so that point comes last."""
+    ring = tuple(ring)
+    near = min(range(len(ring)), key=lambda k: (xy[ring[k]][0] - mouse[0]) ** 2 + (xy[ring[k]][1] - mouse[1]) ** 2)
+    return ring[near + 1:] + ring[:near + 1]
+
+
+def face_uvs(bm, faces):
+    """UVs of new Quad Draw faces, like Maya: each face its own, the face's planar projection scaled (aspect kept)
+    into 0-1 from its first point. Makes map1 when the mesh has no UV map."""
+    faces = [f for f in faces if f is not None and f.is_valid]
+    if not faces:
+        return
+    layer = bm.loops.layers.uv.active or bm.loops.layers.uv.new("map1")
+    for f in faces:
+        uvs = poly_draw.polygon_uvs([v.co for v in f.verts])
+        if uvs is not None:
+            for loop, uv in zip(f.loops, uvs):
+                loop[layer].uv = uv
+
+
 def fill_face(bm, ring):
     """The fill polygon: ``ring`` items are BMVerts or local Vectors (new vertices), counter-clockwise as seen by the
     viewer (= Blender's front side). The face is flipped if it runs along a shared edge the same way as its neighbour
