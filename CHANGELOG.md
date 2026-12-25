@@ -5,6 +5,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.35.0] — 2026-12-25
+
 ### Added
 - **Deformer attributes** (#948, #941, #937): shrinkWrap Envelope and softMod Falloff Center rows in the Channel Box
   INPUTS, the Attribute Editor and script commands (`en`, `fcx` / `fcy` / `fcz`); shrinkWrap Target Smooth Level (the
