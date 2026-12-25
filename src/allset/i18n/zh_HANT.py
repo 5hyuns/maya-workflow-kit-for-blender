@@ -6247,7 +6247,7 @@ STRINGS = {
     "Show or hide a checker map on the selected objects (Maya UV Editor checker button); a second click puts the\nobjects' own materials back": '在選定對象上顯示或隱藏棋盤格貼圖 (Maya UV 編輯器棋盤格按鈕)；再次單擊會恢復\n對象自身的材質',
     'Show or hide one object type in the view under the mouse (Maya Alt+1 / Alt+2 / Alt+4)': '在游標下方的視圖中顯示或隱藏一種對象類型 (Maya Alt+1 / Alt+2 / Alt+4)',
     'Show or hide the Status Line + Shelf strip above the largest 3D View': '顯示或隱藏最大 3D 視圖上方的狀態行 + 工具架條',
-    'Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)': '顯示或隱藏此視圖中的柵格 (Maya 柵格：顯示 > 柵格選項可設置其大小、線條和顏色)',
+    'Show or hide the grid in every view (Maya grid: Display > Grid options set its size, lines and colours)': '顯示或隱藏所有視圖中的柵格 (Maya 柵格：顯示 > 柵格選項可設置其大小、線條和顏色)',
     "Show or hide the main menu bar (Maya Ctrl+M): the menus fold into the top bar's menu button": '顯示或隱藏主選單欄 (Maya Ctrl+M)：選單會折疊到頂欄的選單按鈕中',
     "Show or hide the selected points' values (Maya: click the CVs line)": '顯示或隱藏選定點的值 (Maya：單擊 CV 行)',
     'Show or hide the value lines: the zero value and the lowest / highest value of the selected curves (Maya l)': '顯示或隱藏數值線：零值以及選定曲線的最低 / 最高值 (Maya l)',

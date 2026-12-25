@@ -6247,7 +6247,7 @@ STRINGS = {
     "Show or hide a checker map on the selected objects (Maya UV Editor checker button); a second click puts the\nobjects' own materials back": '選択オブジェクトにチェッカーマップを表示 / 非表示 (Maya UV エディタのチェッカーボタン)。2 回目のクリックで\nオブジェクト本来のマテリアルに戻ります',
     'Show or hide one object type in the view under the mouse (Maya Alt+1 / Alt+2 / Alt+4)': 'マウス下のビューで 1 つのオブジェクトタイプを表示 / 非表示 (Maya Alt+1 / Alt+2 / Alt+4)',
     'Show or hide the Status Line + Shelf strip above the largest 3D View': '最大の 3D ビューの上のステータスライン + シェルフ帯を表示 / 非表示',
-    'Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)': 'このビューのグリッドを表示 / 非表示 (Maya グリッド: 表示 > グリッドのオプションでサイズ、線、カラーを設定)',
+    'Show or hide the grid in every view (Maya grid: Display > Grid options set its size, lines and colours)': 'すべてのビューのグリッドを表示 / 非表示 (Maya グリッド: 表示 > グリッドのオプションでサイズ、線、カラーを設定)',
     "Show or hide the main menu bar (Maya Ctrl+M): the menus fold into the top bar's menu button": 'メインメニューバーを表示 / 非表示 (Maya Ctrl+M): メニューはトップバーのメニューボタンに折りたたまれます',
     "Show or hide the selected points' values (Maya: click the CVs line)": '選択ポイントの値を表示 / 非表示 (Maya: CV の行をクリック)',
     'Show or hide the value lines: the zero value and the lowest / highest value of the selected curves (Maya l)': '値の線を表示 / 非表示: ゼロ値と選択カーブの最小 / 最大値 (Maya l)',
