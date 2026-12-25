@@ -50,10 +50,41 @@ def default_tangents():
     return p.default_in_tangent, p.default_out_tangent
 
 
-def apply_default(fc, kp):
-    """The default in / out tangent (like Maya) on a key the kit just set (Auto = Blender's own new key: untouched)."""
+def _owner(fc):
+    """The ID animated by the action holding ``fc`` (an object, a mesh's shape keys ...), or None."""
+    act = fc.id_data
+    for coll in (bpy.data.objects, bpy.data.shape_keys, bpy.data.cameras, bpy.data.lights):
+        for idd in coll:
+            ad = idd.animation_data
+            if ad is not None and (ad.action == act or any(s.action == act for t in ad.nla_tracks for s in t.strips)):
+                return idd
+    return None
+
+
+def discrete(fc, owner=None):
+    """True when ``fc`` animates an on / off or a choice property (Visibility, an enum) of ``owner`` (the animated
+    ID; found from the curve's action when not given): Maya keys such an attribute stepped whatever the default
+    tangents are."""
+    owner = owner if owner is not None else _owner(fc)
+    try:
+        value = owner.path_resolve(fc.data_path)
+    except (ValueError, AttributeError, TypeError):
+        return False
+    if not isinstance(value, (bool, str)):
+        try:
+            value = value[fc.array_index]
+        except (TypeError, IndexError, KeyError):
+            return False
+    return isinstance(value, (bool, str))
+
+
+def apply_default(fc, kp, owner=None):
+    """The default in / out tangent (like Maya) on a key the kit just set (Auto = Blender's own new key: untouched;
+    a Visibility key of ``owner`` stays stepped, ``discrete``)."""
     tin, tout = default_tangents()
     if tin == "AUTO" and tout == "AUTO":
+        return False
+    if discrete(fc, owner):
         return False
     if tin == tout:
         time_keys.apply_tangent(kp, tin, fc)
@@ -109,7 +140,7 @@ def after_inserts(idd, channels, frame):
             except (AttributeError, TypeError, ReferenceError):
                 pass
         kp = next((k for k in fc.keyframe_points if abs(k.co.x - frame) <= EPS), None)
-        if kp is not None and apply_default(fc, kp):
+        if kp is not None and apply_default(fc, kp, idd):
             n += 1
         # Maya tangent shapes on the curve (the new key and its neighbours; #151, #210)
         maya_tangents.apply(fc)
