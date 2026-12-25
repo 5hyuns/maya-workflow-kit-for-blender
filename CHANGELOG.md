@@ -500,7 +500,7 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the command's button does. Opening the same option box again brings its window to the front, and the marking menus'
   option boxes open the same window as the menu and the shelf. Preferences > Option Boxes in Floating Windows off gives
   the earlier dialog.
-- With Preferences > Tool Settings Tab on, the Status Line button, Windows > General Editors > Tool Settings, the
+- With Preferences > Tool Settings Tab on (#873), the Status Line button, Windows > General Editors > Tool Settings, the
   marking menu and the tools' option boxes show the Tool Settings tab of the right dock too, instead of opening a window
   of their own, and the Status Line button shows it as open.
 - **Right-click in the key area of the Graph Editor and the Dope Sheet opens Maya's menu** (Insert Key, Tangents, Snap /
