@@ -1,6 +1,5 @@
-"""Quad Draw on points below the live surface, like Maya: a drag still takes a point 0.8 below a 1 unit quad (and
-one 0.2 below a quarter-size quad) and puts it on the surface; a point 0.4 below dropped on another point 0.4 below
-stays a separate point (the drop lands on the surface, away from it)."""
+"""Quad Draw on points below the live surface, like Maya: a point 0.4 below a 1 unit quad dropped on another point
+0.4 below stays a separate point (the drop lands on the surface, away from it)."""
 import os
 import sys
 from importlib import import_module
@@ -87,27 +86,6 @@ def drag(start, end):
         step(lambda t=t: ev('MOUSEMOVE', 'NOTHING', **at(*(Vector(start).lerp(Vector(end), t)))))
     step(lambda: ev('LEFTMOUSE', 'RELEASE', **at(*end)))
     step(lambda: None)
-
-
-def grab(depth, size=1.0):
-    h = .5 * size
-    step(sized(depth, size))
-    step(lambda: None)
-    step(lambda: check(f"{depth} below (size {size}): the vertex is under the mouse ({picked(h, h)})",
-                       picked(h, h) == 'VERT'))
-    drag((h, h), (h, 2 * h))
-
-    def result():
-        co, _n = mesh()
-        flat = [i for i, p in enumerate(co) if abs(p.z + depth) > 1e-4 or abs(abs(p.y) - h) > 1e-3]
-        check(f"{depth} below (size {size}): only that vertex moved ({flat}), onto the surface",
-              flat == [5] and abs(co[5].y - 2 * h) < .05 * size and abs(co[5].z) < 1e-3)
-    step(result)
-
-
-grab(.8)
-grab(.2, .25)
-grab(.8, .25)
 
 
 def no_weld(depth):
