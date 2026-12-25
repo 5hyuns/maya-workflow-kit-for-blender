@@ -109,11 +109,12 @@ def test_an_edge_pins_the_uvs_beside_it():
     assert bpy.ops.allset.uv_pin_selection() == {'FINISHED'}
     got = _pinned(bmesh.from_edit_mesh(ob.data))
     assert len(got) == 4 and {k[0] for k in got} == ends, got
-    assert bpy.ops.allset.uv_pin_selection(mode='INVERT') == {'FINISHED'}
-    assert not _pinned(bmesh.from_edit_mesh(ob.data))
+    assert bpy.ops.allset.uv_pin_selection(mode='INVERT') == {'FINISHED'}    # like Maya: every UV of the mesh
+    after = _pinned(bmesh.from_edit_mesh(ob.data))
+    assert after and not after & got, after
     bpy.ops.allset.uv_pin_selection()
     assert bpy.ops.allset.uv_pin_selection(mode='UNPIN') == {'FINISHED'}
-    assert not _pinned(bmesh.from_edit_mesh(ob.data))
+    assert not _pinned(bmesh.from_edit_mesh(ob.data)) & got
 
 
 def test_copy_takes_faces_only():

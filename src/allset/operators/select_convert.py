@@ -5,6 +5,7 @@ To UVs, To UV Perimeter, To UV Edge Loop.
 
 Every rule follows Maya's.
 
+- Grow / Shrink Along Loop on UVs (the UV Editor, sync off): the same rules on the UV pieces; a UV cut stops them.
 - Grow Along Loop (PolySelectTraverse 5): a face / vertex / edge with a selected neighbour grows one step past each
   end of that line (faces: the face across the quad's opposite edge; vertices: through the selected edges between
   them); an isolated face / vertex grows to all its neighbours; an edge grows one edge along its loop at each end.
@@ -374,17 +375,59 @@ def uv_seam(e, uv):
     return not all(uv_tools._same(uv_tools._uv_at(a, v, uv), uv_tools._uv_at(b, v, uv)) for v in e.verts)
 
 
+def _across(lp, uv):
+    """The face corner across ``lp``'s edge in the same UV piece (same edge, the other way round), or None."""
+    o = lp.link_loop_radial_next
+    while o is not lp:
+        if not o.face.hide and uv_tools._same(lp[uv].uv, o.link_loop_next[uv].uv) \
+                and uv_tools._same(lp.link_loop_next[uv].uv, o[uv].uv):
+            return o
+        o = o.link_loop_radial_next
+    return None
+
+
+def _border_side(lp, uv):
+    """Face corner ``lp``'s edge is on its UV piece's border: no shown face across it shares both UVs."""
+    return _across(lp, uv) is None
+
+
+def uv_border_walk(lp, uv):
+    """The edges of the UV piece border through border side ``lp``, both ways round, corners included (Maya's UV
+    edge loop on a border goes all round the shell's border)."""
+    out = {lp.edge}
+    for forward in (True, False):
+        cur = lp
+        for _guard in range(100000):
+            nxt = cur.link_loop_next if forward else cur.link_loop_prev
+            turns = 0
+            while not _border_side(nxt, uv) and turns < 64:       # turn round the vertex inside the UV piece
+                o = _across(nxt, uv)
+                if o is None:
+                    break
+                nxt = o.link_loop_next if forward else o.link_loop_prev
+                turns += 1
+            if nxt.edge in out or nxt.edge.hide or not _border_side(nxt, uv):
+                break
+            out.add(nxt.edge)
+            cur = nxt
+    return out
+
+
 def uv_edge_loop(edges, uv):
     """Each edge's loop, walked while it stays inside one UV piece (through vertices with one UV); an edge on a UV
-    seam walks the seam instead (Maya "UV edge loop or border")."""
+    cut walks the cut instead, and an edge on the mesh's open border the whole border of its UV piece, round the
+    corners (Maya "UV edge loop or border")."""
     out = set()
     for e0 in edges:
         out.add(e0)
         seam = uv_seam(e0, uv)
+        if len(e0.link_faces) == 1:         # an open border: all round its UV piece's border
+            out |= uv_border_walk(e0.link_loops[0], uv)
+            continue
         for v0 in e0.verts:
             e, v = e0, v0
             while True:
-                if seam:        # along the seam (a cube's corners end it: three edges)
+                if seam:        # along the cut (a cube's corners end it: three edges)
                     n = loop_next(e, v)
                     if n is not None and not uv_seam(n, uv):
                         n = None
@@ -451,6 +494,30 @@ def convert(bm, kind_in, elems, what, uv=None):
     if what == 'CONTAINED_FACES':
         return 'FACE', set(elems) if kind_in == 'FACE' else contained_faces(bm, kind_in, elems)
     raise ValueError(what)
+
+
+def uv_along_loop(bm, uv, what):
+    """Grow / Shrink Along Loop on UVs (sync off): the UVs grow and shrink along the UV pieces, not across a UV cut
+    (Maya): the same rule as on vertices, on a copy of the shown faces split at every UV cut. Returns the loops."""
+    shown = [f for f in bm.faces if f.select and not f.hide]
+    tmp = bmesh.new()
+    verts, keys = {}, {}
+    for f in shown:
+        for lp in f.loops:
+            k = _key(lp, uv)
+            if k not in verts:
+                verts[k] = tmp.verts.new(lp.vert.co)
+                keys[verts[k]] = k
+    for f in shown:
+        try:
+            tmp.faces.new([verts[_key(lp, uv)] for lp in f.loops])
+        except ValueError:          # a face folded onto itself in UV space: left out
+            pass
+    picked = {verts[_key(lp, uv)] for f in shown for lp in f.loops if compat.uv_vert_selected(lp, uv)}
+    out = (grow_loop if what == 'GROW_LOOP' else shrink_loop)('VERT', picked)
+    want = {keys[v] for v in out}
+    tmp.free()
+    return {lp for f in shown for lp in f.loops if _key(lp, uv) in want}
 
 
 def uv_border_loops(bm, uv, loops):
@@ -545,8 +612,11 @@ class ALLSET_OT_select_convert(bpy.types.Operator):
                 shells = uv_shell_faces_in(bm, uv, touched) & {f for f in bm.faces if f.select}
                 results.append((ob, bm, uv, ('LOOP', {lp for f in shells for lp in f.loops})))
                 continue
+            if uv_mode and self.kind in ('GROW_LOOP', 'SHRINK_LOOP'):
+                results.append((ob, bm, uv, ('LOOP', uv_along_loop(bm, uv, self.kind))))
+                continue
             res = convert(bm, kind_in, elems, self.kind, uv)
-            if res is not None and uv_mode and self.kind in ('GROW_LOOP', 'SHRINK_LOOP', 'SHELL'):
+            if res is not None and uv_mode and self.kind == 'SHELL':
                 res = ('LOOP', uv_loops('VERT', res[1], uv))      # UVs grow / shrink with their vertices
             results.append((ob, bm, uv, res))
         if self.kind in CONTAINED and not any(r[3] and r[3][1] for r in results):
