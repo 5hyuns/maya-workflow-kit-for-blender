@@ -89,7 +89,12 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Panel Show menu** (#1021): object types are under Show > Viewport, in Maya's groups and order.
 - **Script delete on components** (#1022) deletes them like the Delete key.
 - **Triangulate** (#1023): each picked face's triangles take its place in the face order.
-- **Detach** (#1024) keeps the original point and its new copies picked (an edge and its copy for edges).
+- **Detach** (#1024) keeps the original point and its new copies picked (an edge and its copy for edges), and numbers
+  the new points like Maya.
+- **Edit Mesh > Flip and Symmetrize** (#1031): Flip picks the seam edge like Symmetrize and trades each pair across it;
+  both use Maya's driving side and warn on a seam that is not planar.
+- **Mesh > Cleanup** (#1032) warns when it finds nothing; split faces become Triangulate's triangles, shown picked.
+- **Polygon plane and sphere edges** (#1033) are numbered like Maya.
 - **Mesh > Unsmooth** (#1025) works on a selected object in Object Mode, also from Shift+right-click.
 - **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
   Grid is on.
