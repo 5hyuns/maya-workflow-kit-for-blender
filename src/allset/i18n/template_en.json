@@ -14489,7 +14489,7 @@
    "Open or close this section": "Open or close this section"
   },
   "Tooltips/ui/maya_grid": {
-   "Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)": "Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)"
+   "Show or hide the grid in every view (Maya grid: Display > Grid options set its size, lines and colours)": "Show or hide the grid in every view (Maya grid: Display > Grid options set its size, lines and colours)"
   },
   "Tooltips/ui/maya_outliner": {
    "Maya Display > Sort Order: the scene hierarchy (creation order) or by name": "Maya Display > Sort Order: the scene hierarchy (creation order) or by name",

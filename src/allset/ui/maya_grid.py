@@ -45,6 +45,9 @@ WIDTHS = (1.0, 2.0, 2.0)
 # The axes are the same grey, only thicker.
 LINE_RGB = (64 / 255, 64 / 255, 64 / 255)
 OFF_LINES = 16          # Blender's default grid_lines: "not the Maya grid"
+# grid_lines of a view whose own grid is on while Display > Grid hides the grid in every view (Maya: the view's
+# Show > Grid stays checked and its grid comes back with Display > Grid)
+HIDDEN_LINES = 15
 
 _handle = []
 _batches = {}
@@ -197,15 +200,68 @@ def set_grid(space, on):
     ov.grid_lines = 0 if on else OFF_LINES
 
 
+def held_back(space):
+    """This view's own grid is on but Display > Grid hides the grid in every view."""
+    ov = space.overlay
+    return ov.grid_lines == HIDDEN_LINES and not ov.show_floor and not ov.show_ortho_grid
+
+
+def panel_on(space):
+    """The view's own Show > Grid (checked also while Display > Grid hides every grid)."""
+    return visible(space) or held_back(space)
+
+
+def _hold_back(space):
+    set_grid(space, False)
+    space.overlay.grid_lines = HIDDEN_LINES
+
+
+def all_views():
+    """Every 3D View of every screen (Maya: every model panel; not the Tool Box column)."""
+    from .toolbox_column import is_toolbox
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'VIEW_3D' and not is_toolbox(space):
+                    yield space
+
+
+def all_hidden():
+    """Display > Grid is off: some view holds its grid back."""
+    return any(held_back(s) for s in all_views())
+
+
 def toggle(space):
-    """Maya Show > Grid: hide whatever grid is shown, else show the Maya grid. Returns the new state."""
+    """Maya Show > Grid: this view's own grid. Hide whatever grid is shown, else show the Maya grid (while Display >
+    Grid is off the view's grid is only marked on and stays hidden). Returns the view's new state."""
+    if held_back(space):
+        set_grid(space, False)
+        return False
     on = not visible(space)
-    set_grid(space, on)
+    if on and all_hidden():
+        _hold_back(space)
+    else:
+        set_grid(space, on)
     return on
 
 
+def toggle_all():
+    """Maya Display > Grid: the grid of every view at once, off, or back on in the views whose own grid is on
+    (each view's Show > Grid is kept). Returns the new state."""
+    spaces = list(all_views())
+    if any(held_back(s) for s in spaces):
+        for s in spaces:
+            if held_back(s):
+                set_grid(s, True)
+        return True
+    for s in spaces:
+        if visible(s):
+            _hold_back(s)
+    return False
+
+
 class ALLSET_OT_toggle_grid(bpy.types.Operator):
-    """Show or hide the grid in this view (Maya grid: Display > Grid options set its size, lines and colours)"""
+    """Show or hide the grid in every view (Maya grid: Display > Grid options set its size, lines and colours)"""
     bl_idname = "allset.toggle_grid"
     bl_label = "Grid"
     bl_options = {'REGISTER'}
@@ -215,10 +271,11 @@ class ALLSET_OT_toggle_grid(bpy.types.Operator):
         return context.space_data is not None and context.space_data.type == 'VIEW_3D'
 
     def execute(self, context):
-        toggle(context.space_data)
-        for area in context.screen.areas if context.screen else ():
-            if area.type == 'VIEW_3D':
-                area.tag_redraw()
+        toggle_all()
+        for window in context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type == 'VIEW_3D':
+                    area.tag_redraw()
         return {'FINISHED'}
 
 

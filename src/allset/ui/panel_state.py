@@ -255,7 +255,7 @@ def state(context, key):
         return not context.preferences.inputs.use_rotate_around_active
     if key == "GRID":
         from . import maya_grid
-        return maya_grid.visible(space)
+        return maya_grid.panel_on(space)
     if key == "SHOW_IMAGE_PLANES":
         from ..operators import global_keys4
         return global_keys4.image_planes_drawn(context.scene)
