@@ -115,6 +115,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **UV Editor Select All / Inverse in Object Mode** (#997): they select or invert objects, like Maya.
 - **3D Cut and Sew** (#998): Ctrl+click sews like Sew UV Edges; the UVs meet halfway and shells stay in place.
 - **Unfold** (#999): each shell keeps its own UV area.
+- **Set Key on objects and joints together** (#1035): S, Key > Set Key and setKeyframe key every selected node, and
+  the Time Slider shows their keys.
+- **Dope Sheet key moves** go by whole frames whether time snap is on or off, keep a key's fraction, and replace the
+  key they land on, with one undo step.
 - **Nudge Keys** (#1010): a key nudged onto another key's time is placed beside it, and both keys stay.
 - **Locked channels in Convert and Bake** (#1011): Convert to Key / Breakdown and Bake Simulation leave channels locked
   in the Channel Box as they are; Bake Simulation also bakes Visibility as stepped keys.
