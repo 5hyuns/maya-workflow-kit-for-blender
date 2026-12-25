@@ -316,13 +316,18 @@ def snap_keys(context, a, b):
     return snap_curves([pair for node in nodes(context) for pair in keys_in(node, a, b, 'CHANNEL')])
 
 
-def convert_keys(pairs, ktype):
+def convert_keys(pairs, ktype, context=None):
     """Maya Convert to Key / Convert to Breakdown on [(fcurve, [keyframe points])]: ``ktype`` 'KEYFRAME' /
-    'BREAKDOWN'; a curve a lock keeps from key-type edits (``key_nodes.may_edit`` 'TANGENT') is left as it is. Every
-    entry (Time Slider, Graph Editor / Dope Sheet Keys menu, Shift+S marking menu) runs this. Count converted."""
+    'BREAKDOWN'; a curve a lock keeps from key-type edits (``key_nodes.may_edit`` 'TANGENT') is left as it is, and so
+    is a channel locked in the Channel Box (Maya converts nothing there). Every entry (Time Slider, Graph Editor / Dope
+    Sheet Keys menu, Shift+S marking menu) runs this. Count converted."""
+    from .key_nodes import channel_box_locked
+    held = set()
+    for node in nodes(context):
+        held |= channel_box_locked(node)
     n = 0
     for fc, pts in pairs:
-        if not may_edit(fc, 'TANGENT'):
+        if not may_edit(fc, 'TANGENT') or fc.as_pointer() in held:
             continue
         for kp in pts:
             kp.type = ktype
@@ -332,7 +337,7 @@ def convert_keys(pairs, ktype):
 
 def set_key_type(context, a, b, ktype):
     """Time Slider Convert to Key / Breakdown: the selection's keys in the range (``convert_keys``)."""
-    return convert_keys([p for node in nodes(context) for p in keys_in(node, a, b)], ktype)
+    return convert_keys([p for node in nodes(context) for p in keys_in(node, a, b)], ktype, context)
 
 
 def inbetween(context, frame, delta):

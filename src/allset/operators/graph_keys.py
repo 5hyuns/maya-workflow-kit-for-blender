@@ -160,7 +160,7 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
             return {'FINISHED'}
         if act in {"TO_KEY", "TO_BREAKDOWN"} and graph_key_menu.in_key_editor(context):
             time_keys.convert_keys(graph_key_menu.selected_keys(context),
-                                   'KEYFRAME' if act == "TO_KEY" else 'BREAKDOWN')
+                                   'KEYFRAME' if act == "TO_KEY" else 'BREAKDOWN', context)
             _redraw(context)
             return {'FINISHED'}
         if act in {"ADD_INBETWEEN", "REMOVE_INBETWEEN"} and graph_key_menu.in_key_editor(context):
