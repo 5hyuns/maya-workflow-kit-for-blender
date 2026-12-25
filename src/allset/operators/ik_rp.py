@@ -593,6 +593,18 @@ def ensure_solve(handle, arm, bones, con):
     return made
 
 
+def _orthonormal(m):
+    """The rotation nearest to the 3x3 ``m`` (double precision; a bone's single-precision axes are a hair off square,
+    which would leave the chain's full length out of reach)."""
+    import numpy as np
+    u, _s, vt = np.linalg.svd(np.array(m, dtype=float))
+    r = u @ vt
+    if np.linalg.det(r) < 0.0:
+        u[:, -1] *= -1.0
+        r = u @ vt
+    return r
+
+
 def _chain(arm, bones):
     """The chain in Maya terms (``ik_rp_chain.Chain``, Blender world numbers), its parent and start set to now."""
     import numpy as np
@@ -602,13 +614,13 @@ def _chain(arm, bones):
     from .rig_maya import PREFERRED_PROP
     scale = arm.matrix_world.to_scale()
     size = (abs(scale[0]) + abs(scale[1]) + abs(scale[2])) / 3.0
-    frames = [translate_frame(pb.bone, arm).normalized() for pb in bones]
+    frames = [_orthonormal(translate_frame(pb.bone, arm)) for pb in bones]
     orients, offsets, orders, preferred, key = [], [None], [], [], []
     for j, pb in enumerate(bones):
         f = frames[j]
-        orients.append(f if j == 0 else frames[j - 1].transposed() @ f)
+        orients.append(f if j == 0 else frames[j - 1].T @ f)
         if j:
-            offsets.append(frames[j - 1].transposed() @ (pb.bone.head_local - bones[j - 1].bone.head_local) * size)
+            offsets.append(frames[j - 1].T @ np.array(pb.bone.head_local - bones[j - 1].bone.head_local) * size)
         order = cb_nodes.rotate_order(pb) or "XYZ"      # a Quaternion joint: its turn read in xyz
         orders.append(order)
         pa = pb.get(PREFERRED_PROP)
@@ -622,11 +634,11 @@ def _chain(arm, bones):
             a = cb_nodes.joint_axes(pb)
             preferred.append(ik_rp_chain.euler_of(np.array(a.transposed() @ _preferred_rot(pb).to_3x3() @ a), order))
     end = bones[-1].bone
-    offsets.append(frames[-1].transposed() @ (end.tail_local - end.head_local) * size)
+    offsets.append(frames[-1].T @ np.array(end.tail_local - end.head_local) * size)
     for m in orients:
-        key += [round(v, 9) for row in m for v in row]
+        key += [round(float(v), 9) for row in m for v in row]
     for v in offsets[1:]:
-        key += [round(x, 9) for x in v]
+        key += [round(float(x), 9) for x in v]
     key += [round(float(x), 9) for p in preferred for x in p] + orders
     key = (arm.name, tuple(b.name for b in bones), tuple(key))
     chain = _chain_cache.get(key)
@@ -663,9 +675,9 @@ def solve_chain(handle, arm, bones, con):
         helper = _bone_helper(pb, handle)
         if helper is None:
             continue
-        rest = pb.bone.matrix_local.to_3x3().normalized()
-        a = rest.inverted() @ f_rest                    # Maya axes in the bone's rest axes
-        rot = Matrix([list(r) for r in f]) @ a.inverted()
+        rest = _orthonormal(pb.bone.matrix_local.to_3x3())
+        a = rest.T @ f_rest                             # Maya axes in the bone's rest axes
+        rot = Matrix([list(r) for r in (f @ a.T)])
         want = Matrix.Translation(arm.matrix_world @ pb.head) @ rot.to_4x4()
         have = helper.matrix_world
         if any(abs(have[i][j] - want[i][j]) > 1e-6 for i in range(3) for j in range(3)):

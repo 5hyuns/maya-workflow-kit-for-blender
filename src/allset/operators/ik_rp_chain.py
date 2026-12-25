@@ -209,8 +209,11 @@ class Chain:
                 return self._reach([euler_matrix(r, o) for r, o in zip(rot, self.orders)])
 
             h = 1e-7
+            best, best_res = x, None
             for _ in range(100):
                 res = full - reach(x)
+                if best_res is None or res < best_res:
+                    best, best_res = x, res
                 if res < 1e-11 * max(full, 1e-12):
                     break
                 g = np.zeros_like(x)
@@ -222,6 +225,7 @@ class Chain:
                 if gg < 1e-30:
                     break
                 x = x + g * (res / gg)
+            x = best
             self._straight = [self.base[0]] + [x[3 * i:3 * i + 3] for i in range(self.m - 1)]
         return self._straight
 
