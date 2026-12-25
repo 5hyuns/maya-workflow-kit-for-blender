@@ -2,7 +2,8 @@
 """Screen-space Quad Draw proposals constrained by existing mesh topology.
 
 Like Maya, the fill takes the four points nearest the mouse on screen whose quad holds the mouse and covers no
-existing face; three points in a row or a slightly concave corner are fine."""
+existing face; three points in a row or a slightly concave corner are fine. Like Maya, it makes quads only: three
+points around the mouse make no face."""
 import itertools
 import math
 from collections import defaultdict
@@ -195,7 +196,7 @@ class ScreenFill:
         if not len(eligible):
             return None
         nearest=np.asarray([i for _,i,_ in self.tree.find_n((*mouse,0),min(10,len(eligible)))],dtype=int)
-        proposals={frozenset(map(int,c)) for n in (4,3) for c in itertools.combinations(nearest,n)}
+        proposals={frozenset(map(int,c)) for c in itertools.combinations(nearest,4)}
         edges=self.boundary
         if len(edges):
             distances,_=segment_distance(mouse,self.xy[edges[:,0]],self.xy[edges[:,1]])
@@ -212,17 +213,17 @@ class ScreenFill:
             for _ in range(3):
                 paths=list(itertools.islice(((*p,n) for p in paths for n in self.adjacency[p[-1]]
                        if n not in p and self.allowed[n]),192))
-                proposals.update(frozenset(p) for p in paths if len(p) in (3,4))
+                proposals.update(frozenset(p) for p in paths if len(p)==4)
         ordered=[]
         for combo in proposals:
-            if len(combo) not in (3,4):
+            if len(combo)!=4:
                 continue
             ring=self.ring(combo)
             poly=[tuple(self.xy[i]) for i in ring]
             if not inside(poly,mouse):
                 continue
-            # quads first; the four points nearest the mouse win
-            ordered.append((len(ring)!=4,float(np.sqrt(distance[list(ring)]).sum()),ring))
+            # the four points nearest the mouse win
+            ordered.append((float(np.sqrt(distance[list(ring)]).sum()),ring))
         visibility={}
         for *_,ring in sorted(ordered):
             if not self.valid(ring):
