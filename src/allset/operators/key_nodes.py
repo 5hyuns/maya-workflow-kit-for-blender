@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The nodes the kit's key commands act on and their keys: the Channel Box's targets (``nodes``: selected objects, or
-pose bones in pose mode), a node's F-curves (``node_fcurves``; a bone: its own ``pose.bones["n"]`` curves), the Time
+"""The nodes the kit's key commands act on and their keys: the picked nodes (``nodes``: selected objects, pose bones in
+pose mode, both when objects and joints are picked together), a node's F-curves (``node_fcurves``; a bone: its own ``pose.bones["n"]`` curves), the Time
 Slider range (``time_range``), the curves the Time Slider shows and edits (``slider_fcurves``), the keys in it
 (``keys_in``) and ``_move`` (a key and its handles in time).
 
@@ -35,7 +35,38 @@ def _cb():
 # --- nodes and their curves ---------------------------------------------------------------
 
 def nodes(context=None):
-    return _cb().targets(context)
+    """The nodes every key command keys, shows and edits, the lead first: the Channel Box's targets and, with objects
+    and joints picked together, both, like Maya's one selection list (pCube1 + joint1 selected: S keys the cube's and
+    the joint's channels). A skeleton that stands for its picked joints in Object Mode gives those joints, and the
+    objects picked beside the joints in Pose Mode come along (``picked_nodes.nodes``)."""
+    targets = _cb().targets(context)
+    context = context or bpy.context
+    mixed = _mixed_picks(context)
+    if mixed is None:
+        return targets
+    picks, skeletons = mixed
+    lead = next(iter(targets), None)
+    out = [lead] if lead is not None and lead in picks else []
+    out += [n for n in picks if n not in out]
+    # the hidden objects picked too (``cb_nodes.targets``), not a skeleton that stands for its joints
+    return out + [n for n in targets if n not in out and n not in skeletons]
+
+
+def _mixed_picks(context):
+    """(the picked nodes (Object / PoseBone, pick order), the skeletons whose joints are among them) when objects
+    and joints are picked together, else None (the Channel Box's targets are the nodes then)."""
+    cb = _cb()
+    arm = cb.pose_armature(context)
+    if arm is not None:
+        if not any(ob.mode != 'POSE' for ob in context.selected_objects):
+            return None
+    elif context.mode != 'OBJECT' or not any(ob.type == 'ARMATURE' for ob in context.selected_objects):
+        return None
+    from . import picked_nodes
+    picks = picked_nodes.nodes(context)
+    if not any(name for _ob, name in picks):
+        return None
+    return [picked_nodes.resolve(node) for node in picks], [ob for ob, name in picks if name]
 
 
 def prefix(node):
