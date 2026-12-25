@@ -341,16 +341,19 @@ MAP = {
     f"{UV}/Create/Cylindrical": "allset.uv_cylindrical",
     f"{UV}/Create/Planar": ("allset.uv_planar", {"axis": 'X'}),
     f"{UV}/Create/Spherical": "allset.uv_spherical",
-    f"{UV}/Select/All": ("uv.select_all", {"action": 'SELECT'}),
+    # All / Inverse = the main Select menu's commands: on objects in Object Mode (menu_map.EDIT_MODE: the UVs or
+    # components in component mode); Clear clears components only, in Object Mode it leaves the objects alone
+    f"{UV}/Select/All": ("allset.select_all", {"action": 'SELECT'}),
     f"{UV}/Select/Clear": ("uv.select_all", {"action": 'DESELECT'}),
-    f"{UV}/Select/Inverse": ("uv.select_all", {"action": 'INVERT'}),
+    f"{UV}/Select/Inverse": ("allset.select_all", {"action": 'INVERT'}),
     **{f"{UV}/Select/Components/{label}": ("allset.uv_component", {"mode": mode})
        for label, mode in (("Vertex", "VERTEX"), ("Edge", "EDGE"), ("Face", "FACE"), ("UV", "UV"),
                            ("UV Shell", "SHELL"))},
     f"{UV}/Select/Overlapping": "uv.select_overlap",
     f"{UV}/Select/Shortest Edge Path Tool": "uv.shortest_path_select",
-    f"{UV}/Select/Grow": "uv.select_more",
-    f"{UV}/Select/Shrink": "uv.select_less",
+    # the main Select menu's Grow / Shrink (one Maya command): also on UVs, which do not reach across a cut
+    f"{UV}/Select/Grow": "allset.grow_selection",
+    f"{UV}/Select/Shrink": "allset.shrink_selection",
     # To Vertices / Edges / Faces / UVs convert the selection and switch the component type (like the Ctrl+RMB menu)
     **{f"{UV}/Select/Convert Selection/{label}": ("allset.uv_convert", {"to": to})
        for label, to in (("To Vertices", "VERTEX"), ("To Edges", "EDGE"), ("To Faces", "FACE"), ("To UVs", "UV"))},

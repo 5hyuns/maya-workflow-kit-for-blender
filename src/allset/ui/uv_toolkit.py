@@ -510,12 +510,12 @@ class ALLSET_PT_uv_toolkit(bpy.types.Panel):
             _grey(split, f"UV Toolkit/{name}", "Off", emboss=True)
         _gap(layout)
         row = layout.row(align=True)
-        for label, action in (("All", 'SELECT'), ("Clear", 'DESELECT'), ("Inverse", 'INVERT')):
-            row.operator("uv.select_all", text=label).action = action
+        for label in ("All", "Clear", "Inverse"):         # the UV Editor Select menu's commands
+            row.operator("allset.menu_item", text=label).item = f"{UVE}/Select/{label}"
         row = layout.row(align=True)
         row.alignment = 'CENTER'
-        row.operator("uv.select_less", text="", icon='REMOVE')
-        row.operator("uv.select_more", text="", icon='ADD')
+        row.operator("allset.menu_item", text="", icon='REMOVE').item = f"{UVE}/Select/Shrink"
+        row.operator("allset.menu_item", text="", icon='ADD').item = f"{UVE}/Select/Grow"
         if not editing:
             return
         self._sections(layout, context)

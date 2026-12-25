@@ -152,8 +152,8 @@ def weld_edge(e, a, b, uv):
 
 def sew(bm, uv, edges, move=False):
     """Maya Sew UVs: clear the seams and join the UVs on each edge, every pair meeting half-way; the shells stay
-    where they are. ``move`` (the 3D Cut and Sew tool) first moves (rotates, scales) the smaller shell on the other
-    side of an edge onto it. Returns the number of edges sewn."""
+    where they are (also in the 3D Cut and Sew tool). ``move`` (the UV Sew brush) first moves (rotates, scales) the
+    smaller shell on the other side of an edge onto it. Returns the number of edges sewn."""
     opened = open_seams(bm, uv)
     for e in edges:
         e.seam = False
@@ -296,13 +296,11 @@ def unfold(context, ob, fallback=True, iterations=1, no_flip=True, no_cross=True
         bm.faces.ensure_lookup_table()
         for fi, i, on in pinned:
             bm.faces[fi].loops[i][uv].pin_uv = on
-    # one factor for all unfolded shells: Maya's rule keeps the *total* area (one-shell cases), and a common
-    # factor keeps the even texel density Blender's unwrap gives the shells (Unfold then Layout)
-    area = sum(a for _i, _m, a, _o in before)
+    # like Maya, every unfolded shell keeps its own UV area (a squashed shell stays as large as it was, the shells
+    # beside it keep their size); Layout afterwards evens out the texel density
     after = [_shell_uvs([bm.faces[i] for i in idx], uv) for idx, _m, _a, _o in before]
-    now = sum(a for _m, a, _s, _u, _o in after)
-    k = math.sqrt(area / now) if now > 1e-12 and area > 1e-12 else 1.0
-    for (idx, mean, _area, own), old, keep_turn, (c, _a, _s, now_uvs, now_own) in zip(before, old_uvs, upright, after):
+    for (idx, mean, area, own), old, keep_turn, (c, now, _s, now_uvs, now_own) in zip(before, old_uvs, upright, after):
+        k = math.sqrt(area / now) if now > 1e-12 and area > 1e-12 else 1.0
         isl = [bm.faces[i] for i in idx]
         cx, cy = c
         if len(now_own) < len(own):     # the sides of a cut came out on each other: they still count as two UVs
@@ -626,7 +624,7 @@ class ALLSET_OT_uv_sew(bpy.types.Operator):
             uv = bm.loops.layers.uv.verify()
             edges = selected_edges(bm, uv, mesh)
             if edges:
-                done += sew(bm, uv, edges, move=self.mesh_select)
+                done += sew(bm, uv, edges)
                 bmesh.update_edit_mesh(ob.data)
         if not done:
             self.report({'WARNING'}, "Select edges between UV shells to sew")

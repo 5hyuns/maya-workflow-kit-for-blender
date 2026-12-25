@@ -553,10 +553,76 @@ def shrink_edges(bm):
     bm.select_flush_mode()
 
 
+def _uv_points(bm, uv):
+    """The shown faces (UV Editor, UV Sync off) and the keys (vertex, position) of their selected UVs."""
+    from .select_convert import _key
+    shown = [f for f in bm.faces if f.select and not f.hide]
+    keys = {_key(lp, uv) for f in shown for lp in f.loops if compat.uv_vert_selected(lp, uv)}
+    return shown, keys
+
+
+def uv_grow(bm, uv):
+    """Maya Grow on UVs: every UV of each face that has a selected UV (a UV does not reach across a cut)."""
+    from .select_convert import _key, select_loops
+    shown, keys = _uv_points(bm, uv)
+    grown = [f for f in shown if any(_key(lp, uv) in keys for lp in f.loops)]
+    select_loops(bm, uv, {lp for f in grown for lp in f.loops})
+
+
+def uv_shrink(bm, uv):
+    """Maya Shrink on UVs: a UV stays only when every face it belongs to has all its UVs selected and it is not on
+    a UV border (an open mesh border or a cut counts as outside the selection)."""
+    from .select_convert import _key, select_loops
+    shown, keys = _uv_points(bm, uv)
+    full = {f for f in shown if all(_key(lp, uv) in keys for lp in f.loops)}
+    stay = set()
+    for f in shown:
+        for lp in f.loops:
+            k = _key(lp, uv)
+            if k not in keys:
+                continue
+            same = [o for o in lp.vert.link_loops if _key(o, uv) == k]
+            faces = {o.face for o in same}
+            # on a UV border: one of the UV's edges has no face on the other side with the same UVs
+            border = any(_uv_border(o, uv) or _uv_border(o.link_loop_prev, uv) for o in same)
+            if not border and all(g in full for g in faces):
+                stay.add(lp)
+    select_loops(bm, uv, stay)
+
+
+def _uv_border(lp, uv):
+    """Is the edge from ``lp`` to the next corner a UV border (no face beside it, or the face beside it has other
+    UVs there)?"""
+    from .select_convert import _key
+    other = [o for o in lp.edge.link_loops if o is not lp]
+    if not other:
+        return True
+    return not any({_key(o, uv), _key(o.link_loop_next, uv)} == {_key(lp, uv), _key(lp.link_loop_next, uv)}
+                   for o in other)
+
+
+def _uv_step(context, step):
+    """Grow / Shrink on the UVs when the selection is UVs (UV Editor, UV Sync off); False otherwise."""
+    from .select_convert import uv_source
+    done = False
+    for ob in context.objects_in_mode_unique_data:
+        if ob.type != 'MESH':
+            continue
+        bm = bmesh.from_edit_mesh(ob.data)
+        uv = bm.loops.layers.uv.active
+        if not uv_source(context, bm, uv):
+            continue
+        step(bm, uv)
+        bmesh.update_edit_mesh(ob.data)
+        done = True
+    return done
+
+
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
 class ALLSET_OT_grow_selection(bpy.types.Operator):
     """Grow the component selection by one step (Maya Select > Grow, >): vertices and faces take in every vertex
-    or face that shares a face with the selection, edges every edge that shares a vertex with a selected edge"""
+    or face that shares a face with the selection, edges every edge that shares a vertex with a selected edge, UVs
+    every UV of a face that has a selected UV"""
     bl_idname = "allset.grow_selection"
     bl_label = "Grow Selection"
     bl_options = {'REGISTER', 'UNDO'}
@@ -566,6 +632,8 @@ class ALLSET_OT_grow_selection(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
+        if _uv_step(context, uv_grow):
+            return {'FINISHED'}
         mode = tuple(context.scene.tool_settings.mesh_select_mode)
         return bpy.ops.mesh.select_more(use_face_step=mode != _MODES['EDGE'])
 
@@ -583,6 +651,8 @@ class ALLSET_OT_shrink_selection(bpy.types.Operator):
         return context.mode == 'EDIT_MESH'
 
     def execute(self, context):
+        if _uv_step(context, uv_shrink):
+            return {'FINISHED'}
         if tuple(context.scene.tool_settings.mesh_select_mode) == _MODES['EDGE']:
             for ob in context.objects_in_mode_unique_data:
                 if ob.type == 'MESH':

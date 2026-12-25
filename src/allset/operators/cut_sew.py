@@ -68,7 +68,7 @@ def apply(bm, uv, edges, action):
         uv_tools.cut(bm, uv, edges)
         return len(edges)
     if action == "SEW":
-        return uv_tools.sew(bm, uv, edges, move=True)
+        return uv_tools.sew(bm, uv, edges)      # like Sew UV Edges: the UVs on each edge meet half-way
     for e in edges:
         e.select_set(True)
     return len(edges)

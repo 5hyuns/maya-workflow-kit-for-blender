@@ -1452,7 +1452,7 @@ SHIFT_UV_VERTEX = MarkingMenu(
     options={"Optimize", "Normalize"})
 
 # Ctrl+RMB in the UV Editor: Maya's UV Editor selection conversion menu. Its To Vertices / Edges / Faces / UVs
-# convert like Maya's menu (to the touched vertices, edges and UVs, to the contained faces) and pick that component
+# convert like Maya's menu (to the vertices, edges, faces and UVs the selection touches) and pick that component
 # type; every other entry runs the UV Editor's own Select menu item.
 _UVS = "UV Editor/Select/"
 _UVCS = _UVS + "Convert Selection/"
