@@ -50,6 +50,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **Next / Previous Key** (#993): . and , go through the keys in the playback range only, round to the first key after
+  the last, and stop on a key between frames at its own time.
+- **Next / Previous Frame** (#994): Alt+. and Alt+, go round the playback range, and from outside it go to its start or end.
+- **Time Slider range Delete** (#995): the highlighted range covers its frames' cells (5 to 15 = from 5 up to just before
+  16), and the highlight goes away after Delete.
 - **Set Key with an INPUTS node opened** (#991): with a blendShape node opened in the Channel Box, Set Key (S), Key > Set
   Key, Key All Keyable and setKeyframe also key its target weight; with a constraint node opened, Set Key keys only the
   object's channels and Key All Keyable keys the constraint weight.
