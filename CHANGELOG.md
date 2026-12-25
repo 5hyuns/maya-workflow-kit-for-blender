@@ -50,6 +50,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **Center Pivot in component mode** (#1013): the pivot goes to the selected components' centre, component mode and
+  the selection stay, and nothing changes with nothing selected; one undo takes pivot and mesh back.
+- **Rotate manipulator drags**: a ring drag turns by the angle between the pressed and current points on the
+  manipulator's sphere, a middle-drag turns 0.36° a pixel, and the trackball turns the pressed point to the mouse.
 - **Shift+click** (#1006): in Object Mode, Shift+click on a selected object takes it out at once, lead or not.
 - **Move manipulator drags** (#1007): an axis drag keeps the axis point under the mouse, counted from the press; the
   centre handle and D / Insert pivot drags count from the press too; a middle-drag with an axis active moves by the
