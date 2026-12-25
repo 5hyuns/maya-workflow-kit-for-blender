@@ -3,8 +3,8 @@ Outliner.
 
 Two cubes; pCube1 in vertex mode with four vertices picked -> Create > Sets > Set (the Maya menu item) -> set1 holds
 ``pCube1.vtx[...]``, Edit Mode and the picks stay. Object Mode, nothing selected; set1 expanded in the kit's Outliner
--> its member row reads the Maya component name -> a click on the set row puts pCube1 in vertex mode with those four
-vertices picked; in face mode on pCube2 a Quick Select Set of two faces, then Select > Quick Select Sets' item picks
+-> its member row reads the Maya component name -> a click on the set row picks the set node itself, like Maya (Object
+Mode, its members not picked); in face mode on pCube2 a Quick Select Set of two faces, then Select > Quick Select Sets' item picks
 them again from Object Mode."""
 
 import os
@@ -131,12 +131,11 @@ def s_rows():
 
 @step
 def s_set_clicked():
-    a = bpy.data.objects["pCube1"]
-    ts = bpy.context.scene.tool_settings
-    check(f"a click on set1 picks its vertices in vertex mode (mode {bpy.context.mode}, "
-          f"{tuple(ts.mesh_select_mode)})",
-          bpy.context.mode == 'EDIT_MESH' and {o.name for o in bpy.context.objects_in_mode} == {"pCube1"}
-          and tuple(ts.mesh_select_mode) == (True, False, False) and picked(a, 'VERT') == {0, 1, 2, 3})
+    picked_sets = [c.name for c in mod("operators.sets").picked(bpy.context)]
+    chosen = sorted(o.name for o in bpy.context.scene.objects if o.select_get())
+    check(f"like Maya, a click on set1 picks the set node itself, not its members (mode {bpy.context.mode}, "
+          f"sets {picked_sets}, objects {chosen})",
+          bpy.context.mode == 'OBJECT' and picked_sets == ["set1"] and not chosen)
     if SHOTS:
         screenshot(os.path.join(SHOTS, "gui_issue373_set_picked.png"))
     pick(bpy.data.objects["pCube2"], 'FACE', [1, 3])
