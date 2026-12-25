@@ -7,6 +7,8 @@ from importlib import import_module
 
 import bmesh
 import bpy
+from bpy_extras.view3d_utils import location_3d_to_region_2d, region_2d_to_location_3d
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sim import MODULE, check, ev, run, screenshot, setup, step, tap, view3d, win  # noqa: E402
@@ -137,8 +139,15 @@ def s_drag_shot():
 def s_dragging():
     d = overlay()._drag
     C["size"] = ts().proportional_size
-    check(f"B + MMB drag 100 px -> radius x2 ({C['size0']:.3f} -> {C['size']:.3f})",
-          abs(C["size"] - 2 * C["size0"]) < 1e-3)
+    # like Maya, B + MMB sets the radius to the drag's length at the selection's depth, counted from 0
+    _area, region = view3d()
+    ob = bpy.context.edit_object
+    centre = ob.matrix_world @ next(v.co for v in bmesh.from_edit_mesh(ob.data).verts if v.select)
+    a = location_3d_to_region_2d(region, region.data, centre)
+    per_px = (region_2d_to_location_3d(region, region.data, a + Vector((1, 0)), centre)
+              - region_2d_to_location_3d(region, region.data, a, centre)).length
+    check(f"B + MMB drag 100 px -> radius = 100 px at the selection ({C['size0']:.3f} -> {C['size']:.3f}, "
+          f"want {100 * per_px:.3f})", abs(C["size"] - 100 * per_px) < 0.02 * max(C["size"], 1e-6))
     check(f"radius circle + value shown while dragging ({d.get('text')!r})",
           d.get("text", "").startswith("Falloff Radius:") and d.get("centre") is not None)
     check("B + MMB drag does not orbit the view", view() == C["view"])
