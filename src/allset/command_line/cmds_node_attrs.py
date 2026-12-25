@@ -195,6 +195,12 @@ def _check_limits(found, attr, v):
     from ..operators import deformers
     lo, hi = deformers.hard_limits(found.data, str(attr))
     name = f"{found.name}.{deformers.long_name(found.data, str(attr))}"
+    refuse_past_limits(name, v, lo, hi)
+
+
+def refuse_past_limits(name, v, lo, hi):
+    """The one setAttr limit check (deformer nodes and custom attributes): a number past the hard maximum / below the
+    hard minimum raises Maya's error and the attribute keeps its value. ``name`` = ``node.attribute``."""
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return
     if hi is not None and v > hi:
