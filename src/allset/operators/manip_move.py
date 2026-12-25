@@ -122,6 +122,76 @@ def axis_offset(rv3d, center, axis, inp):
     return axis * t
 
 
+PRESS_REACH_PX = 60.0   # a drag that starts this far (UI-scaled) from the last press is not that press's drag
+
+
+def drag_press(context, event):
+    """Window position where the button of a manipulator drag went down: the drag starts once the mouse is past
+    the drag threshold, so the event of the start is already that far from the press."""
+    here = (event.mouse_x, event.mouse_y)
+    if event.value == 'PRESS':
+        return here
+    try:
+        press = (event.mouse_prev_press_x, event.mouse_prev_press_y)
+    except AttributeError:
+        return here
+    reach = PRESS_REACH_PX * (context.preferences.system.ui_scale or 1.0)
+    if math.hypot(press[0] - here[0], press[1] - here[1]) > reach:
+        return here
+    return press
+
+
+def axis_line_param(origin, direction, center, axis):
+    """Parameter along ``axis`` (unit) from ``center`` of the axis line's point nearest the ray (origin,
+    direction); None when the ray runs along the axis or the nearest point lies behind the ray's origin."""
+    w = center - origin
+    b, c = axis.dot(direction), direction.dot(direction)
+    den = c - b * b
+    if den < 1e-9 * c:
+        return None
+    s = (b * direction.dot(w) - c * axis.dot(w)) / den
+    if (w + axis * s).dot(direction) <= 0.0:
+        return None
+    return s
+
+
+def axis_ray_offset(region, rv3d, center, axis, a, b):
+    """The offset along ``axis`` of a drag from region point ``a`` to ``b``, like Maya's axis handle: the point of
+    the axis line nearest the view ray under the mouse follows the mouse. None when the axis points at the viewer
+    (then ``axis_offset`` maps the drag)."""
+    axis = axis.normalized()
+    view_z = rv3d.view_rotation @ Vector((0.0, 0.0, 1.0))
+    if abs(axis.dot(view_z)) > math.cos(math.radians(5.0)):
+        return None
+    params = []
+    for p in (a, b):
+        s = axis_line_param(view3d_utils.region_2d_to_origin_3d(region, rv3d, p),
+                            view3d_utils.region_2d_to_vector_3d(region, rv3d, p), center, axis)
+        if s is None:
+            return None
+        params.append(s)
+    return axis * (params[1] - params[0])
+
+
+def middle_axis_offset(region, rv3d, center, axis, inp):
+    """The offset along ``axis`` of a middle drag whose view-plane offset at the pivot is ``inp``: the part of
+    ``inp`` along the axis as the view shows it at the pivot, kept at its length. None when the axis points at the
+    viewer (then ``axis_offset`` maps the drag)."""
+    axis = axis.normalized()
+    view_z = (rv3d.view_rotation @ Vector((0.0, 0.0, 1.0))).normalized()
+    if abs(axis.dot(view_z)) > math.cos(math.radians(5.0)):
+        return None
+    a = view3d_utils.location_3d_to_region_2d(region, rv3d, center)
+    step = 0.01 * max(rv3d.view_distance, 1e-6)
+    b = view3d_utils.location_3d_to_region_2d(region, rv3d, center + axis * step)
+    if a is None or b is None or (b - a).length < 1e-6:
+        return None
+    shown = view3d_utils.region_2d_to_location_3d(region, rv3d, a + (b - a).normalized(), center) - center
+    if shown.length < 1e-12:
+        return None
+    return axis * inp.dot(shown.normalized())
+
+
 def plane_offset(rv3d, center, normal, inp):
     """The offset in the plane through ``center`` for the view-plane offset ``inp``: where the view ray through
     ``center + inp`` meets the plane."""
@@ -533,6 +603,17 @@ class DragOffset:
         p1 = view3d_utils.region_2d_to_location_3d(region, rv3d, (x - rx, y - ry), self._center)
         inp = p1 - p0                                   # the mouse offset in the view plane through the pivot
         if self._dmode == 'AXIS':
+            if not from_pivot and getattr(self, "button", 'LEFTMOUSE') == 'MIDDLEMOUSE':
+                # Maya's middle drag along the active axis: the mouse offset along the axis as the view shows it,
+                # at the size of the view plane through the pivot (no foreshortening of the axis)
+                off = middle_axis_offset(region, rv3d, self._center, self._axis(), inp)
+                if off is not None:
+                    return off
+            elif not from_pivot:
+                off = axis_ray_offset(region, rv3d, self._center, self._axis(),
+                                      (self._press[0] - rx, self._press[1] - ry), (x - rx, y - ry))
+                if off is not None:
+                    return off
             return axis_offset(rv3d, self._center, self._axis(), inp)
         if self._dmode == 'PLANE':
             return plane_offset(rv3d, self._center, self._normal(), inp)
@@ -641,8 +722,9 @@ class ALLSET_OT_manip_move(DragOffset, bpy.types.Operator):
             self._value_frame = Matrix(self.orient_matrix).to_3x3()
         else:
             self._value_frame = self._frame
-        # the offset counts from the mouse where the drag starts (past the drag threshold), as in Blender's move
-        self._press = (event.mouse_x, event.mouse_y)
+        # the offset counts from where the button went down, like Maya (the drag starts past the drag threshold:
+        # the mouse moved on from the press by then)
+        self._press = drag_press(context, event)
         # Shift during the drag (Blender's precision): the mouse moves count a tenth from where Shift went down
         self._precise = False
         self._anchor = self._base = self._press
