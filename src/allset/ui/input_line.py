@@ -225,6 +225,9 @@ def rename(context, text):
     if name is None:
         _say(BAD_NAME.format(text.strip()))
         return []
+    from . import cb_nodes
+    if cb_nodes.pose_armature(context):     # joints picked: the joints, like the Channel Box / AE / Outliner rename
+        return _rename_joints(cb_nodes.targets(context), name)
     ld = lead(context)
     obs = [o for o in context.selected_objects if o != ld]
     obs = ([ld] if ld is not None else []) + sorted(obs, key=lambda o: o.name)
@@ -245,6 +248,33 @@ def rename(context, text):
         data = ob.data
         if data is not None and data.users == 1 and hasattr(data, "name"):
             data.name = shape_name(nm)
+    return new
+
+
+def _rename_joints(bones, name):
+    """Rename the picked joints (lead first): one joint through the Channel Box name field's rename, several
+    like objects (the lead gets ``name``, the others the next free ``name<N>``)."""
+    if not bones:
+        _say("Rename: nothing is selected.")
+        return []
+    from . import channel_box
+    if len(bones) == 1:
+        new = channel_box.rename_lead(bones[0], name)
+        return [new] if new is not None else []
+    picked = {b.as_pointer() for b in bones}
+    taken = {o.name for o in bpy.data.objects}
+    for arm in {b.id_data for b in bones}:
+        taken |= {pb.name for pb in arm.pose.bones if pb.as_pointer() not in picked}
+    if name.endswith("#"):
+        new = []
+        for _b in bones:
+            new.append(number_hash(name, taken | set(new)))
+    else:
+        new = rename_plan(name, bones, taken)
+    for b in bones:                     # free the old names first
+        b.name = f"__allset_tmp_{b.as_pointer()}"
+    for b, nm in zip(bones, new):
+        b.name = nm
     return new
 
 
@@ -292,7 +322,8 @@ def _axis_setter(axis):
 
 def _get_text(self):
     if self.mode == 'RENAME':
-        ob = lead(bpy.context)
+        from . import cb_nodes
+        ob = cb_nodes.lead(bpy.context) if cb_nodes.pose_armature(bpy.context) else lead(bpy.context)
         return ob.name if ob is not None else ""
     return self.get("pending", "")
 

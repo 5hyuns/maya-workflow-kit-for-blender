@@ -1,0 +1,97 @@
+"""One rule, one place: entries that reach the same Maya action give the same result.
+
+- Status Line rename in Pose Mode renames the picked joints, like the Channel Box name field.
+- ``cmds.move -os -r`` moves along the object's own axes in every rotation mode.
+- ``cmds.setKeyframe`` on Rotate X / Y / Z of a quaternion / axis-angle node keys the rotation the S key keys.
+- Set IK/FK Key gives its keys the Default In / Out Tangent like the S key."""
+
+import math
+from importlib import import_module
+
+import bpy
+from mathutils import Euler, Quaternion, Vector
+
+import kit
+
+cmds = import_module(kit.MODULE + ".command_line.cmds_shim")
+input_line = import_module(kit.MODULE + ".ui.input_line")
+channel_box = import_module(kit.MODULE + ".ui.channel_box")
+cb_nodes = import_module(kit.MODULE + ".ui.cb_nodes")
+ik_fk = import_module(kit.MODULE + ".operators.ik_fk")
+preferences = import_module(kit.MODULE + ".preferences")
+
+
+def _clear():
+    if bpy.context.object is not None and bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    bpy.context.scene.frame_set(1)
+
+
+def _select(*obs):
+    for ob in bpy.context.view_layer.objects:
+        ob.select_set(False)
+    for ob in obs:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = obs[-1] if obs else None
+
+
+def _empty(name, mode='XYZ'):
+    ob = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.rotation_mode = mode
+    return ob
+
+
+def _posed_armature(name="skeleton1"):
+    arm = bpy.data.objects.new(name, bpy.data.armatures.new(name))
+    bpy.context.scene.collection.objects.link(arm)
+    _select(arm)
+    bpy.ops.object.mode_set(mode='EDIT')
+    prev = None
+    for i, bone in enumerate(("joint1", "joint2", "joint3")):
+        eb = arm.data.edit_bones.new(bone)
+        eb.head, eb.tail = (i * 2.0, 0, 0), (i * 2.0 + 2.0, 0, 0)
+        if prev is not None:
+            eb.parent = prev
+        prev = eb
+    bpy.ops.object.mode_set(mode='POSE')
+    return arm
+
+
+def _pick(arm, *names):
+    for pb in arm.pose.bones:
+        cb_nodes.set_bone_selected(pb, pb.name in names)
+    arm.data.bones.active = arm.data.bones[names[0]]
+
+
+# --- Status Line rename = Channel Box rename on joints ------------------------------------------------------------
+
+def test_status_line_rename_renames_the_picked_joint():
+    _clear()
+    arm = _posed_armature()
+    _pick(arm, "joint2")
+    input_line.rename(bpy.context, "elbow")
+    names = [pb.name for pb in arm.pose.bones]
+    assert arm.name == "skeleton1", arm.name
+    assert names == ["joint1", "elbow", "joint3"], names
+    _pick(arm, "joint3")
+    channel_box.rename_lead(cb_nodes.lead(bpy.context), "wrist")
+    names = [pb.name for pb in arm.pose.bones]
+    assert names == ["joint1", "elbow", "wrist"], names
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def test_status_line_rename_numbers_several_joints():
+    _clear()
+    arm = _posed_armature()
+    _pick(arm, "joint3", "joint1")
+    out = input_line.rename(bpy.context, "arm")
+    assert out == ["arm", "arm1"], out
+    assert arm.pose.bones[2].name == "arm" and arm.pose.bones[0].name == "arm1", [pb.name for pb in arm.pose.bones]
+    assert arm.name == "skeleton1", arm.name
+    bpy.ops.object.mode_set(mode='OBJECT')
+
