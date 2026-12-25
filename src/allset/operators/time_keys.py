@@ -222,17 +222,18 @@ def shape_key_nodes(context):
 
 
 def set_key(context, breakdown=False, channels="", animated_only=False):
-    """S: key every keyable channel of every node (or the active keying set); ``channels`` = one of CHANNEL_SETS
+    """S: key every keyable channel of every node (or the active keying set); ``breakdown`` (Set Breakdown Key):
+    breakdown keys, on the shapes' keyable attributes too; ``channels`` = one of CHANNEL_SETS
     (Shift+W / E / R) keys only those. ``animated_only`` (Key > Set Key on Animated): only the selected nodes'
-    channels that already have animation, with the same rules (a locked channel is not keyed). Count of channels
-    keyed."""
+    channels that already have animation, their shapes' animated attributes too (a camera's animated Focal Length),
+    with the same rules (a locked channel is not keyed). Count of channels keyed."""
     scene = context.scene
     keytype = 'BREAKDOWN' if breakdown else 'KEYFRAME'
     if animated_only:
         cb = _cb()
         count = 0
         for node in shape_key_nodes(context):
-            for key in selection_keys(node, context):
+            for key in selection_keys(node, context, shape=True):
                 if cb.is_keyable(node, key) and animated(node, key):
                     count += bool(cb.keyframe(node, key, keytype))
         return count
@@ -273,8 +274,9 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
             keys = keyable_channels(node)
         else:
             # the attributes of the deformer and blendShape nodes open in the Channel Box (#339) and of the nodes picked
-            # beside it, on every node that has the same deformer (like a typed value)
-            keys = selection_keys(node, context)
+            # beside it, on every node that has the same deformer (like a typed value); Set Breakdown Key also keys
+            # the shape's keyable attributes (Maya -shape 1: a camera's Focal Length), S and Set Key don't
+            keys = selection_keys(node, context, shape=breakdown)
         for key in keys:
             if (only is None or key in only) and cb.is_keyable(node, key):
                 count += bool(cb.keyframe(node, key, keytype))
