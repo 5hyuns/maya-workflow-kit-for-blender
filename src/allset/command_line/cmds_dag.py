@@ -8,6 +8,8 @@ values, names, selection after each command, world positions kept. They go throu
 gives what the menus give.
 """
 
+import re
+
 import bpy
 from mathutils import Matrix, Vector
 
@@ -28,14 +30,74 @@ def _history_owner(name):
     return None
 
 
+_MESH_COMPONENT = re.compile(r"^(.+)\.(f|e|vtx)\[(\d+|\*)(?::(\d+))?\]$")
+
+
+def _delete_components(names):
+    """``delete pCube1.f[1]`` / ``.e[7]`` / ``.vtx[0]``: what the Delete key does with those components picked
+    (``component.delete_components``): faces go with their unused edges and points, edges between two faces go,
+    two-edge points go. Returns the names that are not mesh components."""
+    import bmesh
+    from ..operators import component
+    picked, rest = {}, []
+    for n in names:
+        m = _MESH_COMPONENT.match(str(n)) if isinstance(n, str) else None
+        if m is None:
+            rest.append(n)
+            continue
+        ob = _object(m.group(1))
+        if ob.type != 'MESH':
+            raise RuntimeError(f"delete: {n} is not a mesh component")
+        ids = None if m.group(3) == "*" else range(int(m.group(3)), int(m.group(4) or m.group(3)) + 1)
+        picked.setdefault(ob, []).append(({"f": 'FACE', "e": 'EDGE', "vtx": 'VERT'}[m.group(2)], ids))
+    for ob, parts in picked.items():
+        in_edit = ob.mode == 'EDIT'
+        bm = bmesh.from_edit_mesh(ob.data) if in_edit else bmesh.new()
+        if not in_edit:
+            bm.from_mesh(ob.data)
+        seqs = {'FACE': bm.faces, 'EDGE': bm.edges, 'VERT': bm.verts}
+        for seq in seqs.values():
+            seq.ensure_lookup_table()
+        # every named element first: the ids are the mesh's before anything goes
+        found = {}
+        for mode, ids in parts:
+            seq = seqs[mode]
+            found.setdefault(mode, []).extend(seq if ids is None else [seq[i] for i in ids if 0 <= i < len(seq)])
+        for mode in ('FACE', 'EDGE', 'VERT'):
+            elements = [el for el in found.get(mode, ()) if el.is_valid]
+            if not elements:
+                continue
+            for seq in seqs.values():
+                for el in seq:
+                    el.select = False
+            for el in elements:
+                el.select = True
+            component.delete_components(bm, mode)
+        for seq in (bm.verts, bm.edges, bm.faces):
+            for el in seq:
+                el.select = False
+        if in_edit:
+            bmesh.update_edit_mesh(ob.data)
+        else:
+            bm.to_mesh(ob.data)
+            bm.free()
+            ob.data.update()
+    return rest
+
+
 def delete(*args, **kwargs):
     """``delete`` = the nodes and everything below them (Maya DAG rule); ``-ch`` = Edit > Delete by Type >
-    History (the object stays); a creation node's name (polyCube1) deletes only that history. Returns None."""
+    History (the object stays); a creation node's name (polyCube1) deletes only that history; mesh components
+    (pCube1.f[1]) go the way the Delete key deletes them. Returns None."""
     f = _Flags("delete", kwargs)
     ch = f.get("constructionHistory", "ch", False)
     f.done()
     context = bpy.context
     names = list(_flatten(args))
+    if not ch and any(isinstance(n, str) and _MESH_COMPONENT.match(n) for n in names):
+        names = _delete_components(names)
+        if not names:
+            return None
     nodes = [n for n in names if not isinstance(n, bpy.types.Object) and _history_owner(str(n)) is not None
              and bpy.data.objects.get(str(n)) is None]
     if nodes:
