@@ -69,6 +69,34 @@ def test_preferred_angle_menu_takes_the_joint_and_its_children():
     assert (_rz(arm, "joint1"), _rz(arm, "joint2"), _rz(arm, "joint3")) == (0.0, 20.0, 10.0)
 
 
+def test_marking_menu_preferred_angle_follows_the_shared_option():
+    """Joint marking menu Set / Assume Preferred Angle use the option window's Options, one value for both."""
+    ow = import_module(kit.MODULE + ".operators.option_windows")
+    arm = _chain()
+    try:
+        for pb in arm.pose.bones:
+            pb.rotation_euler.z = math.radians(20)
+            cb.set_bone_selected(pb, pb.name == "joint2")
+        bpy.context.window_manager.allset_mm_joint = ""
+        assert ow.run(ow._BY_KEY["set_preferred_angle"], bpy.context, {"options": "Selected joint"}) == {'FINISHED'}
+        assert ow.current("assume_preferred_angle")["options"] == "Selected joint", "Assume shares the Options value"
+        for pb in arm.pose.bones:
+            pb.pop(rig.PREFERRED_PROP, None)
+        assert bpy.ops.allset.mm_joint(action='SET_PREFERRED') == {'FINISHED'}
+        assert [pb.name for pb in arm.pose.bones if rig.PREFERRED_PROP in pb] == ["joint2"], "Selected joint only"
+        for pb in arm.pose.bones:
+            pb.rotation_euler.z = 0.0
+        assert bpy.ops.allset.mm_joint(action='ASSUME_PREFERRED') == {'FINISHED'}
+        assert (_rz(arm, "joint2"), _rz(arm, "joint3")) == (20.0, 0.0)
+        ow.run(ow._BY_KEY["assume_preferred_angle"], bpy.context, {"options": "Hierarchy"})
+        assert ow.current("set_preferred_angle")["options"] == "Hierarchy"
+        assert bpy.ops.allset.mm_joint(action='SET_PREFERRED') == {'FINISHED'}
+        assert sorted(pb.name for pb in arm.pose.bones if rig.PREFERRED_PROP in pb) == ["joint2", "joint3"]
+    finally:
+        for key in ("set_preferred_angle", "assume_preferred_angle"):
+            ow.store(key, None)
+
+
 def _skinned(groups):
     """A 5-vertex strip skinned to joint1..3 with ``groups`` = {name: [weights per vertex]}."""
     arm = _chain()
