@@ -16,8 +16,8 @@ from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
 from . import multi_cut, poly_draw, preselect, quad_draw_symmetry
-from .quad_draw_geometry import (DOT_LAYER, _indices, clear_dots, component_loop, dot_layer, dots, fill_face,
-                                 fill_ring, width_preview)
+from .quad_draw_geometry import (DOT_LAYER, _indices, clear_dots, component_loop, dot_layer, dots, face_uvs,
+                                 fill_face, fill_ring, width_preview)
 from .quad_draw_surface import _screen_xy, _ui_scale, reference_objects, surface_offset
 
 TOOL = "allset.quad_draw_tool"
@@ -278,6 +278,7 @@ def apply_fill(ob, ring, renumber=True):
     face = fill_face(bm, order)
     if face is None:
         return None
+    face_uvs(bm, [face])
     for v in face.verts:
         if lay is not None:
             v[lay] = 0

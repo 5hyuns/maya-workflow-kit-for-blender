@@ -166,6 +166,7 @@ def new_target(context):
     if context.view_layer.objects.active is not None and context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     me = bpy.data.meshes.new(poly_draw.BASE_NAME)
+    me.uv_layers.new(name="map1")
     ob = bpy.data.objects.new(poly_draw.BASE_NAME, me)
     context.view_layer.active_layer_collection.collection.objects.link(ob)
     mesh_maya._maya_rename(ob, poly_draw.BASE_NAME)

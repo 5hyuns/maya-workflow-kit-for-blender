@@ -1,6 +1,6 @@
 """Quad Draw on a live plane, top view, real clicks: dots in any order, Shift+click fill. Like Maya the face points
 run counter-clockwise from after the point nearest the mouse, the points are numbered in that order, a later
-face starts at the nearest point and nothing is left selected."""
+face starts at the nearest point, nothing is left selected and each face has its own UVs, 0-1 from its first point."""
 import os
 import sys
 from importlib import import_module
@@ -108,6 +108,10 @@ def second_quad():
     check('second face starts at the point nearest the mouse; new points numbered in fill order',
           pts[4:] == [(4.0, 0.0), (4.0, 2.0)] and faces[1:] == [[5, 3, 2, 4]])
     check('second face faces the viewer and nothing is selected', up and not selected)
+    b = bmesh.from_edit_mesh(bpy.context.edit_object.data)
+    layer = b.loops.layers.uv.active
+    uvs = [[tuple(round(c, 3) for c in l[layer].uv) for l in f.loops] for f in b.faces] if layer else None
+    check('each face its own UVs, 0-1 from its first point', uvs == [[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]] * 2)
     ev('ESC', 'PRESS'); ev('ESC', 'RELEASE')
 
 

@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 from .. import compat
-from . import point_data
+from . import point_data, quad_draw_geometry
 
 IDENTITY='allset_qd_identity'
 
@@ -553,6 +553,7 @@ class Stroke:
                 if any((e:=bm.edges.get((a,b))) is not None and len(e.link_faces)>=2 for a,b in zip(ring,ring[1:]+ring[:1])):
                     raise SymmetryError('Symmetry would create a non-manifold edge')
                 new=bm.faces.new(ring);new.material_index=f.material_index
+                quad_draw_geometry.face_uvs(bm,[new])
                 self.generated_faces.add(new)
         for e in new_edges:
             if e.is_valid:

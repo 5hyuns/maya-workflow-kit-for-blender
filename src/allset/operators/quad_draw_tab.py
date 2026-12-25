@@ -11,7 +11,7 @@ from mathutils import Vector
 
 from . import poly_draw, preselect, quad_draw_symmetry
 from .quad_draw_geometry import (_indices, border_chain, border_loop, corner_neighbours, corner_quad, extend_edges,
-                                 strip_faces, strip_pairs)
+                                 face_uvs, strip_faces, strip_pairs)
 from .quad_draw_surface import _ui_scale, _weld_px, place_point, project_point, reference_objects, surface_hit
 from .quad_draw_state import (DRAG_PX, STATE, _begin_symmetry, _close_symmetry, _commit_weld, _mouse, _redraw,
                               _sync_symmetry, _view_ok, edit_object, tool_active)
@@ -304,6 +304,7 @@ class ALLSET_OT_quad_draw_tab(bpy.types.Operator):
                 bm.verts.ensure_lookup_table()
                 _commit_weld(self,bm,self._snap,{start+i:bm.verts[start+i] for i in range(len(points))})
                 _indices(bm)
+        face_uvs(bm, faces)
         if not _sync_symmetry(self,context,finish=True):return
         bmesh.update_edit_mesh(ob.data)
         preselect.invalidate()
