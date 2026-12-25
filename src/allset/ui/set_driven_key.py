@@ -58,12 +58,12 @@ class ALLSET_UL_sdk_attrs(bpy.types.UIList):
 
 
 class ALLSET_UL_sdk_nodes(bpy.types.UIList):
-    """Driven node rows (the node whose attributes the right list shows is pressed). A loaded object's
-    blendShape and constraint nodes follow it (Maya: any keyable attribute can be driven)."""
+    """Driven node rows (the picked nodes are pressed: Key keys them; a click picks one, Ctrl adds / removes). A
+    loaded object's blendShape and constraint nodes follow it (Maya: any keyable attribute can be driven)."""
 
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index=0):
         node = sdk.item_node(item)
-        selected = index == data.driven_index
+        selected = item.picked
         op = layout.operator("allset.sdk_pick", text=sdk.node_label(node) if node is not None else "?",
                              emboss=selected, depress=selected)
         op.which, op.index = 'NODE', index

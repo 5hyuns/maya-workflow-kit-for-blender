@@ -211,7 +211,7 @@ def test_constraint_weight_is_a_driven_node():
     nodes = sdk.driven_nodes(st)
     assert nodes[1] == con and sdk.node_label(con) == "pCube1_pointConstraint1", sdk.node_label(con)
     assert sdk.channels(con) == ["cw"] and sdk.attr_label(con, "cw") == "locator1W0"
-    st.driven_index = 1
+    bpy.ops.allset.sdk_pick(which='NODE', index=1)     # pick the constraint node (Key keys the picked nodes)
     st.driven_attrs = "cw"
     bpy.ops.allset.sdk_key()                     # curl 0 -> influence 1
     fc = sdk.sdk_fcurve(con, "cw")
