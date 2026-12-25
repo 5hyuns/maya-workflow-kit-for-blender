@@ -373,7 +373,7 @@ def _transform_ptr():
 
 
 NAVIGATION = ("VIEW3D_OT_rotate", "VIEW3D_OT_move", "VIEW3D_OT_zoom", "VIEW3D_OT_dolly", "VIEW3D_OT_fly",
-              "VIEW3D_OT_walk")
+              "VIEW3D_OT_walk", "ALLSET_OT_tumble_drag")
 
 
 def _navigating():

@@ -1,4 +1,4 @@
-"""#737: Shift ends Blender's tumble / track only for an Alt+LMB / Alt+MMB drag (there it starts the one-axis drag). A
+"""#737: Shift keeps the drag on one axis only for an Alt+LMB / Alt+MMB drag (the kit's tumble / track). A
 drag of Blender's navigation gizmo (Viewport Navigation = Blender Navigation Gizmo) goes on when Shift is pressed in
 the middle of it, and the view keeps following the mouse; an Alt+LMB tumble afterwards still takes the one-axis
 Shift."""
@@ -169,7 +169,7 @@ for _f in (ve('MOUSEMOVE', 'NOTHING', 0.40, 0.50), ve('LEFT_ALT', 'PRESS', 0.40,
 
 @step
 def s_b_free():
-    check("Alt+LMB tumbles", running('VIEW3D_OT_rotate'))
+    check("Alt+LMB tumbles (the kit's tumble)", running('ALLSET_OT_tumble_drag'))
 
 
 step(ve('LEFT_SHIFT', 'PRESS', 0.46, 0.52, shift=True))
@@ -177,8 +177,8 @@ step(ve('LEFT_SHIFT', 'PRESS', 0.46, 0.52, shift=True))
 
 @step
 def s_b_shift():
-    check("Shift mid Alt+LMB tumble: the one-axis tumble runs", running('ALLSET_OT_view_axis_lock'))
-    check("and Blender's tumble ended", not running('VIEW3D_OT_rotate'))
+    check("Shift mid Alt+LMB tumble: the kit's tumble goes on (one axis)", running('ALLSET_OT_tumble_drag'))
+    check("and no Blender tumble runs", not running('VIEW3D_OT_rotate'))
 
 
 for _f in (ve('LEFT_SHIFT', 'RELEASE', 0.46, 0.52), ve('LEFTMOUSE', 'RELEASE', 0.46, 0.52),
@@ -189,7 +189,7 @@ for _f in (ve('LEFT_SHIFT', 'RELEASE', 0.46, 0.52), ve('LEFTMOUSE', 'RELEASE', 0
 @step
 def s_b_done():
     check("nothing left running", not running('VIEW3D_OT_rotate') and not running('ALLSET_OT_view_axis_lock')
-          and not running('ALLSET_OT_nav_shift_watch'))
+          and not running('ALLSET_OT_nav_shift_watch') and not running('ALLSET_OT_tumble_drag'))
     items = [k for name in ("View3D Rotate Modal", "View3D Move Modal")
              for km in [bpy.context.window_manager.keyconfigs.active.keymaps.get(name)] if km
              for k in km.keymap_items

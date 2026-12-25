@@ -25,7 +25,7 @@ operators and menu, the drag tumble, register / unregister and re-exports.
 import math
 
 import bpy
-from mathutils import Matrix, Quaternion, Vector
+from ..operators.view_nav import CameraTumble, turntable  # noqa: F401  (the tumble's owner; re-exported)
 
 from .view_furniture_geometry import (CONTROL_NAMES, CUBE_ALPHA, CUBE_EYE, CUBE_INSET, CUBE_PX,  # noqa: F401
                                       FACE_NAMES, FACES, LABEL_BASELINE, LABEL_PX, LABEL_RGB, LABEL_SHIFT,
@@ -73,20 +73,10 @@ CUBE_TUMBLE_RATIO = 35.36 / 24.0
 
 
 def tumble_rate(context):
-    """Radians per pixel of a ViewCube drag: Blender's turntable sensitivity (the speed of Alt+LMB) x the ratio."""
+    """Radians per pixel of a ViewCube drag: Blender's turntable sensitivity (the sideways speed of Alt+LMB) x the
+    ratio."""
     prefs = context.preferences
     return prefs.inputs.view_rotate_sensitivity_turntable / (prefs.system.ui_scale or 1.0) * CUBE_TUMBLE_RATIO
-
-
-def turntable(q, dx, dy, rate):
-    """``q`` (a view rotation) turned by a drag of (dx, dy) px: around the world Z axis by dx and around the view's
-    own X axis by dy, the way Blender's turntable Alt+LMB turns it (sideways reversed while the view is upside
-    down)."""
-    reverse = -1.0 if (q @ Vector((0.0, 1.0, 0.0))).z < 0.0 else 1.0
-    x_axis = q @ Vector((1.0, 0.0, 0.0))
-    turned = Quaternion((0.0, 0.0, 1.0), -dx * rate * reverse) @ Quaternion(x_axis, dy * rate) @ q
-    turned.normalize()
-    return turned
 
 
 def _view_camera(context):
@@ -95,65 +85,6 @@ def _view_camera(context):
     if rv is None or rv.view_perspective != 'CAMERA' or space is None:
         return None
     return space.camera or context.scene.camera
-
-
-class CameraTumble:
-    """A ViewCube drag in a camera view moves the camera as Alt+LMB does there (Lock Camera to View): the camera
-    turns like ``turntable`` around the point on its axis at the depth of the view centre, its top parent moves
-    instead when the camera's Camera Parent Lock is on, and locked channels stay. Every step is taken from the
-    press, so the drag can be put back exactly."""
-
-    def __init__(self, context, camera):
-        rv = context.region_data
-        m = camera.matrix_world.normalized()
-        self.rotation = m.to_quaternion()
-        eye = m.translation
-        forward = self.rotation @ Vector((0.0, 0.0, -1.0))
-        depth = forward.dot(rv.view_location - eye)
-        if depth < 1e-6:                           # the view centre behind the camera
-            depth = 1.0
-        self.pivot = eye + forward * depth
-        self.view = (rv.view_location.copy(), rv.view_distance)
-        rv.view_location, rv.view_distance = self.pivot, depth     # the view centre on the camera's axis
-        target = camera
-        if camera.use_camera_lock_parent:
-            while target.parent is not None:
-                target = target.parent
-        self.name = target.name
-        self.world = target.matrix_world.copy()
-        self.basis = target.matrix_basis.copy()
-        self.channels = (target.location.copy(), target.rotation_euler.copy(), target.rotation_quaternion.copy(),
-                         tuple(target.rotation_axis_angle), target.scale.copy())
-
-    def turn(self, dx, dy, rate):
-        """The camera after a drag of (dx, dy) px from the press."""
-        ob = bpy.data.objects.get(self.name)
-        if ob is None:
-            return
-        spin = (turntable(self.rotation, dx, dy, rate) @ self.rotation.inverted()).to_matrix().to_4x4()
-        ob.matrix_world = Matrix.Translation(self.pivot) @ spin @ Matrix.Translation(-self.pivot) @ self.world
-        loc, eul, quat, axis_angle, scale = self.channels
-        if ob.rotation_mode not in {'QUATERNION', 'AXIS_ANGLE'}:     # the Euler angles nearest the old ones
-            ob.rotation_euler = ob.rotation_euler.to_matrix().to_euler(ob.rotation_mode, eul)
-        for i in range(3):
-            if ob.lock_location[i]:
-                ob.location[i] = loc[i]
-            if ob.lock_rotation[i]:
-                ob.rotation_euler[i] = eul[i]
-                ob.rotation_quaternion[i + 1] = quat[i + 1]
-                ob.rotation_axis_angle[i + 1] = axis_angle[i + 1]
-            if ob.lock_scale[i]:
-                ob.scale[i] = scale[i]
-        if ob.lock_rotations_4d and ob.lock_rotation_w:
-            ob.rotation_quaternion[0] = quat[0]
-            ob.rotation_axis_angle[0] = axis_angle[0]
-
-    def cancel(self, context):
-        ob = bpy.data.objects.get(self.name)
-        if ob is not None:
-            ob.matrix_basis = self.basis
-        rv = context.region_data
-        rv.view_location, rv.view_distance = self.view
 
 
 def _drag_threshold(context):

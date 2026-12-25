@@ -44,7 +44,7 @@ def idle():
 
 
 def rotating():
-    return any(o.bl_idname == 'VIEW3D_OT_rotate' for o in win().modal_operators)
+    return any(o.bl_idname in {'VIEW3D_OT_rotate', 'ALLSET_OT_tumble_drag'} for o in win().modal_operators)
 
 
 def prefs():
@@ -97,8 +97,8 @@ for _f in tumble_with_shift():
 @step
 def s_off_no_snap():
     rv3d = view()[1].data
-    check("preference off: Shift mid-tumble is Maya's one-axis tumble",
-          any(o.bl_idname == 'ALLSET_OT_view_axis_lock' for o in win().modal_operators))
+    check("preference off: Shift mid-tumble is Maya's one-axis tumble (the kit's tumble goes on)",
+          any(o.bl_idname == 'ALLSET_OT_tumble_drag' for o in win().modal_operators))
     check(f"preference off: Shift mid-tumble does not snap ({rv3d.view_perspective}, "
           f"side={rv3d.is_orthographic_side_view})",
           rv3d.view_perspective == 'PERSP' and not rv3d.is_orthographic_side_view)

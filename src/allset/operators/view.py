@@ -13,11 +13,12 @@ from mathutils import Vector
 from . import units
 from .view_nav import (ALLSET_OT_dolly, ALLSET_OT_emulated_tumble, ALLSET_OT_nav_chord, ALLSET_OT_tool_nav,  # noqa: F401
                        ALLSET_OT_tumble_snap_watch, ALLSET_OT_nav_shift_watch,
-                       ALLSET_OT_track_view, ALLSET_OT_tumble, ALLSET_OT_view_axis_lock, AXIS_THRESHOLD,
+                       ALLSET_OT_track_view, ALLSET_OT_tumble, ALLSET_OT_tumble_drag, ALLSET_OT_view_axis_lock,
+                       AXIS_THRESHOLD, TUMBLE_PITCH_RATIO,
                        CHORD_BUTTONS, CHORD_MODES, CHORD_STARTS, DOLLY_PX_PER_DOUBLING, NAV_MODALS,
                        camera_navigation, choose_axis, chord_held, chord_mode, dolly_distance, drag_jump,
                        emulated_alt_drag, invert_zoom, locked_offset, start_chord_dolly, start_track, start_tumble,
-                       tumble_locked, tumble_rotation)
+                       tumble_locked, tumble_rates, turntable)
 from .view_nav_2d import (ALLSET_OT_dolly_2d, ALLSET_OT_nav_2d, NAV2D_RULES, NAV2D_ZOOM_PER_PX,  # noqa: F401
                           V2D_CLIPPED, dolly_2d_factor, dolly_2d_step, dolly_zoom_factor, nav2d_editor,
                           nav2d_mode, nav2d_rule, nav2d_zoom_delta, view2d_range)
@@ -137,5 +138,5 @@ class ALLSET_OT_view_home(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (ALLSET_OT_tumble, ALLSET_OT_track_view, ALLSET_OT_nav_chord, ALLSET_OT_tumble_snap_watch, ALLSET_OT_nav_shift_watch, ALLSET_OT_emulated_tumble, ALLSET_OT_tool_nav, ALLSET_OT_dolly, ALLSET_OT_dolly_2d, ALLSET_OT_nav_2d, ALLSET_OT_view_axis_lock, ALLSET_OT_frame, ALLSET_OT_frame_all_views, ALLSET_OT_view_history,
+classes = (ALLSET_OT_tumble, ALLSET_OT_tumble_drag, ALLSET_OT_track_view, ALLSET_OT_nav_chord, ALLSET_OT_tumble_snap_watch, ALLSET_OT_nav_shift_watch, ALLSET_OT_emulated_tumble, ALLSET_OT_tool_nav, ALLSET_OT_dolly, ALLSET_OT_dolly_2d, ALLSET_OT_nav_2d, ALLSET_OT_view_axis_lock, ALLSET_OT_frame, ALLSET_OT_frame_all_views, ALLSET_OT_view_history,
            ALLSET_OT_toggle_quad_view, ALLSET_OT_view_home)
