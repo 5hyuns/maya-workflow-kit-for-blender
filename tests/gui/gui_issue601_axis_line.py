@@ -252,8 +252,8 @@ def case(name, direction, frac, drag, key=None, when="before", prep=plain, mods=
 
 
 def blender_ref(name, direction, frac, drag, elements, prep=plain, absolute=False, constraint=(True, False, False)):
-    """The same mouse path run by Blender's own move with ``elements`` snapping, started where the kit drag starts
-    (the first move past the drag threshold): pCube1's location is kept as C["ref_<name>"]."""
+    """The same mouse path run by Blender's own move with ``elements`` snapping, started where the kit drag counts
+    from (the press, like Maya): pCube1's location is kept as C["ref_<name>"]."""
     def ready():
         prep()
         cube().location = (0, 0, 0)
@@ -271,8 +271,7 @@ def blender_ref(name, direction, frac, drag, elements, prep=plain, absolute=Fals
             d = Matrix.Rotation(TURN, 3, 'Z') @ d
         C["p"] = handle_point(Vector(), d, frac)
         C["to"] = C["p"] + Vector(drag)
-        q = C["p"] + (C["to"] - C["p"]) * (1 / STEPS)
-        ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y))
+        ev('MOUSEMOVE', 'NOTHING', x=int(C["p"].x), y=int(C["p"].y))
         s = ts()
         s.snap_elements = elements
         s.snap_target = 'CENTER'

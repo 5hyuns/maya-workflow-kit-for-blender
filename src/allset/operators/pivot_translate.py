@@ -64,7 +64,7 @@ class ALLSET_OT_pivot_translate(manip_move.DragOffset, bpy.types.Operator):
         self._step_frame = self._frame
         self._moves_geometry = False             # the pivot snaps onto its own object's points too
         self._ctrl = bool(event.ctrl)
-        self._press = self._anchor = self._base = (event.mouse_x, event.mouse_y)
+        self._press = self._anchor = self._base = manip_move.drag_press(context, event)
         self._precise = False
         self._points = self._edges = None
         self._holds = manip_move.hold_items(context)
