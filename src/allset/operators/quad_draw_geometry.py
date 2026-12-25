@@ -51,11 +51,12 @@ def _simple(poly):
 
 
 def fill_order(xy, mouse, nearest=6, banned=()):
-    """Maya Shift+click fill: indices (counter-clockwise on screen) of the 4 points of ``xy`` — else 3 — around
-    ``mouse``, chosen among the ``nearest`` closest: the polygon must contain the mouse, be simple, and not be a set in
-    ``banned`` (frozensets of indices, e.g. existing faces); the smallest such polygon wins. None if there is none."""
+    """Maya Shift+click fill: indices (counter-clockwise on screen) of 4 points of ``xy`` around ``mouse``, chosen
+    among the ``nearest`` closest: the quad must contain the mouse, be simple, and not be a set in ``banned``
+    (frozensets of indices, e.g. existing faces); the smallest such quad wins. None if there is none (like Maya, three
+    points make no face)."""
     order = sorted(range(len(xy)), key=lambda i: math.hypot(xy[i][0] - mouse[0], xy[i][1] - mouse[1]))[:nearest]
-    for n in (4, 3):
+    for n in (4,):
         best = None
         for combo in itertools.combinations(order, n):
             if frozenset(combo) in banned:

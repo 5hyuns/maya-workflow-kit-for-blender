@@ -98,11 +98,12 @@ def test_visible_candidates_only():
     assert screen().plan((-50,50),lambda i:i!=7) is None
 
 
-def test_pure_dots_still_make_quads_and_triangles():
+def test_pure_dots_make_quads_but_three_dots_make_nothing():
     s=screen([(0,0,0),(1,0,0),(1,1,0),(0,1,0)],[])
     assert set(s.plan((50,50)))=={0,1,2,3}
+    # like Maya: Shift+click amid three dots makes no face
     s=screen([(0,0,0),(1,0,0),(.5,1,0)],[])
-    assert set(s.plan((50,30)))=={0,1,2}
+    assert s.plan((50,30)) is None
 
 
 def test_a_far_dot_gives_way_to_the_nearer_one():
