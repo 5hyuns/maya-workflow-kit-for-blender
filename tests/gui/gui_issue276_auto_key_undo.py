@@ -292,6 +292,12 @@ def case(tag, auto_key=False, rest=None, blender_key=False, action=drag, between
         ob = rig()
         with ov():
             ob.animation_data_clear()
+            pb = ob.pose.bones[bone()]
+            # every case starts from the rest pose (the redone moves of the case before would walk the control out
+            # of the view)
+            pb.location = (0.0, 0.0, 0.0)
+            pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+            bpy.ops.ed.undo_push(message="Rest pose")
             if auto_key or blender_key:
                 # keys at frame 1, the moves at frame 10: each move adds / replaces the key at 10
                 pb = ob.pose.bones[bone()]
