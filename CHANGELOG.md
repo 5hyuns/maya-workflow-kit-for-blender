@@ -5,544 +5,502 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Added
+- **Deformer attributes** (#948, #941, #937): shrinkWrap Envelope and softMod Falloff Center rows in the Channel Box
+  INPUTS, the Attribute Editor and script commands (`en`, `fcx` / `fcy` / `fcz`); shrinkWrap Target Smooth Level (the
+  target is smoothed that many times before the points are wrapped), Axis Reference (the axes Parallel To Axes uses) and
+  Target Inflation; ShrinkWrap Closest If No Intersection in the option box, the Channel Box and the Attribute Editor:
+  with it on, a point whose ray misses the target moves to the nearest place on it.
+- **joint -dof** (#954): `joint -q -dof` and `joint -e -dof "xz"` read and set a joint's degrees of freedom; IK leaves a
+  locked axis alone, and `jointType` / `jointTypeX` / `Y` / `Z` read them.
+- **The script commands blendShape and copySkinWeights.**
+
 ### Changed
-- **One lattice on two objects is one ffd node** (#938): the lattice's Channel Box INPUTS, Attribute Editor tabs
-  and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every object it deforms.
-- **Smooth Mesh Preview (3) wire** (#946, #801): only the original mesh's edges are drawn, as curves on the smoothed
-  surface, in Object Mode, Wireframe on Shaded, wireframe display and component mode.
-- **Smooth Mesh Preview (2) wire** (#946): the original mesh's edges as a straight cage around the smooth surface
-  and as curves on it, never the edges smoothing adds; an unselected mesh in 2 shows its cage.
-- **A deformer node picked by name leads the Channel Box** (#942): after `select ffd1` the Channel Box shows ffd1's
-  rows and the INPUTS of the objects it deforms; clicking a node's INPUTS header adds it to the selection, and S, Set
-  Key and Key All Keyable key its attributes too.
-- **shrinkWrap Envelope and softMod Falloff Center rows** (#948): in the Channel Box INPUTS, the Attribute Editor and
-  script commands (`en`, `fcx` / `fcy` / `fcz`).
-- **shrinkWrap Target Smooth Level and Axis Reference rows** (#948): the target is smoothed that many times before
-  the points are wrapped; Axis Reference picks the axes Parallel To Axes uses.
+- **Select All, Inverse and Deselect All** (#958, #960): the Select menu, Ctrl+Shift+A / Ctrl+Shift+I / Alt+D, the
+  marking menu and Tool Settings give one result, like Maya. All selects the visible objects in creation order; Inverse
+  swaps only the visible objects (hidden ones and selected nodes stay selected, a selection with no visible object
+  becomes empty) and reports "No dag objects or components selected to invert." with nothing selected; Deselect All
+  clears selected nodes too.
+- **Clicking objects** (#1006): in Object Mode, Shift+click on a selected object takes it out at once, lead or not;
+  clicking overlapping meshes keeps the front one, also on a second click.
+- **Shapes and history nodes in the selection** (#949): `select cameraShape1` selects the shape; the Channel Box shows
+  its rows, the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
+  Shift+click adds an object and keeps a picked shape or history node; an Outliner shape row selects the shape; `select`
+  and `ls` wildcards match transforms, shapes and nodes alike.
+- **Select > Hierarchy, the marking menu and `select -hi` follow one rule**, like Maya: the nodes below come too, hidden
+  ones included; the menu keeps the other picks, `select -hi` replaces them.
+- **The script command select picks a hidden object**, like Maya and the Outliner: `ls -sl` lists it and Delete deletes
+  it.
+- **Manipulator drags** (#1007, #1034): a Move axis drag keeps the axis point under the mouse, counted from the press;
+  the centre handle and D / Insert pivot drags count from the press too; a middle-drag with an axis active moves by the
+  mouse travel along the axis on screen. A Rotate ring drag turns by the angle between the pressed and current points on
+  the manipulator's sphere, a middle-drag turns 0.36° a pixel, and the trackball turns the pressed point to the mouse.
+  The Move / Scale plane handles are picked on their drawn square only, so a click on the axis handle next to one picks
+  that axis.
+- **Tumble** (#1014): Alt+LMB, Alt+Shift+LMB, the Tumble Tool and camera tumbles tilt 1.5 times as far up / down as they
+  turn sideways; Shift axis lock, orthographic lock, Orbit Around Selection and cursor wrap work as before.
+- **Soft Select radius with B**: B+LMB drag adds the dragged length at the selection's depth, B+MMB sets it from zero.
+- **Step Snap** (#936, #934, #933, #931, #930): Move, Rotate and Scale start Absolute, and Rotate snaps by 15 degrees at
+  first; Off keeps each tool's Relative. Rotate Absolute lands the ring's rotate channel on a whole step on any axis and
+  on components; Move Absolute ends on the step nearest where the pivot lands and is offered only with the World axis
+  (another axis turns Relative on); the options marking menu Relative items flip only relative and show check marks. The
+  Scale tool's Step Snap starts with relative snapping off and a step value of 1, editable in its Tool Settings, and
+  adds the stepped factor to the start value unless snapping is relative. Held X / C / V leave the Rotate and Scale step
+  snap alone and a held J flips it; the Status Line snap buttons snap the Move tool only, and Rotate and Scale drags
+  keep their own step snap.
+- V snapping in a Move drag also lands on locators and on the CVs of curves and surfaces.
+- **Center Pivot in component mode** (#1013): the pivot goes to the selected components' centre, component mode and the
+  selection stay, and nothing changes with nothing selected; one undo takes pivot and mesh back.
+- **Display > Grid** (#1002) hides the grid of every view at once and brings it back in each view whose own Show > Grid
+  is on.
+- **Panel Show menu** (#1021): object types are under Show > Viewport, in Maya's groups and order.
+- **The panel's Isolate Select button with nothing selected shows an empty view**, like Ctrl+1 and Maya.
+- **Hiding and showing** (#1019): Ctrl+H hides the picked faces, Shift+H shows the picked hidden ones, Ctrl+Shift+H only
+  the last hidden batch, Alt+H hides the rest, and Ctrl+Alt+H shows every hidden component, like Show > Show All
+  Components; Display > Hide / Show work in component mode. Show Last Hidden leaves the selection as it was (objects and
+  joints), and Show > All keeps the last hidden list.
+- **Every way into a component mode does the same**, like Maya: the keys in the 3D View and in the UV Editor, the
+  marking menus, F8 and the Object / Component buttons of the Status Line. Each type (Vertex, Edge, Face, UV) shows its
+  own selection again on each object, also after UV mode and Object Mode, and nothing is converted on the way; a type
+  used for the first time starts with nothing selected. UV Shell mode adds the faces picked in it to Face mode's
+  selection, and Multi-Component mode adds what was picked to the selection of each type. Object Mode from the
+  right-click marking menus leaves components like F8.
+- **An edge picked before face mode is dropped**, like Maya: after F11 it is neither drawn nor used by Edit Mesh >
+  Wedge, which warns "No edges selected to wedge about" when only faces are selected. Pick the faces and the edge
+  together (Multi-Component mode, or an edge clicked on a picked face) to wedge.
+- **Smooth Mesh Preview wire** (#946, #801): in 3 only the original mesh's edges are drawn, as curves on the smoothed
+  surface, in Object Mode, Wireframe on Shaded, wireframe display and component mode; in 2 they are drawn as a straight
+  cage around the smooth surface and as curves on it, never the edges smoothing adds, and an unselected mesh shows its
+  cage. The Attribute Editor Smooth Level field takes levels above 4; Page Up / Page Down stay within 0 to 4.
+- **Mesh > Separate** (#988): pieces are numbered by their lowest face number and the last one is active. With faces
+  selected, each loose part holding a selected face becomes a piece and the untouched parts stay together, under a
+  group, back in Object Mode; with no faces or faces of two meshes it warns and does nothing.
+- **Separate on Duplicate and Extract** (#971): only the new faces come out as their own object; the rest of the mesh
+  stays one object with all its shells, hidden faces, modifiers and vertex groups, under a group with the original name,
+  like Maya.
+- **Mesh > Combine** (#989): faces follow the pick order, and a name that is free under a group stays as it is.
+- **Extrude** (#1000): faces scale and rotate about Maya's length-weighted face centre, and the side edges always run
+  from the old vertex to the new one. Extrude on faces and edges gives the same node, mesh and numbering from every
+  entry: Shift+drag with the Move tool, Ctrl+E, the menu, the marking menu and the script command polyExtrudeFacet.
+- **Connect** (#931, #933): Mesh Tools > Connect on two picked faces draws one line across them, Edit Mesh > Connect on
+  faces leaves nothing picked, and Connect on an edge with a face follows Maya.
+- **Quad Draw fill** (#1018): face points run counter-clockwise on screen and are numbered like Maya whatever the dot
+  order, and every Quad Draw face gets its own UVs; Shift+click makes quads only (three points make no face, with no
+  message).
+- **Detach** (#1024) keeps the original point and its new copies picked (an edge and its copy for edges), and numbers
+  the new points like Maya.
+- **Triangulate and Cleanup** (#1023, #1032): each picked face's triangles take its place in the face order; Mesh >
+  Cleanup warns when it finds nothing, and its split faces become Triangulate's triangles, shown picked.
+- **Edit Mesh > Flip and Symmetrize** (#1031): Flip picks the seam edge like Symmetrize and trades each pair across it;
+  both use Maya's driving side and warn on a seam that is not planar.
+- **Conform and Reverse** (#1001): Conform follows the direction most faces of a piece have and selects the faces it
+  flipped; Reverse keeps each face's first vertex and, in face mode, hardens the edges to the other faces.
+- **Mesh > Unsmooth** (#1025) works on a selected object in Object Mode, also from Shift+right-click.
+- **Polygon plane and sphere edges** (#1033) are numbered like Maya.
+- **Script delete on components** (#1022) deletes them like the Delete key.
+- **The Attribute Editor's Soften / Harden buttons run the Mesh Display command**, so they give the menu's edges (Soften
+  Edge, Harden Edge, Soften/Harden Edges) and leave no Smooth by Angle modifier.
+- **Transform commands** (#932): Modify > Reset Transformations resets the transforms below the selection too, like Maya
+  and makeIdentity; Center Pivot, Freeze and Reset Transformations act on the selection the script commands use, hidden
+  selected objects included.
+- **Bounding Box, set Add / Remove / Rename, Empty Group, Group Options, Freeze and Delete History on instances, and
+  Cylindrical / Spherical mapping give one result from every entry** (#929).
+- **UV > Planar** (#1030) fills 0-1 in U and in V on every entry; Normal-Based and Best Plane keep the ratio.
+- **UV Editor Frame All / Frame Selection** fill the view like Maya, and Frame Selection with nothing picked frames all.
+- **UV selection** (#996, #1009, #997): Grow / Shrink on UVs (menu, > / <, marking menu) follow the Select menu's rule
+  and stop at UV cuts, Grow / Shrink Along Loop stop at UV cuts too, To UV Edge Loop walks the shell border and Convert
+  Selection goes to what the selection touches. UV Editor Select All / Inverse in Object Mode select or invert objects,
+  like Maya. Invert Pinning flips every UV of the mesh.
+- **3D Cut and Sew and Unfold** (#998, #999): Ctrl+click sews like Sew UV Edges, the UVs meet halfway and shells stay in
+  place; Unfold keeps each shell's own UV area.
+- **UV Rotate and the Cut brush match their menu items**: UV Rotate turns the same way from the menu, option box,
+  marking menu and UV Toolkit; the Cut brush cuts like Cut UVs.
+- **Surfaces > Planar** (#1008) fills a curve in its own plane and refuses a curve that is not planar.
+- **Loft, Extrude, Attach, Align, Booleans, Position Along Curve and LOD groups follow the order the objects were picked
+  in**, not their names.
+- Curves > Reverse Direction and Open/Close work on selected curves in Object Mode; Reverse Direction's option window
+  also reverses Bezier curves.
+- **One deformer node on two objects** (#938, #940): one lattice on two objects is one ffd node; its Channel Box INPUTS,
+  Attribute Editor tabs and listHistory show ffd1 once, and a value set on it, or Delete on its tab, changes every
+  object it deforms. Key Selected, Breakdown, Key All, S, Set Key on Animated and Auto Key key the node's attribute on
+  every object, Mute / Delete / Break Connections act on all of them, and a value typed in an INPUTS row is auto-keyed.
+  The attribute is one curve: a key edited in the Graph Editor from either object changes both, and Copy Selected copies
+  it once.
+- **A lattice deforms in world space** (#973): moving an object under a lattice slides it through the lattice, so its
+  points take the deformation of where they move to, like Maya; on a curve the lattice box fits the CVs, and the CVs of
+  a whole curve are judged inside or outside on every update.
+- **Points outside a lattice stay put** (#959): like Maya's lattice (Outside Lattice: Inside), only points inside and on
+  the lattice box follow it; mesh points and curve or surface CVs outside it don't move.
+- **Lattice Local Influence** (#951): a lattice works in Maya's Local mode, so a lattice point moves only the points
+  next to it; ffd1 has Local Influence S / T / U rows (2 to 30) in the Channel Box, Attribute Editor, `setAttr` and
+  keys, and `lattice -ldv`, `lattice -e -ldv` and `lattice -q -ldv` set and read them. Lattices in files from before
+  switch to Local Influence 2 and to the outside-points rule (#959) when opened.
 - **cluster and softMod Envelope from -2 to 2** (#948): points move by Envelope times the full offset; softMod Falloff
   Radius takes negative values (acting as their size) and 0 moves no point.
-- **Shape nodes in the selection** (#949): `select cameraShape1` selects the shape; the Channel Box shows its rows,
-  the Attribute Editor its tab, S keys nothing and `setKeyframe` keys the shape's keyable attributes.
-- **Picked shapes and nodes through clicks** (#949): Shift+click adds an object and keeps a picked shape or history
-  node; an Outliner shape row selects the shape; `select` and `ls` wildcards match transforms, shapes and nodes alike.
-- **Keys on creation nodes** (#947): polyCube1 and the other polygon creation nodes take keys from S, Key > Set Key,
-  the Channel Box Key items, Auto Key and `setKeyframe`, on the attributes Maya keys for that node type (not Round
-  Cap or Create UVs); the mesh follows the keys on playback. With only the node selected, S keys the node alone, and
-  `setKeyframe -at width` keys only that attribute. Disc, Platonic, Gear, Soccer Ball and Super Shape keys too.
-- **A second constraint on one object** (#955): the Constrain menu and the script commands follow one rule, like Maya:
-  Point or Orient after Parent fails with "Object is already connected.", the same constraint again adds targets to
-  the existing node, and Parent after Point or Orient keeps both with the object following the Parent constraint
-  (after both Point and Orient, Parent fails too).
-- **Select All, Inverse and Deselect All** (#958): the Select menu, Ctrl+Shift+A / Ctrl+Shift+I / Alt+D, the marking
-  menu and Tool Settings give one result, like Maya: All selects the visible objects in creation order; Inverse keeps
-  selected nodes and reports "No dag objects or components selected to invert." with nothing selected; Deselect
-  All clears selected nodes too.
-- **Mesh > Separate** (#988): pieces are numbered by their lowest face number and the last one is active. With faces
-  selected, each loose part holding a selected face becomes a piece and the untouched parts stay together, under a group,
-  back in Object Mode; with no faces or faces of two meshes it warns and does nothing.
-- **Mesh > Combine** (#989): faces follow the pick order, and a name that is free under a group stays as it is.
-- **Hidden nodes stay in the Channel Box** (#987): a selected joint or object hidden with Visibility off stays selected
-  and stays the Channel Box and Attribute Editor node, so Visibility can be turned back on for all of them.
-- **Hotkeys and editor buttons use the option box** (#985): a command with an option box runs with the option box
-  values from every entry, including its hotkey and editor buttons such as the Pose Editor's Create Pose Interpolator,
-  Shift+P (Unparent) and the Trax Editor's Create Clip button. Create Set keeps no set name between runs, like Maya.
-- **Time Slider Playblast** (#990): right-click on the Time Slider > Playblast runs the kit's Playblast with the
-  Playblast option box values, like Windows > Playblast.
-- **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
-  last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
-- **Tumble** (#1014): Alt+LMB, Alt+Shift+LMB, the Tumble Tool and camera tumbles tilt 1.5 times as far up / down as
-  they turn sideways; Shift axis lock, orthographic lock, Orbit Around Selection and cursor wrap work as before.
-- **Plane handles** of the Move / Scale manipulator are picked on their drawn square only, so a click on the axis
-  handle next to one picks that axis.
-- **Soft Select radius with B**: B+LMB drag adds the dragged length at the selection's depth, B+MMB sets it from zero.
-- **Clicking overlapping meshes** in Object Mode keeps the front one, also on a second click.
-- **Center Pivot in component mode** (#1013): the pivot goes to the selected components' centre, component mode and
-  the selection stay, and nothing changes with nothing selected; one undo takes pivot and mesh back.
-- **Rotate manipulator drags** (#1034): a ring drag turns by the angle between the pressed and current points on the
-  manipulator's sphere, a middle-drag turns 0.36° a pixel, and the trackball turns the pressed point to the mouse.
-- **Shift+click** (#1006): in Object Mode, Shift+click on a selected object takes it out at once, lead or not.
-- **Move manipulator drags** (#1007): an axis drag keeps the axis point under the mouse, counted from the press; the
-  centre handle and D / Insert pivot drags count from the press too; a middle-drag with an axis active moves by the
-  mouse travel along the axis on screen.
-- **Channel Box middle-drag slider** (#1003): Translate follows the axis on screen in units at the object's depth, an
-  axis facing the screen does not move, Scale multiplies along the axis, and Rotate turns like the Rotate
-  manipulator (0.36° a pixel along the first drag direction, the sign from where the drag starts).
+- **Nonlinear handle fits the CVs** (#974): Deform > Nonlinear (Bend, Flare, Sine, Squash, Twist, Wave) puts the handle
+  at the centre of the object's CV box and scales it on all three axes by the box's largest half-width, like Maya; on a
+  NURBS curve or surface that is the control points, on a Bezier curve its points and handles.
+- **Deformers on picked curve or surface CVs affect only those CVs** (#934): Lattice (fitted to them), the Nonlinears
+  and Cluster, from the menu, shelf and option box, like Maya.
+- **Reorder Deformers moves a node with its parts** (#961): a lattice's or wrap's base node and a cluster's parts move
+  together with it, like Maya, so the result matches making the deformers in the new order. A new deformer goes after
+  the ones already on the object.
+- **Wire and Sculpt on NURBS curves** (#937): on the whole curve or on picked CVs, from the menu, the option box and the
+  `wire` / `sculpt` commands (`wire` returns the node and the wire curve; `sculpt` starts at Maximum Displacement 1).
+  Sculpt Stretch moves points like Maya when the sculptor is moved off its stretch origin, on meshes and curves.
+- **Wrap, ShrinkWrap and Proximity Wrap** (#937): on picked vertices they deform only the picked points, also with the
+  driver picked outside Edit Mode; Curve Warp refuses picked points with "No deformable objects selected.". Proximity
+  Wrap: the Attribute Editor's Manage Drivers adds or removes the selected object as a driver, an added driver moves the
+  points at once, and one object alone makes a node with no driver. ShrinkWrap: one node for every projection, with a
+  Projection row that changes the points at once; Toward Inner Object and Toward Center aim at the world origin
+  (Bounding Box Center: the target's box centre), Vertex Normals casts along minus the normal, Parallel To Axes casts
+  along the sum of the Along axes, and Offset follows the target's shading normal.
+- **Deform script commands** (#936): `lattice`, `cluster`, `nonLinear`, `wire` and `sculpt` make the same nodes as the
+  Deform menu, on named vertices or CVs too; a lattice not centered around the selection is a one-unit box at the
+  origin, from the option box as well.
+- **A joint's Rotate Order** (#966): a joint turns in the order its Rotate Order names, about its own axes, like Maya;
+  the Channel Box and Attribute Editor menus show Maya's six orders in Maya's order (xyz, yzx, zxy, xzy, yxz, zyx) and,
+  like `setAttr .rotateOrder`, keep the rotate values; `setAttr` / `getAttr` on `rotateOrder`, Reorder Rotation and
+  Mirror Joints all use it, and new joints start xyz.
+- **A joint's Rotate and Scale in its own axes** (#965): they are read in the joint's own axes with X along the bone
+  (turning about the bone is Rotate X, stretching along it is Scale X), and the Channel Box, Attribute Editor, `getAttr`
+  / `setAttr`, keys, Set Driven Key and the Graph Editor curve names all show the same numbers.
+- **A child joint's Translate** (#979): in Pose Mode it is the joint's offset from its parent (a Joint Tool chain reads
+  3 0 0, not 0 0 0), the same in the Channel Box, the Attribute Editor, Edit Mode and `getAttr`. Changing or keying it
+  (Channel Box, Attribute Editor, setAttr, keys) and the Move tool on a skinned or animated skeleton move the joint,
+  like Maya.
+- **One joint Translate channel at a time** (#962): Key Selected, Breakdown, S, `setKeyframe -at`, cutKey and Lock on a
+  joint's Translate X / Y / Z act on that channel alone, like Maya, also on a child joint whose bone points along
+  another axis; `setKeyframe -at` keys the picked joint, not the skeleton object.
+- **Joint attributes in script commands** (#963): `getAttr`, `setAttr`, `setKeyframe`, `keyframe`, `cutKey` and
+  `attributeQuery` find a joint by name or plug (`joint2.tx`) like an object, with the Channel Box's Translate values;
+  `getAttr -lock` gives the lock state and `setAttr -lock` sets it.
 - **Joint Rotate curves** (#1028): for Joint Tool joints, Orient Joint in every axis order and script joints along the
   positive world axes, the Graph Editor's Rotate X / Y / Z curves hold the Channel Box Rotate values; Copy / Paste Keys
   go by channel, so joint keys paste onto an object's or another joint's same Rotate channel.
-- **RP IK on four joints or more** (#1029): the kit solves the chain by Maya's rules from the preferred angle each
-  time (bend along the fastest way to shorten, straighten evenly, then turn to the pole vector plane with Twist); every
-  entry that moves the handle gives the same pose. Three-joint chains are unchanged.
-- **UV > Planar** (#1030) fills 0-1 in U and in V on every entry; Normal-Based and Best Plane keep the ratio.
-- **UV Editor Frame All / Frame Selection** fill the view like Maya, and Frame Selection with nothing picked frames all.
-- **Shelf double-click** (#1026): a button with an option box runs a moment after the click, so a quick double-click
-  opens only the option box; a button without one runs at once and twice on a double-click.
-- **Set Driven Key window opening** (#1027): opening loads the selection as driven, and a click on a driven node selects
-  it in the scene.
-- **Set Driven Key** (#1015): Key keys the picked attributes of the picked driven nodes only.
-- **Reset Weights to Default** (#1016) with vertices selected resets only those vertices.
-- **Preferred Angle in the joint marking menu** (#1017) follows the option window; Set and Assume share one option.
-- **Unbind Skin, Bake history** (#1004): the bind pose stays.
-- **setAttr limits** (#1005): a user attribute below its minimum is refused with the same message as deformer attributes.
-- **Quad Draw fill** (#1018): face points run counter-clockwise on screen and are numbered like Maya whatever the dot
-  order, and every Quad Draw face gets its own UVs; Shift+click makes quads only (three points make no face, with
-  no message).
-- **Show Last Hidden and Show > All** (#1019): Show Last Hidden leaves the selection as it was (objects and joints),
-  and Show > All keeps the last hidden list.
-- **Playblast size** (#1020): the picture is the view's size times Scale.
-- **Panel Show menu** (#1021): object types are under Show > Viewport, in Maya's groups and order.
-- **Script delete on components** (#1022) deletes them like the Delete key.
-- **Triangulate** (#1023): each picked face's triangles take its place in the face order.
-- **Detach** (#1024) keeps the original point and its new copies picked (an edge and its copy for edges), and numbers
-  the new points like Maya.
-- **Edit Mesh > Flip and Symmetrize** (#1031): Flip picks the seam edge like Symmetrize and trades each pair across it;
-  both use Maya's driving side and warn on a seam that is not planar.
-- **Mesh > Cleanup** (#1032) warns when it finds nothing; split faces become Triangulate's triangles, shown picked.
-- **Polygon plane and sphere edges** (#1033) are numbered like Maya.
-- **Mesh > Unsmooth** (#1025) works on a selected object in Object Mode, also from Shift+right-click.
-- **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
-  Grid is on.
-- **Extrude Local Scale / Rotate and side edges** (#1000): faces scale and rotate about Maya's length-weighted face centre,
-  and the side edges always run from the old vertex to the new one.
-- **Conform and Reverse** (#1001): Conform follows the direction most faces of a piece have and selects the faces it
-  flipped; Reverse keeps each face's first vertex and, in face mode, hardens the edges to the other faces.
-- **Smooth Level**: the Attribute Editor field takes levels above 4; Page Up / Page Down stay within 0 to 4.
-- **Surfaces > Planar** (#1008): fills a curve in its own plane and refuses a curve that is not planar.
-- **UV loop selection and Invert Pinning** (#1009): Grow / Shrink Along Loop stop at UV cuts, To UV Edge Loop walks the
-  shell border, and Invert Pinning flips every UV of the mesh.
-- **UV Grow and Convert Selection** (#996): Grow / Shrink on UVs (menu, > / <, marking menu) follow the Select menu's rule
-  and stop at UV cuts; Convert Selection goes to what the selection touches.
-- **UV Editor Select All / Inverse in Object Mode** (#997): they select or invert objects, like Maya.
-- **3D Cut and Sew** (#998): Ctrl+click sews like Sew UV Edges; the UVs meet halfway and shells stay in place.
-- **Unfold** (#999): each shell keeps its own UV area.
-- **Set Key on objects and joints together** (#1035): S, Key > Set Key and setKeyframe key every selected node, and
-  the Time Slider shows their keys.
-- **Dope Sheet key moves** go by whole frames whether time snap is on or off, keep a key's fraction, and replace the
-  key they land on, with one undo step.
-- **Nudge Keys** (#1010): a key nudged onto another key's time is placed beside it, and both keys stay.
-- **Locked channels in Convert and Bake** (#1011): Convert to Key / Breakdown and Bake Simulation leave channels locked
-  in the Channel Box as they are; Bake Simulation also bakes Visibility as stepped keys.
-- **Visibility keys stay stepped** (#1012) whatever Default In / Out Tangent is set to.
-- **Set Breakdown Key and Set Key on Animated** key the shape's attributes too (a camera's Focal Length), and Set Key on
-  Animated leaves locked channels out.
-- **Next / Previous Key** (#993): . and , go through the keys in the playback range only, round to the first key after
-  the last, and stop on a key between frames at its own time.
-- **Next / Previous Frame** (#994): Alt+. and Alt+, go round the playback range, and from outside it go to its start or end.
-- **Time Slider range Delete** (#995): the highlighted range covers its frames' cells (5 to 15 = from 5 up to just before
-  16), and the highlight goes away after Delete.
-- **Set Key with an INPUTS node opened** (#991): with a blendShape node opened in the Channel Box, Set Key (S), Key > Set
-  Key, Key All Keyable and setKeyframe also key its target weight; with a constraint node opened, Set Key keys only the
-  object's channels and Key All Keyable keys the constraint weight.
-- **Key Selected on a grey row** (#992): Key Selected and Breakdown Selected key a selected row that is shown but not
-  keyable, and Breakdown All keys every row the Channel Box shows.
-- **Joint Visibility keys** (#983): a joint's Visibility is a keyable channel like Maya's. Set Key (S), Key All
-  Keyable and Key Selected key it, the key holds its value until the next one, and the Channel Box row shows it keyed.
-- **Joints under a hidden joint** (#984): the Joint Tool no longer picks a joint whose parent joint is hidden.
-- **Joints hidden in Pose Mode** (#981): the Move / Rotate / Scale manipulator, joint picking and joint labels go by
-  whether a joint is hidden in Pose Mode, so a visible control always gets its manipulator and a hidden one never does.
-- **Option boxes keep their values** (#982): Mesh > Mirror, Soften/Harden Edges, Transfer Attributes, Add In-Between
-  Target, Add Combination Target, Create Pose Interpolator, Orient Joint, Mirror Joints, Connect Joint and Prune Small
-  Weights keep the values last applied or saved in their option box; the plain menu item, marking menu entry and shelf
-  button run with them, like Maya, and Reset Settings brings back the start values.
-- **Mirror Joints copies the pose** (#980): at a posed or keyed frame the copies take that frame's Translate
-  (mirrored), Rotate and Scale, like Maya; with Behavior the copied chain is the exact mirror of the posed chain.
-- **A child joint's Translate moves it** (#979): changing or keying Translate of a child joint (Channel Box,
-  Attribute Editor, setAttr, keys) and the Move tool on a skinned or animated skeleton move the joint, like Maya.
-- **Orient Joint stops on a rotated joint** (#975): when any joint of the chain has non-zero rotations, no joint is
-  oriented and Orient Joint warns "Cannot perform joint orientation", like Maya.
-- **Mirror Joints copies Rotate of script-made joints** (#976): the copy shows the original joint's Rotate values.
-- **Unparent keeps a joint's place under a posed parent** (#977): Shift+P and Edit > Unparent keep the joint's place
-  and axes (its Joint Orient takes the parent's rotation) and its keys; parenting it back gives every frame its pose.
+- **RP IK on four joints or more** (#1029): the kit solves the chain by Maya's rules from the preferred angle each time
+  (bend along the fastest way to shorten, straighten evenly, then turn to the pole vector plane with Twist); every entry
+  that moves the handle gives the same pose. Three-joint chains are unchanged.
+- **Orient Joint** (#975, #970): when any joint of the chain has non-zero rotations, no joint is oriented and it warns
+  "Cannot perform joint orientation", like Maya; on a script-made chain X points down each bone afterwards, so each
+  child's Translate is its bone length along X.
+- **Mirror Joints** (#980, #976, #967): at a posed or keyed frame the copies take that frame's Translate (mirrored),
+  Rotate and Scale, like Maya, and with Behavior the copied chain is the exact mirror of the posed chain; the copies
+  keep the source's Rotate values and Rotate Order from Edit mode as from Pose mode, also for script-made joints.
+- **Unparent keeps a joint's place under a posed parent** (#977): Shift+P and Edit > Unparent keep the joint's place and
+  axes (its Joint Orient takes the parent's rotation) and its keys; parenting it back gives every frame its pose.
 - **Insert Joint keeps the child's Translate** (#978): a joint inserted under a script-made joint takes its parent's
   axes, so a keyed child keeps reading its Translate keys.
-- **Nonlinear handle fits the CVs** (#974): Deform > Nonlinear (Bend, Flare, Sine, Squash, Twist, Wave) puts the
-  handle at the centre of the object's CV box and scales it on all three axes by the box's largest half-width, like
-  Maya; on a NURBS curve or surface that is the control points, on a Bezier curve its points and handles.
-- **A lattice deforms in world space** (#973): moving an object under a lattice slides it through the lattice,
-  so its points take the deformation of where they move to and points outside the box are left alone, like Maya;
-  on a curve the lattice box fits the CVs, and the CVs of a whole curve are judged inside or outside on every update.
-- **Viewport speed with a live Duplicate Face or Extrude node** (#972): the manipulator and In-View Editor no
-  longer re-read every node face on each redraw, so an idle live node on a large selection draws about as fast as
-  the mesh did before.
-- **Separate on Duplicate and Extract** (#971): only the new faces come out as their own object; the rest of the
-  mesh stays one object with all its shells, hidden faces, modifiers and vertex groups, under a group with the
-  original name, like Maya.
-- **Reroot Skeleton** (#969): only the hierarchy turns over, like Maya; every joint keeps its place, pose, Rotate
-  and Rotate Order, and its Translate and Joint Orient take the difference.
-- **Orient Joint on a script-made chain** (#970): X points down each bone afterwards, so each child's Translate is
-  its bone length along X, like Maya.
-- **Rotate Order in the rig FBX export** (#968): each joint is written with its own Rotate Order and its rotation
-  and keys in that order, and a rig FBX opened in the kit reads each joint's Rotate, Translate and Rotate Order from
-  the file, like Maya.
-- **Mirror Joints from Edit mode** (#967): the copies keep the source's Rotate values and Rotate Order, the same as
-  a run from Pose mode, like Maya.
-- **A joint's Rotate Order** (#966): a joint turns in the order its Rotate Order names, about its own axes, like
-  Maya; the Channel Box and Attribute Editor menus, `setAttr` / `getAttr` on `rotateOrder`, Reorder Rotation and
-  Mirror Joints all use it, and new joints start xyz.
-- **A joint's Rotate and Scale in its own axes** (#965): like Maya, a joint's Rotate and Scale are read in the
-  joint's own axes with X along the bone (turning about the bone is Rotate X, stretching along it is Scale X), and
-  the Channel Box, Attribute Editor, `getAttr` / `setAttr`, keys, Set Driven Key and the Graph Editor curve names
-  all show the same numbers.
-- **Set Driven Key on a joint's Translate** (#964): a joint's Translate as driver or driven uses the numbers and
-  the axis the Channel Box shows, like Maya, also on a child joint whose bone points along another axis.
-- **Joint attributes in script commands** (#963): `getAttr`, `setAttr`, `setKeyframe`, `keyframe`, `cutKey` and
-  `attributeQuery` find a joint by name or plug (`joint2.tx`) like an object, with the Channel Box's Translate
-  values; `getAttr -lock` gives the lock state and `setAttr -lock` sets it.
-- **One joint Translate channel at a time** (#962): Key Selected, Breakdown, S, `setKeyframe -at`, cutKey and Lock
-  on a joint's Translate X / Y / Z act on that channel alone, like Maya, also on a child joint whose bone points
-  along another axis; `setKeyframe -at` keys the picked joint, not the skeleton object.
-- **Reorder Deformers moves a node with its parts** (#961): a lattice's or wrap's base node and a cluster's parts
-  now move together with it, like Maya, so the result matches making the deformers in the new order. A new
-  deformer also goes after the ones already on the object.
-- **Points outside a lattice stay put** (#959): like Maya's lattice (Outside Lattice: Inside), only points inside and on
-  the lattice box follow it; mesh points and curve or surface CVs outside it don't move. Lattices in files from before
-  get this when opened.
-- **Select > Inverse with hidden objects** (#960): only the visible objects are swapped, hidden ones stay selected,
-  and a selection with no visible object becomes empty, like Maya.
-- **Constrain menu on joints** (#957): Parent / Point / Orient / Scale on a joint, from the menu or the option box,
-  follow the same second-constraint rule as on objects, with an object or a joint as the target.
+- **Reroot Skeleton** (#969): only the hierarchy turns over, like Maya; every joint keeps its place, pose, Rotate and
+  Rotate Order, and its Translate and Joint Orient take the difference.
+- **Joints hidden in Pose Mode** (#981): the Move / Rotate / Scale manipulator, joint picking and joint labels go by
+  whether a joint is hidden in Pose Mode, so a visible control always gets its manipulator and a hidden one never does.
+- **Joints under a hidden joint** (#984): the Joint Tool no longer picks a joint whose parent joint is hidden.
+- **Preferred Angle in the joint marking menu** (#1017) follows the option window; Set and Assume share one option.
+- **Rigging and display commands follow one rule from every entry**, like Maya: new joints from the Joint Tool and the
+  script command joint skip every node name; the Attribute Editor and getAttr read the same Joint Orient; Normalize
+  Weights counts joint influences only; the Attribute Editor Template check is Display > Template; the script command
+  sets takes joints and hidden objects like Create > Sets; Select Set Members takes hidden members in every mode; the
+  Attribute Editor Division Levels stops where Page Up stops.
+- **Deleting and duplicating joints**: deleting a joint from any entry deletes the joints and objects below it, on every
+  picked skeleton; the script command duplicate copies joints like Edit > Duplicate (by name or with joints picked, the
+  joints below them in the same skeleton too) and returns the new names.
+- **A second constraint on one object** (#955, #957): the Constrain menu, its option box and the script commands follow
+  one rule, like Maya, on objects and joints with an object or a joint as the target: Point or Orient after Parent fails
+  with "Object is already connected.", the same constraint again adds targets to the existing node, and Parent after
+  Point or Orient keeps both with the object following the Parent constraint (after both Point and Orient, Parent fails
+  too).
 - **Constraints over keys or drivers** (#956): a constraint on a channel that keys, a Set Driven Key, an expression or a
   connection drives never fails, from the menu or the script commands; the constraint wins and the keys stay, and
   Constrain > Parent holds the object where it was at every frame.
-- **Constraint nodes in wildcards** (#953): `ls "*Constraint*"`, `ls "pCube2_*"` and `select "*parentConstraint*"` find
-  constraint nodes, sorted by name like other nodes.
-- **joint -dof** (#954): `joint -q -dof` and `joint -e -dof "xz"` read and set a joint's degrees of freedom; IK leaves a
-  locked axis alone, and `jointType` / `jointTypeX` / `Y` / `Z` read them.
-- **setAttr on creation nodes** (#952): `setAttr polyCube1.width 3` rebuilds the cube like the Channel Box Width row;
-  short names (`polyCube1.w`) work in `setAttr` and `getAttr`.
-- **Lattice Local Influence** (#951): a lattice works in Maya's Local mode, so a lattice point moves only the points
-  next to it; ffd1 has Local Influence S / T / U rows (2 to 30) in the Channel Box, Attribute Editor, `setAttr` and keys.
-  Lattices in files from before switch to Local Influence 2 when opened. `lattice -ldv`, `lattice -e -ldv` and
-  `lattice -q -ldv` set and read them.
-- **Wildcards in `ls` and `select`** (#950): results come in name order within each argument, with objects, shapes,
-  joints and other nodes mixed; matching is case-sensitive; a pattern that matches nothing stops `select` with
-  "No object matches name" and keeps the selection; `select "joint*"` selects joints.
-- **History nodes in the selection** (#942): `select -add ffd1` opens ffd1 under INPUTS; clicking an open INPUTS
-  node again keeps it, clicking another history node picks that one instead, and a click on empty space clears picked
-  nodes too.
-- **Key All Keyable ignores picked channels** (#945): it keys every keyable attribute of the selection, as in Maya;
-  Key Selected keys the picked ones.
-- **Shape attributes in setKeyframe and Key All Keyable** (#944): with a camera or light selected, `setKeyframe` and
-  Channels > Key All Keyable also key the shape's keyable attributes (Focal Length, Color, Intensity, Cone Angle and
-  the others); `setKeyframe cameraShape1` keys only the shape; the S key still keys the transform only. The script
-  commands know these attributes by name (`camera1.focalLength`, `pointLight1.color`).
-- **setKeyframe on a light's intensity** (#943): with or without -t / -v it keys the light like Key Selected on its
-  Channel Box row, instead of failing.
-- **Script commands reach deformer nodes** (#942): setAttr, getAttr, setKeyframe, cutKey, keyframe, select, nodeType,
-  objExists and listAttr take deformer node names (ffd1.envelope, bend1, cluster1 and the others), with the same values
-  and keys as the Channel Box INPUTS rows. Short attribute names work, a value past an attribute's hard limit is
-  refused with Maya's error, `listAttr -k` lists in Maya's order and `setKeyframe` with a deformer node selected keys
-  that node.
-- **ShrinkWrap Closest If No Intersection** (#941): in the option box, the Channel Box and the Attribute Editor; with it
-  on, a point whose ray misses the target moves to the nearest place on it.
-- **Keys on a deformer node on two objects** (#940): Key Selected, Breakdown, Key All, S, Set Key on Animated and
-  Auto Key key the node's attribute on every object it deforms, and Mute / Delete / Break Connections act on all of
-  them; a value typed in a Channel Box INPUTS row is auto-keyed. The attribute is one curve: a key edited in the
-  Graph Editor from either object changes both, and Copy Selected copies it once.
-- **Deformer number fields drag in the Attribute Editor** (#939): Ctrl+middle-drag on ffd1, deltaMush1, wrap1,
-  proximityWrap1, shrinkWrap1, cluster1, softMod1, textureDeformer1 and wire1 fields gives the same value and one
-  undo step as typing it.
-- **Wire and Sculpt on NURBS curves** (#937): on the whole curve or on picked CVs, from the menu, the option box and
-  the `wire` / `sculpt` commands (`wire` returns the node and the wire curve; `sculpt` starts at Maximum
-  Displacement 1).
-- **Sculpt Stretch** (#937): points follow the sculptor moved off its stretch origin as in Maya, on meshes and curves.
-- **Wrap, ShrinkWrap and Proximity Wrap on picked vertices** (#937) deform only the picked points, also with the
-  driver picked outside Edit Mode; Curve Warp refuses picked points with "No deformable objects selected.".
-- **Proximity Wrap drivers** (#937): the Attribute Editor's Manage Drivers adds or removes the selected object as a
-  driver, an added driver moves the points at once, and one object alone makes a node with no driver.
-- **ShrinkWrap projections** (#937): one node for every projection, with a Projection row that changes the points at
-  once. Toward Inner Object and Toward Center aim at the world origin (Bounding Box Center: the target's box
-  centre), Vertex Normals casts along minus the normal, Parallel To Axes casts along the sum of the Along axes,
-  Offset follows the target's shading normal, and Target Inflation is new.
-- **Grid Options saved by older versions** (#935): a saved grid with no unit is read in the unit its numbers were
-  given in, so a new centimetre scene shows the 12 / 5 / 5 grid again, and the unit is now always saved with it.
-- **Step Snap Relative / Absolute** (#936): Move, Rotate and Scale start Absolute, and Rotate snaps by 15 degrees at first;
-  Off keeps each tool's Relative; Rotate Absolute lands the ring's rotate channel on a whole step on any axis and on
-  components; Move Absolute ends on the step nearest where the pivot lands and is offered only with the World axis
-  (another axis turns Relative on); the options marking menu Relative items flip only relative and show check marks.
-- **Deform script commands** (#936): `lattice`, `cluster`, `nonLinear`, `wire` and `sculpt` make the same nodes as
-  the Deform menu, on named vertices or CVs too; a lattice not centered around the selection is a one-unit box at
-  the origin, from the option box as well.
-- **Deformers on picked curve or surface CVs affect only those CVs**: Lattice (fitted to them), the Nonlinears and Cluster,
-  from the menu, shelf and option box, like Maya (#934).
-- **Paint Skin Weights brush strokes share the rest like the Component Editor and Flood**; a Heat Map skin shares it
-  between the end joints by distance (#934).
-- **The Scale tool's Step Snap starts with relative snapping off and a step value of 1**, editable in its Tool Settings,
-  like Maya (#934).
-- **Key > Set Blend Shape Target Weight Keys sets no key, like Maya**; walk in / out with nothing selected picks the first
-  top-level node; the Scale tool's Step Snap adds the stepped factor to the start value unless snapping is relative;
-  `keyframe -e` on a locked layer edits BaseAnimation; a skin weight with every other influence held warns, a Heat Map
-  skin gives the rest to the chain's end joint, and Connect on an edge with a face follows Maya (#933).
-- **Only a given playback start or end widens the animation range**, from every entry including `playbackOptions`.
-- **Center Pivot, Freeze and Reset Transformations act on the selection the script commands use**, hidden selected objects
-  included; a playback start or end typed past the animation range widens it, like Maya (`playbackOptions` leaves it);
-  Set Blend Shape Target Weight Keys keys animation layers like the Channel Box (#932).
-- **One skin weight rule for the Component Editor, Paint Skin Weights Flood and `skinPercent -tv`**: the rest goes to the
-  other influences by their weights, or by distance to their bones at bind time when they are all 0; Post and Hold work
-  like Maya (#931).
-- **Walk in / out on joints clears the selection**; held X / C / V leave the Rotate and Scale step snap alone and a held
-  J flips it; Edit Mesh > Connect on faces leaves nothing picked (#931).
-- **Snap Keys, Scale Keys and Convert to Key / Breakdown give one result from every menu and editor**: halves snap away
-  from zero, keys that would land on one frame stay where they are with a warning, and Scale Keys Start/End scales
-  times only (#929, #930).
-- **The playback range is set by one rule** from the fields, the Range Slider, Set Range To, bookmarks and
-  `playbackOptions`; a one-frame range becomes two frames, like Maya (#929, #930).
-- **Graph Editor Mute Channel mutes the curves of the picked keys**, or the highlighted channels when no key is picked.
-- **Status Line snap buttons snap the Move tool only**; Rotate and Scale drags keep their own step snap (#930).
-- **Edit > Group with nothing selected makes an empty null1**; `group()` with nothing refuses (#930).
-- **Clicking a set in the Outliner picks the set**; Delete then removes only the set (#930).
-- **The Attribute Editor shows a deformer's Channel Box attributes**, `listHistory` lists deformer nodes, and a lattice
-  shows the ffd tab it drives (#929).
-- **The Channel Box INPUTS of a skinCluster show Envelope, Skinning Method, Use Components, Normalize Weights and
-  Deform User Normals** (#930).
-- **Connecting onto a connected or keyed attribute replaces its input**; `connectAttr` without `-f` refuses (#930).
-- **Bounding Box, set Add / Remove / Rename, Empty Group, Group Options, Freeze and Delete History on instances, and
-  Cylindrical / Spherical mapping give one result from every entry** (#929).
-- **Add / Delete Attributes act on the selected node**; Ctrl+Page Up / Down walk in / out like Maya.
-- **Mesh Tools > Connect on two picked faces draws one line across them.**
-- **Each Python shelf button and marking menu Python item is one undo step** named after it.
-- **A menu item run in component mode, or on the whole mesh from Object Mode, is named after the item** in Undo History,
-  not "Maya Command in Component Mode".
-- **A user shelf button for a Maya menu item follows the item's own rules**: a Surfaces item is no longer taken for a mesh
-  command.
-- **maya.cmds file -new makes the scene File > New Scene makes**: the New Scene Options' units and time and the
-  startup cameras persp / top / front / side, like Maya.
-- **Modify > Reset Transformations resets the transforms below the selection too**, like Maya and maya.cmds
-  makeIdentity.
-- **Add / Remove Inbetween, Break Connections, Blend Shape, Copy Skin Weights and addAttr behave like Maya from every
-  entry**: Inbetween moves the key on the current frame too, from the Time Slider and the key editors alike, and keys
-  may stack; Break Connections skips a locked channel with a warning (disconnectAttr and the Connection Editor stop
-  with an error); Check topology compares the point count, a target added in the Shape Editor is named after its
-  shape, and the script command blendShape is added; Copy Skin Weights onto a mesh with no skin stops with an error
-  and makes nothing, and the script command copySkinWeights is added; addAttr ignores a default outside the limits
-  with a warning, and the Add Attribute window clamps it with a warning.
-- **One animation clipboard**, like Maya: Copy / Cut from the Channel Box, the Key menu, the Time Slider, the Graph
-  Editor, the Dope Sheet and the script command cutKey fill it, and every Paste reads it. Channel Box Delete / Cut
-  Selected keep the keys of a locked channel; Dope Sheet Insert Keys keeps the curve shape like Key > Insert Key; the
-  key editors' tangent items skip locked channels like the Time Slider.
-- **Rigging and display commands follow one rule from every entry**, like Maya: new joints from the Joint Tool and the
-  script command joint skip every node name; the Attribute Editor and getAttr read the same Joint Orient; Normalize
-  Weights counts joint influences only; Break Connections does the same from the Channel Box, the Connection Editor
-  and disconnectAttr; addAttr puts the attribute on the named or picked joint; the Attribute Editor Template check is
-  Display > Template; the script command sets takes joints and hidden objects like Create > Sets; Select Set Members
-  takes hidden members in every mode; the Attribute Editor Division Levels stops where Page Up stops.
-- **Component-mode keys, UV Rotate and the Cut brush match their menu items**: Shift+D, Ctrl+Shift+D and Ctrl+G act on
-  components like the Edit menu; UV Rotate turns the same way from the menu, option box, marking menu and UV Toolkit;
-  the Cut brush cuts like Cut UVs; the Attribute Editor deformer tabs are the Channel Box INPUTS nodes.
-- **Key > Set Key on Animated, Hold Current Keys and Delete Keys follow the Set Key / Insert Key / Delete Keys rules**,
-  like Maya: a channel locked in the Channel Box gets no key and keeps its keys, animation layers are keyed on the
-  selected layer, and a plain click on Delete Keys uses the saved Delete Keys Options.
-- **Deleting keys follows one rule from every entry**, like Maya: the Time Slider, Key > Delete, the Graph Editor and
-  Dope Sheet Delete keys and Edit > Delete / Cut, and the script command cutKey remove the same keys and give the
-  neighbouring keys the same tangents right away; cutKey on a Quaternion rotation removes the key from all four curves.
-- **The script command duplicate copies joints like Edit > Duplicate**: by name or with joints picked, it copies the
-  joints and the joints below them in the same skeleton and returns the new names.
 - **Constraints follow one rule from the Constrain menu and the script commands**, like Maya: the same node name
   (pCube1_parentConstraint1), weights (AW0 / BW1) and queries whichever entry made it; Parent with one target leaves
   scale alone, Maintain Offset keeps the object in place, a copy's constraint gets its own name, Remove Target and
   Delete by Type > Constraints keep the node's other targets and the last values; older scenes are converted.
-- **Channel states follow one rule from the Channel Box and maya.cmds setAttr / getAttr**, like Maya: Hide Selected
-  makes the channel nonkeyable and hidden (S no longer keys it), Make Nonkeyable shows it grey, setAttr -channelBox 1
-  shows a keyable channel grey. Show All brings hidden channels back keyable with their lock kept (the kit has no
-  Channel Control window).
-- **Auto Key follows one rule from every entry**, like Maya: the Channel Box, its drag and slider, the Attribute
-  Editor, the viewport and script commands key the changed channels that already have keys, right away.
-- **Translate / Rotate / Scale values follow one rule from the Channel Box, the Attribute Editor and the script
-  commands move / rotate / scale / xform**, like Maya: a locked channel is skipped, a Quaternion node turns like in the
-  Channel Box, and the Attribute Editor changes only the node it shows.
-- **The script command file -open loads the scene like File > Open Scene**, with its window layout; deleting a joint
-  from any entry deletes the joints and objects below it, on every picked skeleton.
-- **Extrude on faces and edges gives the same node, mesh and numbering from every entry**: Shift+drag with the Move
-  tool, Ctrl+E, the menu, the marking menu and the script command polyExtrudeFacet, like Maya.
-- **Moving keys in time follows one rule from Nudge Keys and the script command keyframe -tc**, like Maya: a key
-  moved onto another key's time no longer swallows it, keys don't move past each other, a locked channel's keys stay.
-- **Object Mode from the right-click marking menus leaves components like F8**, and the script command delete
-  refuses the startup cameras with the menu's message.
-- **The Attribute Editor's Soften / Harden buttons run the Mesh Display command**, so they give the menu's edges
-  (Soften Edge, Harden Edge, Soften/Harden Edges) and leave no Smooth by Angle modifier.
-- **After Parent the children are the selection, from P, Edit > Parent and maya.cmds parent alike**, like Maya;
-  maya.cmds parent can put an object under a joint.
-- **Setting and deleting keys follow one rule from S, the menus and maya.cmds**, like Maya: setKeyframe with no
-  attribute keys what S keys (the picked joint, a quaternion node's rotation); Time Slider Delete, Edit Keys > Delete
-  and cutKey leave the keys next to the removed one with the same tangents; cutKey leaves a locked channel's keys.
-- **Hiding and showing components follows one rule from the keys and the Display menu**, like Maya: Ctrl+H hides the
-  picked faces, Shift+H shows the picked hidden ones, Ctrl+Shift+H only the last hidden batch, Alt+H hides the rest;
-  Display > Hide / Show work in component mode.
-- **Select > Hierarchy, the marking menu and maya.cmds select -hi follow one rule**, like Maya: the nodes below come
-  too, hidden ones included; the menu keeps the other picks, select -hi replaces them.
-- **Modify > Prefix Hierarchy Names and Search and Replace Names number a taken name like any rename** (box1 taken:
-  pCube1 -> box2), not box1.001; with Selected the shapes follow their transforms, like Maya.
-- **maya.cmds select picks a hidden object, like Maya and the Outliner**: ls -sl lists it and Delete deletes it.
-- **Rotate Order is one rule**: the Attribute Editor and Channel Box menus show Maya's six orders in Maya's order
-  (xyz, yzx, zxy, xzy, yxz, zyx) and, like setAttr .rotateOrder, keep the rotate values.
-- **maya.cmds group makes the group Edit > Group makes** (its collection, a skeleton's skin following it), with its
-  pivot at the centre of its bounding box like Maya; maya.cmds move -a puts a transform's translate at the point.
-- **The panel's Isolate Select button with nothing selected shows an empty view**, like Ctrl+1 and Maya.
-- **Every rename follows one rule, like Maya**: the Channel Box and Attribute Editor name fields, the Status Line
-  rename and maya.cmds rename give the same names. A taken name or a startup camera's name gets the next number;
-  the shape follows (box01: boxShape1; ctrl / ctrlMesh -> ctrl2Mesh); maya.cmds rename turns characters a name
-  cannot hold into "_". Duplicate names its shape the same way (box / boxMesh -> box1 / box1Mesh).
-- **Delete in an Outliner showing Blender's rows is the Delete command**: the startup cameras stay and the helpers a
-  deleted object owns go with it, like Delete in the viewport.
-- **A child joint's Translate in Pose Mode is its offset from its parent**, like Maya (a Joint Tool chain reads 3 0 0,
-  not 0 0 0): the Channel Box, the Attribute Editor, Edit Mode and maya.cmds getAttr read the same numbers.
-- **The Attribute Editor follows Maya's history order and its own node**: a root joint's Translate shows its
-  position (the Channel Box's numbers), deformer and history tabs and the Channel Box INPUTS list the newest node
-  first (the right arrow goes to the output node), shape keys get a blendShape tab, and the AE's buttons (Delete
-  History, Delete, Add Limit, Soften / Harden, Smooth Mesh, Type Manipulator) act on the node the AE shows, not on
-  the selection.
-- **An edge picked before face mode is dropped, like Maya**: after F11 it is neither drawn nor used by Edit Mesh >
-  Wedge, which warns "No edges selected to wedge about" when only faces are selected. Pick the faces and the edge
-  together (Multi-Component mode, or an edge clicked on a picked face) to wedge.
-- **Hotbox zone items follow Maya's undo and repeat**: a layout, panel type or UI element change makes no undo step
-  (Ctrl+Z undoes the last scene change), and G does not repeat a selection mask.
-- **A double-click on a user shelf command button gives one result**: the first click's run is taken back when the
-  option box runs the command again with its settings, like the factory buttons.
-- **Marking menus, the hotbox, the shelf and the menu bar run a Maya menu command the same way**: the same name in Undo
-  History and the Script Editor, the same object / component mode rules and warnings, and the same saved option values.
-- **Ctrl+Alt+H shows every hidden component**, like Show > Show All Components.
-- **Help > Search opens the search of tools and commands**, the same as Ctrl+F.
-- **Asking for an open editor brings its window to the front** instead of opening a second one, like Maya: the Graph
-  Editor, Dope Sheet, Render Settings, UV Editor, a floating Outliner and the other editor windows; the Script Editor keeps
-  its one window.
-- **The Tool Settings button and Windows > Tool Settings are not confused by other kit windows** (Hotkey Editor,
-  Preferences, Hypershade, Reference Editor).
-- **A set made from picked joints holds those joints**, like Maya: the Outliner lists them under the set, selecting the
-  set picks them, and Edit Set adds or removes picked joints.
-- **A Channel Box or Attribute Editor closed while floating opens floating again**, at its last place and size, like
-  Maya; one put back in the dock opens docked.
-- **Selecting a set picks every member**, hidden and unselectable ones too, like the Display Layer Editor's Select Objects.
-- **The Attribute Editor's Weight of a one-target constraint is the Channel Box's**: any weight above 0 follows the target
-  fully, like Maya.
+- **Set Driven Key** (#1027, #1015, #964): opening the window loads the selection as driven, and a click on a driven
+  node selects it in the scene; Key keys the picked attributes of the picked driven nodes only; a joint's Translate as
+  driver or driven uses the numbers and the axis the Channel Box shows, also on a child joint whose bone points along
+  another axis.
+- **Skin weights** (#931, #934, #933): the Component Editor, Paint Skin Weights Flood and brush strokes and `skinPercent
+  -tv` share the rest by one rule: it goes to the other influences by their weights, or by distance to their bones at
+  bind time when they are all 0; Post and Hold work like Maya. A Heat Map skin shares it between the end joints by
+  distance (#934) and gives the rest to the chain's end joint (#933); a weight with every other influence held warns.
+- **Reset Weights to Default** (#1016) with vertices selected resets only those vertices; **Unbind Skin, Bake history**
+  (#1004) keeps the bind pose; Copy Skin Weights onto a mesh with no skin stops with an error and makes nothing.
+- **Blend Shape**: Check topology compares the point count, and a target added in the Shape Editor is named after its
+  shape.
+- **Set Key on objects and joints together** (#1035): S, Key > Set Key and setKeyframe key every selected node, and the
+  Time Slider shows their keys.
+- **Keys on creation nodes** (#947): polyCube1 and the other polygon creation nodes (Disc, Platonic, Gear, Soccer Ball
+  and Super Shape too) take keys from S, Key > Set Key, the Channel Box Key items, Auto Key and `setKeyframe`, on the
+  attributes Maya keys for that node type (not Round Cap or Create UVs); the mesh follows the keys on playback. With
+  only the node selected, S keys the node alone, and `setKeyframe -at width` keys only that attribute.
+- **Set Key with an INPUTS node opened** (#991): with a blendShape node opened in the Channel Box, Set Key (S), Key >
+  Set Key, Key All Keyable and setKeyframe also key its target weight; with a constraint node opened, Set Key keys only
+  the object's channels and Key All Keyable keys the constraint weight.
+- **Key All Keyable and Key Selected** (#945, #992): Key All Keyable keys every keyable attribute of the selection,
+  ignoring picked channels, as in Maya; Key Selected keys the picked ones. Key Selected and Breakdown Selected key a
+  selected row that is shown but not keyable, and Breakdown All keys every row the Channel Box shows.
+- **Shape attributes** (#944, #943): with a camera or light selected, `setKeyframe`, Channels > Key All Keyable, Set
+  Breakdown Key and Set Key on Animated also key the shape's keyable attributes (Focal Length, Color, Intensity, Cone
+  Angle and the others); `setKeyframe cameraShape1` keys only the shape; the S key still keys the transform only. The
+  script commands know these attributes by name (`camera1.focalLength`, `pointLight1.color`), and `setKeyframe` on a
+  light's intensity, with or without -t / -v, keys it like Key Selected on its Channel Box row instead of failing.
+- **Visibility keys** (#983, #1012): a joint's Visibility is a keyable channel like Maya's: Set Key (S), Key All Keyable
+  and Key Selected key it, the key holds its value until the next one, and the Channel Box row shows it keyed.
+  Visibility keys stay stepped whatever Default In / Out Tangent is set to.
+- **Key > Set Key on Animated, Hold Current Keys and Delete Keys follow the Set Key / Insert Key / Delete Keys rules**,
+  like Maya: a channel locked in the Channel Box gets no key (Set Key on Animated leaves it out) and keeps its keys,
+  animation layers are keyed on the selected layer, and a plain click on Delete Keys uses the saved Delete Keys Options.
+- **Setting and deleting keys follow one rule from every entry**, like Maya: setKeyframe with no attribute keys what S
+  keys (the picked joint, a quaternion node's rotation). The Time Slider, Key > Delete, the Graph Editor and Dope Sheet
+  Delete keys, Edit > Delete / Cut and cutKey remove the same keys and give the neighbouring keys the same tangents
+  right away; cutKey leaves a locked channel's keys, and on a Quaternion rotation removes the key from all four curves.
+- **Auto Key follows one rule from every entry**, like Maya: the Channel Box, its drag and slider, the Attribute Editor,
+  the viewport and script commands key the changed channels that already have keys, right away.
+- **One animation clipboard**, like Maya: Copy / Cut from the Channel Box, the Key menu, the Time Slider, the Graph
+  Editor, the Dope Sheet and the script command cutKey fill it, and every Paste reads it. Channel Box Delete / Cut
+  Selected keep the keys of a locked channel; Dope Sheet Insert Keys keeps the curve shape like Key > Insert Key; the
+  key editors' tangent items skip locked channels like the Time Slider.
+- **Inbetween and Insert Key**: Add / Remove Inbetween moves the key on the current frame too, from the Time Slider and
+  the key editors alike, and keys may stack; Insert Key in the Key menu keeps the shape of the curve, like its hotkeys,
+  and makes no new curves.
+- **Moving keys in time** (#1010): Nudge Keys and the script command keyframe -tc follow one rule: a key moved onto
+  another key's time is placed beside it and both keys stay, keys don't move past each other, and a locked channel's
+  keys stay. Dope Sheet key moves go by whole frames whether time snap is on or off, keep a key's fraction, and replace
+  the key they land on, with one undo step.
+- **Snap Keys, Scale Keys and Convert to Key / Breakdown give one result from every menu and editor** (#929, #930):
+  halves snap away from zero, keys that would land on one frame stay where they are with a warning, and Scale Keys
+  Start/End scales times only.
+- **Locked channels in Convert and Bake** (#1011): Convert to Key / Breakdown and Bake Simulation leave channels locked
+  in the Channel Box as they are; Bake Simulation also bakes Visibility as stepped keys.
+- **Graph Editor Mute Channel mutes the curves of the picked keys**, or the highlighted channels when no key is picked.
+- **Blend shape target weight keys** (#933, #932): Key > Set Blend Shape Target Weight Keys sets no key, like Maya; Set
+  Blend Shape Target Weight Keys keys animation layers like the Channel Box. `keyframe -e` on a locked layer edits
+  BaseAnimation (#933).
+- **Next / Previous Key and Frame** (#993, #994): . and , go through the keys in the playback range only, round to the
+  first key after the last, and stop on a key between frames at its own time; Alt+. and Alt+, go round the playback
+  range, and from outside it go to its start or end.
+- **Time Slider range Delete** (#995): the highlighted range covers its frames' cells (5 to 15 = from 5 up to just
+  before 16), and the highlight goes away after Delete.
+- **The playback range is set by one rule** (#929, #930, #932) from the fields, the Range Slider, Set Range To,
+  bookmarks and `playbackOptions`: a one-frame range becomes two frames, like Maya, and a playback start or end typed
+  past the animation range widens it, from every entry including `playbackOptions`; only the given start or end widens
+  it.
+- **Playblast** (#986, #990, #1020): Windows > Playblast, Playback > Playblast, the Playblast shelf button and
+  right-click on the Time Slider > Playblast run the kit's Playblast with the values last set in the Playblast option
+  box; the picture is the view's size times Scale.
+- **A deformer node in the Channel Box** (#942): after `select ffd1` the Channel Box shows ffd1's rows and the INPUTS of
+  the objects it deforms, and `select -add ffd1` opens ffd1 under INPUTS. Clicking a node's INPUTS header adds it to the
+  selection and an open one again keeps it, clicking another history node picks that one instead, and a click on empty
+  space clears picked nodes too; S, Set Key and Key All Keyable key its attributes too.
+- **Hidden nodes stay in the Channel Box** (#987): a selected joint or object hidden with Visibility off stays selected
+  and stays the Channel Box and Attribute Editor node, so Visibility can be turned back on for all of them.
+- **Channel Box middle-drag slider** (#1003): Translate follows the axis on screen in units at the object's depth, an
+  axis facing the screen does not move, Scale multiplies along the axis, and Rotate turns like the Rotate manipulator
+  (0.36° a pixel along the first drag direction, the sign from where the drag starts).
+- **Channel states follow one rule from the Channel Box and setAttr / getAttr**, like Maya: Hide Selected makes the
+  channel nonkeyable and hidden (S no longer keys it), Make Nonkeyable shows it grey, `setAttr -channelBox 1` shows a
+  keyable channel grey. Show All brings hidden channels back keyable with their lock kept (the kit has no Channel
+  Control window).
+- **Translate / Rotate / Scale values follow one rule from the Channel Box, the Attribute Editor and the script commands
+  move / rotate / scale / xform**, like Maya: a locked channel is skipped, a Quaternion node turns like in the Channel
+  Box, and the Attribute Editor changes only the node it shows.
+- **The Channel Box INPUTS of a skinCluster show Envelope, Skinning Method, Use Components, Normalize Weights and Deform
+  User Normals** (#930).
+- **The Attribute Editor follows Maya's history order and its own node** (#929): a root joint's Translate shows its
+  position (the Channel Box's numbers); deformer and history tabs and the Channel Box INPUTS list the newest node first
+  (the right arrow goes to the output node), and the deformer tabs are the Channel Box INPUTS nodes, with the deformer's
+  Channel Box attributes; `listHistory` lists deformer nodes, a lattice shows the ffd tab it drives, and shape keys get
+  a blendShape tab. The AE's buttons (Delete History, Delete, Add Limit, Soften / Harden, Smooth Mesh, Type Manipulator)
+  act on the node the AE shows, not on the selection.
+- **Deformer number fields drag in the Attribute Editor** (#939): Ctrl+middle-drag on ffd1, deltaMush1, wrap1,
+  proximityWrap1, shrinkWrap1, cluster1, softMod1, textureDeformer1 and wire1 fields gives the same value and one undo
+  step as typing it.
+- **The Attribute Editor's Weight of a one-target constraint is the Channel Box's**: any weight above 0 follows the
+  target fully, like Maya.
 - **An object's own Template and its display layer's Template are separate**, like Maya: Untemplate leaves a Template
   layer's member unselectable, and a layer set back to Normal gives back the object's own Template.
-- **Every option box opens in the option window that stays open**, like Maya, also for the commands with options of their
-  own: Soften/Harden Edges, Duplicate, Mirror, Orient Joint, Mirror Joints, Connect Joint, Prune Small Weights, Transfer
-  Attributes, Playblast, Create Set, Create Pose Interpolator and the blend shape target options. With nothing to work on,
-  Apply gives the menu's warning and keeps the window.
-- **Every way into a component mode does the same**, like Maya: the keys in the 3D View and in the UV Editor, the marking
-  menus, F8 and the Object / Component buttons of the Status Line. Each type (Vertex, Edge, Face, UV) shows its own
-  selection again on each object, also after UV mode and Object Mode, and nothing is converted on the way; a type used for
-  the first time starts with nothing selected.
-- **UV Shell mode adds the faces picked in it to Face mode's selection**, and **Multi-Component mode** adds what was picked to
-  the selection of each type, like Maya.
-- **Values saved in an option window count wherever the command starts**: the keys (Ctrl+E, Ctrl+B, Ctrl+G, Ctrl+Shift+D, P, S,
-  Ctrl+S), the marking menus, the shelf and the Modeling Toolkit, not only the menu.
-- **Shift+right-click and shelf modeling buttons do what the menu item does**: Extrude, Smooth, Reduce, Merge to Center, Merge
-  Border Edges, Detach, Poke, Average Normals, Duplicate Face, Lattice and more.
-- **Insert Key in the Key menu keeps the shape of the curve**, like its hotkeys, and makes no new curves.
-- **Loft, Extrude, Attach, Align, Booleans, Position Along Curve and LOD groups follow the order the objects were picked in**,
-  not their names.
-- Curves > Reverse Direction and Open/Close work on selected curves in Object Mode; Reverse Direction's option window also
-  reverses Bezier curves.
-- V snapping in a Move drag also lands on locators and on the CVs of curves and surfaces.
-- The hotbox's layout zones open the same layouts as Panels > Saved Layouts.
+- **Pick walk and attributes** (#931, #933): Ctrl+Page Up / Down walk in / out like Maya; walk in / out on joints clears
+  the selection, and with nothing selected picks the first top-level node. Add / Delete Attributes act on the selected
+  node.
+- **Connections and attributes** (#930): connecting onto a connected or keyed attribute replaces its input, and
+  `connectAttr` without `-f` refuses. Break Connections does the same from the Channel Box, the Connection Editor and
+  disconnectAttr and skips a locked channel with a warning (disconnectAttr and the Connection Editor stop with an
+  error). addAttr puts the attribute on the named or picked joint and ignores a default outside the limits with a
+  warning; the Add Attribute window clamps it with a warning.
+- **Every rename follows one rule**, like Maya: the Channel Box and Attribute Editor name fields, the Status Line rename
+  and the script command rename give the same names. A taken name or a startup camera's name gets the next number; the
+  shape follows (box01: boxShape1; ctrl / ctrlMesh -> ctrl2Mesh); rename turns characters a name cannot hold into "_".
+  Duplicate names its shape the same way (box / boxMesh -> box1 / box1Mesh). Modify > Prefix Hierarchy Names and Search
+  and Replace Names number a taken name like any rename (box1 taken: pCube1 -> box2), not box1.001; with Selected the
+  shapes follow their transforms.
+- **Group and Parent** (#930): Edit > Group with nothing selected makes an empty null1, and `group()` with nothing
+  refuses; the script command group makes the group Edit > Group makes (its collection, a skeleton's skin following it),
+  with its pivot at the centre of its bounding box like Maya, and `move -a` puts a transform's translate at the point.
+  After Parent the children are the selection, from P, Edit > Parent and the script command parent alike, and parent can
+  put an object under a joint.
+- **Sets** (#930): clicking a set in the Outliner picks the set, and Delete then removes only the set. A set made from
+  picked joints holds those joints: the Outliner lists them under the set, selecting the set picks them, and Edit Set
+  adds or removes picked joints. Selecting a set picks every member, hidden and unselectable ones too, like the Display
+  Layer Editor's Select Objects.
+- **Delete in an Outliner showing Blender's rows is the Delete command**: the startup cameras stay and the helpers a
+  deleted object owns go with it, like Delete in the viewport. The script command delete refuses the startup cameras
+  with the menu's message.
+- **Marking menus, the hotbox, the shelf and the menu bar run a Maya menu command the same way**: the same name in Undo
+  History and the Script Editor, the same object / component mode rules and warnings, and the same saved option values.
+  Shift+right-click and shelf modeling buttons do what the menu item does (Extrude, Smooth, Reduce, Merge to Center,
+  Merge Border Edges, Detach, Poke, Average Normals, Duplicate Face, Lattice and more), and Shift+D, Ctrl+Shift+D and
+  Ctrl+G act on components like the Edit menu.
+- **Option box values count wherever the command starts** (#982, #985): Mesh > Mirror, Soften/Harden Edges, Transfer
+  Attributes, Add In-Between Target, Add Combination Target, Create Pose Interpolator, Orient Joint, Mirror Joints,
+  Connect Joint and Prune Small Weights keep the values last applied or saved in their option box, and Reset Settings
+  brings back the start values. The plain menu item, the keys (Ctrl+E, Ctrl+B, Ctrl+G, Ctrl+Shift+D, P, S, Ctrl+S,
+  Shift+P), the marking menus, the shelf, the Modeling Toolkit and editor buttons such as the Pose Editor's Create Pose
+  Interpolator and the Trax Editor's Create Clip run with them, like Maya. Create Set keeps no set name between runs,
+  and Create Set from the Outliner uses the Create Set option box too (#986).
+- **Every option box opens in the option window that stays open**, like Maya, also for the commands with options of
+  their own: Soften/Harden Edges, Duplicate, Mirror, Orient Joint, Mirror Joints, Connect Joint, Prune Small Weights,
+  Transfer Attributes, Playblast, Create Set, Create Pose Interpolator and the blend shape target options. With nothing
+  to work on, Apply gives the menu's warning and keeps the window.
+- **Shelf double-click** (#1026): a button with an option box runs a moment after the click, so a quick double-click
+  opens only the option box; a button without one runs at once and twice on a double-click. On a user shelf command
+  button the first click's run is taken back when the option box runs the command again with its settings, like the
+  factory buttons.
+- **Shelf and menu undo names**: each Python shelf button and marking menu Python item is one undo step named after it,
+  and a menu item run in component mode, or on the whole mesh from Object Mode, is named after the item in Undo History,
+  not "Maya Command in Component Mode". A user shelf button for a Maya menu item follows the item's own rules: a
+  Surfaces item is no longer taken for a mesh command.
+- **Hotbox**: zone items follow Maya's undo and repeat (a layout, panel type or UI element change makes no undo step, so
+  Ctrl+Z undoes the last scene change, and G does not repeat a selection mask), and the layout zones open the same
+  layouts as Panels > Saved Layouts.
+- **Editor windows**: asking for an open editor brings its window to the front instead of opening a second one, like
+  Maya (the Graph Editor, Dope Sheet, Render Settings, UV Editor, a floating Outliner and the other editor windows; the
+  Script Editor keeps its one window). A Channel Box or Attribute Editor closed while floating opens floating again, at
+  its last place and size; one put back in the dock opens docked. The Tool Settings button and Windows > Tool Settings
+  are not confused by other kit windows (Hotkey Editor, Preferences, Hypershade, Reference Editor). Help > Search opens
+  the search of tools and commands, the same as Ctrl+F.
+- **Wildcards in `ls` and `select`** (#950, #953): results come in name order within each argument, with objects,
+  shapes, joints, constraint nodes and other nodes mixed (`ls "*Constraint*"`, `ls "pCube2_*"`, `select
+  "*parentConstraint*"`, `select "joint*"`); matching is case-sensitive, and a pattern that matches nothing stops
+  `select` with "No object matches name" and keeps the selection.
+- **Script commands reach deformer nodes** (#942): setAttr, getAttr, setKeyframe, cutKey, keyframe, select, nodeType,
+  objExists and listAttr take deformer node names (ffd1.envelope, bend1, cluster1 and the others), with the same values
+  and keys as the Channel Box INPUTS rows. Short attribute names work, a value past an attribute's hard limit is refused
+  with Maya's error, `listAttr -k` lists in Maya's order and `setKeyframe` with a deformer node selected keys that node.
+- **setAttr** (#952, #1005): `setAttr polyCube1.width 3` rebuilds the cube like the Channel Box Width row, short names
+  (`polyCube1.w`) work in `setAttr` and `getAttr`, and a user attribute below its minimum is refused with the same
+  message as deformer attributes.
+- **file -new and file -open**: `file -new` makes the scene File > New Scene makes (the New Scene Options' units and
+  time and the startup cameras persp / top / front / side), and `file -open` loads the scene like File > Open Scene,
+  with its window layout.
+- **Rotate Order in the rig FBX export** (#968): each joint is written with its own Rotate Order and its rotation and
+  keys in that order, and a rig FBX opened in the kit reads each joint's Rotate, Translate and Rotate Order from the
+  file, like Maya.
 
 ### Fixed
-- An edge picked in Edge mode no longer stays drawn as a thick line after F11 brings back Face mode's selection
+- **Move with Step Snap set to Absolute** stopped with an error while dragging. J steps the Scale tool also after
+  another tool's Step Snap was switched off, and a Shift+middle drag keeps to the Transform Constraint.
+- **Selection Constraint > Angle, UV Shell and Symmetry work the same for a click, a marquee and a lasso**, in shaded
+  and in wireframe views. A double-click picks back faces with Backface Culling on, a lasso with Symmetry on is drawn as
+  a lasso, and Soft Select starts with the same radius whichever button turns it on.
+- **Drag selection with Tab, the Drag style and the Paint Selection Tool follows Maya's Shift and Ctrl rules.**
+- **An edge picked in Edge mode no longer stays drawn as a thick line** after F11 brings back Face mode's selection
   (#880).
-- The Object button of the Status Line takes every object out of component mode, like F8.
-- A live object isn't edited through the Component button or the UV Editor's keys any more, and a hidden object says why
-  its components can't be edited there too.
-- **A picked edge moves only its own UVs in the UV Editor**, like Maya: the UVs of other shells that share just a vertex with
-  it stay. The manipulator, the UV statistics, Frame Selected and the UV brushes take the same UVs.
-- **A tool picked in the Tool Box or a menu does what its key does**: the manipulator of the last extrusion goes away and a
-  pivot edit left on ends.
-- **Move with Step Snap set to Absolute** stopped with an error while dragging.
-- J steps the Scale tool also after another tool's Step Snap was switched off, and a Shift+middle drag keeps to the Transform
-  Constraint.
-- **Selection Constraint > Angle, UV Shell and Symmetry work the same for a click, a marquee and a lasso**, in shaded and in
-  wireframe views.
-- A double-click picks back faces with Backface Culling on, a lasso with Symmetry on is drawn as a lasso, and Soft Select
-  starts with the same radius whichever button turns it on.
-- **A UV shell cut in two goes comes apart**: Cut splits the UVs also when it ends inside a shell. Move and Sew, Stitch Together
-  and the Sew brush close such a cut again, and Merge UVs removes the seam it closes.
-- `d` in the 3D Cut and Sew tool unfolds only what is selected, Snap Together works with one UV on each of two meshes, and the
-  UV Toolkit's Normalize button uses the saved options.
-- **Joints picked with the Move tool work like joints picked with Rotate**: Constrain, IK Handle, Bind Skin, joint labels and the
-  right-click joint menu. A joint picked before an object is used as that joint, not as the whole skeleton.
-- Edit > Parent, Unparent and Delete act on picked joints like P, Shift+P and Delete.
+- The Object button of the Status Line takes every object out of component mode, like F8. A live object isn't edited
+  through the Component button or the UV Editor's keys any more, and a hidden object says why its components can't be
+  edited there too.
+- **A tool picked in the Tool Box or a menu does what its key does**: the manipulator of the last extrusion goes away
+  and a pivot edit left on ends.
+- **Edit Pivot (D) snaps like the Move tool** (#872): V, C, X and J, held before or pressed during the drag, put the
+  pivot on the nearest point, curve or grid line along the handle's axis, with no snap circle or axis lines of Blender's
+  move.
+- **V snaps to joints and to shown selection handles too**, no longer to the pivots of groups or to CVs that aren't
+  shown, also in the curve tools and the Distance Tool (C still joins a new curve to an old one). X, C and V held change
+  nothing in Rotate and Scale.
+- **Create Polygon, Quad Draw, the curve tools and the Measure tools snap like the Move tool**: V on Create Polygon
+  takes the point nearest the mouse however far (it needed the mouse within a few pixels), and X on all of them rounds
+  to the same grid step as a Move drag in that view.
+- **Viewport speed with a live Duplicate Face or Extrude node** (#972): the manipulator and In-View Editor no longer
+  re-read every node face on each redraw, so an idle live node on a large selection draws about as fast as the mesh did
+  before.
+- **Grid Options saved by older versions** (#935): a saved grid with no unit is read in the unit its numbers were given
+  in, so a new centimetre scene shows the 12 / 5 / 5 grid again, and the unit is now always saved with it.
+- **Joints picked with the Move tool work like joints picked with Rotate**: Constrain, IK Handle, Bind Skin, joint
+  labels and the right-click joint menu. A joint picked before an object is used as that joint, not as the whole
+  skeleton.
+- Edit > Parent, Unparent and Delete act on picked joints like P, Shift+P and Delete, and P parents joints and objects
+  together, under whichever was picked last.
+- **Delete, Cut, Duplicate, Group and Parent work on a hidden object that is still selected**, and Shift+H shows only
+  the selected objects.
+- **G no longer repeats a selection** made in the Outliner, by pick walk or in the layer and attribute editors, nor
+  Grow, Shrink, Duplicate or Group run by their hotkeys, like Maya; picked from the menu they are repeated.
 - Constraint targets follow the order the objects were picked in.
-- **G no longer repeats a selection** made in the Outliner, by pick walk or in the layer and attribute editors.
-- The Status Line's X / Y / Z fields leave locked channels alone and work on quaternion objects and picked joints.
-- With several objects selected, the Attribute Editor keeps the lock and key colours; its joint Visibility matches the Channel
-  Box.
-- Renaming to a name that is taken gives the next number (pSphere1 to pSphere2) in every name field.
-- Transfer Attribute Values skips locked channels.
-- Paste Keys pastes the keys copied last, wherever they were copied; deleting a curve's last key removes the curve; Add / Remove
-  Inbetween does the same from both Graph Editor entries.
-- Attribute Editor fields set keys with the default tangents, and Auto Key keys light and camera attributes that already have
-  keys.
-- Bevel on vertices still chamfers them after Bevel Options were applied, and Chamfer Vertices works on a selected object.
-- **Delete History ends the history of a Loft, Revolve, Extrude, Birail, Boundary or Planar result**: the shape stays, and later
-  edits of the curves no longer change it.
-- Delete All by Type > Clusters / Nonlinears / Wires and the Attribute Editor's Delete take a deformer away with its handle,
-  weights and keys.
-- One undo takes back a whole Shift or Ctrl marquee in the Graph Editor and the Dope Sheet.
-- Insert Key and Select Next / Previous Key also take driven-key curves.
-- Lock / Unlock Channel does the same from the keys and the menus, also for folded channels.
-- A drag in the Graph Editor, the Time Slider or a 2D view ends when Blender loses the focus, instead of sticking to the
-  mouse.
-- **Freeze Transformations, Center Pivot and pivot moves on a mesh with a Cluster, Soft Modification or Lattice** keep its
-  points in place; the mesh jumped.
 - **Ctrl+E and Edit Mesh > Extrude work on selected objects**: every face is extruded; one object ends in face mode with
   the manipulator, several stay in Object Mode.
+- Bevel on vertices still chamfers them after Bevel Options were applied, and Chamfer Vertices works on a selected
+  object.
 - Delete Edge and Delete Vertex in the marking menu do the same as Edit Mesh > Delete Edge/Vertex.
-- P parents joints and objects together, under whichever was picked last.
-- **Delete, Cut, Duplicate, Group and Parent work on a hidden object that is still selected**, and Shift+H shows only the
-  selected objects.
-- G no longer repeats Grow, Shrink, Duplicate or Group run by their hotkeys, like Maya; picked from the menu they are
-  repeated.
-- **Drag selection with Tab, the Drag style and the Paint Selection Tool follows Maya's Shift and Ctrl rules.**
-- **V snaps to joints and to shown selection handles too**, no longer to the pivots of groups or to CVs that aren't shown. X, C
-  and V held change nothing in Rotate and Scale.
-- Keys of a locked animation layer also stay with Blender's own key drag, Delete in the Dope Sheet and every paste. A
-  paste in a key editor leaves channels locked in the Channel Box alone.
-- Select > Convert Selection > To UV Shell from edges takes the UV shells of the faces each edge borders, like Maya
-  (it also took those of every face touching the edge's ends).
-- **Create Polygon, Quad Draw, the curve tools and the Measure tools snap like the Move tool**: V on Create Polygon
-  takes the point nearest the mouse however far (it needed the mouse within a few pixels), and X on all of them
-  rounds to the same grid step as a Move drag in that view.
-- With Preferences > Tool Settings Tab on, the Status Line button, Windows > General Editors > Tool Settings, the marking
-  menu and the tools' option boxes show the Tool Settings tab of the right dock too, instead of opening a window of
-  their own, and the Status Line button shows it as open.
-- **Option boxes open as windows that stay open, like Maya** (#875): a click elsewhere no longer closes them; Close
-  or the command's button does. Opening the same option box again brings its window to the front, and the marking
-  menus' option boxes open the same window as the menu and the shelf. Preferences > Option Boxes in Floating Windows
-  off gives the earlier dialog.
+- **Freeze Transformations, Center Pivot and pivot moves on a mesh with a Cluster, Soft Modification or Lattice** keep
+  its points in place; the mesh jumped.
 - **The UV projection manipulator follows the mouse during a drag in Edit Mode** (#805), not only after the release.
-- **Edit Pivot (D) snaps like the Move tool** (#872): V, C, X and J, held before or pressed during the drag, put the pivot
-  on the nearest point, curve or grid line along the handle's axis, with no snap circle or axis lines of Blender's move.
-- **Right-click in the key area of the Graph Editor and the Dope Sheet opens Maya's menu** (Insert Key, Tangents, Snap
-  / Swap Buffer; Cut, Copy, Paste, Delete, Snap, Channels, Keys ...) instead of Blender's, with the same commands as
-  the editor's menu bar.
-- A Graph Editor switched to a Dope Sheet in the same panel shows the toolbar row once, under the menus.
-- Delete History in a deformer's Attribute Editor tab keeps its shape and takes the handle, weights and keys with the
-  node, like every other way to delete it.
-- Increment and Save of a scene never saved asks for a name in the project's scenes folder, like Save Scene.
-- Wrap > Remove Influence takes the keys of what it removes, like deleting a deformer: removing the last influence no
+- **A picked edge moves only its own UVs in the UV Editor**, like Maya: the UVs of other shells that share just a vertex
+  with it stay. The manipulator, the UV statistics, Frame Selected and the UV brushes take the same UVs.
+- **A UV shell cut in two goes comes apart**: Cut splits the UVs also when it ends inside a shell. Move and Sew, Stitch
+  Together and the Sew brush close such a cut again, and Merge UVs removes the seam it closes.
+- `d` in the 3D Cut and Sew tool unfolds only what is selected, Snap Together works with one UV on each of two meshes,
+  and the UV Toolkit's Normalize button uses the saved options.
+- Select > Convert Selection > To UV Shell from edges takes the UV shells of the faces each edge borders, like Maya (it
+  also took those of every face touching the edge's ends); Convert Selection > To Shell takes the whole mesh shell, over
+  UV cuts too.
+- Stack Shells and Distribute Shells treat several meshes as one set. Pin Selection on an edge pins the UVs on both of
+  its sides; Copy UVs takes faces only.
+- **Delete History** ends the history of a Loft, Revolve, Extrude, Birail, Boundary or Planar result (the shape stays,
+  and later edits of the curves no longer change it), and works on deformed curves, surfaces and lattices and keeps
+  their shape.
+- **Deleting a deformer**: deleting its handle or lattice removes the deformer and the object goes back to its
+  undeformed shape. Delete All by Type > Clusters / Nonlinears / Wires, the Attribute Editor's Delete and Delete History
+  in a deformer's Attribute Editor tab take it away with its handle, weights and keys and keep the shape, like every
+  other way to delete it. Wrap > Remove Influence takes the keys of what it removes: removing the last influence no
   longer leaves the wrap node's Envelope keys behind.
-- V in the curve tools and the Distance Tool snaps to the same things as a Move drag: joints too, no longer pivots or CVs
-  that aren't shown. C still joins a new curve to an old one.
-- Stack Shells and Distribute Shells treat several meshes as one set.
-- Pin Selection on an edge pins the UVs on both of its sides; Copy UVs takes faces only.
 - **Cluster on several objects makes one cluster with one handle.**
-- **Deleting a deformer's handle or lattice removes the deformer**: the object goes back to its undeformed shape.
-- Moving, turning or scaling a lattice carries the curve or surface it deforms.
-- Delete History works on deformed curves, surfaces and lattices and keeps their shape.
+- Moving, turning or scaling a lattice carries the curve or surface it deforms. The radius of a new Soft Modification is
+  a world distance.
 - Blend Shape > Remove removes the target shapes selected with the base mesh.
-- Convert Selection > To Shell takes the whole mesh shell, over UV cuts too.
-- The radius of a new Soft Modification is a world distance.
-- **A channel locked in the Channel Box can't be moved or deleted from the Time Slider or the Key menu any more**; the Graph
-  Editor still edits it, like Maya.
-- Keys on a locked animation layer can't be moved, nudged or deleted by the kit's key tools; their tangent type can still be
-  changed.
-- Nudge Keys also moves the selected keys of driven-key curves.
+- **A channel locked in the Channel Box can't be moved or deleted from the Time Slider or the Key menu any more**; the
+  Graph Editor still edits it, like Maya. A paste in a key editor leaves channels locked in the Channel Box alone, and
+  Transfer Attribute Values skips locked channels.
+- **Keys on a locked animation layer can't be moved, nudged or deleted by the kit's key tools**, nor by Blender's own
+  key drag, Delete in the Dope Sheet or any paste; their tangent type can still be changed.
+- Paste Keys pastes the keys copied last, wherever they were copied; deleting a curve's last key removes the curve; Add
+  / Remove Inbetween does the same from both Graph Editor entries.
+- Attribute Editor fields set keys with the default tangents, and so does Set Blend Shape Target Weight Keys; Auto Key
+  keys light and camera attributes that already have keys. Saved Set Key Options no longer change Set Key on Translate /
+  Rotate / Scale or Set Breakdown Key.
+- Insert Key and Select Next / Previous Key also take driven-key curves, and Nudge Keys moves their selected keys too.
 - A key dropped on another key's time in the Graph Editor replaces it, like in the Time Slider.
-- In the Graph Editor a middle drag turns a selected tangent with the Rotate tool too; with Shift only a weighted tangent's
-  length changes, and the Scale tool scales its key.
-- Set Blend Shape Target Weight Keys uses the default tangents.
-- Saved Set Key Options no longer change Set Key on Translate / Rotate / Scale or Set Breakdown Key.
+- In the Graph Editor a middle drag turns a selected tangent with the Rotate tool too; with Shift only a weighted
+  tangent's length changes, and the Scale tool scales its key.
+- One undo takes back a whole Shift or Ctrl marquee in the Graph Editor and the Dope Sheet.
+- A drag in the Graph Editor, the Time Slider or a 2D view ends when Blender loses the focus, instead of sticking to the
+  mouse.
+- Lock / Unlock Channel does the same from the keys and the menus, also for folded channels.
+- The Status Line's X / Y / Z fields leave locked channels alone and work on quaternion objects and picked joints.
+- With several objects selected, the Attribute Editor keeps the lock and key colours; its joint Visibility matches the
+  Channel Box.
+- Renaming to a name that is taken gives the next number (pSphere1 to pSphere2) in every name field.
+- **Option boxes open as windows that stay open, like Maya** (#875): a click elsewhere no longer closes them; Close or
+  the command's button does. Opening the same option box again brings its window to the front, and the marking menus'
+  option boxes open the same window as the menu and the shelf. Preferences > Option Boxes in Floating Windows off gives
+  the earlier dialog.
+- With Preferences > Tool Settings Tab on, the Status Line button, Windows > General Editors > Tool Settings, the
+  marking menu and the tools' option boxes show the Tool Settings tab of the right dock too, instead of opening a window
+  of their own, and the Status Line button shows it as open.
+- **Right-click in the key area of the Graph Editor and the Dope Sheet opens Maya's menu** (Insert Key, Tangents, Snap /
+  Swap Buffer; Cut, Copy, Paste, Delete, Snap, Channels, Keys ...) instead of Blender's, with the same commands as the
+  editor's menu bar.
+- A Graph Editor switched to a Dope Sheet in the same panel shows the toolbar row once, under the menus.
+- Increment and Save of a scene never saved asks for a name in the project's scenes folder, like Save Scene.
 
 ## [0.34.0] — 2026-12-21
 
