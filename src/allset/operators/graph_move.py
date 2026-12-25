@@ -11,6 +11,11 @@ to whole frames and the moved key lands on a whole frame: a key at 10.3 moved by
 11. Blender's frame snap rounds only the delta (10.3 keeps its fraction), so ``ALLSET_OT_graph_move_snap`` watches
 Blender's own key moves (MMB / LMB drags) and drops the fraction afterwards.
 
+Maya's Dope Sheet moves keys by whole frames whether its time snap is on or off, and keeps a fraction (10.3 goes to
+11.3); a key dropped on another key's frame replaces it. ``watch_move`` finishes every Dope Sheet move that way
+(``whole_frame_steps``): Blender's W / MMB / LMB moves, the Move Tool button and menu item
+(``ALLSET_OT_dope_move_keys``), the locked-layer drag.
+
 ``ALLSET_OT_graph_axis_drag`` = Shift+MMB anywhere in the canvas and Shift+LMB drag on a selected key: the kit applies
 the move itself (Blender's transform would read the held Shift as precision mode). Pure rules: ``decide``,
 ``snapped_time``, ``whole_frame``, ``normalization``.
@@ -614,6 +619,69 @@ def drop_fractions(fcurves):
     return n
 
 
+def whole_frame_steps(fcurves, press):
+    """Maya's Dope Sheet key move, time snap on or off: the selected keys of each curve end a whole number of frames
+    from where they were at the press (``press``: {curve pointer: its first selected key's time then}), a fraction
+    kept (10.3 goes to 14.3), and replace an other key they land on. Returns how many curves changed."""
+    from .time_range import clashes
+    n = 0
+    for fc in fcurves:
+        t0 = press.get(fc.as_pointer())
+        pts = fc.keyframe_points
+        picked = [i for i, kp in enumerate(pts) if kp.select_control_point]
+        if t0 is None or not picked:
+            continue
+        delta = pts[picked[0]].co.x - t0
+        shift = math.floor(delta + 0.5) - delta
+        if abs(shift) < SAME_TIME:
+            continue                    # Blender's time snap moved them by whole frames and merged them already
+        for i in picked:
+            kp = pts[i]
+            kp.co.x += shift
+            kp.handle_left.x += shift
+            kp.handle_right.x += shift
+        for i in clashes([kp.co.x for kp in pts], picked, 2.0 * SAME_TIME):
+            pts.remove(pts[i], fast=True)
+        fc.update()
+        fc.id_data.update_tag()
+        n += 1
+    return n
+
+
+def _dope_window(context):
+    space, region = getattr(context, "space_data", None), getattr(context, "region", None)
+    return (space is not None and space.type == 'DOPESHEET_EDITOR' and region is not None
+            and region.type == 'WINDOW')
+
+
+def watch_move(context):
+    """Before Blender's key move starts: the Graph Editor with Maya's time snap on (the moved keys land on whole
+    frames, ``drop_fractions``) and every Dope Sheet move (whole-frame steps, ``whole_frame_steps``) are finished
+    when the move ends. Every Dope Sheet move entry calls this (the W / left / middle drags, the Move Tool button
+    and menu item, the locked-layer drag). False when there is nothing to watch."""
+    if _graph_window(context):
+        if not time_snap_on(context.scene):
+            return False
+        dope = None
+    elif _dope_window(context):
+        dope = {}
+    else:
+        return False
+    curves = [fc for fc in (getattr(context, "editable_fcurves", None) or ())
+              if any(kp.select_control_point for kp in fc.keyframe_points)]
+    if not curves:
+        return False
+    if dope is not None:
+        for fc in curves:
+            dope[fc.as_pointer()] = next(kp.co.x for kp in fc.keyframe_points if kp.select_control_point)
+    wm = context.window_manager
+    _PENDING["move"] = {"curves": curves, "last": wm.operators[-1].as_pointer() if len(wm.operators) else 0,
+                        "started": False, "ticks": 0, "window": context.window.as_pointer(), "dope": dope}
+    if not bpy.app.timers.is_registered(_finish_move):
+        bpy.app.timers.register(_finish_move, first_interval=0.02)
+    return True
+
+
 def _transform_running(wm):
     return any(op.bl_idname.startswith("TRANSFORM_OT") for w in wm.windows for op in live_refs.running_modals(w))
 
@@ -643,12 +711,13 @@ def _finish_move():
         except ReferenceError:
             continue
         moved.append(fc)
-    if moved and drop_fractions(moved):
+    dope = p.get("dope")
+    if moved and (whole_frame_steps(moved, dope) if dope is not None else drop_fractions(moved)):
         win = p.get("window")
         windows = [w for w in wm.windows if w.as_pointer() == win] or list(wm.windows)
         if windows:
             with bpy.context.temp_override(window=windows[0]):
-                if not _fold_into_move(moved, last.bl_label):
+                if not _fold_into_move(moved, last.bl_label, dope is not None):
                     bpy.ops.ed.undo_push(message="Snap Keys To Frames")
                 _redraw(bpy.context)
     return None
@@ -667,25 +736,35 @@ def _key_record(fcurves):
         if index is None:
             return None
         keys = [(tuple(kp.co), tuple(kp.handle_left), tuple(kp.handle_right), kp.handle_left_type,
-                 kp.handle_right_type, kp.select_control_point, kp.select_left_handle, kp.select_right_handle)
+                 kp.handle_right_type, kp.select_control_point, kp.select_left_handle, kp.select_right_handle,
+                 kp.interpolation, kp.type, kp.easing)
                 for kp in fc.keyframe_points]
         rec.append((act.name, index, fc.data_path, fc.array_index, keys))
     return rec
 
 
-def _write_record(rec):
-    """Puts recorded keys back; False when a curve is missing or its key count differs (nothing is written then)."""
+def _write_record(rec, resize=False):
+    """Puts recorded keys back; False when a curve is missing or (without ``resize``) its key count differs (nothing
+    is written then). ``resize``: a curve gets the recorded number of keys first (a Dope Sheet move replaced one)."""
     from .. import compat
     found = []
     for name, index, path, array_index, keys in rec:
         act = bpy.data.actions.get(name)
         fcs = compat.action_fcurves(act) if act is not None else []
         fc = fcs[index] if index < len(fcs) else None
-        if fc is None or fc.data_path != path or fc.array_index != array_index or len(fc.keyframe_points) != len(keys):
+        if fc is None or fc.data_path != path or fc.array_index != array_index:
+            return False
+        if len(fc.keyframe_points) != len(keys) and not resize:
             return False
         found.append((fc, keys))
     for fc, keys in found:
-        for kp, (co, hl, hr, tl, tr, sc, sl, sr) in zip(fc.keyframe_points, keys):
+        pts = fc.keyframe_points
+        while len(pts) > len(keys):
+            pts.remove(pts[-1], fast=True)
+        if len(pts) < len(keys):
+            pts.add(len(keys) - len(pts))
+        for kp, (co, hl, hr, tl, tr, sc, sl, sr, interp, ktype, easing) in zip(fc.keyframe_points, keys):
+            kp.interpolation, kp.type, kp.easing = interp, ktype, easing
             kp.handle_left_type, kp.handle_right_type = tl, tr
             kp.co, kp.handle_left, kp.handle_right = co, hl, hr
             kp.select_control_point, kp.select_left_handle, kp.select_right_handle = sc, sl, sr
@@ -694,9 +773,10 @@ def _write_record(rec):
     return True
 
 
-def _fold_into_move(fcurves, label):
+def _fold_into_move(fcurves, label, dope=False):
     """The whole-frame clean-up becomes part of the move's own undo step: step back to before the move, write the
-    final keys and push one step under the move's name. False (nothing changed) when that can't be done safely."""
+    final keys and push one step under the move's name. False (nothing changed) when that can't be done safely.
+    ``dope``: a Dope Sheet move, whose clean-up may have replaced keys (the keys are written whatever their count)."""
     if bpy.context.mode not in {'OBJECT', 'POSE'}:     # edit-mode undo steps don't hold the keys
         return False
     rec = _key_record(fcurves)
@@ -707,7 +787,7 @@ def _fold_into_move(fcurves, label):
             return False
     except RuntimeError:
         return False
-    if _write_record(rec):
+    if _write_record(rec, resize=dope):
         bpy.ops.ed.undo_push(message=label or "Move")
         return True
     # the move merged keys: go forward to the move again and clean up in a step of its own
@@ -716,7 +796,7 @@ def _fold_into_move(fcurves, label):
     except RuntimeError:
         return True                                     # nothing sensible left to do
     curves = _record_curves(rec)
-    if curves and drop_fractions(curves):
+    if curves and not dope and drop_fractions(curves):
         bpy.ops.ed.undo_push(message="Snap Keys To Frames")
     return True
 
@@ -740,17 +820,24 @@ class ALLSET_OT_graph_move_snap(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
-        if not _graph_window(context) or not time_snap_on(context.scene):
-            return {'PASS_THROUGH'}
-        curves = [fc for fc in (getattr(context, "editable_fcurves", None) or ())
-                  if any(kp.select_control_point for kp in fc.keyframe_points)]
-        if curves:
-            wm = context.window_manager
-            _PENDING["move"] = {"curves": curves, "last": wm.operators[-1].as_pointer() if len(wm.operators) else 0,
-                                "started": False, "ticks": 0, "window": context.window.as_pointer()}
-            if not bpy.app.timers.is_registered(_finish_move):
-                bpy.app.timers.register(_finish_move, first_interval=0.02)
+        watch_move(context)
         return {'PASS_THROUGH'}
+
+
+class ALLSET_OT_dope_move_keys(bpy.types.Operator):
+    """Move the selected keys in time by whole frames"""
+    bl_idname = "allset.dope_move_keys"
+    bl_label = "Move Keys"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        from . import key_nodes
+        with key_nodes.locks_held('KEYS'):
+            watch_move(context)
+            try:
+                return bpy.ops.transform.transform('INVOKE_DEFAULT', mode='TIME_TRANSLATE')
+            except RuntimeError:
+                return {'CANCELLED'}
 
 
 class ALLSET_OT_locked_key_drag(bpy.types.Operator):
@@ -769,6 +856,7 @@ class ALLSET_OT_locked_key_drag(bpy.types.Operator):
                 if space.type == 'GRAPH_EDITOR':
                     bpy.ops.transform.translate('INVOKE_DEFAULT')
                 else:
+                    watch_move(context)
                     bpy.ops.transform.transform('INVOKE_DEFAULT', mode='TIME_TRANSLATE')
             except RuntimeError:
                 return {'CANCELLED'}
@@ -776,7 +864,7 @@ class ALLSET_OT_locked_key_drag(bpy.types.Operator):
 
 
 classes = (ALLSET_OT_locked_key_drag, ALLSET_OT_graph_axis_drag, ALLSET_OT_graph_move_snap, ALLSET_OT_graph_shift_press,
-           ALLSET_OT_graph_key_tool, ALLSET_OT_graph_key_drag)
+           ALLSET_OT_graph_key_tool, ALLSET_OT_graph_key_drag, ALLSET_OT_dope_move_keys)
 
 
 def register_props():

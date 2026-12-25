@@ -106,7 +106,7 @@ def _curves_menu(ed, graph):
 
 
 def _edit_menu(ed, graph):
-    move = "transform.translate" if graph else ("transform.transform", {"mode": 'TIME_TRANSLATE'})
+    move = "transform.translate" if graph else "allset.dope_move_keys"
     scale = "transform.resize" if graph else ("transform.transform", {"mode": 'TIME_SCALE'})
     m = {
         f"{ed}/Edit/Undo": "ed.undo",

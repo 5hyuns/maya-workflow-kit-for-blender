@@ -13408,6 +13408,7 @@
    "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)": "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)",
    "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames": "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames",
    "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press": "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press",
+   "Move the selected keys in time by whole frames": "Move the selected keys in time by whole frames",
    "Pick what a middle-mouse drag does to the selected keys: move, turn their tangents or scale them\n(w / e / r in the Graph Editor, like Maya)": "Pick what a middle-mouse drag does to the selected keys: move, turn their tangents or scale them\n(w / e / r in the Graph Editor, like Maya)",
    "Shift+press on a selected key: remember the key selection for a Shift+drag that moves the keys": "Shift+press on a selected key: remember the key selection for a Shift+drag that moves the keys"
   },

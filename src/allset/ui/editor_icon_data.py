@@ -96,7 +96,7 @@ GRAPH_ICONS = (
 # nearest picked key, insert)
 DOPE_ICONS = (
     ("key_select_tool", 'RESTRICT_SELECT_OFF', None, "Select keys"),
-    ("key_move_tool", 'ORIENTATION_CURSOR', ("transform.transform", {"mode": 'TIME_TRANSLATE'}), "Move Tool"),
+    ("key_move_tool", 'ORIENTATION_CURSOR', "allset.dope_move_keys", "Move Tool"),
     ("key_scale_tool", 'FULLSCREEN_ENTER', ("transform.transform", {"mode": 'TIME_SCALE'}), "Scale Tool"),
     ("key_insert_tool", 'KEY_HLT', "action.keyframe_insert", "Insert Keys Tool"),
     "|", "STATS", "|",

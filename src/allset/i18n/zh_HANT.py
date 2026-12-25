@@ -8113,6 +8113,7 @@ STRINGS = {
     'UV Manipulator Drag': 'UV 操縱器拖動',
     'Copy the selected keys in the Graph Editor, the keys of driven-key curves too': '複製曲線編輯器中選定的關鍵格 (受驅動關鍵格曲線的關鍵格也包括)',
     'Move Keys': '移動關鍵格',
+    'Move the selected keys in time by whole frames': '以整格在時間上移動所選關鍵格',
     'Delete the selected keys in the Graph Editor (the keys of driven-key curves too) or the Dope Sheet': '刪除曲線編輯器 (受驅動關鍵格曲線的關鍵格也包括) 或攝影表中選定的關鍵格',
     "Blender's own drag of the selected keys, while keys of a locked animation layer are selected too: those stay": '同時選中了鎖定動畫層的關鍵格時, Blender 自身的關鍵格拖動: 這些關鍵格保持不動',
     'Drag the UV Editor manipulator: X / V / J pressed or released during the drag snap it, like Maya': '拖動 UV 編輯器操縱器: 拖動中按下或鬆開 X / V / J 立即改變吸附 (與 Maya 相同)',
