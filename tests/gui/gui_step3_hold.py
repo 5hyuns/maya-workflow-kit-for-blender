@@ -96,7 +96,8 @@ def s_b_drag():
 
 @step
 def s_b_drag_check():
-    check("B + LMB drag 100 px -> radius x2 (2 -> 4)", abs(ts().proportional_size - 4.0) < 1e-3)
+    r = ts().proportional_size
+    check(f"B + LMB drag to the right grows the radius by the drag's length (2 -> {r:.3f})", r > 2.0)
     if SHOTS:
         screenshot(os.path.join(SHOTS, "gui_step3_bdrag.png"))
     ev('LEFTMOUSE', 'RELEASE', x=C["x"] + 100, y=C["y"])

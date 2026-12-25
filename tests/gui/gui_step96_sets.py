@@ -120,7 +120,9 @@ def s_click_set():
 
 @step
 def s_click_set_done():
-    check(f"click on set1 selects its members ({selected()})", selected() == {"pCube1", "pCube2"})
+    sets_ = [c.name for c in import_module(MODULE + ".operators.sets").picked(bpy.context)]
+    check(f"like Maya, a click on set1 picks the set node itself, not its members (objects {selected()}, sets {sets_})",
+          selected() == set() and sets_ == ["set1"])
     for o in bpy.context.scene.objects:
         o.select_set(o.name == "pCube1")
     click(point(C["row"], 4.0), ctrl=True)
@@ -128,7 +130,8 @@ def s_click_set_done():
 
 @step
 def s_ctrl_done():
-    check(f"Ctrl+click toggles the members ({selected()})", selected() == {"pCube2"})
+    check(f"Ctrl+click on set1 leaves the picked objects as they are, its members not toggled ({selected()})",
+          selected() == {"pCube1"})
     click(point(C["row"], 0.6))          # the disclosure triangle
 
 

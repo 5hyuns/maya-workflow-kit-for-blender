@@ -184,8 +184,10 @@ def s_click_check():
     with bpy.context.temp_override(window=graph()[0], area=graph()[1], region=graph()[2]):
         labels = [chrome.attr_label(fc) for k, n, fc in chrome.rows(bpy.context, graph()[1].spaces.active)
                   if k == "ATTR" and n.name == "joint1"]
+    # the bone curves read as the joint's own Maya axes (as in the Channel Box): location[1] -> Translate Z,
+    # rotation_euler[2] -> Rotate Y, scale[0] -> Scale Z
     check(f"joint attributes in the Maya order, not keying order ({labels})",
-          labels == ["Translate Y", "Rotate Z", "Scale X"])
+          labels == ["Translate Z", "Rotate Y", "Scale Z"])
     redraw()
 
 
