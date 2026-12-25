@@ -4,9 +4,11 @@ drag (#601, #623).
 
 Blender's ``transform.rotate`` draws a long line through the pivot along the rotation axis (and a dashed line to the
 cursor) for as long as a constrained rotation runs, and takes every key while it runs. Maya draws only the
-manipulator. ``allset.manip_rotate`` turns the selection itself about the ring's axis: the angle the mouse sweeps
-around the pivot on screen, counted the way Blender's rotate counts it (the turn follows the mouse, a tenth while
-Shift is held), applied with ``transform.rotate`` EXEC from the saved state (no undo step until the release).
+manipulator. ``allset.manip_rotate`` turns the selection itself about the ring's axis, like Maya: a left drag by the
+angle about the axis between the points of the manipulator's sphere under the press and under the mouse (the point
+of a ring stays under the mouse that follows it; a ring seen face on turns by the angle the mouse goes round the
+pivot), a middle drag by the length of the mouse move (``middle_turn``); a tenth while Shift is held; applied with
+``transform.rotate`` EXEC from the saved state (no undo step until the release).
 
 - J (step snap, or the Status Line step snap / Ctrl inverting it, as in Blender's rotate) rounds the angle to the
   rotate step; pressed or released during the drag it takes effect at once;
@@ -21,11 +23,12 @@ import math
 
 import bpy
 from bpy_extras import view3d_utils
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 from . import group, manip_move, manip_scale
 
 PRECISION = 0.1             # Shift: a tenth of the mouse turn (Blender's precision)
+TRACKBALL_OP = [None]       # the transform.rotate a trackball drag registered (its op pointer)
 
 
 def sweep(prev, cur, center):
@@ -39,6 +42,65 @@ def sweep(prev, cur, center):
     b.normalize()
     d = math.acos(max(-1.0, min(1.0, a.dot(b))))
     return -d if a.x * b.y - a.y * b.x > 0.0 else d
+
+
+def sphere_point(region, rv3d, center, radius, mouse):
+    """The point of the manipulator's sphere (``radius`` round ``center``, world) under the region position
+    ``mouse``, as an offset from ``center``: where the view ray meets its front, or, when the ray passes outside it,
+    the point of its outline nearest the ray. None when the view gives no ray."""
+    origin = view3d_utils.region_2d_to_origin_3d(region, rv3d, mouse)
+    direction = view3d_utils.region_2d_to_vector_3d(region, rv3d, mouse)
+    if origin is None or direction is None or direction.length < 1e-12:
+        return None
+    direction = direction.normalized()
+    oc = origin - center
+    b = oc.dot(direction)
+    disc = b * b - (oc.dot(oc) - radius * radius)
+    if disc >= 0.0:
+        return oc + direction * (-b - math.sqrt(disc))
+    p = oc - direction * b                      # the point of the ray nearest the centre
+    return p.normalized() * radius if p.length > 1e-12 else None
+
+
+def ring_turn(prev, cur, axis):
+    """Right-handed angle about ``axis`` from sphere point ``prev`` to ``cur`` (offsets from the centre); None when
+    either lies on the axis."""
+    axis = axis.normalized()
+    a = prev - axis * prev.dot(axis)
+    b = cur - axis * cur.dot(axis)
+    if a.length < 1e-9 or b.length < 1e-9:
+        return None
+    return math.atan2(a.cross(b).dot(axis), a.dot(b))
+
+
+MIDDLE_DEG_PER_PX = 0.36   # the middle drag with an active ring: degrees per pixel of mouse travel
+
+
+def middle_turn(prev, cur):
+    """Right-handed turn about the active ring's axis for a middle drag pressed at window point ``prev`` with the
+    mouse now at ``cur``, like Maya: the length of the move from the press at a fixed rate, positive when it goes
+    mostly right or down, negative when mostly left or up (as far across as up or down counts as up or down); the
+    same in every view, at every manipulator size and distance."""
+    dx, dy = cur[0] - prev[0], cur[1] - prev[1]
+    length = math.hypot(dx, dy)
+    if length < 1e-9:
+        return 0.0
+    sign = (1.0 if dx > 0 else -1.0) if abs(dx) > abs(dy) else (1.0 if dy < 0 else -1.0)    # window y goes up
+    return sign * math.radians(MIDDLE_DEG_PER_PX) * length
+
+
+def ring_radius(context, center):
+    """World radius of the Rotate manipulator's rings at ``center`` (their size on screen at the pivot's depth)."""
+    from ..ui import manipulator
+    region, rv3d = context.region, context.region_data
+    prefs = context.preferences
+    px_r = (manipulator.ARROW_PX * prefs.view.gizmo_size / 75.0 * (prefs.system.ui_scale or 1.0)
+            * manipulator.SIZE[0] * manipulator.ROTATE_RING_R)
+    c2d = view3d_utils.location_3d_to_region_2d(region, rv3d, center)
+    if c2d is None:
+        return None
+    w = view3d_utils.region_2d_to_location_3d(region, rv3d, c2d + Vector((1.0, 0.0)), center)
+    return (w - center).length * px_r
 
 
 def facing(rv3d, center, axis):
@@ -99,6 +161,8 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
     ctrl_kept: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE'})
     button: bpy.props.EnumProperty(items=(('LEFTMOUSE', "Left", ""), ('MIDDLEMOUSE', "Middle", "")),
                                    default='LEFTMOUSE', options={'SKIP_SAVE'})
+    # the free rotate inside the rings: the turn that takes the sphere point under the press to the one under the mouse
+    trackball: bpy.props.BoolProperty(default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -110,6 +174,11 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
         return m if any(any(row) for row in m) else Matrix.Identity(3)
 
     def _kwargs(self):
+        if getattr(self, "trackball", False):
+            axis = getattr(self, "_tb_axis", None) or Vector((0.0, 0.0, 1.0))
+            frame = axis.normalized().to_track_quat('Z', 'Y').to_matrix()
+            return {"orient_axis": 'Z', "constraint_axis": (False, False, True), "orient_type": 'GLOBAL',
+                    "orient_matrix": frame, "orient_matrix_type": 'GLOBAL'}
         kw = {"orient_axis": self.orient_axis, "constraint_axis": tuple(self.constraint_axis)}
         if self.orient_type:
             kw["orient_type"] = self.orient_type
@@ -123,6 +192,8 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
         kw["release_confirm"] = self.release_confirm
 
         def start():
+            if self.trackball:
+                return bpy.ops.transform.trackball('INVOKE_DEFAULT', release_confirm=self.release_confirm)
             return bpy.ops.transform.rotate('INVOKE_DEFAULT', **kw)
         try:
             if ctrl_kept:
@@ -152,6 +223,16 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
         center, frame, _otype = manipulator.pivot_frame(context, 'ROTATE')
         if center is None:
             return self._blender(context, ctrl_kept=event.ctrl and self.ctrl_kept)
+        if self.trackball:
+            radius = ring_radius(context, center)
+            self._sphere = (center.copy(), radius, None, (region.x, region.y), rv3d) if radius else None
+            self._prev_point = self._sphere_at((event.mouse_x, event.mouse_y), region) if radius else None
+            if self._prev_point is None or self._prev_point.length < 1e-12:
+                return self._blender(context)
+            self._rot = Quaternion()
+            self._tb_axis = None
+            self._flip = False
+            return self._begin(context, event)
         i = 'XYZ'.index(self.orient_axis)
         if self.orient_type in ('', 'GLOBAL'):
             axis = self._matrix().col[i].to_3d()
@@ -164,8 +245,22 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
             return self._blender(context)
         self._center2d = (c2d.x + region.x, c2d.y + region.y)
         self._flip = facing(rv3d, center, axis.normalized())
-        self._start = start_angle(context, self.orient_axis)
-        self._prev = (event.mouse_x, event.mouse_y)
+        # like Maya, the left drag turns by the angle about the axis between the points of the manipulator's sphere
+        # under the press and under the mouse (seen face on: the turn of the mouse round the pivot on screen)
+        self._sphere = None
+        if self.button == 'LEFTMOUSE':
+            radius = ring_radius(context, center)
+            if radius is not None and radius > 1e-12:
+                self._sphere = (center.copy(), radius, axis.normalized(), (region.x, region.y), rv3d)
+                self._prev_point = self._sphere_at((event.mouse_x, event.mouse_y), region)
+                if self._prev_point is None:
+                    self._sphere = None
+        return self._begin(context, event)
+
+    def _begin(self, context, event):
+        self._start = start_angle(context, self.orient_axis) if not self.trackball else 0.0
+        self._prev = self._press_mouse = (event.mouse_x, event.mouse_y)
+        self._middle = 0.0
         self._turn = 0.0
         self._precise = False
         self._state = manip_scale.save_state(context)
@@ -176,6 +271,10 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
 
     def _value(self, context):
         """The rotation angle of the drag now: the mouse turn, stepped while step snapping is on."""
+        if getattr(self, "trackball", False):
+            axis, angle = self._rot.to_axis_angle()
+            self._tb_axis = axis if angle > 1e-12 else None
+            return angle if angle > 1e-12 else 0.0
         angle = self._turn
         if self._flip:
             angle = -angle
@@ -198,7 +297,7 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
 
     def _update(self, context, force=False):
         angle = self._value(context)
-        if not force and abs(angle - self._angle) < 1e-12:
+        if not force and not self.trackball and abs(angle - self._angle) < 1e-12:
             return
         self._angle = angle
         manip_scale.restore(self._state)
@@ -224,9 +323,40 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
         self._blender(context)
         return {'FINISHED'}
 
-    def _follow(self, event):
+    def _sphere_at(self, mouse, region):
+        center, radius, _axis, (rx, ry), rv3d = self._sphere
+        return sphere_point(region, rv3d, center, radius, (mouse[0] - rx, mouse[1] - ry))
+
+    def _follow(self, event, context=None):
         """Add the turn of the mouse from the previous event to this one."""
         cur = (event.mouse_x, event.mouse_y)
+        if self.trackball:
+            p = self._sphere_at(cur, context.region) if context is not None and context.region is not None else None
+            if p is not None and p.length > 1e-12:
+                q = self._prev_point.rotation_difference(p)
+                if self._precise:
+                    q = Quaternion().slerp(q, PRECISION)
+                self._rot = q @ self._rot
+                self._prev_point = p
+                self._prev = cur
+            return
+        if self._sphere is not None and context is not None and context.region is not None:
+            p = self._sphere_at(cur, context.region)
+            if p is not None:
+                d = ring_turn(self._prev_point, p, self._sphere[2])
+                if d is not None:
+                    # the turn as a value of the ring's transform.rotate (``_value`` turns it back where it faces)
+                    self._turn += (-d if self._flip else d) * (PRECISION if self._precise else 1.0)
+                    self._prev_point = p
+                    self._prev = cur
+            return
+        if self.button == 'MIDDLEMOUSE':
+            # the move from the press sets the turn; what it adds since the last event counts a tenth with Shift
+            d = middle_turn(self._press_mouse, cur)
+            step, self._middle = d - self._middle, d
+            self._turn += (-step if self._flip else step) * (PRECISION if self._precise else 1.0)
+            self._prev = cur
+            return
         d = sweep(self._prev, cur, self._center2d)
         if d is not None:
             self._turn += d * (PRECISION if self._precise else 1.0)
@@ -235,13 +365,13 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
     def _modal(self, context, event):
         if event.type in manip_move.MOVES or event.type.startswith('TIMER'):
             if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
-                self._follow(event)
+                self._follow(event, context)
                 if event.type == 'MOUSEMOVE':
                     # the in-between moves only add their turn: one preview for the newest mouse position (#741)
                     self._update(context)
             return {'RUNNING_MODAL'}
         if event.type == self.button and event.value == 'RELEASE':
-            self._follow(event)
+            self._follow(event, context)
             self._angle = self._value(context)
             manip_scale.restore(self._state)
             self._end(context)
@@ -252,6 +382,9 @@ class ALLSET_OT_manip_rotate(bpy.types.Operator):
             except RuntimeError as ex:
                 print("allset: rotate failed", ex)
                 return {'CANCELLED'}
+            ops = context.window_manager.operators
+            if self.trackball and len(ops):
+                TRACKBALL_OP[0] = ops[-1].as_pointer()      # not a ring: the active handle stays (manip.remember_last_op)
             return {'FINISHED'}
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             manip_scale.restore(self._state)

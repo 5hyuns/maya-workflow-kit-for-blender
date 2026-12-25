@@ -345,8 +345,9 @@ def handle_from_op(bl_idname, props):
 
 def remember_last_op(since):
     """Remember the handle of a transform registered after ``since`` (an op pointer)."""
+    from .manip_rotate import TRACKBALL_OP
     ops = bpy.context.window_manager.operators
-    if not len(ops) or ops[-1].as_pointer() == since:
+    if not len(ops) or ops[-1].as_pointer() in (since, TRACKBALL_OP[0]):
         return
     kind, handle = handle_from_op(ops[-1].bl_idname, ops[-1].properties)
     if kind is not None:

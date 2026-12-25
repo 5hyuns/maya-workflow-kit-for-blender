@@ -174,9 +174,11 @@ ctrl_drag(x_arrow, x_arrow_end)
 def s_snap_check():
     d = ob1().location - C["l1"]
     k = mod("operators.units").maya_unit()
-    cm = d.x / k
-    check(f"Ctrl+Drag Snaps on: X only, whole cm ({d.x / k:.3f}, {d.y / k:.3f}, {d.z / k:.3f} cm)",
-          abs(cm) > 0.5 and abs(cm - round(cm)) < 1e-3 and abs(d.y) < 1e-6 and abs(d.z) < 1e-6)
+    cm = ob1().location.x / k
+    # the Move tool's Step Snap starts Absolute, like Maya: the X reached lands on whole cm, Y and Z stay
+    check(f"Ctrl+Drag Snaps on: X only, lands on whole cm ({d.x / k:.3f}, {d.y / k:.3f}, {d.z / k:.3f} cm, "
+          f"X at {cm:.3f} cm)",
+          abs(d.x / k) > 0.5 and abs(cm - round(cm)) < 1e-3 and abs(d.y) < 1e-6 and abs(d.z) < 1e-6)
     mod("preferences").get(bpy.context).manip_ctrl_snap = False
     set_tool("builtin.scale")
     C["s0"] = ob1().scale.copy()

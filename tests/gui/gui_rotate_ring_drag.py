@@ -2,8 +2,9 @@
 
 Blender's rotate draws a line through the pivot along the rotation axis (and a dashed line to the cursor) while it
 runs; Maya draws only the manipulator. Cases (pCube1 at the origin, Rotate tool):
-- the kit ring drag turns the selection by the same angle as Blender's rotate along the same mouse path (Z and X
-  axis, object mode and the vertices in component mode);
+- the kit ring drag turns the selection like Maya: by the angle about the axis between the points of the
+  manipulator's sphere under the press and under the mouse, the screen angle round the pivot when the ring is seen
+  face on (Z and X axis, object mode and the vertices in component mode);
 - an LMB drag on a ring and the middle drag with an active ring: the kit drag runs, Blender's rotate does not, and
   only that axis turns; one undo takes the drag back;
 - J pressed during the drag steps the angle; J held before the press and released during the drag stops stepping."""
@@ -143,48 +144,70 @@ def path(start, delta):
 
 
 def compare(name, axis, start, delta, component=False, below=False):
-    """The same mouse path: Blender's rotate, then the kit drag (both invoked at the path start)."""
+    """A kit ring drag along a mouse path turns like Maya: by the angle about the axis between the points of the
+    manipulator's sphere under the press and under the mouse (``manip_rotate.sphere_point``); seen face on
+    (``below``: from straight below) that is the angle the mouse goes round the pivot on screen."""
     i = 'XYZ'.index(axis)
     cons = tuple(k == i for k in range(3))
-    for who in ("blender", "kit"):
-        def aim(who=who):
-            reset(component, below)()
-            pts = C["pts"] = path(start, delta)
-            ev('MOUSEMOVE', 'NOTHING', x=int(pts[0].x), y=int(pts[0].y))
+    mr = mod("operators.manip_rotate")
 
-        def start_op(who=who):
-            if who == "blender":
-                in_3d(lambda: bpy.ops.transform.rotate('INVOKE_DEFAULT', orient_axis=axis, constraint_axis=cons,
-                                                       orient_type='GLOBAL', release_confirm=False))
-            else:
-                in_3d(lambda: bpy.ops.allset.manip_rotate('INVOKE_DEFAULT', orient_axis=axis, constraint_axis=cons,
-                                                          orient_type='GLOBAL', orient_matrix_type='GLOBAL'))
+    def aim():
+        reset(component, below)()
+        pts = C["pts"] = path(start, delta)
+        ev('MOUSEMOVE', 'NOTHING', x=int(pts[0].x), y=int(pts[0].y))
 
-        def mover(k):
-            def mv():
-                q = C["pts"][k]
-                ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y))
-            return mv
+    def start_op():
+        in_3d(lambda: bpy.ops.allset.manip_rotate('INVOKE_DEFAULT', orient_axis=axis, constraint_axis=cons,
+                                                  orient_type='GLOBAL', orient_matrix_type='GLOBAL'))
 
-        def confirm(who=who):
-            q = C["pts"][-1]
-            if who == "blender":
-                ev('LEFTMOUSE', 'PRESS', x=int(q.x), y=int(q.y))
-            ev('LEFTMOUSE', 'RELEASE', x=int(q.x), y=int(q.y))
+    def mover(k):
+        def mv():
+            q = C["pts"][k]
+            ev('MOUSEMOVE', 'NOTHING', x=int(q.x), y=int(q.y))
+        return mv
 
-        def keep(who=who):
-            C[f"{name}_{who}"] = e = turned()
-            print("GUI angle", name, who, tuple(round(math.degrees(v), 4) for v in e), flush=True)
+    def confirm():
+        q = C["pts"][-1]
+        ev('LEFTMOUSE', 'RELEASE', x=int(q.x), y=int(q.y))
 
-        for fn in (aim, start_op, *[mover(k) for k in range(1, STEPS + 1)], confirm, keep):
-            step(fn)
+    def keep():
+        C[f"{name}_kit"] = e = turned()
+        print("GUI angle", name, tuple(round(math.degrees(v), 4) for v in e), flush=True)
+
+    def want():
+        _area, region = view3d()
+        rv3d = region.data
+        radius = in_3d(lambda: mr.ring_radius(bpy.context, Vector()))
+        pts = [(int(q.x) - region.x, int(q.y) - region.y) for q in C["pts"]]
+        ax = Vector(tuple(float(c) for c in cons))
+        prev, total = mr.sphere_point(region, rv3d, Vector(), radius, pts[0]), 0.0
+        for m in pts[1:]:
+            cur = mr.sphere_point(region, rv3d, Vector(), radius, m)
+            d = mr.ring_turn(prev, cur, ax)
+            if d is not None:
+                total, prev = total + d, cur
+        screen = 0.0
+        c = location_3d_to_region_2d(region, rv3d, Vector())
+        for a, b in zip(pts, pts[1:]):
+            d = mr.sweep(a, b, c)
+            screen += d if d is not None else 0.0
+        if mr.facing(rv3d, Vector(), ax):
+            screen = -screen
+        return total, screen
 
     def same():
-        b, k = C[f"{name}_blender"], C[f"{name}_kit"]
-        check(f"{name}: the kit drag turns it as Blender's rotate does ({tuple(round(math.degrees(v), 3) for v in k)}"
-              f" vs {tuple(round(math.degrees(v), 3) for v in b)} deg)",
-              all(abs(x - y) < 1e-4 for x, y in zip(b, k)) and abs(b[i]) > math.radians(5))
-    step(same)
+        k = C[f"{name}_kit"]
+        total, screen = want()
+        others = [abs(k[j]) for j in range(3) if j != i]
+        check(f"{name}: the kit drag turns by the sphere points' angle ({round(math.degrees(k[i]), 3)} vs "
+              f"{round(math.degrees(total), 3)} deg)",
+              abs(k[i] - total) < 1e-3 and max(others) < 1e-4 and abs(total) > math.radians(5))
+        if below:
+            check(f"{name}: seen face on, the angle round the pivot on screen ({round(math.degrees(screen), 3)} deg)",
+                  abs(k[i] - screen) < math.radians(0.5))
+
+    for fn in (aim, start_op, *[mover(k) for k in range(1, STEPS + 1)], confirm, keep, same):
+        step(fn)
 
 
 def drag(name, button, start, delta, axis, handle=None, keys=None, before=None, check_step=None,

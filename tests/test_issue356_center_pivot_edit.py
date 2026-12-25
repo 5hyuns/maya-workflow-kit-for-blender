@@ -1,7 +1,6 @@
 """#356: Modify > Center Pivot in component mode, like Maya — the object's pivot goes to the centre of the selected
-components (the whole bounding box when nothing is selected) and the command ends in object mode with the object
-selected; the geometry and the translate channels stay; one undo brings back component mode, the mesh and the
-pivot."""
+components (nothing changes when no component is selected); component mode and the selected components stay; the
+geometry and the translate channels stay; one undo brings back the mesh and the pivot."""
 
 from importlib import import_module
 
@@ -70,8 +69,11 @@ def test_face():
     before = _world_points(ob)
     bpy.ops.object.mode_set(mode='EDIT')
     assert _center() == {'FINISHED'}
-    assert bpy.context.mode == 'OBJECT'
+    assert bpy.context.mode == 'EDIT_MESH'
     assert ob.select_get() and bpy.context.view_layer.objects.active == ob
+    bm = bmesh.from_edit_mesh(ob.data)
+    assert sum(f.select for f in bm.faces) == 1      # the face stays selected
+    bpy.ops.object.mode_set(mode='OBJECT')
     assert close(ob.matrix_world.translation, (3.0, 0.0, 1.0)), ob.matrix_world.translation
     assert close(ob.location, (3.0, 0.0, 0.0)), ob.location          # translate stays, like Maya
     assert all(close(a, b) for a, b in zip(before, _world_points(ob)))
@@ -82,11 +84,12 @@ def test_vertex():
     ob = _cube()
     _edit(ob, lambda c: c.x < -0.9 and c.y < -0.9 and c.z < -0.9, mode='VERT')
     assert _center() == {'FINISHED'}
-    assert bpy.context.mode == 'OBJECT'
+    assert bpy.context.mode == 'EDIT_MESH'
+    assert sum(v.select for v in bmesh.from_edit_mesh(ob.data).verts) == 1
     assert close(ob.matrix_world.translation, (2.0, -1.0, -1.0)), ob.matrix_world.translation
 
 
-def test_nothing_selected_uses_the_whole_box():
+def test_nothing_selected_changes_nothing():
     _fresh()
     ob = _cube()
     bpy.ops.object.mode_set(mode='EDIT')
@@ -95,9 +98,9 @@ def test_nothing_selected_uses_the_whole_box():
         v.co.z += 2.0                              # the geometry above its pivot
     bmesh.update_edit_mesh(ob.data)
     bpy.ops.mesh.select_all(action='DESELECT')
-    assert _center() == {'FINISHED'}
-    assert bpy.context.mode == 'OBJECT'
-    assert close(ob.matrix_world.translation, (3.0, 0.0, 2.0)), ob.matrix_world.translation
+    assert _center() == {'CANCELLED'}
+    assert bpy.context.mode == 'EDIT_MESH'
+    assert close(ob.matrix_world.translation, (3.0, 0.0, 0.0)), ob.matrix_world.translation
 
 
 def test_only_objects_with_picked_components():
@@ -117,7 +120,7 @@ def test_only_objects_with_picked_components():
     assert _center() == {'FINISHED'}
     assert close(a.matrix_world.translation, (3.0, 0.0, 1.0))
     assert close(b.matrix_world.translation, (-3.0, 0.0, 0.0))        # no picked components: untouched
-    assert a.select_get() and not b.select_get()
+    assert bpy.context.mode == 'EDIT_MESH' and set(bpy.context.objects_in_mode) == {a, b}
 
 
 def test_one_undo_restores_mesh_pivot_and_component_mode():
@@ -139,12 +142,40 @@ def test_one_undo_restores_mesh_pivot_and_component_mode():
     assert zs == [-1.0, 1.0], zs                   # the mesh is back around its old pivot
 
 
+def test_an_edit_after_it_undoes_on_its_own():
+    """A component edit after Center Pivot is its own undo step: undoing it keeps the new pivot (Blender's undo of
+    the first component edit after the command may leave component mode); one more undo brings back the old pivot
+    in component mode."""
+    _fresh()
+    ob = _cube()
+    _edit(ob, lambda c: c.z > 0.9)
+    name = ob.name
+    bpy.ops.ed.undo_push(message="before center pivot")
+    assert _center() == {'FINISHED'}
+    bm = bmesh.from_edit_mesh(bpy.data.objects[name].data)
+    for v in bm.verts:
+        if v.select:
+            v.co.x += 0.5
+    bmesh.update_edit_mesh(bpy.data.objects[name].data)
+    bpy.ops.ed.undo_push(message="move")
+    bpy.ops.ed.undo()
+    ob = bpy.data.objects[name]
+    assert close(ob.matrix_world.translation, (3.0, 0.0, 1.0)), ob.matrix_world.translation
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    assert sorted({round(v.co.x, 4) for v in ob.data.vertices}) == [-1.0, 1.0]       # the move is undone
+    bpy.ops.ed.undo()
+    ob = bpy.data.objects[name]
+    assert bpy.context.mode == 'EDIT_MESH', bpy.context.mode
+    assert close(ob.matrix_world.translation, (3.0, 0.0, 0.0)), ob.matrix_world.translation
+
+
 def test_menu_item_in_component_mode():
     _fresh()
     ob = _cube()
     _edit(ob, lambda c: c.z > 0.9)
     assert bpy.ops.allset.menu_item(item="Modify/Center Pivot") == {'FINISHED'}
-    assert bpy.context.mode == 'OBJECT'
+    assert bpy.context.mode == 'EDIT_MESH'
     assert close(ob.matrix_world.translation, (3.0, 0.0, 1.0))
 
 

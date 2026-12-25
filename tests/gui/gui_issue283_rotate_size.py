@@ -240,9 +240,13 @@ def s_ball_release():
 def s_ball_done():
     d = Vector(cube().rotation_euler) - Vector(C["rot0"])
     op = last_op()
+    # the kit's trackball drag (Maya's free rotate) registers one rotate about the turn's own axis
     check(f"a drag inside the trackball rotates freely ({op.bl_idname if op else None}, "
           f"{tuple(round(v, 3) for v in d)})",
-          op is not None and op.bl_idname == "TRANSFORM_OT_trackball" and d.length > 0.05)
+          op is not None and op.bl_idname == "TRANSFORM_OT_rotate" and d.length > 0.05)
+    handle = mod("operators.manip").HANDLES.get('ROTATE')
+    check(f"... and leaves the Y ring the active handle ({handle})",
+          handle is not None and tuple(handle["constraint_axis"]) == (False, True, False))
     cube().rotation_euler = (0.0, 0.0, 0.0)
     area, region = view3d()
     with bpy.context.temp_override(window=win(), area=area, region=region):
