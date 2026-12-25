@@ -50,6 +50,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **Tumble** (#1014): Alt+LMB, Alt+Shift+LMB, the Tumble Tool and camera tumbles tilt 1.5 times as far up / down as
+  they turn sideways; Shift axis lock, orthographic lock, Orbit Around Selection and cursor wrap work as before.
 - **Center Pivot in component mode** (#1013): the pivot goes to the selected components' centre, component mode and
   the selection stay, and nothing changes with nothing selected; one undo takes pivot and mesh back.
 - **Rotate manipulator drags**: a ring drag turns by the angle between the pressed and current points on the
