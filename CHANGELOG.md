@@ -50,6 +50,14 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Playblast option box values, like Windows > Playblast.
 - **Playblast options** (#986): Windows > Playblast, Playback > Playblast and the Playblast shelf button use the values
   last set in the Playblast option box; Create Set from the Outliner uses the Create Set option box too.
+- **Shift+click** (#1006): in Object Mode, Shift+click on a selected object takes it out at once, lead or not.
+- **Move manipulator drags** (#1007): an axis drag keeps the axis point under the mouse, counted from the press; the
+  centre handle and D / Insert pivot drags count from the press too; a middle-drag with an axis active moves by the
+  mouse travel along the axis on screen.
+- **Channel Box middle-drag slider** (#1003): Translate follows the axis on screen in units at the object's depth, an
+  axis facing the screen does not move, and Scale multiplies along the axis.
+- **Unbind Skin, Bake history** (#1004): the bind pose stays.
+- **setAttr limits** (#1005): a user attribute below its minimum is refused with the same message as deformer attributes.
 - **Display > Grid** (#1002): hides the grid of every view at once and brings it back in each view whose own Show >
   Grid is on.
 - **Extrude Local Scale / Rotate and side edges** (#1000): faces scale and rotate about Maya's length-weighted face centre,
