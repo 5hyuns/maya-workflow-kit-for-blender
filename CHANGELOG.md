@@ -399,6 +399,13 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   file, like Maya.
 
 ### Fixed
+- **Status Line Rename in Pose Mode** renames the picked joints, like the Channel Box, the Attribute Editor and the
+  Outliner; it renamed the armature object.
+- **Script commands on quaternion and axis-angle objects**: `setKeyframe` keys their whole rotation like S, and
+  `move -os -r` moves along their own axes.
+- **Set IK/FK Key** uses the Default In / Out Tangent, like S.
+- **Option values of Orient Joint, Mirror Joints, Connect Joint and Prune Small Weights** are also kept under their
+  older names, so 0.34.0 still reads them.
 - **Move with Step Snap set to Absolute** stopped with an error while dragging. J steps the Scale tool also after
   another tool's Step Snap was switched off, and a Shift+middle drag keeps to the Transform Constraint.
 - **Selection Constraint > Angle, UV Shell and Symmetry work the same for a click, a marquee and a lasso**, in shaded
