@@ -67,11 +67,12 @@ def face_axes(normal, direction=WORLD_X, fallback=MAYA_Z):
 
 def _face_parts(f, v, direction, fallback):
     """(X, Y, SX, SY, SZ, (X, Y, Z, R)) of vertex ``v`` in face ``f``: the face's local X / Y, the move of ``v`` per
-    unit of Local Scale - 1 along X / Y / Z about the face's vertex mean, and the face's local axes with ``v``'s
-    offset R from that mean (what Local Rotate turns)."""
+    unit of Local Scale - 1 along X / Y / Z about the face's centre, and the face's local axes with ``v``'s
+    offset R from that centre (what Local Rotate turns). Like Maya, the centre is the mean of the edge midpoints
+    weighted by edge length (a trapezoid's centre sits toward its longer side)."""
     n = f.normal.normalized()
     x, y = face_axes(n, direction, fallback)
-    r = v.co - f.calc_center_median()
+    r = v.co - f.calc_center_median_weighted()
     return x, y, x * r.dot(x), y * r.dot(y), n * r.dot(n), (x, y, n, r)
 
 
