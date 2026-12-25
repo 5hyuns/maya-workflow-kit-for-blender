@@ -461,30 +461,37 @@ def selected_points(ob):
 
 def center_pivot_components(context):
     """Maya Center Pivot in component mode: each object whose components are selected gets its pivot on the centre
-    of their bounding box; with no component selected every edited object centres on its whole bounding box. Ends
-    in object mode with those objects selected, as Maya does. Returns the objects."""
+    of their bounding box; with no component selected nothing changes. Like Maya, component mode and the selected
+    components stay. Returns the objects whose pivot moved."""
     from . import hold
     if hold.COMPONENT.on:
         hold.COMPONENT.finish(context)
     edited = [ob for ob in context.objects_in_mode if ob.type in BAKE_TYPES]
     active = context.view_layer.objects.active
+    selected = list(context.selected_objects)
     bpy.ops.object.mode_set(mode='OBJECT')
-    if hold.COMPONENT.custom:
-        hold.COMPONENT.leave_edit(context)      # a component pivot ends with component mode
     picked = {ob: selected_points(ob) for ob in edited}
-    targets = [ob for ob in edited if picked[ob]] or edited
+    targets = [ob for ob in edited if picked[ob]]
+    if targets and hold.COMPONENT.custom:
+        hold.COMPONENT.leave_edit(context)      # the manipulator goes back on the pivot that moved
     for ob in parents_first(targets):
         context.view_layer.update()
-        pts = picked[ob]
-        c = _bbox_center(pts) if pts else local_center(ob)
+        c = _bbox_center(picked[ob])
         if c is not None and c.length >= EPS:
             shift_pivot(ob, c)
+    # back into component mode on the same objects, their components still selected; the command's undo step is
+    # pushed before that (an undo step pushed in component mode would hold the mesh only, not the pivot)
     for ob in context.selected_objects:
         ob.select_set(False)
-    for ob in targets:
+    for ob in set(selected) | set(edited):
         ob.select_set(True)
-    if targets and active not in targets:
-        context.view_layer.objects.active = targets[0]
+    context.view_layer.objects.active = active
+    if targets:
+        from .. import undo_steps
+        undo_steps.push("Center Pivot")
+        undo_steps.mark_pushed()
+    if edited:
+        bpy.ops.object.mode_set(mode='EDIT')
     return targets
 
 
@@ -494,6 +501,8 @@ class ALLSET_OT_center_pivot(_SelectedObjectsOp, bpy.types.Operator):
     # In component mode the box is the selected components' (center_pivot_components).
     bl_idname = "allset.center_pivot"
     bl_label = "Center Pivot"
+    # the undo step is pushed by the command itself (in component mode before going back into it)
+    bl_options = {'REGISTER'}
 
     @classmethod
     def poll(cls, context):
@@ -509,6 +518,9 @@ class ALLSET_OT_center_pivot(_SelectedObjectsOp, bpy.types.Operator):
         if not obs:
             return {'CANCELLED'}
         center_pivot(context, obs)
+        from .. import undo_steps
+        undo_steps.push("Center Pivot")
+        undo_steps.mark_pushed()
         return {'FINISHED'}
 
 
