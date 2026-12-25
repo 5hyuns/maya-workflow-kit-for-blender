@@ -152,8 +152,8 @@ def weld_edge(e, a, b, uv):
 
 def sew(bm, uv, edges, move=False):
     """Maya Sew UVs: clear the seams and join the UVs on each edge, every pair meeting half-way; the shells stay
-    where they are. ``move`` (the 3D Cut and Sew tool) first moves (rotates, scales) the smaller shell on the other
-    side of an edge onto it. Returns the number of edges sewn."""
+    where they are (also in the 3D Cut and Sew tool). ``move`` (the UV Sew brush) first moves (rotates, scales) the
+    smaller shell on the other side of an edge onto it. Returns the number of edges sewn."""
     opened = open_seams(bm, uv)
     for e in edges:
         e.seam = False
@@ -624,7 +624,7 @@ class ALLSET_OT_uv_sew(bpy.types.Operator):
             uv = bm.loops.layers.uv.verify()
             edges = selected_edges(bm, uv, mesh)
             if edges:
-                done += sew(bm, uv, edges, move=self.mesh_select)
+                done += sew(bm, uv, edges)
                 bmesh.update_edit_mesh(ob.data)
         if not done:
             self.report({'WARNING'}, "Select edges between UV shells to sew")

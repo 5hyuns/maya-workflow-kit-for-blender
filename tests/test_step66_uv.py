@@ -139,16 +139,21 @@ def test_sew_joins_the_edge_half_way_and_keeps_the_shells_in_place():
                 assert (p - before[(f.index, l.vert.index)]).length < 1e-6, "the other UVs stay where they were"
 
 
-def test_3d_cut_and_sew_tool_still_moves_the_smaller_shell():
-    """The 3D Cut and Sew tool's Sew key moves the smaller shell onto the edge (sizes kept)."""
+def test_3d_cut_and_sew_tool_sews_like_the_menu():
+    """The 3D Cut and Sew tool's sew (Ctrl+click, Shift+S) is Sew UV Edges too: the UVs on the edge meet half-way
+    and the shells stay where they are, like Maya."""
     _clear()
     ob = _two_quads()
-    _cut_and_turn_the_second_quad(ob)
-    _select_shared_edge(ob)
+    before = _cut_and_turn_the_second_quad(ob)
+    shared = _select_shared_edge(ob)
     assert bpy.ops.allset.uv_sew(mesh_select=True) == {'FINISHED'}
     bm, uv = _bm(ob)
     assert _blender_islands(ob) == 1
-    assert max(abs(uvt._uv_area(f, uv) - 0.25) for f in bm.faces) < 1e-3, "sizes kept (similar shells; Cut nudge aside)"
+    on_edge = {v.index for v in bm.edges[shared].verts}
+    for f in bm.faces:
+        for l in f.loops:
+            if l.vert.index not in on_edge:
+                assert (l[uv].uv - before[(f.index, l.vert.index)]).length < 1e-6, "the other UVs stay where they were"
 
 
 def test_unfold_keeps_shells_in_place_and_flat():
