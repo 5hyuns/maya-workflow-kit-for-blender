@@ -1209,6 +1209,8 @@ STRINGS = {
     'Cone': '圆锥',
     'Conform': '一致',
     'Conform Normals': '统一法线',
+    'Conform / Reverse': '一致 / 反转',
+    'Conform or reverse the face normals of the selected meshes or faces (Maya Mesh Display > Conform / Reverse)': '使所选网格或面的法线方向一致或将其反转 (Maya 网格显示 > 一致 / 反转)',
     'Connect': '连接',
     'Connect Components': '连接组件',
     'Connect Drag': '连接拖动',

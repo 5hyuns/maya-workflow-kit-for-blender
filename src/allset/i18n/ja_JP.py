@@ -1209,6 +1209,8 @@ STRINGS = {
     'Cone': '円錐',
     'Conform': '方向の一致',
     'Conform Normals': '法線の統一',
+    'Conform / Reverse': '方向の一致 / 反転',
+    'Conform or reverse the face normals of the selected meshes or faces (Maya Mesh Display > Conform / Reverse)': '選択したメッシュまたはフェースの法線の向きを一致させるか反転します (Maya メッシュ表示 > 方向の一致 / 反転)',
     'Connect': '接続',
     'Connect Components': 'コンポーネントの接続',
     'Connect Drag': '接続のドラッグ',
