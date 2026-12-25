@@ -102,6 +102,49 @@ def keyable_attributes(node, shape=True):
     return keyable_channels(node) + (keyable_shape_channels(node) if shape else [])
 
 
+def open_node_keys(node, context=None, deformers=True, constraints=False):
+    """Channel keys of ``node`` from the rows the Channel Box shows under the lead's open INPUTS nodes that a key on
+    every keyable attribute keys too, like Maya: opening a blendShape or deformer node there picks it (ls -sl lists it
+    first), so S, Key > Set Key, the script command setKeyframe and Key All Keyable key its target weights
+    (blendShape1 pCube2) and attributes (``deformers``: the shown deformer rows; Key All Keyable and setKeyframe take a
+    picked deformer's keyable attributes from ``picked_node_keys`` / the node's name instead). Opening a constraint
+    node does not pick it: only Key All Keyable (``constraints``) keys its weights. A hidden, nonkeyable or driven row
+    is left out."""
+    cb = _cb()
+    keys = _shown_blend_keys(context)
+    if deformers:
+        keys += cb.shown_deformer_keys(context)
+    if constraints:
+        keys += cb.shown_weight_keys(context)
+    return [k for k in keys if cb.has_channel(node, k) and not cb.is_hidden(node, k) and cb.is_keyable(node, k)
+            and cb.driver(node, k) is None]
+
+
+def _shown_blend_keys(context=None):
+    """Channel keys of the target weights the Channel Box shows under the lead's open blendShape node."""
+    cb = _cb()
+    ob = cb.lead(context)
+    if ob is None or cb.is_bone(ob):
+        return []
+    from ..ui import cb_inputs
+    return [cb.BLEND_PREFIX + name for kind, name, _t, _n in cb_inputs.wanted_rows(ob) if kind == "BLEND"]
+
+
+def selection_keys(node, context=None, shape=False, picked=True, deformers=True, constraints=False,
+                   shown_only=False):
+    """The one rule for what a key with no attribute named keys on a selected node: its keyable attributes
+    (``keyable_attributes``; ``shape``: its shape's too, as the script command setKeyframe and Key All Keyable do, not
+    the S key and Key > Set Key), the rows of the open INPUTS nodes Maya keys with it (``open_node_keys``) and, with
+    ``picked``, the keyable attributes of the nodes picked beside it (``picked_node_keys``; ``shown_only``: of a
+    creation node the rows the Channel Box shows, as Key All Keyable). S, Key > Set Key, Set Key on Animated, Key All
+    Keyable and setKeyframe ask here."""
+    keys = keyable_attributes(node, shape)
+    keys += [k for k in open_node_keys(node, context, deformers, constraints) if k not in keys]
+    if picked:
+        keys += [k for k in picked_node_keys(node, context, shown_only) if k not in keys]
+    return keys
+
+
 def _node_keyable(ob, md):
     from ..command_line import cmds_shim  # noqa: F401 - loads the script look-alike (cmds_node_attrs is part of it)
     from ..command_line import cmds_node_attrs
@@ -189,9 +232,7 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
         cb = _cb()
         count = 0
         for node in shape_key_nodes(context):
-            opened = [k for k in cb.shown_weight_keys(context) + cb.shown_deformer_keys(context)
-                      if cb.has_channel(node, k) and not cb.is_hidden(node, k)]
-            for key in keyable_channels(node) + opened:
+            for key in selection_keys(node, context):
                 if cb.is_keyable(node, key) and animated(node, key):
                     count += bool(cb.keyframe(node, key, keytype))
         return count
@@ -222,21 +263,18 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
     only = CHANNEL_SETS.get(channels)
     from ..ui import cb_channels
     cb = _cb()
-    # the target weights of the constraint nodes and the attributes of the deformer nodes open in the Channel Box
-    # (#329, #339): keyed with the channels below, on every node that has the same constraint / deformer (like a typed
-    # value)
-    opened = cb.shown_weight_keys(context) + cb.shown_deformer_keys(context) if only is None else []
     count = 0
     for node in shape_key_nodes(context):
         # Channel Box Sync Selection in Graph Editor on: S keys the selected channels (as in Maya)
         synced = None if only is not None else cb_channels.synced_keys(context, node)
         if synced is not None:
             keys = synced
+        elif only is not None:
+            keys = keyable_channels(node)
         else:
-            keys = keyable_channels(node) + [k for k in opened if cb.has_channel(node, k)
-                                             and not cb.is_hidden(node, k) and cb.driver(node, k) is None]
-            if only is None:
-                keys += [k for k in picked_node_keys(node, context) if k not in keys]
+            # the attributes of the deformer and blendShape nodes open in the Channel Box (#339) and of the nodes picked
+            # beside it, on every node that has the same deformer (like a typed value)
+            keys = selection_keys(node, context)
         for key in keys:
             if (only is None or key in only) and cb.is_keyable(node, key):
                 count += bool(cb.keyframe(node, key, keytype))

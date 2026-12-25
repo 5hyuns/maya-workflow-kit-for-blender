@@ -4,8 +4,8 @@ follows its keys, and the constrained object's or joint's evaluated position fol
 weight above 0 keeps the node fully on its target, 0 leaves it on its own channels (a weight keyed 0 -> 1 jumps onto
 the target on the frame after the 0 key). Several targets: the weighted average of the targets. Covers a one-target
 constraint on an object, a two-target node on an object, a joint following a locator (one target) and a joint
-following two locators, keyed with S (the constraint node open in the Channel Box) and with Channels > Key
-Selected; older scenes; deleted and renamed constraints."""
+following two locators, keyed with Channels > Key All Keyable (the constraint node open in the Channel Box) and
+with Channels > Key Selected; older scenes; deleted and renamed constraints."""
 
 import math
 import os
@@ -157,9 +157,10 @@ def _key_weight(how, frame, text):
     bpy.context.scene.frame_set(frame)
     row = _rows()[0]
     row.text = text
-    if how == "S":
-        cb.set_selected_channels([])       # nothing picked in the Channel Box: S keys every keyable channel
-        assert bpy.ops.allset.set_key() == {'FINISHED'}
+    if how == "A":
+        # nothing picked in the Channel Box: Key All Keyable keys every keyable channel, the open node's weights too
+        cb.set_selected_channels([])
+        assert bpy.ops.allset.cb_key_all() == {'FINISHED'}
     else:
         cb.set_selected_channels([cb.row_key(row)])
         assert bpy.ops.allset.cb_key_selected() == {'FINISHED'}
@@ -203,22 +204,22 @@ def _case(tag, make, n_targets, how):
 
 
 def test_one_target_constraint_on_an_object_follows_its_keys():
-    for how in ("S", "K"):
+    for how in ("A", "K"):
         _case("object 1 target", _object_scene, 1, how)
 
 
 def test_two_target_node_on_an_object_follows_its_keys():
-    for how in ("S", "K"):
+    for how in ("A", "K"):
         _case("object 2 targets", _object_scene, 2, how)
 
 
 def test_joint_following_one_locator_follows_its_keys():
-    for how in ("S", "K"):
+    for how in ("A", "K"):
         _case("joint 1 target", _joint_scene, 1, how)
 
 
 def test_joint_following_two_locators_follows_its_keys():
-    for how in ("S", "K"):
+    for how in ("A", "K"):
         _case("joint 2 targets", _joint_scene, 2, how)
 
 
@@ -256,7 +257,7 @@ def test_weight_keyed_from_zero_to_one_jumps_onto_the_target():
     """Like Maya: W0 keyed 0 at frame 1 and 1 at frame 10 -> frame 1 = the node's own place, from frame 2 (a weight
     of about 0.03) on fully on the target, no blend; the weight itself follows its curve."""
     for tag, make in ONE_TARGET:
-        for how in ("S", "K"):
+        for how in ("A", "K"):
             node, _targets, pos = make(1)
             key = cb.row_key(_rows()[0])
             _key_weight(how, 1, "0")
@@ -275,8 +276,9 @@ def test_weight_keyed_from_zero_to_one_jumps_onto_the_target():
 
 
 def test_s_leaves_closed_constraint_nodes_unkeyed():
-    """Like Maya, S keys the node's own channels; a constraint's weights only while its node is open in the Channel
-    Box (where the weights show) — and on every selected object with the same constraint."""
+    """Like Maya, S keys the node's own channels and never a constraint's weights (opening the constraint node in the
+    Channel Box does not pick it); Key All Keyable keys the weights while the node is open (where the weights show) —
+    and on every selected object with the same constraint."""
     _fresh()
     parent = _cube("pCube1")
     a, b = _cube("pCube2", 3.0), _cube("pCube3", 6.0)
@@ -298,12 +300,14 @@ def test_s_leaves_closed_constraint_nodes_unkeyed():
     bpy.context.scene.frame_set(4)
     b.constraints[0].influence = 0.25
     assert bpy.ops.allset.set_key() == {'FINISHED'}
+    assert all(cb.fcurve(ob, key) is None for ob in (a, b)), "S leaves an open node's weights too"
+    assert bpy.ops.allset.cb_key_all() == {'FINISHED'}
     for ob, v in ((a, 1.0), (b, 0.25)):
         fc = cb.fcurve(ob, key)
         assert fc is not None and _keys(fc) == [(4, v)], ob.name
         prop = cb.constraint_weight(ob, key)
         assert prop is not None and fc.data_path == multi.weight_path(ob, prop), (ob.name, fc.data_path)
-    # a weight a driver feeds (a user's driver on the influence) is the driver's: S leaves it alone
+    # a weight a driver feeds (a user's driver on the influence) is the driver's: Key All Keyable leaves it alone
     c = _cube("pCube4", 9.0)
     con = c.constraints.new('CHILD_OF')
     con.target = parent
@@ -316,7 +320,7 @@ def test_s_leaves_closed_constraint_nodes_unkeyed():
     cb.set_open(a, cb.con_node(a, a.constraints[0]))      # the lead came back: its nodes start collapsed again
     cb.rebuild_rows()
     bpy.context.scene.frame_set(8)
-    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    assert bpy.ops.allset.cb_key_all() == {'FINISHED'}
     assert cb.fcurve(c, key) is None and cb.constraint_weight(c, key) is None, "no key on a driven weight"
     assert cb.driver(c, key) is not None and c.animation_data.drivers.find(con.path_from_id("influence")) == d
     assert len(cb.fcurve(a, key).keyframe_points) == 2
@@ -346,8 +350,8 @@ def test_deleted_and_renamed_constraints():
     """A renamed constraint keeps its weight and keys; a deleted one takes its weight and the weight's curve with it."""
     child, targets, pos = _object_scene(1)
     key = cb.row_key(_rows()[0])
-    _key_weight("S", 1, "0.5")
-    _key_weight("S", 10, "0")
+    _key_weight("A", 1, "0.5")
+    _key_weight("A", 10, "0")
     prop = cb.constraint_weight(child, key)
     assert prop in child.keys()
     con = child.constraints[0]
@@ -500,7 +504,7 @@ def test_older_scenes_keep_a_keyed_influence_until_the_weight_is_keyed_again():
     bpy.context.view_layer.objects.active = child
     cb.set_open(child, cb.con_node(child, con))
     cb.rebuild_rows()
-    _key_weight("S", 20, "1")
+    _key_weight("A", 20, "1")
     fcs = compat.id_fcurve_collection(child)
     prop = cb.constraint_weight(child, key)
     assert prop is not None and fcs.find(path) is None, "the keys moved off the influence"

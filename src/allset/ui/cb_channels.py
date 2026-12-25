@@ -269,7 +269,8 @@ class ALLSET_OT_cb_breakdown_all(_AllChannels, bpy.types.Operator):
     bl_label = "Breakdown All"
 
     def act(self, cb, ob, key):
-        return cb.is_keyable(ob, key) and cb.keyframe(ob, key, 'BREAKDOWN')
+        # like Maya, every row shown: a nonkeyable one shown grey too (Key All Keyable takes the keyable ones only)
+        return cb.takes_row_key(ob, key) and cb.keyframe(ob, key, 'BREAKDOWN')
 
 
 class ALLSET_OT_cb_mute_all(_AllChannels, bpy.types.Operator):

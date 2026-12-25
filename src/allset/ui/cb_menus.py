@@ -11,7 +11,7 @@ from .. import i18n, results
 from . import chrome
 
 from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set_bone_selected, set_rotate_order, targets
-from .cb_keys import HIDDEN_PROP, _flag_list, is_keyable, is_locked, set_channel_flags
+from .cb_keys import HIDDEN_PROP, _flag_list, is_locked, set_channel_flags, takes_row_key
 from .cb_values import (LockedChannel, break_connection, channel_fcurves, get_value, has_channel, keyframe,
                         remove_channel_curves, set_value)
 from .cb_selection import selected_channels
@@ -38,10 +38,11 @@ class _ChannelAction:
             if isinstance(ob, bpy.types.Object) and ob.name in shape_only(context):
                 # a shape picked by name (select cameraShape1): its keyable attributes, like setKeyframe
                 return time_keys.keyable_shape_channels(ob)
-            keys = time_keys.keyable_attributes(ob)
-            # a deformer or creation node picked beside the object (its INPUTS name clicked open): its keyable
-            # attributes too (of a creation node the shown rows: polyCube1 without Axis, like Maya)
-            return keys + [k for k in time_keys.picked_node_keys(ob, context, shown_only=True) if k not in keys]
+            # the shape's keyable attributes, the weights shown under an open blendShape or constraint node, and a
+            # deformer or creation node picked beside the object (its INPUTS name clicked open): its keyable
+            # attributes (of a creation node the shown rows: polyCube1 without Axis), like Maya
+            return time_keys.selection_keys(ob, context, shape=True, deformers=False, constraints=True,
+                                            shown_only=True)
         return [k for k in selected_channels(context) if has_channel(ob, k)]
 
     def execute(self, context):
@@ -61,11 +62,12 @@ def _op(idname, label, doc, act, use_all=False, **props):
 
 
 def _act_key(self, context, ob, key):
-    return is_keyable(ob, key) and keyframe(ob, key)
+    # Key All Keyable: its list is keyable already; Key Selected: a picked row shown nonkeyable is keyed too, like Maya
+    return takes_row_key(ob, key) and keyframe(ob, key)
 
 
 def _act_breakdown(self, context, ob, key):
-    return is_keyable(ob, key) and keyframe(ob, key, 'BREAKDOWN')
+    return takes_row_key(ob, key) and keyframe(ob, key, 'BREAKDOWN')
 
 
 def _act_mute(self, context, ob, key):
