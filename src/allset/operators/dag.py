@@ -18,6 +18,10 @@ Blender: a parent's ``hide_viewport`` / ``hide_set`` never hides its children an
   Template / Reference reaches every object below a member the same way (Maya: isTemplated / the drawing override
   are inherited): such objects are marked ``display_layers.INHERITED`` and drawn / locked like a member, the one
   nearest the root winning.
+  Only a parent whose Visibility went off in the kit counts (``kit_hidden``: the Hide commands, the Channel Box, the
+  Outliner, a script command; the object then carries ``VIS_OFF``). An object that is already hidden when a file
+  made in Blender is opened, appended or linked, or when Maya mode is turned on, is left alone with everything below
+  it: Blender files hide helper parents (a rig, a light group) whose children must stay visible.
   Run right after kit visibility edits, and from a depsgraph handler (only writes on change, so it settles). The
   handler walks the scene again only when an update can change what it reads (``_what_changed``): a click that
   selects or changes modes leaves it at a look at the update's few entries.
@@ -37,6 +41,51 @@ MARK = "allset_hidden_by_parent"
 BY_PARENT, BY_EYE = 1, 2
 # a type filter of the panel Show menu hides only that node, never its children (ui/panel_state.SHOW_HIDDEN)
 SHOW_FILTER = "allset_hidden_by_show"
+# on an object whose Visibility went off in the kit: the parent rule hides what is below it (kept in the file)
+VIS_OFF = "allset_visibility_off"
+# session uids of the objects that were hidden already when the kit first saw them (a file read, Maya mode turned
+# on) and carry no ``VIS_OFF``: hidden in Blender, so the parent rule leaves their children alone
+_FOREIGN = set()
+
+
+def note_hidden(ob):
+    """The kit hid ``ob`` (a Hide command, a Visibility write): the parent rule applies below it from now on."""
+    _FOREIGN.discard(ob.session_uid)
+    if VIS_OFF not in ob:
+        try:
+            ob[VIS_OFF] = 1
+        except (AttributeError, RuntimeError, TypeError):      # linked data can't be written
+            return False
+    return True
+
+
+def kit_hidden(ob):
+    """Is ``ob``'s Visibility off and was it turned off in the kit? An object found hidden by a file read or when
+    Maya mode came on (``note_found``) is not; one that became hidden since then is, and gets ``VIS_OFF``."""
+    if not ob.hide_viewport:
+        return False
+    if VIS_OFF in ob:
+        return True
+    if ob.session_uid in _FOREIGN:
+        return False
+    return note_hidden(ob)
+
+
+def note_found(objects=None):
+    """Remember the hidden objects of ``objects`` (default: every object of the file, starting over) that the kit
+    did not hide as hidden in Blender. A hidden object with a child the parent rule already hid was hidden in an
+    earlier version of the kit: it gets ``VIS_OFF``."""
+    if objects is None:
+        _FOREIGN.clear()
+        objects = bpy.data.objects
+    objects = [ob for ob in objects if ob.hide_viewport and VIS_OFF not in ob]
+    if not objects:
+        return
+    ruled = {c.parent.session_uid for c in bpy.data.objects if c.parent is not None and MARK in c}
+    for ob in objects:
+        if ob.session_uid in ruled and note_hidden(ob):
+            continue
+        _FOREIGN.add(ob.session_uid)
 
 
 def _below(ob, kids):
@@ -81,8 +130,9 @@ def hidden_self(ob, scene, view_layer=None):
     """Maya: the node's own visibility off, or its display layer hidden (the node's drawOverride). Blender's own
     eye / H hide (``hide_set``) doesn't count: in Blender it never hides the children, and files made in Blender use
     it on helper objects (a hair surface mesh, a rig) whose children must stay visible. The kit's own Hide keys
-    (also in the Outliner) set Visibility."""
-    return bool(ob.hide_viewport or _layer_hidden(ob, scene))
+    (also in the Outliner) set Visibility; a Visibility that was off already in a file made in Blender doesn't count
+    either (``kit_hidden``)."""
+    return bool(kit_hidden(ob) or _layer_hidden(ob, scene))
 
 
 def hidden_by_ancestor(ob, scene, view_layer=None):
@@ -125,7 +175,7 @@ class _Walk:
             o = o.parent
         for o in reversed(chain):              # then down: hidden above, or hidden by its parent / parent joint
             p = o.parent
-            got = bool(got or p.hide_viewport or self.layer_hidden(p) or hidden_under(o))
+            got = bool(got or (p.hide_viewport and kit_hidden(p)) or self.layer_hidden(p) or hidden_under(o))
             self.memo[o.as_pointer()] = got
         return got
 
@@ -198,6 +248,11 @@ def sync(scene=None, view_layer=None):
     for ob in scene.objects:
         if inherited_key in ob:
             inherited.append(ob)
+        if not ob.hide_viewport:      # shown: the next time its Visibility goes off, the kit did it
+            if _FOREIGN:
+                _FOREIGN.discard(ob.session_uid)
+            if VIS_OFF in ob:
+                del ob[VIS_OFF]
         p = ob.parent
         if p is None:                 # a root: nothing above it can hide it
             by_layer = walk.layer_hidden(ob)
@@ -361,8 +416,18 @@ def _on_undo(*_args):
 
 
 @persistent
+def _on_import(lapp_context, *_args):
+    """Append / Link: the objects that arrive hidden were hidden in their own file."""
+    try:
+        note_found([item.id for item in lapp_context.import_items if isinstance(item.id, bpy.types.Object)])
+    except (AttributeError, ReferenceError, RuntimeError, TypeError):
+        pass
+
+
+@persistent
 def _on_load(*_args):
     _SEEN.clear()
+    note_found()
     for scene in bpy.data.scenes:
         for vl in scene.view_layers:
             try:
@@ -443,11 +508,15 @@ def set_visibility(context, ob, hidden):
     does not select it again when it is shown; like Maya the selection stays as it was: a picked object stays picked
     while hidden (``hidden_picks``) and when shown again. The one rule for an object's Visibility write."""
     if ob.hide_viewport == hidden:
+        if hidden:
+            note_hidden(ob)         # hidden already in a file made in Blender: now the kit's Visibility off
         return
     view_layer = getattr(context, "view_layer", None)
     before = picked(context) if view_layer is not None and context.mode == 'OBJECT' else []
     active = view_layer.objects.active if view_layer is not None else None
     ob.hide_viewport = hidden
+    if hidden:
+        note_hidden(ob)
     if ob not in before or active not in before:
         return
     view_layer.update()             # the selection Blender keeps after the write (a hidden object is dropped)
@@ -799,11 +868,15 @@ classes = (ALLSET_OT_select_hierarchy, ALLSET_OT_delete, ALLSET_OT_delete_joints
 def _handlers():
     h = bpy.app.handlers
     return ((h.depsgraph_update_post, _on_depsgraph), (h.load_post, _on_load), (h.undo_post, _on_undo),
-            (h.redo_post, _on_undo))
+            (h.redo_post, _on_undo), (h.blend_import_post, _on_import))
 
 
 def register_handlers():
     _SEEN.clear()                   # while the handlers were off nothing was followed
+    try:
+        note_found()                # what is hidden now was not hidden in the kit (unless it says so)
+    except (AttributeError, RuntimeError):      # no file data yet (the add-on is being enabled at start-up)
+        pass
     for lst, fn in _handlers():
         if fn not in lst:
             lst.append(fn)
@@ -837,6 +910,7 @@ def unregister_handlers():
         if fn in lst:
             lst.remove(fn)
     _SEEN.clear()
+    _FOREIGN.clear()
     try:
         release_all()
     except Exception:          # restricted context while Blender quits

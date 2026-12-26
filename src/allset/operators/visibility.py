@@ -112,6 +112,7 @@ def _clear(objects, key):
 def _hide(objects, all_objects):
     """Hide ``objects``; they become the "last hidden" set. A kit skeleton hides its root joints (Maya hides the
     root joint, #616), so its joints stay pickable and come back with the joints' Show commands."""
+    from . import dag
     _clear(all_objects, LAST)
     joint_visibility.clear_last_of(o for o in all_objects if o.type == 'ARMATURE')
     for ob in objects:
@@ -119,6 +120,7 @@ def _hide(objects, all_objects):
             joint_visibility.hide_roots(ob)
         else:
             ob.hide_viewport = True
+            dag.note_hidden(ob)         # hidden in the kit: the parent rule hides what is below it
             ob[LAST] = True
         try:
             ob.select_set(False)

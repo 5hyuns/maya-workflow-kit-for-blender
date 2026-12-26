@@ -27,6 +27,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   of the object in scene units, like Maya (0.5 for a cube of 1 unit), also in a centimetre scene, where it read one
   hundredth of that. The handle's size in the view and the deformation are unchanged; a handle made with an older
   version keeps its value.
+- **Hidden parents in files made in Blender**: a parent that is already hidden when a file is opened, appended or
+  linked, or when Maya mode is turned on, no longer hides its children (lights and meshes under a hidden helper
+  stayed hidden, and the file was saved that way). The Maya rule, a hidden parent hides everything below it, applies
+  to parents hidden in the kit: the Hide commands, the Channel Box and Outliner Visibility, script commands. Files
+  saved with a parent hidden in the kit open as before.
 
 ## [0.35.0] — 2026-12-25
 
