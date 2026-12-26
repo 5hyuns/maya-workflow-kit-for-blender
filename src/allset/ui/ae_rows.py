@@ -83,7 +83,7 @@ def _node_text_get(key):
     def get(node):
         if not channel_box.has_channel(node, key):
             return ""
-        return cb_entry.format_value(channel_box.get_value(node, key), channel_box.entry_kind(node, key),
+        return cb_entry.format_value(channel_box.channel_value(node, key), channel_box.entry_kind(node, key),
                                      bpy.context.scene)
     return get
 

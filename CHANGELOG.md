@@ -6,6 +6,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Channel Box and Attribute Editor on a constrained object** (#1037): Translate, Rotate and Scale of an object a
+  constraint drives show the value the constraint gives it, like Maya, the same value `getAttr` returns. A
+  parent-constrained cube whose target moved 2 along X reads Translate X 2 (it kept showing the cube's own value).
 - **Script command setKeyframe**: a key set with `-time` or `-value` gets the same tangents as a key set with S at that
   time (it took Blender's own automatic handles before), on objects and joints; after setKeyframe on a node in
   animation layers the attribute keeps its value (it read the selected layer's own value until the next update).

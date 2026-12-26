@@ -30,7 +30,8 @@ OPEN = {
         "Status Line input and the script commands change only the picked nodes. Maya has no such state.",
     "constrained Translate / setAttr":
         "setAttr refuses a Translate a constraint drives; the Channel Box, the Attribute Editor and xform write the "
-        "value under the constraint.",
+        "value under the constraint (every one of them reads the value the constraint gives). What a typed value "
+        "does to a constrained channel in Maya is not known yet.",
 }
 
 

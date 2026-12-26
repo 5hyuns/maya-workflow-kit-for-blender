@@ -34,7 +34,7 @@ from .cmds_shim import (_Flags, _flatten, _object, _objects, _selection, _view_l
 from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, CHANNELS, CONSTRAINT_TYPES, MAIN_KEYS,
                               _LONG, _KEY, _cb, _target, _taken_names, _keys_of, _foreign_keys,
                               _raw_frame, _own_world, _no_scale, evaluated_local, maya_euler, _channel_values,
-                              constrained_values, _skeletons, joint_names, find_joint, joint_world,
+                              _skeletons, joint_names, find_joint, joint_world,
                               _joint_parent_world, joint_local)  # noqa: F401
 from .cmds_constraints import (_requested_keys, _axes, _up_helper, _axis, delete_node, _resolve, _vec, _constrain,
                                parentConstraint, pointConstraint, orientConstraint, scaleConstraint,
@@ -155,20 +155,8 @@ def _get_attr(fn, args, kwargs):
         ob = _object(node)
     except (ValueError, RuntimeError):
         return PASS
-    _view_layer()                 # connections and constraints show their result
-    if any(k in kwargs for k in ("lock", "l", "keyable", "k", "channelBox", "cb", "type", "typ", "time", "t")):
-        return PASS
-    vals = constrained_values(ob)
-    if not vals:
-        return PASS
-    from .cmds_shim import channel_keys
-    keys = channel_keys(ob, name)
-    if not keys or not any(k in vals for k in keys):
-        return PASS
-    res = fn(*args, **kwargs)
-    if len(keys) == 3:
-        return [tuple(vals.get(k, v) for k, v in zip(keys, res[0]))]
-    return vals.get(keys[0], res)
+    _view_layer()                 # connections and constraints show their result (the channel's value rule reads it)
+    return PASS
 
 
 def _set_attr(fn, args, kwargs):

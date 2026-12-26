@@ -57,7 +57,7 @@ from .cb_inputs import (blend_target, _driven, driven_modifiers, _inputs, shown_
 from .cb_values import (model_node, shape_owner, shape_paths, shape_keyable, input_owner, input_paths,
                         constraint_weight, _own_weight,
                         input_curve_id, input_curve_paths, history_node_of, _history_get, _history_set, curve_owner,
-                        channel_label, has_channel, _non_euler_rot, get_value, WRITE_HOOKS, set_value, enter_value,
+                        channel_label, has_channel, _non_euler_rot, get_value, channel_value, driven_value, WRITE_HOOKS, set_value, enter_value,
                         write_channel, insert_key, field_channel, keyframe,
                         _fcurves, shape_fcurves, input_fcurves, blend_fcurves, fcurve, channel_fcurves, joint_curve_indices,
                         joint_value_at, joint_location_at, joint_curve_path,
@@ -133,7 +133,7 @@ def _proxy_get(key):
         ob = field_lead()
         if ob is None or not has_channel(ob, key):
             return False if MAIN_BY_KEY[key][4] == "VIS" else 0.0
-        return get_value(ob, key)
+        return channel_value(ob, key)
     return get
 
 
@@ -287,7 +287,7 @@ def _text_get(key):
         if ob is None or not has_channel(ob, key):
             text = ""
         else:
-            text = cb_entry.format_value(get_value(ob, key), entry_kind(ob, key), bpy.context.scene,
+            text = cb_entry.format_value(channel_value(ob, key), entry_kind(ob, key), bpy.context.scene,
                                          entry_choices(ob, key))
         if drawing:
             _field_texts[key] = text

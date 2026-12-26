@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared lookups of the maya.cmds rig commands: the ID property names, the channels something other than a
-constraint node drives (the nodes themselves: operators/constraint_nodes.py), channel values after constraints
-(``constrained_values``, ``maya_euler``) and the joint lookup (``find_joint``, ``joint_world``, ``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
+constraint node drives (the nodes themselves: operators/constraint_nodes.py), the local matrix after constraints
+(``evaluated_local``, ``maya_euler``; the value a constrained channel shows: ui/cb_values.channel_value) and the joint lookup (``find_joint``, ``joint_world``, ``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
 
 import math
 import types
@@ -9,7 +9,7 @@ import types
 import bpy
 from mathutils import Matrix, Vector
 
-from .cmds_shim import _from_bu, _from_rad, _view_layer
+from .cmds_shim import _from_bu, _from_rad
 
 JOINT_RADIUS = "allset_radius"       # bone ID property: Maya joint radius (default 1)
 JOINT_ORIENT = "allset_joint_orient"  # bone ID property: Maya jointOrient in radians (cmds.joint makes 0 0 0)
@@ -111,17 +111,6 @@ def _channel_values(ob, m):
         out["r" + a] = _from_rad(e[i])
         out["s" + a] = s[i]
     return out
-
-
-def constrained_values(ob):
-    """{key: Maya channel value} for the channels of ``ob`` its constraints drive (Maya's channels hold the
-    constraint's output; Blender's keep the object's own values under the constraint)."""
-    keys = _keys_of(ob.constraints) & set(MAIN_KEYS)
-    if not keys:
-        return {}
-    _view_layer()
-    vals = _channel_values(ob, evaluated_local(ob))
-    return {k: vals[k] for k in keys}
 
 
 # --- joints --------------------------------------------------------------------------------------------------------
