@@ -12,23 +12,24 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   the skeleton object. A joint just placed is keyed too; with no joint picked nothing is keyed. The Time Slider and
   the other key commands (Cut, Copy, Paste, Delete, Breakdown, Mute) work on the same joints in that mode.
 - **Script command setKeyframe on a quaternion node**: a Rotate X / Y / Z key set at another time (`-time`) keeps
-  the other two axes as the rotation's curves have them at that time, like Maya, where a key on one Rotate
-  attribute leaves the other two alone. It keyed them as the node was at the current time.
+  the other two axes as the rotation's curves have them at that time. It keyed them as the node was at the current
+  time.
 - **Script commands on a joint in skeleton Edit mode**: `setAttr`, `move` and `xform -t` on a joint's Translate move
   the joint itself and the joints below it, like the Translate fields of that mode, and `getAttr` reads the value
   back (they wrote a value that showed only after leaving the mode). With no name they take the picked joint, not
   the skeleton object.
 - **Channel Box and Attribute Editor on a constrained object** (#1037): Translate, Rotate and Scale of an object a
-  constraint drives show the value the constraint gives it, like Maya, the same value `getAttr` returns. A
-  parent-constrained cube whose target moved 2 along X reads Translate X 2 (it kept showing the cube's own value).
+  constraint drives show the value the constraint gives it, the same value `getAttr` returns. A parent-constrained
+  cube whose target moved 2 along X reads Translate X 2 (it kept showing the cube's own value).
 - **Script command setKeyframe**: a key set with `-time` or `-value` gets the same tangents as a key set with S at that
   time (it took Blender's own automatic handles before), on objects and joints; after setKeyframe on a node in
   animation layers the attribute keeps its value (it read the selected layer's own value until the next update).
 - **Script commands on joints**: `move`, `rotate`, `scale`, `xform -t` / `-ro` / `-s` and `rename` take a joint, named
-  or picked. An absolute `move`, `rotate` or `xform` puts the joint where Maya puts it and the joints below follow; a
-  relative rotation (`rotate -r`, `xform -r -ro`) adds to each Rotate channel. They write the joint's Translate /
-  Rotate / Scale the way the Channel Box does (a locked channel keeps its value, Auto Key keys a keyed channel); with
-  a joint picked and no name they change that joint, not the skeleton object.
+  or picked. An absolute `move` or `xform -ws -t` puts the joint at that point and the joints below follow; `rotate`
+  and `xform -ro` write the Rotate channels, and a relative rotation (`rotate -r`, `xform -r -ro`) adds to each of
+  them. They write the joint's Translate / Rotate / Scale the way the Channel Box does (a locked channel keeps its
+  value, Auto Key keys a keyed channel); with a joint picked and no name they change that joint, not the skeleton
+  object.
 - **Status Line input on joints**: an absolute or relative Move value moves a child joint that sat on its parent's
   end, and in skeleton Edit mode the Move values and Rename work on the picked joint. Auto Key keys the Translate
   channels a Move value changed.
@@ -42,17 +43,18 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   that key into a handle selection and leaves the other keys selected, and one middle drag with the Move Keys tool
   turns the picked tangents and moves the keys that are still selected. With View > Tangents > Always, click one
   handle and Shift + click another. Shift + click on a picked handle changes nothing (it used to take the handle out).
-  With On Active Keys a plain click on one handle deselects the other keys and their handles go away, like Maya.
+  With On Active Keys a plain click on one handle deselects the other keys, like Maya; their handles are no longer
+  shown.
 - **Nonlinear deformer handle** (#1038): the handle's Scale in the Channel Box and `getAttr` is the largest half-width
   of the object in scene units, like Maya (0.5 for a cube of 1 unit), also in a centimetre scene, where it read one
   hundredth of that. The handle's size in the view and the deformation are unchanged; a handle made with an older
   version keeps its value.
 - **Hidden parents in files made in Blender**: a parent that is already hidden when a file is opened, appended or
   linked, or when Maya mode is turned on, no longer hides its children (lights and meshes under a hidden helper
-  stayed hidden, and the file was saved that way). The Maya rule, a hidden parent hides everything below it, applies
-  to parents hidden in the kit: the Hide commands, the Channel Box and Outliner Visibility, script commands. Files
-  saved with a parent hidden in the kit open as before: objects hidden with the kit in a file saved by versions 0.4.0
-  to 0.35.0 stay hidden together with their children until the parent is shown once.
+  stayed hidden, and the file was saved that way). A hidden parent hides everything below it only when it was hidden
+  in the kit: the Hide commands, the Channel Box and Outliner Visibility, script commands. Files saved with a parent
+  hidden in the kit open as before: objects hidden with the kit in a file saved by versions 0.4.0 to 0.35.0 stay
+  hidden together with their children until the parent is shown once.
 - **Opening a file without its window layout**: with Load UI off (the Open dialog's option or Preferences > Save &
   Load), with the script command `file -open -executeScriptNodes false` or a new scene made by a script, the Maya
   layout keeps its Status Line and Shelf. They turned into empty Image Editors before, for files saved in plain
