@@ -45,6 +45,9 @@ class _Patch:
         return False
 
 
+ROW_HANDLERS = ("'_rows_before_load'", "'_rows_after_load'", "'_rows_load_failed'")
+
+
 def _core_state():
     sw = _mod("switch")
     return {"on": sw.is_on(), "registered": sw._registered[0], "mode_done": list(sw._mode_done),
@@ -60,7 +63,7 @@ def _assert_core_only(base_snap, base_types, what):
     assert not extra, f"{what}: {len(extra)} ALLSET types left, e.g. {sorted(extra)[:8]}"
     # the file-load handlers that keep the Status Line and Shelf rows stay once Maya mode was on (a Maya workspace
     # the file keeps in the background is shown again by the next switch); disabling the extension removes them
-    d = [line for line in kit.diff(base_snap, kit.snapshot()) if "'_rows_" not in line]
+    d = [line for line in kit.diff(base_snap, kit.snapshot()) if not any(name in line for name in ROW_HANDLERS)]
     assert not d, f"{what}: state left after the rollback:\n" + "\n".join(d[:30])
 
 
