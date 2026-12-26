@@ -46,7 +46,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   linked, or when Maya mode is turned on, no longer hides its children (lights and meshes under a hidden helper
   stayed hidden, and the file was saved that way). The Maya rule, a hidden parent hides everything below it, applies
   to parents hidden in the kit: the Hide commands, the Channel Box and Outliner Visibility, script commands. Files
-  saved with a parent hidden in the kit open as before.
+  saved with a parent hidden in the kit open as before: objects hidden with the kit in a file saved by versions 0.4.0
+  to 0.35.0 stay hidden together with their children until the parent is shown once.
 - **Opening a file without its window layout**: with Load UI off (the Open dialog's option or Preferences > Save &
   Load), with the script command `file -open -executeScriptNodes false` or a new scene made by a script, the Maya
   layout keeps its Status Line and Shelf. They turned into empty Image Editors before, for files saved in plain
