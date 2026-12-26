@@ -1,7 +1,10 @@
 """#1040 in a real UI (Maya Workflow Kit layout, the big view switched to the Graph Editor, View > Tangents > On
 Active Keys): the first and the last key of a curve selected. Shift + click on a key's tangent handle turns that key
 into a handle selection and leaves the other key a selected key; with both handles picked that way one middle drag
-turns both tangents and no key moves; Shift + click on a picked handle changes nothing, like Maya."""
+turns both tangents and no key moves; Shift + click on a picked handle changes nothing; with one key a handle
+selection and the other a selected key, one middle drag turns the tangent and moves the key. A plain click on one
+handle deselects the other key, whose handles go away: a click there is a click on empty space and Shift + click
+adds nothing, like Maya."""
 
 import os
 import sys
@@ -105,6 +108,61 @@ def s_mixed_undo():
     a = [h.angle(0, 0), h.angle(1, 1)]
     check(f"one Ctrl+Z takes the whole drag back ({C['mixed']} -> {h.values()}, {a})",
           h.values() == [0.01, 0.03] and a == [-135.0, -45.0])
+
+
+# --- a plain click on one handle: the other key's handles go away ---------------------------------------------------
+
+h.start()
+h.click("h5")
+
+
+@step
+def s_plain():
+    check(f"a click on the first key's handle leaves only that handle selected ({h.flags()})",
+          h.flags() == [(False, True, False), (False, False, False)])
+    check(f"... and only that key's handles shown ({h.shown()})", h.shown() == [0])
+
+
+h.click("h25", shift=True)
+
+
+@step
+def s_plain_shift():
+    check(f"Shift + click where the last key's handle was adds nothing ({h.flags()}, shown {h.shown()})",
+          h.flags() == [(False, True, False), (False, False, False)] and h.shown() == [0])
+
+
+h.middle_drag(40)
+
+
+@step
+def s_plain_drag():
+    a = [h.angle(0, 0), h.angle(1, 1)]
+    check(f"... a middle drag 40 px up turns only the first key's tangent ({h.C['before']['angles']} -> {a} "
+          f"degrees, keys moved {h.moved_px()} px)",
+          abs(a[0] - 172.5) < 1.0 and a[1] == -45.0 and h.moved_px() == [0.0, 0.0])
+
+
+h.start()
+h.click("h5")
+h.click("h25")
+
+
+@step
+def s_plain_click_away():
+    check(f"a click where the last key's handle was acts like a click on empty space: nothing is selected "
+          f"({h.flags()}, shown {h.shown()})",
+          h.flags() == [(False, False, False), (False, False, False)] and h.shown() == [])
+
+
+h.middle_drag(40)
+
+
+@step
+def s_nothing_moves():
+    a = [h.angle(0, 0), h.angle(1, 1)]
+    check(f"... and a middle drag moves nothing ({a} degrees, {h.values()}, moved {h.moved_px()} px)",
+          a == [-135.0, -45.0] and h.values() == [0.01, 0.03] and h.moved_px() == [0.0, 0.0])
 
 
 run()
