@@ -727,7 +727,8 @@ def _get_key(ob, key, time=None):
         if fc is not None:
             v = from_internal(key, fc.evaluate(float(time)))
             return v if not key.startswith(_cb().CUSTOM_PREFIX) else type(_cb().get_value(ob, key))(v)
-    value = _cb().get_value(ob, key)
+    # now: the value the channel shows (a constrained channel reads what its constraint gives it, like Maya)
+    value = _cb().channel_value(ob, key) if time is None else _cb().get_value(ob, key)
     kind = _cb().channel_path(key)[2]
     if kind == "LOC":
         return _from_bu(value)
