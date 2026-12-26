@@ -127,7 +127,8 @@ def _limit(i):
 
 def _handle_scale(md):
     h = getattr(md, "start_position_object", None) or getattr(md, "origin", None)
-    s = max(abs(x) for x in h.scale) if h is not None else 1.0
+    # the handle's size in Blender units: its Scale is in scene units, the unit factor sits in delta_scale
+    s = max(abs(x * d) for x, d in zip(h.scale, h.delta_scale)) if h is not None else 1.0
     return s if s > 1e-9 else 1.0
 
 
@@ -1017,13 +1018,17 @@ def nonlinear_handle(context, name, items):
     """The handle ``name`` of a new nonlinear deformer on ``items`` (object, picked points or None), like Maya: at the
     centre of their CV box (a curve's or surface's control points, a Bezier point's handles too, not the drawn
     shape), not rotated, pointing up (Maya +Y = Blender +Z), one scale on all three axes = the box's largest
-    half-width (0.5 on the unit cube; a flat circle's radius on its flat axis too)."""
+    half-width (0.5 on the unit cube; a flat circle's radius on its flat axis too). Its Scale reads that half-width
+    in scene units (0.5 for a cube of 1 unit in a centimetre scene too): the unit factor goes in delta_scale, like
+    the lattice's."""
     lo, hi = _bounds(items, cvs=True)
     handle = _link(context, bpy.data.objects.new(name, None))
     handle.empty_display_type = 'SINGLE_ARROW'
     handle.empty_display_size = 1.0
     handle.location = (lo + hi) / 2
-    s = max(max(hi - lo) / 2, 1e-6)
+    u = units.maya_unit(context.scene)
+    s = max(max(hi - lo) / 2, 1e-6) / u
+    handle.delta_scale = (u, u, u)
     handle.scale = (s, s, s)
     context.view_layer.update()
     return handle

@@ -7,6 +7,8 @@ object's CV (control hull) box, not rotated, with one scale on all three axes = 
 - a NURBS sphere of radius 1 (Create > NURBS Primitives > Sphere): its CVs, 1.2264, not the drawn sphere;
 - a Bezier curve: its points and both handles of each point.
 Also the add-on's own Nonlinear operator (allset.nonlinear).
+Every scene runs in a metre scene and in a centimetre scene: the handle's Scale (what the Channel Box shows and getAttr
+returns) is the same number in both, and its size in the world is that number of scene units (#1038).
 
 Lattice with Auto parent to selection on (option window, then the plain menu item reading the saved option): the
 lattice is a child of the object, so moving the object moves the deformation with it.
@@ -19,7 +21,6 @@ from mathutils import Vector
 
 import kit
 
-units = import_module(kit.MODULE + ".operators.units")
 deformers = import_module(kit.MODULE + ".operators.deformers")
 ow = import_module(kit.MODULE + ".operators.option_windows")
 cmds = import_module(kit.MODULE + ".command_line.cmds_shim")
@@ -28,14 +29,23 @@ TYPES = ("Bend", "Flare", "Sine", "Squash", "Twist", "Wave")
 CIRCLE = 1.1082                  # Maya units: the CVs of a NURBS circle of radius 1
 SPHERE = 1.2264                  # the CVs of a NURBS sphere of radius 1
 TOL = 2e-3
+# scene length unit -> Blender units per scene unit (scale_length 1)
+UNITS = {'METERS': 1.0, 'CENTIMETERS': 0.01}
+U = {"now": 1.0}
+
+
+def _unit(name):
+    us = bpy.context.scene.unit_settings
+    us.system, us.scale_length, us.length_unit = 'METRIC', 1.0, name
+    U["now"] = UNITS[name]
 
 
 def m2b(p):
-    return Vector((p[0], -p[2], p[1])) * units.maya_unit()
+    return Vector((p[0], -p[2], p[1])) * U["now"]
 
 
 def b2m(v):
-    v = Vector(v) / units.maya_unit()
+    v = Vector(v) / U["now"]
     return Vector((v.x, v.z, -v.y))
 
 
@@ -131,43 +141,58 @@ def _check(handle, centre, half, what):
     got = b2m(handle.matrix_world.translation)
     assert (got - Vector(centre)).length < TOL, (what, tuple(got), centre)
     assert tuple(handle.rotation_euler) == (0.0, 0.0, 0.0) and handle.parent is None, (what, handle.parent)
-    s = Vector(handle.scale) / units.maya_unit()
-    assert all(abs(c - half) < TOL for c in s), (what, tuple(s), half)
+    # the Scale channel is the half-width in scene units, whatever the unit; so is what getAttr returns
+    assert all(abs(c - half) < TOL for c in handle.scale), (what, tuple(handle.scale), half)
+    got = [cmds.getAttr(f"{handle.name}.{a}") for a in ("sx", "sy", "sz")]
+    assert all(abs(c - half) < TOL for c in got), (what, "getAttr", got, half)
+    # the handle's size in the world, in Blender units
+    world = handle.matrix_world.to_scale()
+    assert all(abs(c - half * U["now"]) < TOL * U["now"] for c in world), (what, tuple(world), half, U["now"])
 
 
 def test_handle_fits_the_cv_box():
     bad = []
-    for label in TYPES:
-        for scene, (make, centre, half) in SCENES.items():
-            for entry, run in ENTRIES.items():
-                _fresh()
-                ob = make()
-                bpy.context.view_layer.update()
-                run(label)(ob)
-                handle = bpy.data.objects.get(f"{label.lower()}1Handle")
-                what = f"{label} on the {scene} ({entry})"
-                if handle is None:
-                    bad.append((what, "no handle"))
-                    continue
-                try:
-                    _check(handle, centre, half, what)
-                except AssertionError as e:
-                    bad.append(e.args)
+    try:
+        for unit in UNITS:
+            _unit(unit)
+            for label in TYPES:
+                for scene, (make, centre, half) in SCENES.items():
+                    for entry, run in ENTRIES.items():
+                        _fresh()
+                        ob = make()
+                        bpy.context.view_layer.update()
+                        run(label)(ob)
+                        handle = bpy.data.objects.get(f"{label.lower()}1Handle")
+                        what = f"{label} on the {scene} ({entry}, {unit})"
+                        if handle is None:
+                            bad.append((what, "no handle"))
+                            continue
+                        try:
+                            _check(handle, centre, half, what)
+                        except AssertionError as e:
+                            bad.append(e.args)
+    finally:
+        _unit('METERS')
     for b in bad:
         print("DIFF", b)
     assert not bad, bad
 
 
 def test_addon_nonlinear_operator_fits_the_cv_box():
-    for method in ('BEND', 'TWIST', 'STRETCH', 'TAPER'):
-        for scene, (make, centre, half) in SCENES.items():
-            _fresh()
-            ob = make()
-            bpy.context.view_layer.update()
-            _pick(ob)
-            assert bpy.ops.allset.nonlinear(method=method) == {'FINISHED'}
-            handle = next(o for o in bpy.data.objects if o.name.endswith("Handle"))
-            _check(handle, centre, half, f"allset.nonlinear {method} on the {scene}")
+    try:
+        for unit in UNITS:
+            _unit(unit)
+            for method in ('BEND', 'TWIST', 'STRETCH', 'TAPER'):
+                for scene, (make, centre, half) in SCENES.items():
+                    _fresh()
+                    ob = make()
+                    bpy.context.view_layer.update()
+                    _pick(ob)
+                    assert bpy.ops.allset.nonlinear(method=method) == {'FINISHED'}
+                    handle = next(o for o in bpy.data.objects if o.name.endswith("Handle"))
+                    _check(handle, centre, half, f"allset.nonlinear {method} on the {scene} ({unit})")
+    finally:
+        _unit('METERS')
 
 
 def _bent_lattice_move(make_lattice):

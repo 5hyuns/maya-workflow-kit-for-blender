@@ -98,8 +98,11 @@ def s_scene():
 @step
 def s_flat_stays_flat():
     h = handle()
-    check(f"the handle is selected and stands upright, scale half the plane's 8 ({tuple(h.scale)})",
-          bpy.context.active_object == h and all(abs(s - 4.0 * C["k"]) < 1e-6 for s in h.scale))
+    check(f"the handle is selected and stands upright, Scale 4 = half the plane's 8 ({tuple(h.scale)})",
+          bpy.context.active_object == h and all(abs(s - 4.0) < 1e-5 for s in h.scale))
+    world = tuple(h.matrix_world.to_scale())
+    check(f"... and it is 4 scene units big in the world ({world}, scene unit {C['k']})",
+          all(abs(s - 4.0 * C["k"]) < 1e-6 for s in world))
     bend = mod(".operators.bend_deformer")
     bend.set_(plane().modifiers["bend1"], "Curvature", math.radians(90.0))
     bpy.context.view_layer.update()

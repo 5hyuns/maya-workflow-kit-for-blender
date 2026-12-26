@@ -23,6 +23,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Graph Editor tangent handles** (#1040): with several keys selected, a click on one key's handle leaves the other
   keys' handles shown, so a Shift + click on a second handle adds it and both can be dragged together, like Maya. The
   Shift + click used to select every key of the curve.
+- **Nonlinear deformer handle** (#1038): the handle's Scale in the Channel Box and `getAttr` is the largest half-width
+  of the object in scene units, like Maya (0.5 for a cube of 1 unit), also in a centimetre scene, where it read one
+  hundredth of that. The handle's size in the view and the deformation are unchanged; a handle made with an older
+  version keeps its value.
 
 ## [0.35.0] — 2026-12-25
 
