@@ -62,7 +62,8 @@ def _targets(args, at, mode, shape=True):
     if not names:
         from ..operators import key_nodes
         from .cmds_nodes import extra_selection
-        nodes = key_nodes.nodes(bpy.context)       # the S key's nodes: picked joints are the joints
+        # the S key's nodes: picked joints are the joints (setKeyframe: a joint just placed gets its channels)
+        nodes = key_nodes.nodes(bpy.context, make=mode == "keyable")
         # a deformer node selected by name (select ffd1): its attributes, like Maya; the object left active is not
         # selected then
         names = [n for n in extra_selection() if cmds_node_attrs.node(n) is not None]

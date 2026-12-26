@@ -6,6 +6,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Set Key in skeleton Edit mode**: S, Shift+W / E / R, Key > Set Key and its Translate / Rotate / Scale items, the
+  shelf button, the Channel Box's Key Selected and Key All Keyable and the script command `setKeyframe` key the
+  picked joints there, the same channels as in Pose mode, like Maya, where a key goes on the picked joint. They keyed
+  the skeleton object. A joint just placed is keyed too; with no joint picked nothing is keyed. The Time Slider and
+  the other key commands (Cut, Copy, Paste, Delete, Breakdown, Mute) work on the same joints in that mode.
 - **Script command setKeyframe on a quaternion node**: a Rotate X / Y / Z key set at another time (`-time`) keeps
   the other two axes as the rotation's curves have them at that time, like Maya, where a key on one Rotate
   attribute leaves the other two alone. It keyed them as the node was at the current time.

@@ -212,13 +212,13 @@ def animated(node, key):
                for layer in tracks(node.id_data) for fc in layer_curves(node.id_data, layer))
 
 
-def shape_key_nodes(context):
+def shape_key_nodes(context, make=False):
     """The nodes S and Key > Set Key key (``setKeyframe -shape 0``): the selection's nodes without the objects that
     stand for a shape picked by name (select cameraShape1, ``cb_nodes.shape_only``). A shape keys nothing then, like
     Maya: Set Key does not key the selected shapes themselves."""
     from ..ui import cb_nodes
     alone = cb_nodes.shape_only(context)
-    return [n for n in nodes(context) if not (alone and isinstance(n, bpy.types.Object) and n.name in alone)]
+    return [n for n in nodes(context, make) if not (alone and isinstance(n, bpy.types.Object) and n.name in alone)]
 
 
 def set_key(context, breakdown=False, channels="", animated_only=False):
@@ -232,7 +232,7 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
     if animated_only:
         cb = _cb()
         count = 0
-        for node in shape_key_nodes(context):
+        for node in shape_key_nodes(context, True):
             for key in selection_keys(node, context, shape=True):
                 if cb.is_keyable(node, key) and animated(node, key):
                     count += bool(cb.keyframe(node, key, keytype))
@@ -265,7 +265,7 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
     from ..ui import cb_channels
     cb = _cb()
     count = 0
-    for node in shape_key_nodes(context):
+    for node in shape_key_nodes(context, True):
         # Channel Box Sync Selection in Graph Editor on: S keys the selected channels (as in Maya)
         synced = None if only is not None else cb_channels.synced_keys(context, node)
         if synced is not None:
@@ -374,10 +374,10 @@ def _redraw(context):
 
 
 def global_key_applies(context, channels="ALL"):
-    """Shift+W / E / R from any editor key the object / pose selection; edit, paint and sculpt modes keep their
-    own keys for them. S from any editor also keys the selected points in component mode, like S over the
-    viewport."""
-    if context.mode in {'OBJECT', 'POSE'}:
+    """Shift+W / E / R from any editor key the object / pose selection and the joints picked in skeleton Edit
+    mode; the other edit modes and the paint and sculpt modes keep their own keys for them. S from any editor also
+    keys the selected points in component mode, like S over the viewport."""
+    if context.mode in {'OBJECT', 'POSE', 'EDIT_ARMATURE'}:
         return True
     from . import point_keys
     return channels == 'ALL' and point_keys.applies(context)

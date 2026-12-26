@@ -34,12 +34,14 @@ def _cb():
 
 # --- nodes and their curves ---------------------------------------------------------------
 
-def nodes(context=None):
-    """The nodes every key command keys, shows and edits, the lead first: the Channel Box's targets and, with objects
-    and joints picked together, both, like Maya's one selection list (pCube1 + joint1 selected: S keys the cube's and
-    the joint's channels). A skeleton that stands for its picked joints in Object Mode gives those joints, and the
-    objects picked beside the joints in Pose Mode come along (``picked_nodes.nodes``)."""
-    targets = _cb().targets(context)
+def nodes(context=None, make=False):
+    """The nodes every key command keys, shows and edits, the lead first: the Channel Box's key targets
+    (``cb_nodes.key_targets``: its targets, in skeleton Edit mode the joints picked there; ``make``: for a command
+    that sets keys) and, with objects and joints picked together, both, like Maya's one selection list (pCube1 +
+    joint1 selected: S keys the cube's and the joint's channels). A skeleton that stands for its picked joints in
+    Object Mode gives those joints, and the objects picked beside the joints in Pose Mode come along
+    (``picked_nodes.nodes``)."""
+    targets = _cb().key_targets(context, make)
     context = context or bpy.context
     mixed = _mixed_picks(context)
     if mixed is None:

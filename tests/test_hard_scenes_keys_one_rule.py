@@ -2,7 +2,8 @@
 editor, over a Channel Box field), Key > Set Key, the shelf button, the Channel Box's Key All Keyable and the script
 command setKeyframe key the same channels of the same nodes with the same values and tangents; Key Selected and
 setKeyframe -attribute key one channel alike; a key that comes with -time or -value gets the tangents of the S key's
-key. The differences that are still open are listed in ``OPEN`` with their reason and checked as they are."""
+key. In skeleton Edit mode every entry keys the joints picked there, as in Pose mode. The differences that are still
+open are listed in ``OPEN`` with their reason and checked as they are."""
 
 import bpy
 
@@ -71,7 +72,10 @@ EXPECTED = {
                          'skeleton1Action|pose.bones["joint2"].scale[0]': 1.0}),
     "joint_posed": (10, {'skeleton1Action|pose.bones["joint3"].scale[2]': 1.0}),
     "skeleton_object": (10, {"skeleton1Action|location[0]": 1.0, "skeleton1Action|location[2]": 3.0}),
-    "skeleton_edit": (10, {"skeleton1Action|location[0]": 1.0, "skeleton1Action|location[2]": 3.0}),
+    # skeleton Edit mode: the picked joint2, as in Pose mode; the skeleton object gets no key
+    "skeleton_edit": (10, {'skeleton1Action|pose.bones["joint2"].location[1]': 0.0,
+                           'skeleton1Action|pose.bones["joint2"].scale[0]': 1.0,
+                           'skeleton1Action|pose.bones["joint2"].hide[0]': 0.0}),
 }
 
 
@@ -179,7 +183,7 @@ PLAIN_BETWEEN = {"tx": ("pCube1Action|location[0]", 6.7531, -1.333, 1.667),
 def test_a_key_with_time_or_value_gets_the_s_keys_tangents():
     bad = []
     for make in hs.SCENES:
-        if make.__name__ in ("layer", "layer_base"):
+        if make.__name__ in ("layer", "layer_base", "skeleton_edit"):
             continue        # OPEN below
         for attr in ("tx", "sx"):
             if make.__name__ == "locked" and attr == "tx":
@@ -201,7 +205,7 @@ def test_a_key_with_time_or_value_gets_the_s_keys_tangents():
 
 def test_every_set_key_entry_leaves_one_undo_step_named_set_key():
     bad = []
-    for make in (hs.plain, hs.several, hs.joint_child, hs.layer):
+    for make in (hs.plain, hs.several, hs.joint_child, hs.skeleton_edit, hs.layer):
         for name, run in SET_KEY.items():
             if name.startswith("setKeyframe"):
                 continue        # a script command: the Script Editor makes the step of the whole script
@@ -213,6 +217,135 @@ def test_every_set_key_entry_leaves_one_undo_step_named_set_key():
                 bad.append((make.__name__, name, steps.names))
     hs.reset()
     assert not bad, bad
+
+
+# --- skeleton Edit mode ----------------------------------------------------------------------------------------------
+
+joint_selection = hs.mod("operators.joint_selection")
+auto_key = hs.mod("operators.auto_key")
+
+
+def _joints(mode, picks, locked=False):
+    """The chain joint1 > joint2 > joint3 (joint2 and joint3 connected to their parents) with joints ``picks``
+    picked, the last one the lead, in Pose mode or skeleton Edit mode; ``locked``: joint2's Translate X locked."""
+    def make():
+        arm = hs.chain()
+        hs.pick_joint(arm, picks[-1])
+        if locked:
+            cmds.setAttr("joint2.tx", lock=True)
+        if mode == 'EDIT':
+            bpy.ops.object.mode_set(mode='EDIT')
+            for i, name in enumerate(picks):
+                joint_selection.select_edit(bpy.context, arm, name, shift=i > 0)
+        else:
+            for name in picks:
+                cb.set_bone_selected(arm.pose.bones[name], True)
+    return make
+
+
+def _new_joint():
+    """Skeleton Edit mode with joint4 just placed under joint3 and picked: it has no channels yet."""
+    arm = hs.chain()
+    hs.pick_joint(arm, "joint3")
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones.new("joint4")
+    eb.head, eb.tail, eb.parent = (1.0, -5.0, 11.0), (1.0, -5.0, 12.0), arm.data.edit_bones["joint3"]
+    joint_selection.select_edit(bpy.context, arm, "joint4")
+
+
+def _nothing_picked():
+    arm = hs.chain()
+    hs.pick_joint(arm, "joint2")
+    bpy.ops.object.mode_set(mode='EDIT')
+    for eb in arm.data.edit_bones:
+        eb.select = eb.select_head = eb.select_tail = False
+    arm.data.edit_bones.active = None
+
+
+JOINT_KEYS = dict(SET_KEY, **{
+    "Shift+W": lambda: bpy.ops.allset.set_key('INVOKE_DEFAULT', True, channels='TRANSLATE', global_key=True),
+    "Key > Set Key on Translate": lambda: bpy.ops.allset.menu_item(item="Key/Set Key on Translate"),
+    "Shift+E": lambda: bpy.ops.allset.set_key('INVOKE_DEFAULT', True, channels='ROTATE', global_key=True),
+    "Key > Set Key on Rotate": lambda: bpy.ops.allset.menu_item(item="Key/Set Key on Rotate"),
+    "Shift+R": lambda: bpy.ops.allset.set_key('INVOKE_DEFAULT', True, channels='SCALE', global_key=True),
+    "Key > Set Key on Scale": lambda: bpy.ops.allset.menu_item(item="Key/Set Key on Scale"),
+    "Channel Box Key Selected": lambda: hs.picked_rows("cb_key_selected", ["tx"]),
+    "setKeyframe -at tx": lambda: cmds.setKeyframe(at="tx"),
+})
+# case -> (picked joints, Translate X locked, {entries: curves keyed}); every curve is one of a picked joint's
+JOINT_CASES = {
+    "one joint, connected to its parent": (["joint2"], False, {"all": 10, "t": 3, "r": 3, "s": 3, "tx": 1}),
+    "several joints": (["joint2", "joint3"], False, {"all": 20, "t": 6, "r": 6, "s": 6, "tx": 2}),
+    "the root joint and its child": (["joint1", "joint2"], False, {"all": 20, "t": 6, "r": 6, "s": 6, "tx": 2}),
+    "a locked channel": (["joint2"], True, {"all": 9, "t": 2, "r": 3, "s": 3, "tx": 0}),
+}
+KINDS = {"Shift+W": "t", "Key > Set Key on Translate": "t", "Shift+E": "r", "Key > Set Key on Rotate": "r",
+         "Shift+R": "s", "Key > Set Key on Scale": "s", "Channel Box Key Selected": "tx", "setKeyframe -at tx": "tx"}
+
+
+def _joint_of(curve):
+    """The joint a curve name belongs to, "" for a curve of the skeleton object itself."""
+    path = curve.split("|", 1)[1]
+    return path.split('"')[1] if path.startswith("pose.bones[") else ""
+
+
+def test_set_key_in_skeleton_edit_keys_the_picked_joints_as_in_pose_mode():
+    """Every Set Key entry, the Translate / Rotate / Scale ones and the one-channel ones: the same curves with the
+    same keys as with the same joints picked in Pose mode, none on the skeleton object or on another joint."""
+    bad = []
+    for case, (picks, locked, counts) in JOINT_CASES.items():
+        in_edit = _run(_joints('EDIT', picks, locked), JOINT_KEYS)
+        in_pose = _run(_joints('POSE', picks, locked), JOINT_KEYS)
+        for name, res in in_edit.items():
+            want = counts[KINDS.get(name, "all")]
+            if isinstance(res, str) or len(res) != want:
+                bad.append((case, name, "curves", res if isinstance(res, str) else sorted(res), want))
+            elif {_joint_of(c) for c in res} - set(picks):
+                bad.append((case, name, "keyed another node", sorted(res)))
+            elif res != in_pose[name]:
+                bad.append((case, name, "differs from Pose mode", res, in_pose[name]))
+    hs.reset()
+    assert not bad, bad
+
+
+def test_set_key_on_a_joint_just_placed_in_skeleton_edit_keys_that_joint():
+    """joint4 was placed in this Edit-mode session: Set Key gives it its channels (rotate order xyz) and keys the
+    ten of them, Translate at its place (bone location 0), Scale 1; skeleton Edit mode stays on and no joint moves."""
+    got = _run(_new_joint, JOINT_KEYS)
+    assert len(hs.groups({n: got[n] for n in SET_KEY})) == 1, hs.groups(got)
+    for name, res in got.items():
+        want = {"all": 10, "t": 3, "r": 3, "s": 3, "tx": 1}[KINDS.get(name, "all")]
+        assert not isinstance(res, str) and len(res) == want, (name, res)
+        assert {_joint_of(c) for c in res} == {"joint4"}, (name, sorted(res))
+    res = got["S"]
+    head = 'skeleton1Action|pose.bones["joint4"].'
+    for curve, value in ((head + "location[0]", 0.0), (head + "location[1]", 0.0), (head + "location[2]", 0.0),
+                         (head + "rotation_euler[0]", 0.0), (head + "scale[0]", 1.0), (head + "scale[2]", 1.0),
+                         (head + "hide[0]", 0.0)):
+        keys = res.get(curve)
+        assert keys is not None and len(keys) == 1 and keys[0][0] == 1.0 and abs(keys[0][1] - value) < 1e-4, (
+            curve, keys)
+    hs.build(_new_joint)
+    arm = bpy.context.object
+    heads = {eb.name: tuple(round(v, 4) for v in eb.head) for eb in arm.data.edit_bones}
+    SET_KEY["S"]()
+    assert bpy.context.mode == 'EDIT_ARMATURE'
+    assert {eb.name: tuple(round(v, 4) for v in eb.head) for eb in arm.data.edit_bones} == heads
+    assert heads["joint4"] == (1.0, -5.0, 11.0), heads
+    assert joint_selection.edit_picks(arm) == ["joint4"]
+    hs.reset()
+
+
+def test_set_key_in_skeleton_edit_with_no_joint_picked_keys_nothing():
+    """No joint picked: no entry keys anything (the skeleton object is not a node of that mode); the script command
+    says that nothing is selected."""
+    got = _run(_nothing_picked, JOINT_KEYS)
+    hs.reset()
+    for name, res in got.items():
+        if name.startswith("setKeyframe"):
+            assert res == "RuntimeError: Nothing selected", (name, res)
+        else:
+            assert res == {}, (name, res)
 
 
 # --- a node in animation layers ----------------------------------------------------------------------------------------
@@ -287,6 +420,37 @@ def _open_translate_key_step_names():
     return all(out)
 
 
+def _open_skeleton_edit_moved_joint():
+    """joint2 keyed at 1 in skeleton Edit mode, then Translate X set to 2 there at 5 with Auto Key on: the joint
+    itself moves, so its keys go along (the curve keeps its one key, Translate X reads 2 at 1 and at 10) and Auto
+    Key adds none; in Pose mode the same value is a pose that the key at 1 takes back. setKeyframe -value 2 on the
+    joint moved in that Edit-mode session keys the value from the joint's place before the move: Translate X reads 4
+    at 5 once the mode is left. Whether Maya's move of a keyed joint is the model for a move in skeleton Edit mode
+    is not known."""
+    hs.build(hs.skeleton_edit)
+    scene = bpy.context.scene
+    SET_KEY["S"]()
+    scene.allset_auto_key = True
+    scene.frame_set(5)
+    cmds.setAttr("joint2.translateX", 2.0)
+    bpy.context.view_layer.update()
+    auto_key._flush()
+    curve = 'skeleton1Action|pose.bones["joint2"].location[0]'
+    out = [[k[:2] for k in hs.curves()[curve]] == [(1.0, 0.0)], len(hs.curves()) == 10]
+    for frame in (1, 10):
+        scene.frame_set(frame)
+        out.append(round(cmds.getAttr("joint2.translateX"), 4) == 2.0)
+    scene.frame_set(5)
+    cmds.setKeyframe("joint2", at="tx", v=2.0)
+    out.append([k[:2] for k in hs.curves()[curve]] == [(1.0, 0.0), (5.0, 2.0)])
+    bpy.ops.object.mode_set(mode='POSE')
+    scene.frame_set(5)
+    out.append(round(cmds.getAttr("joint2.translateX"), 4) == 4.0)
+    scene.frame_set(1)
+    out.append(round(cmds.getAttr("joint2.translateX"), 4) == 2.0)
+    return all(out)
+
+
 def _quaternion_between(run_extra=None):
     """A quaternion node between two rotation keys (45 degrees about X at 1, 180 degrees about X at 10), the time at 5: what
     each Rotate Z key entry leaves, and the (w, x) each keyed at 5."""
@@ -334,6 +498,7 @@ OPEN = {
     "Set Key on Translate and a nonkeyable Translate channel": _open_translate_keys_and_a_nonkeyable_channel,
     "Shift+W / E / R are labelled Set Key in Blender's undo history, not after their menu items": _open_translate_key_step_names,
     "a quaternion node's Rotate key set with -value is a unit quaternion": _open_quaternion_key_with_a_value,
+    "a keyed joint moved in skeleton Edit mode takes its keys along, and -value there": _open_skeleton_edit_moved_joint,
 }
 
 
