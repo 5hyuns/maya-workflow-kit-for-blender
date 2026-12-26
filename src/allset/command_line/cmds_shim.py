@@ -376,12 +376,35 @@ def _write_channels(ob, keys, values):
         _cb().write_channel(ob, key, value)
 
 
+def _nodes(args):
+    """The nodes move / rotate / scale / xform change: each name through ``channel_node`` (an object, or for a joint
+    its pose bone, the node the Channel Box shows); with no names the picked joints (the lead last), else the picked
+    objects."""
+    names = list(_flatten(args))
+    if names:
+        return [channel_node(n) for n in names]
+    from ..ui import cb_nodes
+    if cb_nodes.pose_armature(bpy.context):
+        bones = cb_nodes.targets(bpy.context)       # the lead first
+        if bones:
+            return bones[1:] + bones[:1]
+    return _objects((), True)
+
+
 def _translate_to(ob, v, relative):
-    """Translate (Blender values) that puts ``ob``'s Maya world position at ``v`` (relative: moves it by ``v``)."""
+    """Translate (Blender values) that puts ``ob``'s Maya world position (an object's Translate point, a joint's
+    position) at ``v`` (relative: moves it by ``v``): the world placement owner, ``cb_nodes.moved_translate``."""
+    from ..ui import cb_nodes
     bpy.context.view_layer.update()
-    here = maya_world(ob).translation
-    there = here + v if relative else v
-    return Vector(ob.location) + _frame(ob).to_3x3().inverted_safe() @ (there - here)
+    return cb_nodes.moved_translate(ob, v if relative else v - cb_nodes.world_position(ob))
+
+
+def _auto_key_nodes(nodes, keys):
+    """Auto Key after a transform command: an object's changed channels that have keys, a joint's ``keys``."""
+    _auto_key([n for n in nodes if not _cb().is_bone(n)])
+    for node in nodes:
+        if _cb().is_bone(node):
+            _auto_key_channels(node, list(keys))
 
 
 def move(*args, **kwargs):
@@ -393,16 +416,19 @@ def move(*args, **kwargs):
     f.done()
     values, names = _split_values(args)
     v = Vector([_to_bu(x) for x in values])
-    for ob in _objects(names):
+    nodes = _nodes(names)
+    for ob in nodes:
         if os_ and relative:      # along the object's own axes (its rotate, any rotation mode), in its parent's units
+            if _cb().is_bone(ob):
+                raise RuntimeError("move: -objectSpace -relative on a joint is not supported in Maya Workflow Kit")
             loc = ob.location + ob.matrix_basis.to_3x3().normalized() @ v
         else:
             # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the
-            # kit's pivot offset (delta_location) stays on top of it
+            # kit's pivot offset (delta_location) stays on top of it. A joint: its position.
             loc = _translate_to(ob, v, relative)
         _write_channels(ob, _TRANSLATE, loc)
     bpy.context.view_layer.update()     # world matrices for the next command
-    _auto_key(_objects(names))
+    _auto_key_nodes(nodes, _TRANSLATE)
     return None
 
 
@@ -414,11 +440,12 @@ def rotate(*args, **kwargs):
     f.done()
     values, names = _split_values(args)
     rad = [_to_rad(x) for x in values]
-    for ob in _objects(names):
+    nodes = _nodes(names)
+    for ob in nodes:
         now = _channels(ob, _ROTATE)
         _write_channels(ob, _ROTATE, [now[i] + rad[i] if relative else rad[i] for i in range(3)])
     bpy.context.view_layer.update()     # world matrices for the next command
-    _auto_key(_objects(names))
+    _auto_key_nodes(nodes, _ROTATE)
     return None
 
 
@@ -428,11 +455,12 @@ def scale(*args, **kwargs):
     f.get("absolute", "a", True)
     f.done()
     values, names = _split_values(args)
-    for ob in _objects(names):
+    nodes = _nodes(names)
+    for ob in nodes:
         now = _channels(ob, _SCALE)
         _write_channels(ob, _SCALE, [now[i] * values[i] if relative else values[i] for i in range(3)])
     bpy.context.view_layer.update()     # world matrices for the next command
-    _auto_key(_objects(names))
+    _auto_key_nodes(nodes, _SCALE)
     return None
 
 
@@ -533,7 +561,7 @@ def xform(*args, **kwargs):
     f.get("preserve", "p", False)
     f.get("euler", "eu", False)
     f.done()
-    obs = _objects(args)
+    obs = _objects(args) if query else _nodes(args)
     if query:
         ob = obs[0]
         bpy.context.view_layer.update()          # matrix_world after earlier channel edits
@@ -557,7 +585,10 @@ def xform(*args, **kwargs):
             return [0.0, 0.0, 0.0]
         raise TypeError("xform -query needs -translation, -rotation, -scale, -matrix, -boundingBox or a pivot flag")
     from ..operators import freeze, pivot
+    written = []
     for ob in obs:
+        if _cb().is_bone(ob) and (piv is not None or cp or m is not None):
+            raise RuntimeError("xform: a joint's pivots and matrix can't be set by script in Maya Workflow Kit")
         if piv is not None:
             p = Vector([_to_bu(x) for x in piv])
             pivot.match_pivot(ob, p if ws else maya_world(ob) @ p)
@@ -572,19 +603,22 @@ def xform(*args, **kwargs):
         if t is not None:
             v = Vector([_to_bu(x) for x in t])
             if ws:
-                loc = _translate_to(ob, v, relative)
+                loc = _translate_to(ob, v, relative)        # a joint: its position (the world placement owner)
             else:
-                loc = ob.location + v if relative else v
+                loc = Vector(_channels(ob, _TRANSLATE)) + v if relative else v
             _write_channels(ob, _TRANSLATE, loc)
+            written += _TRANSLATE
         if ro is not None:
             now = _channels(ob, _ROTATE)
             r = [_to_rad(x) for x in ro]
             _write_channels(ob, _ROTATE, [now[i] + r[i] if relative else r[i] for i in range(3)])
+            written += _ROTATE
         if s is not None:
             now = _channels(ob, _SCALE)
             _write_channels(ob, _SCALE, [now[i] * s[i] if relative else s[i] for i in range(3)])
+            written += _SCALE
         bpy.context.view_layer.update()
-    _auto_key(obs)
+    _auto_key_nodes(obs, dict.fromkeys(written))
     return None
 
 
