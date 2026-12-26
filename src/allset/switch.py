@@ -367,6 +367,7 @@ def register_mode():
         unregister_mode()
     safe_reg.release_panels(_mode_panels())
     safe_reg.register_all(_mode_modules(), _mode_done)
+    _load_handlers_on()
     _panels_on[:] = [cls for cls in _mode_panels() if cls.is_registered]
     _registered[0] = True
 
@@ -637,8 +638,10 @@ def _add_shortcut():
     _keymaps.append((km, kmi))
 
 
-# The Status Line and Shelf rows of the Maya layout across every file load (also in Blender mode: a Maya workspace
-# the file keeps in the background is shown again by the next switch to Maya): ``switch_layout.note_rows``.
+# The Status Line and Shelf rows of the Maya layout across every file load: ``switch_layout.note_rows``. The handlers
+# go in the first time Maya mode turns on (enabling the extension alone adds none) and then stay while the extension
+# is enabled, also in Blender mode: a Maya workspace the file keeps in the background is shown again by the next
+# switch to Maya.
 @bpy.app.handlers.persistent
 def _rows_before_load(*_args):
     switch_layout.note_rows()
@@ -661,13 +664,17 @@ _LOAD_HANDLERS = (("load_pre", _rows_before_load), ("load_post", _rows_after_loa
                   ("load_post_fail", _rows_load_failed))
 
 
+def _load_handlers_on():
+    for name, fn in _LOAD_HANDLERS:
+        if fn not in getattr(bpy.app.handlers, name):
+            getattr(bpy.app.handlers, name).append(fn)
+
+
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.TOPBAR_HT_upper_bar.append(draw_topbar_switch)
     bpy.types.TOPBAR_MT_edit.append(draw_edit_menu)
-    for name, fn in _LOAD_HANDLERS:
-        getattr(bpy.app.handlers, name).append(fn)
     _add_shortcut()
 
 
