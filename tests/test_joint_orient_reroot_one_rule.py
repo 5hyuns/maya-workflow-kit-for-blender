@@ -1,4 +1,4 @@
-"""Joint axes on a bent chain and Reroot Skeleton, like Maya (Maya numbers are Y up; the kit's world is Z up, so a
+"""Joint axes on a bent chain and Reroot Skeleton, like Maya (Maya points are Y up; the kit's world is Z up, so a
 Maya point (x, y, z) is the kit point (x, -z, y) and the kit reads a joint's axes back in Maya's world axes).
 
 Orient with primary X, secondary Y toward world +Y, children, scale orient zeroed (Joint Tool and Orient Joint with
