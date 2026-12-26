@@ -1,6 +1,6 @@
-"""#1039 in a real UI: pCube1 keyed on Translate X / Y / Z and Rotate X / Y / Z, the Graph Editor open. A click on
-the Translate X row, then Shift + click on the Rotate Y row picks the five rows from Translate X to Rotate Y, like
-Maya; a Ctrl + click then takes one row out."""
+"""#1039 in a real UI: pCube1 keyed on Translate X / Y / Z and Rotate X / Y / Z, the Graph Editor open. Shift + click
+and Ctrl + Shift + click on a list row add the rows up to the nearest picked row, like Maya: a second Shift click
+takes nothing out, picked rows stay, and with no row picked only the clicked row is picked."""
 
 import os
 import sys
@@ -128,25 +128,59 @@ def s_first():
 def s_range():
     check(f"Shift + click Rotate Y -> the five rows from Translate X to Rotate Y ({shown()})",
           shown() == ["Translate X", "Translate Y", "Translate Z", "Rotate X", "Rotate Y"])
-    click(3, shift=True)                            # Translate Z: the range counts from Translate X again
+    click(3, shift=True)                            # Translate Z, already picked
 
 
 @step
-def s_shrink():
-    check(f"Shift + click Translate Z -> Translate X .. Translate Z ({shown()})",
-          shown() == ["Translate X", "Translate Y", "Translate Z"])
-    click(2, ctrl=True)                             # Translate Y out
+def s_second_shift():
+    check(f"a second Shift + click (Translate Z) takes nothing out ({shown()})",
+          shown() == ["Translate X", "Translate Y", "Translate Z", "Rotate X", "Rotate Y"])
+    click(1)                                        # Translate X alone
+    click(6, ctrl=True)                             # + Rotate Z
 
 
 @step
-def s_toggle():
-    check(f"Ctrl + click Translate Y takes it out ({shown()})", shown() == ["Translate X", "Translate Z"])
-    click(6, ctrl=True, shift=True)                 # start row = Translate Y; Ctrl + Shift adds Translate Y .. Rotate Z
+def s_two_picked():
+    check(f"Translate X, Ctrl + click Rotate Z ({shown()})", shown() == ["Translate X", "Rotate Z"])
+    click(3, shift=True)                            # Translate Z: Translate X is nearer than Rotate Z
 
 
 @step
-def s_range_add():
-    check(f"Ctrl + Shift + click Rotate Z adds the rows from Translate Y ({shown()})", shown() == NAMES)
+def s_nearest():
+    check(f"Shift + click Translate Z adds up to Translate X, Rotate Z stays ({shown()})",
+          shown() == ["Translate X", "Translate Y", "Translate Z", "Rotate Z"])
+    click(6, shift=True)                            # Rotate Z, picked: up to the nearest other picked row
+
+
+@step
+def s_picked_row():
+    check(f"Shift + click the picked Rotate Z -> all six ({shown()})", shown() == NAMES)
+    click(1)
+    click(5, ctrl=True)                             # Translate X + Rotate Y
+    click(3, shift=True)                            # Translate Z: both are two rows away
+
+
+@step
+def s_tie():
+    check(f"equally near: the range goes to the upper row ({shown()})",
+          shown() == ["Translate X", "Translate Y", "Translate Z", "Rotate Y"])
+    click(1)
+    click(3, ctrl=True)                             # Translate X + Translate Z
+    click(5, ctrl=True, shift=True)                 # Rotate Y
+
+
+@step
+def s_ctrl_shift():
+    check(f"Ctrl + Shift + click Rotate Y adds from Translate Z, like Shift ({shown()})",
+          shown() == ["Translate X", "Translate Z", "Rotate X", "Rotate Y"])
+    click(2)
+    click(2, ctrl=True)                             # Translate Y on, then off: nothing picked
+    click(4, shift=True)                            # Rotate X
+
+
+@step
+def s_nothing_picked():
+    check(f"nothing picked: Shift + click picks only Rotate X ({shown()})", shown() == ["Rotate X"])
     wm = bpy.context.window_manager
     while len(wm.windows) > 1:
         with bpy.context.temp_override(window=wm.windows[-1]):

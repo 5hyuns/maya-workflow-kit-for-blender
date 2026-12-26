@@ -11,6 +11,7 @@ import kit
 
 chrome = import_module(kit.MODULE + ".ui.editor_chrome")
 cb = import_module(kit.MODULE + ".ui.channel_box")
+outer = import_module(kit.MODULE + ".ui.graph_outliner")
 
 
 def _clear():
@@ -21,7 +22,7 @@ def _clear():
             coll.remove(d)
     chrome._expanded.clear()
     chrome._scroll.clear()
-    chrome._picked["ids"], chrome._picked["sig"], chrome._picked["anchor"] = set(), None, None
+    chrome._picked["ids"], chrome._picked["sig"] = set(), None
 
 
 def _space(only_selected=False):
@@ -152,65 +153,121 @@ def test_highlight_only_picked_rows():
 
 
 def _six_channels():
-    """pCube1 keyed on Translate X / Y / Z and Rotate X / Y / Z, pCube2 keyed on Translate X."""
+    """pCube1 and pCube2, each keyed on Translate X / Y / Z and Rotate X / Y / Z."""
     _clear()
-    cube = _cube()
-    cube.rotation_mode = 'XYZ'
-    for path in ("location", "rotation_euler"):
-        for i in range(3):
-            cube.keyframe_insert(path, index=i, frame=1)
-    other = _cube("pCube2")
-    other.keyframe_insert("location", index=0, frame=1)
-    return cube, other
+    cubes = []
+    for name in ("pCube1", "pCube2"):
+        cube = _cube(name)
+        cube.rotation_mode = 'XYZ'
+        for path in ("location", "rotation_euler"):
+            for i in range(3):
+                cube.keyframe_insert(path, index=i, frame=1)
+        cubes.append(cube)
+    return cubes
 
 
 def _row_names(rows):
     return [chrome.attr_label(fc) if k == "ATTR" else n.name for k, n, fc in rows]
 
 
-def test_shift_click_picks_the_range():
-    """#1039: Shift + click picks every row from the last clicked row to this one, like Maya (not only the two
-    clicked rows); Ctrl + Shift adds the range; the start row stays the same for the next Shift click."""
-    cube, other = _six_channels()
+# The list rows by a short name: "1" = the pCube1 row, "1TX" = pCube1's Translate X, "2RZ" = pCube2's Rotate Z.
+SHORT = ["1", "1TX", "1TY", "1TZ", "1RX", "1RY", "1RZ", "2", "2TX", "2TY", "2TZ", "2RX", "2RY", "2RZ"]
+ALL_1 = "1TX 1TY 1TZ 1RX 1RY 1RZ"
+ALL_2 = "2TX 2TY 2TZ 2RX 2RY 2RZ"
+# (clicks, the rows picked after the last click, the curves shown; None = the picked rows). A click is a row name,
+# with "C+" (Ctrl), "S+" (Shift) or "CS+" (Ctrl + Shift) in front. Like Maya's Graph Editor outliner.
+SHIFT_CASES = [
+    # one object: Shift and Ctrl + Shift add the rows up to the nearest picked row
+    ("1TX S+1TZ", "1TX 1TY 1TZ", None),
+    ("1TX C+1RZ S+1TZ", "1TX 1TY 1TZ 1RZ", None),
+    ("1RX C+1TX S+1TZ", "1TX 1TZ 1RX", None),
+    ("1TX C+1RZ C+1TY S+1RX", "1TX 1TY 1TZ 1RX 1RZ", None),
+    ("1TX S+1TZ C+1TY S+1RY", "1TX 1TZ 1RX 1RY", None),
+    ("1TX C+1RZ C+1TX S+1TZ", "1TZ 1RX 1RY 1RZ", None),
+    ("1TY C+1TY S+1RX", "1RX", None),                           # nothing picked: only the clicked row
+    ("1RZ C+1TX CS+1TZ", "1TX 1TY 1TZ 1RZ", None),
+    ("1TX C+1RZ CS+1RX", "1TX 1RX 1RY 1RZ", None),
+    ("1TX C+1TZ CS+1RY", "1TX 1TZ 1RX 1RY", None),
+    ("1TX C+1RZ S+1RZ", ALL_1, None),                           # a picked row: up to the nearest other picked row
+    # a second Shift click never takes rows out
+    ("1TX S+1RY S+1TZ", "1TX 1TY 1TZ 1RX 1RY", None),
+    ("1TX S+1RZ S+1TY", ALL_1, None),
+    ("1RZ S+1TY S+1RX", "1TY 1TZ 1RX 1RY 1RZ", None),
+    # two picked rows equally near: the upper one, whichever was clicked last
+    ("1TX C+1RY S+1TZ", "1TX 1TY 1TZ 1RY", None),
+    ("1RY C+1TX S+1TZ", "1TX 1TY 1TZ 1RY", None),
+    ("1TY C+1RZ S+1RX", "1TY 1TZ 1RX 1RZ", None),
+    ("1RZ C+1TY S+1RX", "1TY 1TZ 1RX 1RZ", None),
+    ("1TX C+1TZ S+1TY", "1TX 1TY 1TZ", None),
+    # a node row inside the range is picked too, and all its curves are shown
+    ("1RZ S+2TX", "1RZ 2 2TX", "1RZ " + ALL_2),
+    ("2TX S+1RZ", "1RZ 2 2TX", "1RZ " + ALL_2),
+    ("1RY S+2TY", "1RY 1RZ 2 2TX 2TY", "1RY 1RZ " + ALL_2),
+    # from a node row
+    ("1 S+2TY", "1 " + ALL_1 + " 2 2TX 2TY", ALL_1 + " " + ALL_2),
+    ("1 S+1TZ", "1 1TX 1TY 1TZ", ALL_1),
+    ("2 S+1RY", "1RY 1RZ 2", "1RY 1RZ " + ALL_2),
+    ("1 S+2", "1 " + ALL_1 + " 2", ALL_1 + " " + ALL_2),
+    # asked again in the two-object scene
+    ("1TX S+1TZ", "1TX 1TY 1TZ", None),
+    ("1TX C+1RZ S+1TZ", "1TX 1TY 1TZ 1RZ", None),
+]
+
+
+def test_shift_click_adds_up_to_the_nearest_picked_row():
+    """#1039: Shift + click and Ctrl + Shift + click both add the rows between the clicked row and the nearest other
+    picked row, like Maya: picked rows stay, two picked rows equally near give the upper one, a node row inside the
+    range is picked with all its curves, and with nothing picked only the clicked row is picked."""
+    cube, _other = _six_channels()
     ctx = _ctx()
     rows = chrome.rows(ctx, ctx.space_data)
-    assert _row_names(rows) == ["pCube1", "Translate X", "Translate Y", "Translate Z", "Rotate X", "Rotate Y",
-                                "Rotate Z", "pCube2", "Translate X"], _row_names(rows)
+    six = ["Translate X", "Translate Y", "Translate Z", "Rotate X", "Rotate Y", "Rotate Z"]
+    assert _row_names(rows) == ["pCube1"] + six + ["pCube2"] + six, _row_names(rows)
 
     def lit():
         picked = chrome.picked_ids(ctx, rows)
-        return [i for i, (k, n, fc) in enumerate(rows) if chrome.row_id((k, n, fc)) in picked]
+        return " ".join(SHORT[i] for i, r in enumerate(rows) if chrome.row_id(r) in picked)
 
     def shown():
-        return [i for i, (k, _n, fc) in enumerate(rows) if k == "ATTR" and fc.select and not fc.hide]
+        return " ".join(SHORT[i] for i, (k, _n, fc) in enumerate(rows) if k == "ATTR" and fc.select and not fc.hide)
 
-    chrome.pick_row(ctx, rows[1])                       # Translate X
-    chrome.pick_row(ctx, rows[5], shift=True)           # Rotate Y: rows 1 .. 5
-    assert lit() == [1, 2, 3, 4, 5] and shown() == [1, 2, 3, 4, 5], (lit(), shown())
-    # a second Shift click counts from the same start row (the range shrinks)
-    chrome.pick_row(ctx, rows[3], shift=True)
-    assert lit() == [1, 2, 3] and shown() == [1, 2, 3], (lit(), shown())
-    # upwards: start at Rotate Y, Shift + click Translate Y
-    chrome.pick_row(ctx, rows[5])
-    chrome.pick_row(ctx, rows[2], shift=True)
-    assert lit() == [2, 3, 4, 5] and shown() == [2, 3, 4, 5], (lit(), shown())
-    # Ctrl + click moves the start row; Ctrl + Shift adds the range to what is picked
-    chrome.pick_row(ctx, rows[1])
-    chrome.pick_row(ctx, rows[4], ctrl=True)            # Translate X + Rotate X, start = Rotate X
-    assert lit() == [1, 4], lit()
-    chrome.pick_row(ctx, rows[6], ctrl=True, shift=True)
-    assert lit() == [1, 4, 5, 6] and shown() == [1, 4, 5, 6], (lit(), shown())
-    # a range over a node row takes all its curves: Rotate Z .. pCube2
-    chrome.pick_row(ctx, rows[6])
-    chrome.pick_row(ctx, rows[7], shift=True)
-    assert lit() == [6, 7] and shown() == [6, 8], (lit(), shown())
-    # no start row yet (new scene selection): Shift adds the row and makes it the start
+    wrong = []
+    for clicks, want_rows, want_curves in SHIFT_CASES:
+        for click in clicks.split():
+            mods, _plus, name = click.rpartition("+")
+            chrome.pick_row(ctx, rows[SHORT.index(name)], ctrl="C" in mods, shift="S" in mods)
+        if want_curves is None:
+            want_curves = want_rows
+        if (lit(), shown()) != (want_rows, want_curves):
+            wrong.append(f"{clicks}: rows {lit()} (want {want_rows}), curves {shown()} (want {want_curves})")
+    assert not wrong, "\n".join(wrong)
+    assert len(SHIFT_CASES) == 28
+    # a new scene selection drops the picks: Shift picks only the clicked row, the next Shift click reaches it
     cube.select_set(True)
     chrome.pick_row(ctx, rows[2], shift=True)
-    assert lit() == [2], lit()
+    assert lit() == "1TY" and shown() == "1TY", (lit(), shown())
     chrome.pick_row(ctx, rows[4], shift=True)
-    assert lit() == [2, 3, 4], lit()
+    assert lit() == "1TY 1TZ 1RX", lit()
     cube.select_set(False)
+
+
+def test_shift_range_function():
+    """The range a Shift click adds: the clicked row to the nearest other picked row, the upper one on a tie."""
+    _six_channels()
+    ctx = _ctx()
+    rows = chrome.rows(ctx, ctx.space_data)
+    ids = [chrome.row_id(r) for r in rows]
+
+    def span(picked, at):
+        got = outer.row_range(rows, {ids[i] for i in picked}, rows[at])
+        return [ids.index(chrome.row_id(r)) for r in got]
+    assert span([], 3) == [3]
+    assert span([3], 3) == [3]
+    assert span([1], 3) == [1, 2, 3]
+    assert span([1, 5], 3) == [1, 2, 3]            # equally near: the upper row
+    assert span([1, 4], 3) == [3, 4]
+    assert span([1, 6], 6) == [1, 2, 3, 4, 5, 6]   # the clicked row itself does not count
+    assert span([6, 8], 7) == [6, 7]
 
 
 def test_click_joint_row_shows_only_its_curves():
