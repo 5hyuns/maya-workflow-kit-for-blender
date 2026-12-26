@@ -2,8 +2,12 @@
 editor, over a Channel Box field), Key > Set Key, the shelf button, the Channel Box's Key All Keyable and the script
 command setKeyframe key the same channels of the same nodes with the same values and tangents; Key Selected and
 setKeyframe -attribute key one channel alike; a key that comes with -time or -value gets the tangents of the S key's
-key. In skeleton Edit mode every entry keys the joints picked there, as in Pose mode. The differences that are still
-open are listed in ``OPEN`` with their reason and checked as they are."""
+key. In skeleton Edit mode every entry keys the joints picked there, as in Pose mode. Two rules are the kit's own
+(Maya has nothing to compare them with): the step Blender's undo history shows for Shift+W / E / R, and the numbers
+of a Rotate key on a quaternion node. The differences that are still open (Maya's answer is not known yet) are
+listed in ``OPEN`` with their reason and checked as they are."""
+
+import math
 
 import bpy
 
@@ -362,7 +366,7 @@ def test_set_keyframe_leaves_the_value_of_a_node_in_animation_layers():
     hs.reset()
 
 
-# --- open differences --------------------------------------------------------------------------------------------------
+# --- open differences (Maya's answer is not known yet) ------------------------------------------------------------------
 
 def _raises(run):
     try:
@@ -403,10 +407,7 @@ def _open_translate_keys_and_a_nonkeyable_channel():
                    "setKeyframe": [x, y, z]}
 
 
-def _open_translate_key_step_names():
-    """The operator Shift+W / E / R register in Blender's undo history is labelled Set Key, their menu items' step
-    is named after the item. The name the kit's Undo line shows for the key is the item's
-    (``test_key_after_steps_one_rule``)."""
+def _translate_key_step_names():
     out = []
     for key, channels, item in (("W", 'TRANSLATE', "Set Key on Translate"), ("E", 'ROTATE', "Set Key on Rotate"),
                                 ("R", 'SCALE', "Set Key on Scale")):
@@ -416,8 +417,9 @@ def _open_translate_key_step_names():
         hs.build(hs.plain)
         with hs.Steps() as by_menu:
             bpy.ops.allset.menu_item(item="Key/" + item)
-        out.append((by_key.names, by_menu.names) == (["Set Key"], [item]))
-    return all(out)
+        out.append((key, by_key.names, by_menu.names))
+    hs.reset()
+    return out
 
 
 def _open_skeleton_edit_moved_joint():
@@ -470,16 +472,6 @@ def _quaternion_between(run_extra=None):
     return got, w_x
 
 
-def _open_quaternion_key_with_a_value():
-    """Rotate Z keyed with -value keys the same rotation as Key Selected but as a unit quaternion (Key Selected keys
-    the four numbers the curves give at that time, which are shorter than 1). Maya has no such node."""
-    got, w_x = _quaternion_between()
-    return (hs.groups(got) == [["Channel Box Key Selected", "setKeyframe -at"],
-                               ["setKeyframe -at -value", "setKeyframe -at -time 5 -value",
-                                "setKeyframe -at -time 5 -value from time 1"]]
-            and w_x("setKeyframe -at") == (0.5386, 0.6401) and w_x("setKeyframe -at -value") == (0.6438, 0.7652))
-
-
 def test_a_quaternion_rotate_key_at_another_time_keeps_the_other_axes_of_that_time():
     """Rotate Z keyed with -time 5 from time 1, with -value and without: the other two axes are what the rotation's
     curves give at 5, not what the node has at time 1. Like Maya, where a key on one Rotate attribute leaves the
@@ -493,11 +485,96 @@ def test_a_quaternion_rotate_key_at_another_time_keeps_the_other_axes_of_that_ti
     assert w_x("setKeyframe -at -time 5 from time 1") == (0.6438, 0.7652), got
 
 
+# --- the kit's own rules (nothing in Maya to compare with) --------------------------------------------------------------
+
+def test_shift_w_e_r_are_set_key_in_blenders_own_undo_history():
+    """Shift+W / E / R run the Set Key operator on one group of channels, and Blender names a step in its own undo
+    history after the operator that made it: Set Key. The step of the menu items Key > Set Key on Translate / Rotate
+    / Scale is named after the item. What the kit shows for the key (its Undo line, Edit > Repeat, the echoed
+    command) is the item's name, the same as for the menu item (``test_key_after_steps_one_rule``)."""
+    assert _translate_key_step_names() == [
+        ("W", ["Set Key"], ["Set Key on Translate"]),
+        ("E", ["Set Key"], ["Set Key on Rotate"]),
+        ("R", ["Set Key"], ["Set Key on Scale"])]
+
+
+def _length(q):
+    return math.sqrt(sum(v * v for v in q))
+
+
+def test_a_quaternion_rotate_key_with_a_value_is_a_unit_quaternion_of_the_same_rotation():
+    """A quaternion node between 45 degrees about X at 1 and 180 degrees about X at 10, Rotate Z keyed at 5 with the
+    value it has there. Key Selected and setKeyframe -at key the numbers the rotation's curves give at 5 as they
+    are: (w, x) = (0.5386, 0.6401), shorter than 1 (0.8366). A key that comes with -value is made from the three
+    Rotate angles and is a quaternion of length 1: (0.6438, 0.7652). Both are one rotation (the first divided by its
+    length is the second), so the node stands the same at the key."""
+    got, w_x = _quaternion_between()
+    hs.reset()
+    assert hs.groups(got) == [["Channel Box Key Selected", "setKeyframe -at"],
+                              ["setKeyframe -at -value", "setKeyframe -at -time 5 -value",
+                               "setKeyframe -at -time 5 -value from time 1"]], hs.groups(got)
+    as_it_is, unit = w_x("setKeyframe -at"), w_x("setKeyframe -at -value")
+    assert as_it_is == (0.5386, 0.6401) and unit == (0.6438, 0.7652), (as_it_is, unit)
+    assert abs(_length(as_it_is) - 0.8366) < 1e-4 and abs(_length(unit) - 1.0) < 1e-4
+    assert all(abs(a / _length(as_it_is) - b) < 2e-4 for a, b in zip(as_it_is, unit)), (as_it_is, unit)
+
+
+def _about_z(degrees):
+    return (math.cos(math.radians(degrees) / 2), 0.0, 0.0, math.sin(math.radians(degrees) / 2))
+
+
+def _past_half_turn(run):
+    """A quaternion node keyed 170 degrees about Z at 1 and 250 degrees about Z at 10 (w goes below zero on the way),
+    ``run`` at 5: the (w, x, y, z) keyed at 5 and the node's angle about Z (0 - 360) at 3, 5 and 7."""
+    hs.build(hs.quaternion)
+    ob, scene = bpy.data.objects["pCube1"], bpy.context.scene
+    for frame, degrees in ((1, 170.0), (10, 250.0)):
+        scene.frame_set(frame)
+        ob.rotation_quaternion = _about_z(degrees)
+        hs.time_keys.set_key(bpy.context)
+    scene.frame_set(5)
+    run()
+    curves = hs.curves(handles=False)
+    key = tuple(next(k[1] for k in curves[f"pCube1Action|rotation_quaternion[{i}]"] if k[0] == 5.0) for i in range(4))
+    angles = []
+    for frame in (3, 5, 7):
+        scene.frame_set(frame)
+        q = ob.rotation_quaternion.normalized()
+        angles.append(round(math.degrees(2 * math.atan2(q.z, q.w)) % 360, 2))
+    return key, angles
+
+
+def test_a_quaternion_rotate_key_with_a_value_past_a_half_turn_stays_on_its_neighbours_side():
+    """A quaternion and its negative are one rotation, but a key on the other side from the keys next to it would
+    turn the node the long way round between them. Between 170 degrees (w 0.0872, z 0.9962) and 250 degrees
+    (w -0.5736, z 0.8192) about Z the curves give w -0.1884, z 0.9224 at 5 (203.09 degrees; Rotate Z reads -156.914).
+    Key Selected keys those numbers. A key with -value keeps their side: the value it has (-156.914) gives w
+    -0.2001, z 0.9798, and 210, -150 and 570 degrees all give w -0.2588, z 0.9659; the node keeps turning one way
+    (past 180 at 3, short of 250 at 7)."""
+    def value(degrees):
+        return lambda: cmds.setKeyframe("pCube1", at="rz", v=degrees)
+    want = {
+        "Key Selected": (lambda: hs.picked_rows("cb_key_selected", ["rz"]),
+                         (-0.1884, 0.0, 0.0, 0.9224), [181.64, 203.09, 226.75]),
+        "-value now": (lambda: cmds.setKeyframe("pCube1", at="rz", v=cmds.getAttr("pCube1.rz")),
+                       (-0.2001, 0.0, 0.0, 0.9798), [182.28, 203.09, 225.61]),
+        "-value 210": (value(210.0), (-0.2588, 0.0, 0.0, 0.9659), [185.68, 210.0, 230.29]),
+        "-value -150": (value(-150.0), (-0.2588, 0.0, 0.0, 0.9659), [185.68, 210.0, 230.29]),
+        "-value 570": (value(570.0), (-0.2588, 0.0, 0.0, 0.9659), [185.68, 210.0, 230.29]),
+    }
+    bad = []
+    for name, (run, key, angles) in want.items():
+        got_key, got_angles = _past_half_turn(run)
+        if (any(abs(a - b) > 2e-4 for a, b in zip(got_key, key))
+                or any(abs(a - b) > 0.02 for a, b in zip(got_angles, angles))):
+            bad.append((name, got_key, got_angles))
+    hs.reset()
+    assert not bad, bad
+
+
 OPEN = {
     "setKeyframe -time / -value on a node in animation layers is refused": _open_layer_time_value,
     "Set Key on Translate and a nonkeyable Translate channel": _open_translate_keys_and_a_nonkeyable_channel,
-    "Shift+W / E / R are labelled Set Key in Blender's undo history, not after their menu items": _open_translate_key_step_names,
-    "a quaternion node's Rotate key set with -value is a unit quaternion": _open_quaternion_key_with_a_value,
     "a keyed joint moved in skeleton Edit mode takes its keys along, and -value there": _open_skeleton_edit_moved_joint,
 }
 
