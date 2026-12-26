@@ -271,7 +271,9 @@ def _open_translate_keys_and_a_nonkeyable_channel():
 
 
 def _open_translate_key_step_names():
-    """Shift+W / E / R leave an undo step named Set Key; their menu items one named after the item."""
+    """The operator Shift+W / E / R register in Blender's undo history is labelled Set Key, their menu items' step
+    is named after the item. The name the kit's Undo line shows for the key is the item's
+    (``test_key_after_steps_one_rule``)."""
     out = []
     for key, channels, item in (("W", 'TRANSLATE', "Set Key on Translate"), ("E", 'ROTATE', "Set Key on Rotate"),
                                 ("R", 'SCALE', "Set Key on Scale")):
@@ -330,7 +332,7 @@ def test_a_quaternion_rotate_key_at_another_time_keeps_the_other_axes_of_that_ti
 OPEN = {
     "setKeyframe -time / -value on a node in animation layers is refused": _open_layer_time_value,
     "Set Key on Translate and a nonkeyable Translate channel": _open_translate_keys_and_a_nonkeyable_channel,
-    "Shift+W / E / R and their menu items name the undo step differently": _open_translate_key_step_names,
+    "Shift+W / E / R are labelled Set Key in Blender's undo history, not after their menu items": _open_translate_key_step_names,
     "a quaternion node's Rotate key set with -value is a unit quaternion": _open_quaternion_key_with_a_value,
 }
 
