@@ -143,11 +143,14 @@ def _mark(context=None):
     return (len(ops), ops[-1].as_pointer()) if len(ops) else (0, 0)
 
 
-def record(label, action, path=None, context=None):
-    """A Maya command finished or started a modal tool: remember it for G."""
+def record(label, action, path=None, context=None, operator=None):
+    """A Maya command finished or started a modal tool: remember it for G. ``operator``: the operator instance a key
+    ran for it, which Blender lists as registered when it returns: that entry is this record, not a newer command."""
     if path in NO_RECORD or not _recordable(action):
         return
     entry = {"label": label or "Maya Command", "action": action, "path": path, "mark": _mark(context)}
+    if operator is not None:
+        entry["mark"] += (operator.as_pointer(),)
     # A modal command registers only when it ends; G must replay its invocation, not its EXEC-only history entry.
     window = (context or bpy.context).window
     target = _command(action)
