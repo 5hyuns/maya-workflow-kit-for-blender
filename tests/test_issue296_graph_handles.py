@@ -488,3 +488,35 @@ def test_keymap_items_go_first():
         assert first("LEFTMOUSE", "PRESS", shift, ctrl)[0] == "allset.graph_handle_drag", (shift, ctrl)
         assert first("LEFTMOUSE", "CLICK_DRAG", shift, ctrl)[0] == "allset.graph_handle_box", (shift, ctrl)
     assert first("MIDDLEMOUSE", "PRESS")[0] == "allset.graph_handle_drag"
+
+
+def test_kit_keymap_items_give_enum_values_their_operator_has():
+    """A kit keymap item with an enum value its operator does not have would run with the operator's first value
+    (Shift + click on a driven key, a motion trail key or a preferred curve toggles; on a tangent handle it adds)."""
+    patches = import_module(kit.MODULE + ".keymap.maya_patches")
+    base = import_module(kit.MODULE + ".keymap.maya_patches_base")
+    ic_data = import_module(kit.MODULE + ".keymap.ic_data")
+    patches.apply(ic_data.generate())
+    bad, seen = [], 0
+    for km, idname, _event, props, _shadows in base.ADDED:
+        group, _dot, name = idname.partition(".")
+        if group != "allset" or not props:
+            continue
+        rna = getattr(bpy.ops.allset, name).get_rna_type()
+        for key, value in props.items():
+            prop = rna.properties.get(key)
+            if prop is None:
+                bad.append((km, idname, key, "no such property"))
+            elif prop.type == 'ENUM' and not prop.is_enum_flag and isinstance(value, str):
+                seen += 1
+                if value not in {e.identifier for e in prop.enum_items}:
+                    bad.append((km, idname, key, value))
+    assert not bad, bad
+    assert seen > 50, seen
+    shift = {idname: props["mode"] for km, idname, event, props, _s in base.ADDED
+             if event.get("type") == "LEFTMOUSE" and event.get("value", "PRESS") == "PRESS" and event.get("shift")
+             and not event.get("ctrl") and not event.get("alt") and "mode" in props
+             and idname in {"allset.graph_handle_drag", "allset.graph_driven_click", "allset.graph_prefer_click",
+                            "allset.motion_trail_key"}}
+    assert shift == {"allset.graph_handle_drag": 'PICK', "allset.graph_driven_click": 'TOGGLE',
+                     "allset.graph_prefer_click": 'TOGGLE', "allset.motion_trail_key": 'TOGGLE'}, shift

@@ -274,7 +274,7 @@ TRAIL_KEY_SHADOWS = ("Screen", "Image Paint", "Vertex Paint", "Weight Paint", "S
 
 def patch_motion_trail_keys(kd):
     for km in ("3D View", "3D View Tool: Tweak"):
-        for shift, ctrl, mode in ((False, False, 'SET'), (True, False, 'PICK'), (False, True, 'SUB'),
+        for shift, ctrl, mode in ((False, False, 'SET'), (True, False, 'TOGGLE'), (False, True, 'SUB'),
                                   (True, True, 'ADD')):
             _add(kd, km, "allset.motion_trail_key", make_event("LEFTMOUSE", shift=shift, ctrl=ctrl), {"mode": mode},
                  first=True, shadows=(km,) + TRAIL_KEY_SHADOWS)
@@ -353,7 +353,7 @@ def patch_graph_handles(kd):
 # before the tangent handle items (those stay in front); each passes through when no driven key is involved.
 
 def patch_graph_driven_keys(kd):
-    for shift, ctrl, mode in ((False, False, 'SET'), (False, True, 'SET'), (True, False, 'PICK'),
+    for shift, ctrl, mode in ((False, False, 'SET'), (False, True, 'SET'), (True, False, 'TOGGLE'),
                               (True, True, 'ADD')):
         _add(kd, "Graph Editor", "allset.graph_driven_click", make_event("LEFTMOUSE", shift=shift, ctrl=ctrl),
              {"mode": mode}, first=True, shadows=("Graph Editor", "Screen", "View2D"))
@@ -420,7 +420,7 @@ def patch_graph_tools(kd):
 
 
 def patch_graph_prefer_click(kd):
-    for shift, ctrl, mode in ((False, False, 'SET'), (False, True, 'SET'), (True, False, 'PICK'),
+    for shift, ctrl, mode in ((False, False, 'SET'), (False, True, 'SET'), (True, False, 'TOGGLE'),
                               (True, True, 'ADD')):
         _add(kd, "Graph Editor", "allset.graph_prefer_click", make_event("LEFTMOUSE", shift=shift, ctrl=ctrl),
              {"mode": mode}, first=True, shadows=("Graph Editor", "Screen", "View2D"))
