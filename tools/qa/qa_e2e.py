@@ -49,7 +49,8 @@ WORK = qa.out_dir() / f"b_{TAG}"
 WORK.mkdir(parents=True, exist_ok=True)
 VERSION = f"Blender {bpy.app.version_string}, kit {qa.git_head()} (working tree, 0.35.0)"
 FRAMES = (1, 7, 10, 15, 20)
-NDEC = 4            # cm / radians rounding of fingerprints
+TOL = 1e-4          # cm / radians: two fingerprint numbers closer than this are the same (was: values rounded to
+#                     4 decimals and hashed, so evaluation noise of ~5e-6 cm across a rounding step read as a change)
 
 RESULTS = {"version": VERSION, "sandbox": TAG, "checkpoints": [], "notes": []}
 _chain = []          # fingerprints of the undo steps pushed since the last load: [base, first push, second push, ...]
@@ -57,8 +58,9 @@ _chain = []          # fingerprints of the undo steps pushed since the last load
 
 # --- fingerprint ----------------------------------------------------------------------------------------------
 
-def _r(x, n=NDEC):
-    v = round(float(x), n)
+def _r(x, n=None):
+    """A fingerprint number, kept as it is (``n`` was the rounding; numbers are compared with ``TOL`` now)."""
+    v = float(x)
     return 0.0 if v == 0 else v
 
 
@@ -71,7 +73,47 @@ def _mat(m, k):
 
 
 def _h(obj):
-    return hashlib.sha1(repr(obj).encode()).hexdigest()[:12]
+    """Numbers of one fingerprint entry (points, weights, curve keys). Kept as values, not hashed, so ``diff`` can
+    compare them with ``TOL``."""
+    return obj
+
+
+def _same(a, b):
+    """Equal fingerprint values: numbers within ``TOL``, lists / dicts item by item, the rest exactly."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b or abs(a - b) <= TOL
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k_], b[k_]) for k_ in a)
+    return a == b
+
+
+def _numbers(v, out):
+    if isinstance(v, bool):
+        return out
+    if isinstance(v, (int, float)):
+        out.append(float(v))
+    elif isinstance(v, (list, tuple)):
+        for x in v:
+            _numbers(x, out)
+    elif isinstance(v, dict):
+        for x in v.values():
+            _numbers(x, out)
+    return out
+
+
+def _brief(v, other):
+    """A differing value for the report: a long list as its size and the largest number difference to ``other``."""
+    text = repr(v)
+    if len(text) <= 160:
+        return v
+    a, b = _numbers(v, []), _numbers(other, [])
+    worst = max((abs(x - y) for x, y in zip(a, b)), default=0.0) if len(a) == len(b) else None
+    return (f"<{len(a)} numbers, " + (f"max difference {worst:.3g}" if worst is not None else
+                                      f"other side {len(b)} numbers") + f"> {text[:80]}...")
 
 
 def _idval(v):
@@ -195,8 +237,8 @@ def scene_fp(frames=FRAMES):
         except Exception:
             curves = list(getattr(act, "fcurves", []))
         fp["actions"][act.name] = {"users": act.users,
-                                   "curves": _h(sorted((fc.data_path, fc.array_index, str(_fcurve(fc)))
-                                                       for fc in curves))}
+                                   "curves": _h(sorted(((fc.data_path, fc.array_index, _fcurve(fc))
+                                                        for fc in curves), key=lambda c: c[:2]))}
     keep = sc.frame_current
     dg = bpy.context.evaluated_depsgraph_get
     for f in frames:
@@ -243,9 +285,9 @@ def _flat(d, path="", out=None):
 def diff(a, b, limit=25):
     fa, fb = _flat(a), _flat(b)
     keys = sorted(set(fa) | set(fb))
-    out = [(k_, fa.get(k_, "<missing>"), fb.get(k_, "<missing>")) for k_ in keys if fa.get(k_, "<missing>")
-           != fb.get(k_, "<missing>")]
-    return out[:limit], len(out)
+    out = [(k_, fa.get(k_, "<missing>"), fb.get(k_, "<missing>")) for k_ in keys
+           if not _same(fa.get(k_, "<missing>"), fb.get(k_, "<missing>"))]
+    return [(k_, _brief(a_, b_), _brief(b_, a_)) for k_, a_, b_ in out[:limit]], len(out)
 
 
 # --- checkpoint bookkeeping ------------------------------------------------------------------------------------
@@ -555,10 +597,13 @@ def _truth():
         for ob in sc.objects:
             if "allset_pole_of" in ob:      # the kit's hidden RP pole helper: no Maya node, not exported
                 continue
-            fr[ob.name] = list(ob.matrix_world.to_translation() / k)
             if ob.type == 'ARMATURE':
+                # a skeleton object is not a Maya node (its origin is a kit display rule, not carried by FBX): its
+                # joints are compared in world space instead
                 for pb in ob.pose.bones:
                     fr[f"{ob.name}:{pb.name}"] = list((ob.matrix_world @ pb.matrix).to_translation() / k)
+            else:
+                fr[ob.name] = list(ob.matrix_world.to_translation() / k)
         out[f] = fr
     sc.frame_set(keep)
     return out
