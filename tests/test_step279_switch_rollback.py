@@ -58,7 +58,9 @@ def _assert_core_only(base_snap, base_types, what):
     assert not sw._mode_done, f"{what}: modules still recorded: {sw._mode_done}"
     extra = _allset_types() - base_types
     assert not extra, f"{what}: {len(extra)} ALLSET types left, e.g. {sorted(extra)[:8]}"
-    d = kit.diff(base_snap, kit.snapshot())
+    # the file-load handlers that keep the Status Line and Shelf rows stay once Maya mode was on (a Maya workspace
+    # the file keeps in the background is shown again by the next switch); disabling the extension removes them
+    d = [line for line in kit.diff(base_snap, kit.snapshot()) if "'_rows_" not in line]
     assert not d, f"{what}: state left after the rollback:\n" + "\n".join(d[:30])
 
 
