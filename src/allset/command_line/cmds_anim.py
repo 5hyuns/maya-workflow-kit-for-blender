@@ -369,21 +369,51 @@ def _insert_row_key(ob, key, frame, value, keytype):
             cb.set_value(ob, key, old)
 
 
+def _rotation_at(ob, path, frame):
+    """The rotation components (``path``) the node's curves give at ``frame``, a component without a curve as it is
+    now; None when the rotation has no curve."""
+    cb = _cb()
+    fcs = cb._fcurves(ob)
+    full = cb.full_path(ob, path)
+    if fcs is None or full is None:
+        return None
+    now = tuple(getattr(ob, path))
+    found = [fcs.find(full, index=i) for i in range(len(now))]
+    if not any(fc is not None for fc in found):
+        return None
+    return tuple(v if fc is None else fc.evaluate(frame) for fc, v in zip(found, now))
+
+
 def _insert_rotation_key(ob, key, idx, frame, value, keytype):
     """Rotate X / Y / Z key on a quaternion / axis-angle node: like the S key, all the rotation's components
-    (``value`` in degrees replaces that axis of the shown Rotate X / Y / Z for this key only)."""
+    (``value`` in degrees replaces that axis of the shown Rotate X / Y / Z for this key only). At another time the
+    other two axes keep what the rotation's curves give there, like Maya, where a key on one Rotate attribute leaves
+    the other two curves alone; the keyed axis takes ``value``, or its value now."""
     from .. import rotation_display
     from ..operators import graph_key_menu, references
     path = rotation_display.curve_path(ob)
     saved = tuple(getattr(ob, path))
+    shown = rotation_display.remembered(ob)
+    scene = bpy.context.scene
+    there = None
+    if abs(frame - scene.frame_current - scene.frame_subframe) > EPS:
+        there = _rotation_at(ob, path, frame)
+    want = None
     if value is not None:
-        rotation_display.set_component(ob, idx, to_internal(key, value))
+        want = to_internal(key, value)
+    elif there is not None:
+        want = rotation_display.shown_euler(ob)[idx]
+    if there is not None:
+        setattr(ob, path, there)
+    if want is not None:
+        rotation_display.set_component(ob, idx, want)
     references.editable_action(ob.id_data)     # a referenced node animated in its file (#745)
     try:
         ok = ob.keyframe_insert(path, index=-1, frame=frame, keytype=keytype)
     finally:
-        if value is not None:
+        if want is not None or there is not None:
             setattr(ob, path, saved)
+            rotation_display.remember(ob, shown)
     if ok:
         graph_key_menu.after_insert(ob, path, -1, frame)
     return ok

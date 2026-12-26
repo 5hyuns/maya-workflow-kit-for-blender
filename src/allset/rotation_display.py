@@ -86,6 +86,20 @@ def set_component(node, index, value, axes=None):
     _shown[_key(node)] = Euler(e, SHOWN_ORDER)
 
 
+def remembered(node):
+    """The Rotate X / Y / Z last shown or typed for ``node`` (None: none yet), to put back with ``remember`` after a
+    rotation that was only set for a moment."""
+    e = _shown.get(_key(node))
+    return None if e is None else e.copy()
+
+
+def remember(node, euler):
+    if euler is None:
+        _shown.pop(_key(node), None)
+    else:
+        _shown[_key(node)] = euler.copy()
+
+
 def curve_path(node):
     return "rotation_quaternion" if node.rotation_mode == 'QUATERNION' else "rotation_axis_angle"
 

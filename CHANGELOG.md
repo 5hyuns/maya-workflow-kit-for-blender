@@ -6,6 +6,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Script command setKeyframe on a quaternion node**: a Rotate X / Y / Z key set at another time (`-time`) keeps
+  the other two axes as the rotation's curves have them at that time, like Maya, where a key on one Rotate
+  attribute leaves the other two alone. It keyed them as the node was at the current time.
 - **Script commands on a joint in skeleton Edit mode**: `setAttr`, `move` and `xform -t` on a joint's Translate move
   the joint itself and the joints below it, like the Translate fields of that mode, and `getAttr` reads the value
   back (they wrote a value that showed only after leaving the mode). With no name they take the picked joint, not

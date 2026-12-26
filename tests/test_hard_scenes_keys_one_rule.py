@@ -285,11 +285,9 @@ def _open_translate_key_step_names():
     return all(out)
 
 
-def _open_quaternion_key_at_another_time():
-    """A quaternion node between two rotation keys. Rotate Z keyed with -value keys the same rotation as Key Selected
-    but as a unit quaternion (Key Selected keys the four numbers the curves give at that time, which are shorter than
-    1); keyed with -time 5 -value from time 1 it keys the whole rotation with the other two axes as they are at
-    time 1, not as their curves are at time 5."""
+def _quaternion_between(run_extra=None):
+    """A quaternion node between two rotation keys (45 degrees about X at 1, 180 degrees about X at 10), the time at 5: what
+    each Rotate Z key entry leaves, and the (w, x) each keyed at 5."""
     def setup():
         _two_keys()
         ob = bpy.data.objects["pCube1"]
@@ -297,23 +295,43 @@ def _open_quaternion_key_at_another_time():
         ob.rotation_quaternion = (0.0, 1.0, 0.0, 0.0)          # 180 degrees about X at 10
         hs.time_keys.set_key(bpy.context)
         bpy.context.scene.frame_set(5)
-    got = _run(hs.quaternion, _between("rz"), setup)
+    entries = dict(_between("rz"), **(run_extra or {}))
+    got = _run(hs.quaternion, entries, setup)
 
     def w_x(name):
         res = got[name]
         return tuple(next(k[1] for k in res[f"pCube1Action|rotation_quaternion[{i}]"] if k[0] == 5.0) for i in (0, 1))
+    return got, w_x
+
+
+def _open_quaternion_key_with_a_value():
+    """Rotate Z keyed with -value keys the same rotation as Key Selected but as a unit quaternion (Key Selected keys
+    the four numbers the curves give at that time, which are shorter than 1). Maya has no such node."""
+    got, w_x = _quaternion_between()
     return (hs.groups(got) == [["Channel Box Key Selected", "setKeyframe -at"],
-                               ["setKeyframe -at -value", "setKeyframe -at -time 5 -value"],
-                               ["setKeyframe -at -time 5 -value from time 1"]]
-            and w_x("setKeyframe -at") == (0.5386, 0.6401) and w_x("setKeyframe -at -value") == (0.6438, 0.7652)
-            and w_x("setKeyframe -at -time 5 -value from time 1") == (0.9239, 0.3827))
+                               ["setKeyframe -at -value", "setKeyframe -at -time 5 -value",
+                                "setKeyframe -at -time 5 -value from time 1"]]
+            and w_x("setKeyframe -at") == (0.5386, 0.6401) and w_x("setKeyframe -at -value") == (0.6438, 0.7652))
+
+
+def test_a_quaternion_rotate_key_at_another_time_keeps_the_other_axes_of_that_time():
+    """Rotate Z keyed with -time 5 from time 1, with -value and without: the other two axes are what the rotation's
+    curves give at 5, not what the node has at time 1. Like Maya, where a key on one Rotate attribute leaves the
+    other two curves alone. Without -value Rotate Z takes its value now."""
+    def no_value():
+        bpy.context.scene.frame_set(1)
+        cmds.setKeyframe("pCube1", at="rz", t=5)
+    got, w_x = _quaternion_between({"setKeyframe -at -time 5 from time 1": no_value})
+    hs.reset()
+    assert w_x("setKeyframe -at -time 5 -value from time 1") == (0.6438, 0.7652), got
+    assert w_x("setKeyframe -at -time 5 from time 1") == (0.6438, 0.7652), got
 
 
 OPEN = {
     "setKeyframe -time / -value on a node in animation layers is refused": _open_layer_time_value,
     "Set Key on Translate and a nonkeyable Translate channel": _open_translate_keys_and_a_nonkeyable_channel,
     "Shift+W / E / R and their menu items name the undo step differently": _open_translate_key_step_names,
-    "a quaternion node's Rotate key set from another time": _open_quaternion_key_at_another_time,
+    "a quaternion node's Rotate key set with -value is a unit quaternion": _open_quaternion_key_with_a_value,
 }
 
 
