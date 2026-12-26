@@ -148,6 +148,63 @@ def test_handles_selection_and_display_rules():
     assert not len(gh.Handles(_ctx([fc], _space(show_handles=False)), _space(show_handles=False), region))
 
 
+def test_shift_click_adds_the_handle_of_another_selected_key():
+    """#1040: first and last key selected (On Active Keys), a click on the first key's right handle, then Shift +
+    click on the last key's right handle: both handles are selected and one drag moves both. No key is selected."""
+    fc = _curve()
+    weights.set_weighted(fc, False)
+    weights.third_arms(fc)
+    kps = fc.keyframe_points
+    for i in (0, 2):                                   # Blender sets a selected key's handle flags too
+        kps[i].select_control_point = kps[i].select_left_handle = kps[i].select_right_handle = True
+    space, region = _space(use_only_selected_keyframe_handles=True), _region()
+    ctx = _ctx([fc], space)
+
+    def state():
+        h = gh.Handles(ctx, space, region)
+        shown = sorted({int(k) for k in h.keys})
+        sel = sorted((int(h.keys[i]), int(h.sides[i])) for i in range(len(h)) if h.selected[i])
+        return h, shown, sel, [bool(kp.select_control_point) for kp in kps]
+
+    def row(h, key, side):
+        return next(i for i in range(len(h)) if h.keys[i] == key and h.sides[i] == side)
+
+    gk._kept.clear()
+    h, shown, sel, keys = state()
+    assert (shown, sel, keys) == ([0, 2], [], [True, False, True]), (shown, sel, keys)
+    assert drag.select_row(ctx, h, row(h, 0, 1), 'SET')
+    h, shown, sel, keys = state()
+    # only that handle is selected; the last key's handles are still shown, so they can be clicked
+    assert (shown, sel, keys) == ([0, 2], [(0, 1)], [False, False, False]), (shown, sel, keys)
+    assert drag.select_row(ctx, h, row(h, 2, 1), 'TOGGLE')
+    h, shown, sel, keys = state()
+    assert (shown, sel, keys) == ([0, 2], [(0, 1), (2, 1)], [False, False, False]), (shown, sel, keys)
+    # a click on a handle that is already selected keeps both; the drag moves both
+    assert not drag.select_row(ctx, h, row(h, 0, 1), 'SET')
+    rows = [i for i in range(len(h)) if h.selected[i]]
+    d = drag.Drag(SimpleNamespace(region=region), h, rows)
+    assert sorted((it["i"], it["side"]) for it in d.items) == [(0, 1), (2, 1)]
+    before = [tuple(kps[i].handle_right) for i in (0, 2)]
+    d.apply(0.0, 30.0)
+    d.finish()
+    for i, old in zip((0, 2), before):
+        assert kps[i].handle_right[1] > old[1] + 0.1, (i, old, tuple(kps[i].handle_right))
+    # Shift + click again takes the second handle out
+    h = state()[0]
+    assert drag.select_row(ctx, h, row(h, 2, 1), 'TOGGLE')
+    assert state()[2] == [(0, 1)]
+    # selecting a key ends it: only that key's handles show
+    kps[1].select_control_point = kps[1].select_left_handle = kps[1].select_right_handle = True
+    kps[0].select_right_handle = False
+    assert state()[1] == [1] and not gk._kept
+    # with nothing selected no handle shows
+    kps[2].select_control_point = True
+    drag.select_row(ctx, state()[0], row(state()[0], 1, 0), 'SET')
+    assert state()[1] == [1, 2]
+    drag.deselect_all(ctx)
+    assert state()[1] == [] and not gk._kept
+
+
 def test_pick_nearest_end():
     fc = _curve()
     weights.set_weighted(fc, False)

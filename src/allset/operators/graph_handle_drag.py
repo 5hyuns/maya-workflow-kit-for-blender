@@ -6,6 +6,8 @@ While the kit draws a Graph Editor's handles, Blender's own handle picking is of
 - a left press on a handle end (closer than any key) selects that handle: plain / Ctrl = only it (a handle that is
   already selected keeps the selection, so several drag together), Shift = toggle, Ctrl+Shift = add; a drag from
   there moves every selected handle. Anywhere else the press passes through to the Graph Editor's own click.
+  With several keys selected, a plain click on one handle leaves the other keys' handles shown (not selected), so a
+  Shift + click adds one of them, like Maya; they go when a key is selected or nothing is.
 - a middle drag with the Move Keys or Rotate Tangents tool and selected handles but no selected key moves those
   handles; with Shift (``length``) only the length of a weighted tangent changes, by the drag along the axis its first
   3 px pick, and a non-weighted tangent stays as it is.
@@ -301,6 +303,10 @@ def select_row(context, handles, row, mode):
     if mode == 'SET' and was:
         return False                    # an already selected handle keeps the selection
     if mode == 'SET':
+        # the handles shown now stay shown (On Active Keys hides a deselected key's handles), so a Shift + click
+        # can add the handle of another key that was selected
+        from ..ui import graph_keys_draw
+        graph_keys_draw.keep_shown(getattr(context, "visible_fcurves", None) or ())
         deselect_all(context)
     if kp.select_control_point:         # the key's own selection would carry both handles along
         kp.select_control_point = False

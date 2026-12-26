@@ -20,6 +20,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   of the picked objects' own.
 - **Graph Editor channel list** (#1039): Shift + click picks every row from the last clicked row to the clicked one,
   like Maya, not only the two clicked rows; Ctrl + Shift + click adds that range to the picked rows.
+- **Graph Editor tangent handles** (#1040): with several keys selected, a click on one key's handle leaves the other
+  keys' handles shown, so a Shift + click on a second handle adds it and both can be dragged together, like Maya. The
+  Shift + click used to select every key of the curve.
 
 ## [0.35.0] — 2026-12-25
 

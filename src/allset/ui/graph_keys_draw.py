@@ -86,6 +86,31 @@ def _bezier():
 _ENUM = {}
 
 
+# Keys whose tangent handles stay shown after a click on one handle took their selection away (View > Tangents > On
+# Active Keys): F-curve pointer -> (key count, key indices). A Shift + click can then add another of those handles.
+_kept = {}
+
+
+def keep_shown(fcurves):
+    """Remember the keys of ``fcurves`` that are selected or have a selected handle (also the ones already kept):
+    their handles stay shown once a click on one handle deselects the rest (``Keys.kept_shown``)."""
+    for fc in fcurves:
+        n = len(fc.keyframe_points)
+        if not n:
+            continue
+        on = np.zeros(n, dtype=bool)
+        flag = np.zeros(n, dtype=bool)
+        for name in ("select_control_point", "select_left_handle", "select_right_handle"):
+            fc.keyframe_points.foreach_get(name, flag)
+            on |= flag
+        count, old = _kept.get(fc.as_pointer(), (0, ()))
+        picked = set(int(i) for i in np.nonzero(on)[0]) | (set(old) if count == n else set())
+        if picked:
+            _kept[fc.as_pointer()] = (n, tuple(sorted(picked)))
+        else:
+            _kept.pop(fc.as_pointer(), None)
+
+
 class Keys:
     """The keys Blender draws in one Graph Editor, read once: the curves Blender lists as visible whose keys it draws
     (``draws_keys``), every curve's keys one after another, positions in view space (frame, display value: NLA tweak
@@ -160,9 +185,25 @@ class Keys:
             left[first] = self.bezier[first]
         right = self.bezier.copy()
         if near_selected:
-            any_sel = self.select | self.select_left | self.select_right
+            any_sel = self.select | self.select_left | self.select_right | self.kept_shown()
             left, right = left & any_sel, right & any_sel
         return left, right
+
+    def kept_shown(self):
+        """Per key: its handles stay shown after a click on another key's handle (``keep_shown``). Kept while only
+        handles are selected: a selected key, or no selected handle at all, drops them."""
+        mask = np.zeros(len(self.select), dtype=bool)
+        if not _kept:
+            return mask
+        if self.select.any() or not (self.select_left.any() or self.select_right.any()):
+            _kept.clear()
+            return mask
+        for i, fc in enumerate(self.fcurves):
+            count, picked = _kept.get(fc.as_pointer(), (0, ()))
+            a, b = int(self.start[i]), int(self.start[i + 1])
+            if count == b - a:
+                mask[[a + k for k in picked]] = True
+        return mask
 
     def handle_rows(self, left_on, right_on):
         """(key index, side) of the shown handles in Blender's order: per curve its left handles, then its right
@@ -225,6 +266,7 @@ def _on_depsgraph(*_args):
 def _on_load(*_args):
     _nav["gen"] += 1
     _nav["keys"].clear()
+    _kept.clear()
 
 
 def key_points(context, space, keys=None):
@@ -600,4 +642,5 @@ def unregister():
             handlers.remove(fn)
     _nav["keys"].clear()
     _drag.clear()
+    _kept.clear()
     _ring_index.clear()
