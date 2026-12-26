@@ -157,14 +157,17 @@ def transform(context, texts, relative):
     elif context.mode == 'POSE':
         # the picked joints, a parent before the joints below it
         nodes = sorted(cb.targets(context), key=lambda pb: len(pb.parent_recursive))
+    elif context.mode == 'EDIT_ARMATURE' and kind == 'MOVE':
+        return _move_edit_joints(context, vals, relative)
     else:
         _say("The Input Line transforms objects, or mesh components in edit mode.")
         return 0
+    if kind == 'MOVE':
+        context.view_layer.update()         # world positions as they are now
     for node in nodes:
         if kind == 'MOVE':
-            _move_node(node, vals, relative)
-            if context.mode == 'POSE':
-                context.view_layer.update()     # the joints below are placed from this one's new matrix
+            _move_node(node, vals, relative, context)
+            context.view_layer.update()     # the nodes below are placed from this one's new matrix
             continue
         for a, v in vals:
             key = ("rx", "ry", "rz")[a] if kind == 'ROTATE' else ("sx", "sy", "sz")[a]
@@ -175,29 +178,40 @@ def transform(context, texts, relative):
     return len(nodes)
 
 
-def _move_node(node, vals, relative):
-    """Move an object or a joint in world axes. Only its Translate changes, and a locked Translate channel keeps its
-    value."""
+def _move_node(node, vals, relative, context=None):
+    """Move an object or a joint in world axes: an absolute value places its pivot (a joint: its position) on that
+    axis. Only its Translate changes, through the world placement owner (``cb_nodes.moved_translate``) and the
+    Channel Box's value entry: a locked Translate channel keeps its value, Auto Key keys a changed channel that has
+    keys, and a child joint held at its parent's end is freed so the value moves it."""
     from . import channel_box as cb
-    held = [(key, cb.get_value(node, key)) for key in ("tx", "ty", "tz") if cb.is_locked(node, key)]
-    if len(held) == 3:
-        return
-    joint = cb.is_bone(node)
-    world = node.id_data.matrix_world @ node.matrix if joint else node.matrix_world.copy()
-    t = world.translation.copy()
+    from . import cb_nodes
+    here = cb_nodes.world_position(node, pivot=True)
+    delta = Vector()
     for a, v in vals:
-        t[a] = t[a] + v if relative else v
-    world.translation = t
-    kept = {attr: tuple(getattr(node, attr)) for attr in ("rotation_euler", "rotation_quaternion",
-                                                          "rotation_axis_angle", "scale")}
-    if joint:
-        node.matrix = node.id_data.matrix_world.inverted_safe() @ world
-    else:
-        node.matrix_world = world
-    for attr, value in kept.items():
-        setattr(node, attr, value)
-    for key, value in held:
-        cb.set_value(node, key, value)
+        delta[a] = v if relative else v - here[a]
+    new = cb_nodes.moved_translate(node, delta)
+    for key, value in zip(("tx", "ty", "tz"), new):
+        if abs(value - cb.get_value(node, key)) > 1e-9:
+            cb.enter_value(node, key, value, context)
+
+
+def _move_edit_joints(context, vals, relative):
+    """Skeleton Edit mode: the picked joints move in world axes through their Translate, like the Channel Box's
+    Translate fields there (``joint_edit.move_joint_world``); a parent before the joints below it."""
+    from ..operators import joint_edit
+    done = 0
+    for ob in context.objects_in_mode_unique_data or ():
+        if ob.type != 'ARMATURE':
+            continue
+        picked = [eb for eb in picked_joints(context) if eb.id_data == ob.data]
+        for eb in sorted(picked, key=lambda b: len(b.parent_recursive)):
+            here = ob.matrix_world @ eb.head
+            delta = Vector()
+            for a, v in vals:
+                delta[a] = v if relative else v - here[a]
+            joint_edit.move_joint_world(ob, eb, delta, joint_edit.preserve_children())
+            done += 1
+    return done
 
 
 def _transform_components(context, kind, vals, relative):
@@ -248,9 +262,9 @@ def rename(context, text):
     if name is None:
         _say(BAD_NAME.format(text.strip()))
         return []
-    from . import cb_nodes
-    if cb_nodes.pose_armature(context):     # joints picked: the joints, like the Channel Box / AE / Outliner rename
-        return _rename_joints(cb_nodes.targets(context), name)
+    joints = picked_joints(context)
+    if joints is not None:      # joints picked: the joints, like the Channel Box / AE / Outliner rename
+        return _rename_joints(joints, name)
     ld = lead(context)
     obs = [o for o in context.selected_objects if o != ld]
     obs = ([ld] if ld is not None else []) + sorted(obs, key=lambda o: o.name)
@@ -265,27 +279,50 @@ def rename(context, text):
             new.append(number_hash(name, taken | set(new)))
     else:
         new = rename_plan(name, obs, taken)
-    old = [ob.name for ob in obs]
-    for ob in obs:                      # free the old names first (two selected objects may swap)
-        ob.name = f"__allset_tmp_{ob.as_pointer()}"
-    # the rename rule of every entry (the shape follows)
-    return [naming.rename_object(ob, nm, old=was) for ob, was, nm in zip(obs, old, new)]
+    # the rename rule of every entry (the shapes follow; the old names are set aside first: two may swap)
+    return naming.rename_objects(obs, new)
+
+
+def picked_joints(context):
+    """The joints a rename is for (lead first), or None when objects are picked: the picked joints in Pose mode
+    (``cb_nodes.targets``), the picked joints of skeleton Edit mode (``joint_selection.edit_picks``)."""
+    from . import cb_nodes
+    if cb_nodes.pose_armature(context):
+        return cb_nodes.targets(context)
+    if context.mode == 'EDIT_ARMATURE':
+        from ..operators import joint_selection
+        out = []
+        for ob in context.objects_in_mode_unique_data or ():
+            if ob.type == 'ARMATURE':
+                ebs = ob.data.edit_bones
+                out += [ebs[n] for n in reversed(joint_selection.edit_picks(ob)) if n in ebs]
+        return out
+    return None
 
 
 def _rename_joints(bones, name):
-    """Rename the picked joints (lead first): one joint through the Channel Box name field's rename, several
-    like objects (the lead gets ``name``, the others the next free ``name<N>``)."""
+    """Rename the picked joints (lead first): one joint through the Channel Box name field's rename (in skeleton
+    Edit mode the Outliner's joint rename), several like objects (the lead gets ``name``, the others the next free
+    ``name<N>``)."""
     if not bones:
         _say("Rename: nothing is selected.")
         return []
     from . import channel_box
     if len(bones) == 1:
-        new = channel_box.rename_lead(bones[0], name)
+        if channel_box.is_bone(bones[0]):
+            new = channel_box.rename_lead(bones[0], name)
+        else:                           # skeleton Edit mode: the Outliner row's rename of that joint
+            from . import outliner_tree_edit
+            arm = next(o for o in bpy.context.objects_in_mode_unique_data if o.data == bones[0].id_data)
+            new = outliner_tree_edit.rename(('JOINT', arm.name, bones[0].name), name)
         return [new] if new is not None else []
     picked = {b.as_pointer() for b in bones}
     taken = {o.name for o in bpy.data.objects}
-    for arm in {b.id_data for b in bones}:
-        taken |= {pb.name for pb in arm.pose.bones if pb.as_pointer() not in picked}
+    for owner in {b.id_data for b in bones}:        # the skeleton object (Pose) or its data (Edit mode)
+        if isinstance(owner, bpy.types.Object):
+            taken |= {pb.name for pb in owner.pose.bones if pb.as_pointer() not in picked}
+        else:
+            taken |= {eb.name for eb in owner.edit_bones if eb.as_pointer() not in picked}
     if name.endswith("#"):
         new = []
         for _b in bones:
@@ -343,8 +380,8 @@ def _axis_setter(axis):
 
 def _get_text(self):
     if self.mode == 'RENAME':
-        from . import cb_nodes
-        ob = cb_nodes.lead(bpy.context) if cb_nodes.pose_armature(bpy.context) else lead(bpy.context)
+        joints = picked_joints(bpy.context)
+        ob = lead(bpy.context) if joints is None else (joints[0] if joints else None)
         return ob.name if ob is not None else ""
     return self.get("pending", "")
 

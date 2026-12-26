@@ -252,6 +252,18 @@ def set_joint_translate(ob, eb, t, preserve=False):
     return True
 
 
+def move_joint_world(ob, eb, delta, preserve=False):
+    """Move joint ``eb`` of skeleton ``ob`` (Edit mode) by the world vector ``delta``, through its Translate
+    (``set_joint_translate``: the subtree follows unless ``preserve``, every Maya frame stays). True when it moved."""
+    from mathutils import Vector
+    head = eb.head + ob.matrix_world.to_3x3().inverted_safe() @ Vector(delta)
+    if eb.parent is None:
+        t = ob.matrix_basis @ head
+    else:
+        t = joint_frames.translate_frame(eb.parent, ob).transposed() @ (head - eb.parent.head)
+    return set_joint_translate(ob, eb, t, preserve)
+
+
 def lead_joint(context=None):
     ob = _edit_armature(context or bpy.context)
     if ob is None:

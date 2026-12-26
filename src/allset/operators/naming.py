@@ -68,12 +68,12 @@ def follow_shape(old, old_shape, new):
     return f"{new}Shape"
 
 
-def rename_object(ob, name, shape=True, old=None):
+def rename_object(ob, name, shape=True, old=None, old_shape=None):
     """Maya rename of a transform (one rule for every entry: Channel Box, Attribute Editor, Outliner, the Status
     Line input, maya.cmds rename): ``name`` is already a valid Maya name; one another node (or a startup camera) has
-    gets its base's next number (pCube2 -> "pCube1" stays pCube2, "top" -> top1); a single-user shape follows
-    (``follow_shape``). ``old``: the transform's name before the rename when the caller has already set it aside
-    (several nodes renamed at once). Returns the new name."""
+    gets its base's next number (pCube2 -> "pCube1" stays pCube2, "top" -> top1); a single-user
+    shape follows (``follow_shape``). ``old`` / ``old_shape``: the transform's and its shape's name before the rename
+    when the caller has already set them aside (several nodes renamed at once). Returns the new name."""
     taken = {o.name for o in bpy.data.objects if o != ob} | set(STARTUP_NAMES)
     if ob.name in STARTUP_NAMES:
         taken.discard(ob.name)
@@ -82,8 +82,26 @@ def rename_object(ob, name, shape=True, old=None):
     data = ob.data
     if shape and data is not None and data.users == 1 and getattr(data, "library", None) is None \
             and hasattr(data, "name"):
-        data.name = follow_shape(old, data.name, ob.name)
+        data.name = follow_shape(old, data.name if old_shape is None else old_shape, ob.name)
     return ob.name
+
+
+def rename_objects(obs, names):
+    """``rename_object`` for several transforms at once (the Status Line input with several nodes picked): the old
+    names of the transforms and of their shapes are set aside first, so two of them can swap names and a shape can
+    take the name another picked node's shape had. Returns the new names."""
+    old = [ob.name for ob in obs]
+    shapes = []
+    for ob in obs:
+        data = ob.data
+        own = data is not None and data.users == 1 and getattr(data, "library", None) is None \
+            and hasattr(data, "name")
+        shapes.append(data.name if own else None)
+        ob.name = f"__allset_tmp_{ob.as_pointer()}"
+        if own:
+            data.name = f"__allset_tmp_{data.as_pointer()}"
+    return [rename_object(ob, name, old=was, old_shape=was_shape)
+            for ob, name, was, was_shape in zip(obs, names, old, shapes)]
 
 
 def orphan(idb):
