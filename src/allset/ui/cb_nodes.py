@@ -315,6 +315,40 @@ def set_rotate_order(node, order):
         node.rotation_euler = values
 
 
+# --- world placement: one owner for "put this node at a world point" (the Status Line input, the script commands
+# move and xform -ws) -------------------------------------------------------------------------------------------------
+
+def _translate_frame(node):
+    """The 3x3 matrix that takes a change of ``node``'s own location (an object's, a joint's bone location) to
+    world space: everything above it (parent, parent inverse, the skeleton, the joints above)."""
+    own = node.matrix_basis.inverted_safe()
+    if is_bone(node):
+        return (node.id_data.matrix_world @ node.matrix @ own).to_3x3()
+    return (node.matrix_world @ own).to_3x3()
+
+
+def world_position(node, pivot=False):
+    """World position of ``node`` (Blender length): an object's Translate point (``pivot``: its pivot, the Translate
+    point plus the kit's pivot offset), a joint's position. The view layer must be up to date."""
+    if is_bone(node):
+        return node.id_data.matrix_world @ node.matrix.translation
+    here = node.matrix_world.translation.copy()
+    if not pivot:
+        from mathutils import Vector
+        here -= _translate_frame(node) @ Vector(node.delta_location)
+    return here
+
+
+def moved_translate(node, delta):
+    """Translate X / Y / Z (Blender length, the Channel Box values) ``node`` has once it is moved by the world
+    vector ``delta``: an object's, or a joint's (root or child, ``joint_translate``). The caller writes them with
+    ``write_channel``, so a locked channel keeps its value and a child joint held at its parent's end is freed, like
+    every other Translate entry. The view layer must be up to date."""
+    from mathutils import Vector
+    location = Vector(node.location) + _translate_frame(node).inverted_safe() @ Vector(delta)
+    return joint_translate(node, location) if is_bone(node) else location
+
+
 def bone_selected(pb):
     return pb.select                    # 5.x: the selection is on the pose bone (Bone.select is gone)
 
