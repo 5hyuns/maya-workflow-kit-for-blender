@@ -46,6 +46,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Load), with the script command `file -open -executeScriptNodes false` or a new scene made by a script, the Maya
   layout keeps its Status Line and Shelf. They turned into empty Image Editors before, for files saved in plain
   Blender and from the Maya layout alike.
+- **A command run by its hotkey leaves what its menu item leaves**: the undo step is named after the menu item
+  (Shift+W reads "Undo: Set Key on Translate", H "Undo: Toggle Show/Hide", Ctrl+Shift+W "Undo: Insert Key on
+  Translate"; before, the key's step had the operator's general name such as "Set Key" or "Maya Visibility"), Edit >
+  Repeat and Recent Commands show the same name and G runs the command the way the menu item does, and Echo All
+  Commands writes the command for a key too. Grow, Shrink, Duplicate and Group by key still leave what G repeats as
+  it was, like Maya.
+- **Menu items whose name holds a slash** keep the whole name in the undo text and in Edit > Repeat: "Delete
+  Edge/Vertex", "Object/Component", "Toggle Show/Hide", "Soften/Harden Edges" (they were cut to the part after the
+  last slash).
 
 ## [0.35.0] — 2026-12-25
 
