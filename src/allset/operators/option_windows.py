@@ -368,8 +368,9 @@ def _record(window, context, res):
     action = menu_map.MAP.get(path) if path else window.match
     if action is None:
         return
+    from ..ui import menu_tree
     from . import repeat_maya
-    repeat_maya.record(path.rsplit("/", 1)[-1] if path else window.title, action, path, context)
+    repeat_maya.record(menu_tree.label_of(path) if path else window.title, action, path, context)
 
 
 def _apply_update(window):
@@ -523,6 +524,13 @@ def draw_missing(window, layout):
             sub.label(text="    " + i18n.iface(name), translate=False)
 
 
+def generic_label(item):
+    """The command name the generic option window shows for menu item ``item`` (its title "<name> Options" and its
+    command button): the item's own label without the dots of a "..." item."""
+    from ..ui import menu_tree
+    return menu_tree.label_of(item).rstrip(".")
+
+
 class ALLSET_OT_option_generic(bpy.types.Operator):
     """Option box of a Maya command whose settings Blender has no equivalent for: the window says so and runs
     the command (Maya: every option box opens a window)"""
@@ -538,7 +546,7 @@ class ALLSET_OT_option_generic(bpy.types.Operator):
         if text:                    # Maya opens no window for these: its Help Line warning
             self.report({'WARNING'}, text)
             return {'CANCELLED'}
-        label = self.item.rsplit("/", 1)[-1].rstrip(".").split("#")[0]
+        label = generic_label(self.item)
         return context.window_manager.invoke_props_dialog(self, width=400, title=f"{label} Options",
                                                           confirm_text=label)
 

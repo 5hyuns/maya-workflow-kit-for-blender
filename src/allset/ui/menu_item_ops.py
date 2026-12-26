@@ -12,7 +12,7 @@ from bpy.props import BoolProperty, StringProperty
 from .. import i18n, results, undo_steps
 from . import menu_map, notices, option_click
 from .menu_option_box import BOX_TIP, modifier_held
-from .menu_tree import OPTION_BOXES
+from .menu_tree import OPTION_BOXES, label_of
 
 
 def op_polls(target):
@@ -31,8 +31,8 @@ _WHAT = {"mesh": "mesh components (vertices, edges or faces)", "curve": "curve p
 
 def maya_warning(path, target, label=None):
     """Maya-style warning for an item Blender can't run on this selection (``label``: the command's name when it is
-    not the path's last part)."""
-    label = label or path.rsplit("/", 1)[-1]
+    not the menu item's)."""
+    label = label or label_of(path)
     what = _WHAT.get(target.split(".")[0], "what it works on")
     return f"{label}: select {what} first."
 
@@ -431,7 +431,7 @@ class ALLSET_OT_component_command(bpy.types.Operator):
         rule = menu_map.EDIT_MODE.get(self.item)
         if rule is None:
             return {'CANCELLED'}
-        kind, label = rule[0], self.item.rsplit("/", 1)[-1]
+        kind, label = rule[0], label_of(self.item)
         if kind == "warn":
             self.report({'WARNING'}, rule[1])
             return {'CANCELLED'}

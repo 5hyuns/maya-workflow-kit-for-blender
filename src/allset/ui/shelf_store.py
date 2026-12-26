@@ -154,8 +154,10 @@ def factory_count(shelf_id):
 
 
 def menu_label(path):
-    """The Maya menu item's label (the path's last part, without a "#n" duplicate suffix)."""
-    return path.split("#")[0].rsplit("/", 1)[-1]
+    """The Maya menu item's own label ("Delete Edge/Vertex" for Edit Mesh/Delete Edge/Vertex; no "#n" duplicate
+    suffix)."""
+    from .menu_tree import label_of
+    return label_of(path)
 
 
 def add_menu_item(context, path, shelf_id=None):

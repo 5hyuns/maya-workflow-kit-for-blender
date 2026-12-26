@@ -324,7 +324,8 @@ def _on_field(field):
             item = wm.allset_mme_item.strip()
             um.update_entry(menu, path, path=item)
             if item and e.get("label") in ("", NEW_LABEL):      # a new item takes the menu item's name
-                um.update_entry(menu, path, label=item.split("#")[0].rsplit("/", 1)[-1])
+                from ..ui import menu_tree
+                um.update_entry(menu, path, label=menu_tree.label_of(item))
         elif field == "shelf":
             found = parse_shelf(wm.allset_mme_shelf)
             if found is None:
