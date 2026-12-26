@@ -546,6 +546,24 @@ def draw_inputs(layout, ob):
     return True
 
 
+def draw_cache_file(col, context, md):
+    """The file rows of a cache modifier (an imported Alembic / USD cache), as Blender's own modifier panel has them:
+    the cache file with its path and a button that reads the file again, and Object Path as a search over the
+    objects in the file."""
+    col.template_ID(md, "cache_file", open="cachefile.open")
+    props = md.bl_rna.properties
+    cache = md.cache_file
+    path_label = attr_label(context, props["object_path"].name, "object_path")
+    if cache is None:
+        col.prop(md, "object_path", text=path_label)
+        return
+    row = col.row(align=True)
+    row.context_pointer_set("edit_cachefile", cache)     # the cache file Blender's reload operator works on
+    row.prop(cache, "filepath", text=attr_label(context, cache.bl_rna.properties["filepath"].name, "filepath"))
+    row.operator("cachefile.reload", text="", icon='FILE_REFRESH')
+    col.prop_search(md, "object_path", cache, "object_paths", text=path_label)
+
+
 def draw_history(layout, context, ob, md):
     """A history / deformer node tab: ``ob`` = the node the AE shows, ``md`` = its modifier (on ``ob``, or on the
     object a lattice / handle ``ob`` deforms)."""
@@ -565,7 +583,11 @@ def draw_history(layout, context, ob, md):
             row.menu("ALLSET_MT_ae_proximity_drivers", text="Manage Drivers")
         if md.type == 'ARMATURE' and hasattr(owner, "allset_skinning_method"):
             col.prop(owner, "allset_skinning_method")       # Maya skinCluster Skinning Method
-        for ident in ([] if drawn else modifier_props(md)):
+        idents = [] if drawn else modifier_props(md)
+        if "cache_file" in idents and "object_path" in idents:
+            draw_cache_file(col, context, md)
+            idents = [i for i in idents if i not in {"cache_file", "object_path"}]
+        for ident in idents:
             col.prop(md, ident, text=attr_label(context, md.bl_rna.properties[ident].name, ident))
     from .ae_nodes import modifier_tab_key
     name = md.name if owner == ob else modifier_tab_key(ob, md)

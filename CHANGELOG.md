@@ -55,6 +55,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Menu items whose name holds a slash** keep the whole name in the undo text and in Edit > Repeat: "Delete
   Edge/Vertex", "Object/Component", "Toggle Show/Hide", "Soften/Harden Edges" (they were cut to the part after the
   last slash).
+- **Attribute Editor tab of a cache modifier** (#1041): the tab of an imported Alembic / USD cache has the cache
+  file with its path, a button that reads the file again, and Object Path as a search over the objects in the file,
+  as Blender's own modifier panel has them. It showed the file and the path as two plain fields, with no way to
+  read a changed file again from the tab.
 
 ## [0.35.0] — 2026-12-25
 
