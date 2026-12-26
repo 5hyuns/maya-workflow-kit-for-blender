@@ -40,12 +40,27 @@ def set_root_translate(pb, t):
     pb.location = joint_location(pb, t)
 
 
+def edit_joint(pb):
+    """(skeleton object, edit bone) of joint ``pb`` while its skeleton is in Edit mode, else None: there a joint's
+    Translate is read and written on the joint itself (``operators/joint_edit``), the place the Channel Box's
+    Translate fields of that mode and the Status Line input use."""
+    arm = pb.id_data
+    if arm.mode != 'EDIT':
+        return None
+    eb = arm.data.edit_bones.get(pb.name)
+    return (arm, eb) if eb is not None else None
+
+
 def joint_translate(pb, location=None):
     """Maya Translate X / Y / Z of joint ``pb`` (Blender length): a root joint's position (``root_translate``); a child
     joint's offset from its parent in the parent's Maya frame (``joint_frames.translate_frame``), with its pose offset
     (a joint the parent's X points at reads 3 0 0, like Maya's Joint Tool chain). ``joint_edit.joint_translate`` shows the same in Edit mode; posing
     the parent does not change it, like Maya. ``location``: the Translate the joint has with that bone location (a
-    key's), instead of its location now."""
+    key's), instead of its location now. In skeleton Edit mode: the joint's Translate there (``edit_joint``)."""
+    edit = edit_joint(pb) if location is None else None
+    if edit is not None:
+        from ..operators import joint_edit
+        return joint_edit.joint_translate(edit[1], edit[0])
     if pb.parent is None:
         return root_translate(pb, location)
     from ..operators import joint_frames
@@ -69,7 +84,13 @@ def joint_location(pb, t):
 
 def set_joint_translate(pb, t):
     """Move joint ``pb`` (its pose offset) so ``joint_translate`` reads ``t`` (Blender length). A child joint held at
-    its parent's end is freed so the value moves it, like Maya (``joint_free``)."""
+    its parent's end is freed so the value moves it, like Maya (``joint_free``). In skeleton Edit mode the joint itself
+    moves and the joints below follow (``joint_edit.set_joint_translate``, Preserve Children as set there)."""
+    edit = edit_joint(pb)
+    if edit is not None:
+        from ..operators import joint_edit
+        joint_edit.set_joint_translate(edit[0], edit[1], t, joint_edit.preserve_children())
+        return
     pb.location = joint_location(pb, t)
     from ..operators import joint_free
     joint_free.request(pb)
@@ -331,6 +352,9 @@ def world_position(node, pivot=False):
     """World position of ``node`` (Blender length): an object's Translate point (``pivot``: its pivot, the Translate
     point plus the kit's pivot offset), a joint's position. The view layer must be up to date."""
     if is_bone(node):
+        edit = edit_joint(node)
+        if edit is not None:
+            return edit[0].matrix_world @ edit[1].head
         return node.id_data.matrix_world @ node.matrix.translation
     here = node.matrix_world.translation.copy()
     if not pivot:
@@ -345,6 +369,10 @@ def moved_translate(node, delta):
     ``write_channel``, so a locked channel keeps its value and a child joint held at its parent's end is freed, like
     every other Translate entry. The view layer must be up to date."""
     from mathutils import Vector
+    edit = edit_joint(node) if is_bone(node) else None
+    if edit is not None:
+        from ..operators import joint_edit
+        return joint_edit.moved_translate(edit[0], edit[1], delta)
     location = Vector(node.location) + _translate_frame(node).inverted_safe() @ Vector(delta)
     return joint_translate(node, location) if is_bone(node) else location
 
