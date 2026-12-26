@@ -222,9 +222,9 @@ def for_this_blender(action):
 
 def _label(action, path):
     if path:
-        return path.split("#")[0].rsplit("/", 1)[-1]
+        return menu_tree.label_of(path)       # the item's own label, which may hold a slash ("Delete Edge/Vertex")
     if _is_item(action):
-        return action[1].rsplit("/", 1)[-1]
+        return menu_tree.label_of(action[1])
     try:
         target = menu_map.normalize(action)[1]
     except (TypeError, ValueError, IndexError):
