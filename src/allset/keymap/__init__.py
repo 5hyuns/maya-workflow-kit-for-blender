@@ -606,9 +606,13 @@ def register():
         bpy.utils.register_class(cls)
     if wants_maya_keys():
         activate()
+    from .. import after_steps
+    after_steps.route()           # every Maya mode operator is registered by now
 
 
 def unregister():
+    from .. import after_steps
+    after_steps.unroute()
     try:
         deactivate()
     except (ReferenceError, RuntimeError):

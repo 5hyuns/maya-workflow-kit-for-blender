@@ -145,20 +145,24 @@ def step_of(pointer):
     return _by_pointer.get(pointer)
 
 
-def operator_step(op):
+def operator_step(op, name=None):
     """A kit operator reported a result: Blender pushes its step (named ``bl_label``) when it finishes, if it is the
-    outer call of an UNDO operator. Returns the step's serial number (``step_id``), or None."""
+    outer call of an UNDO operator. Returns the step's serial number (``step_id``), or None. ``name``: Maya's name
+    of the step (the menu item of the command a key ran, ``after_steps``), also for a step already counted."""
     from .. import undo_steps
     if undo_steps.depth() > 0:            # inside a Maya command: that command pushes the one step
         return None
     try:
         if 'UNDO' not in op.bl_options:
             return None
-        name, p = op.bl_label, op.as_pointer()
+        name, p = name or op.bl_label, op.as_pointer()
     except (AttributeError, ReferenceError, TypeError):
         return None
     if p in _seen or p in _claimed:       # a second result from the same run
-        return _by_pointer.get(p)
+        sid = _by_pointer.get(p)
+        if sid in _ids:
+            _stack[_ids.index(sid)] = name
+        return sid
     _scan()
     _claimed.add(p)                       # it registers after it finishes: don't count it twice
     _looked[0] = None
