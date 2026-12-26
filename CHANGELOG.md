@@ -24,10 +24,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Script command setKeyframe**: a key set with `-time` or `-value` gets the same tangents as a key set with S at that
   time (it took Blender's own automatic handles before), on objects and joints; after setKeyframe on a node in
   animation layers the attribute keeps its value (it read the selected layer's own value until the next update).
-- **Script commands on joints**: `move`, `rotate`, `scale`, `xform -t` / `-ro` / `-s` (also `-ws` and `-r`) and
-  `rename` take a joint, named or picked, like Maya. They write the joint's Translate / Rotate / Scale the way the
-  Channel Box does (a locked channel keeps its value, the joints below follow, Auto Key keys a keyed channel); with a
-  joint picked and no name they change that joint, not the skeleton object.
+- **Script commands on joints**: `move`, `rotate`, `scale`, `xform -t` / `-ro` / `-s` and `rename` take a joint, named
+  or picked. An absolute `move`, `rotate` or `xform` puts the joint where Maya puts it and the joints below follow; a
+  relative rotation (`rotate -r`, `xform -r -ro`) adds to each Rotate channel. They write the joint's Translate /
+  Rotate / Scale the way the Channel Box does (a locked channel keeps its value, Auto Key keys a keyed channel); with
+  a joint picked and no name they change that joint, not the skeleton object.
 - **Status Line input on joints**: an absolute or relative Move value moves a child joint that sat on its parent's
   end, and in skeleton Edit mode the Move values and Rename work on the picked joint. Auto Key keys the Translate
   channels a Move value changed.
@@ -55,9 +56,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **A command run by its hotkey leaves what its menu item leaves**: the undo step is named after the menu item
   (Shift+W reads "Undo: Set Key on Translate", H "Undo: Toggle Show/Hide", Ctrl+Shift+W "Undo: Insert Key on
   Translate"; before, the key's step had the operator's general name such as "Set Key" or "Maya Visibility"), Edit >
-  Repeat and Recent Commands show the same name and G runs the command the way the menu item does, and Echo All
-  Commands writes the command for a key too. Grow, Shrink, Duplicate and Group by key still leave what G repeats as
-  it was, like Maya.
+  Repeat and Recent Commands show the same name, and Echo All Commands writes the command for a key too. Grow,
+  Shrink, Duplicate and Group by key still leave what G repeats as it was, like Maya.
 - **Menu items whose name holds a slash** keep the whole name in the undo text and in Edit > Repeat: "Delete
   Edge/Vertex", "Object/Component", "Toggle Show/Hide", "Soften/Harden Edges" (they were cut to the part after the
   last slash).
