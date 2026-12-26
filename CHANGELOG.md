@@ -5,6 +5,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+### Fixed
+- **Script command setKeyframe**: a key set with `-time` or `-value` gets the same tangents as a key set with S at that
+  time (it took Blender's own automatic handles before), on objects and joints; after setKeyframe on a node in
+  animation layers the attribute keeps its value (it read the selected layer's own value until the next update).
+
 ## [0.35.0] — 2026-12-25
 
 ### Added

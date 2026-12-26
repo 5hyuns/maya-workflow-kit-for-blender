@@ -183,7 +183,12 @@ def refresh(touched):
     scene = bpy.context.scene
     frame = scene.frame_current + scene.frame_subframe
     cb = _cb()
+    from ..operators import anim_layers
     for ob, key in touched:
+        if anim_layers.has_layers(ob.id_data):
+            # the key went onto the selected animation layer, solved so that the attribute keeps the value it has
+            # (``cb_values.keyframe_index``); that layer's curve alone is not the attribute's value
+            continue
         if cb.joint_curve_indices(ob, key) is not None:     # a joint's Translate / Rotate / Scale: its bone curves
             vals = getattr(ob, cb.joint_curve_path(key))
             for c in cb.channel_fcurves(ob, key):
@@ -310,9 +315,11 @@ def insert_key(ob, key, frame, value=None, breakdown=False):
     kp = _point_at(fc, frame) if fc is not None else None
     if kp is not None and abs(kp.co.y - internal) > 1e-9:
         _move_value(kp, internal)
-    graph_key_menu.after_insert(ob, path, idx, frame)
     if fc is not None:
         fc.update()
+    # the default tangents last, like the S key's key (``cb_values.keyframe_index``): the key and the keys next to it
+    # get the same tangents whether the key came with -time / -value or not
+    graph_key_menu.after_insert(ob, path, idx, frame)
     return True
 
 
@@ -334,9 +341,9 @@ def _insert_joint_key(ob, key, frame, value, keytype):
         kp = _point_at(fc, frame) if fc is not None else None
         if kp is not None:
             _move_value(kp, loc[i])
-        graph_key_menu.after_insert(ob, path, i, frame)
         if fc is not None:
             fc.update()
+        graph_key_menu.after_insert(ob, path, i, frame)       # last, like the S key's key
         done = True
     if done and path == "location":
         from ..operators import joint_free
