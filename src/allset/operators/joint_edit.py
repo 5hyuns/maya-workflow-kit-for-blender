@@ -213,10 +213,21 @@ def joint_translate(eb, ob=None):
     """Maya translate of a joint in rest (Blender length, armature space): the head in the parent's Maya frame. A top
     joint's translate is its position through the skeleton object ``ob``'s own transform, in the kit's Z-up axes
     like every object Translate (the same numbers as the Pose-mode Channel Box, ``cb_nodes.root_translate``)."""
+    return translate_at(eb, eb.head, ob)
+
+
+def translate_at(eb, head, ob=None):
+    """The Maya translate joint ``eb`` has with its head at ``head`` (armature space, Blender length)."""
     if eb.parent is None:
-        return ob.matrix_basis @ eb.head if ob is not None else eb.head.copy()
+        return ob.matrix_basis @ head if ob is not None else head.copy()
     # = cb_nodes.joint_translate (Pose)
-    return joint_frames.translate_frame(eb.parent, ob).transposed() @ (eb.head - eb.parent.head)
+    return joint_frames.translate_frame(eb.parent, ob).transposed() @ (head - eb.parent.head)
+
+
+def moved_translate(ob, eb, delta):
+    """The Maya translate joint ``eb`` of skeleton ``ob`` has once it is moved by the world vector ``delta``."""
+    from mathutils import Vector
+    return translate_at(eb, eb.head + ob.matrix_world.to_3x3().inverted_safe() @ Vector(delta), ob)
 
 
 def _move_head(eb, head):
@@ -255,13 +266,7 @@ def set_joint_translate(ob, eb, t, preserve=False):
 def move_joint_world(ob, eb, delta, preserve=False):
     """Move joint ``eb`` of skeleton ``ob`` (Edit mode) by the world vector ``delta``, through its Translate
     (``set_joint_translate``: the subtree follows unless ``preserve``, every Maya frame stays). True when it moved."""
-    from mathutils import Vector
-    head = eb.head + ob.matrix_world.to_3x3().inverted_safe() @ Vector(delta)
-    if eb.parent is None:
-        t = ob.matrix_basis @ head
-    else:
-        t = joint_frames.translate_frame(eb.parent, ob).transposed() @ (head - eb.parent.head)
-    return set_joint_translate(ob, eb, t, preserve)
+    return set_joint_translate(ob, eb, moved_translate(ob, eb, delta), preserve)
 
 
 def lead_joint(context=None):
