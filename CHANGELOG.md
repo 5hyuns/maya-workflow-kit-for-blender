@@ -9,6 +9,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 - **Script command setKeyframe**: a key set with `-time` or `-value` gets the same tangents as a key set with S at that
   time (it took Blender's own automatic handles before), on objects and joints; after setKeyframe on a node in
   animation layers the attribute keeps its value (it read the selected layer's own value until the next update).
+- **Script commands on joints**: `move`, `rotate`, `scale`, `xform -t` / `-ro` / `-s` (also `-ws` and `-r`) and
+  `rename` take a joint, named or picked, like Maya. They write the joint's Translate / Rotate / Scale the way the
+  Channel Box does (a locked channel keeps its value, the joints below follow, Auto Key keys a keyed channel); with a
+  joint picked and no name they change that joint, not the skeleton object.
+- **Status Line input on joints**: an absolute or relative Move value moves a child joint that sat on its parent's
+  end, and in skeleton Edit mode the Move values and Rename work on the picked joint. Auto Key keys the Translate
+  channels a Move value changed.
+- **Status Line rename with several objects picked**: a shape no longer gets a `.001` name when the typed name is one
+  of the picked objects' own.
 
 ## [0.35.0] — 2026-12-25
 
