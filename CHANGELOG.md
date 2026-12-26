@@ -6,6 +6,10 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 ## [Unreleased]
 
 ### Fixed
+- **Script commands on a joint in skeleton Edit mode**: `setAttr`, `move` and `xform -t` on a joint's Translate move
+  the joint itself and the joints below it, like the Translate fields of that mode, and `getAttr` reads the value
+  back (they wrote a value that showed only after leaving the mode). With no name they take the picked joint, not
+  the skeleton object.
 - **Channel Box and Attribute Editor on a constrained object** (#1037): Translate, Rotate and Scale of an object a
   constraint drives show the value the constraint gives it, like Maya, the same value `getAttr` returns. A
   parent-constrained cube whose target moved 2 along X reads Translate X 2 (it kept showing the cube's own value).

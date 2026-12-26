@@ -3,7 +3,8 @@ the Status Line input, and the script commands setAttr, move / rotate / scale an
 command and on the picked joint. Scenes: a child joint held at its parent's end, a root joint, a skeleton with its
 own transform, a locked channel, a metre scene shown in centimetres, skeleton Edit mode. A world point puts the joint
 there in every entry, the joints below follow, and a child joint held at its parent's end is freed so the value
-moves it. Where entries still differ, ``OPEN`` names the difference and a test holds it as it is.
+moves it. In skeleton Edit mode the script commands move the joint itself, like the Translate fields there. Where
+entries still differ, ``OPEN`` names the difference and a test holds it as it is.
 
 The joints are made at 1 2 3, 1 5 3 and 1 8 5. The fields and script commands push no undo step of the kit's own."""
 from importlib import import_module
@@ -18,12 +19,8 @@ cb = import_module(kit.MODULE + ".ui.channel_box")
 il = import_module(kit.MODULE + ".ui.input_line")
 joint_free = import_module(kit.MODULE + ".operators.joint_free")
 
-OPEN = {
-    "skeleton Edit mode / script commands":
-        "in skeleton Edit mode the Channel Box Translate fields and the Status Line input move the picked joint; a "
-        "script command on a named joint writes the value the joint has in Pose mode, which does not move it while "
-        "Edit mode lasts.",
-}
+# Differences between entries that are still there, each with why it is left (none now).
+OPEN = {}
 
 
 def _clean():
@@ -256,10 +253,54 @@ def test_skeleton_edit_mode_fields_and_input_move_the_joint():
         assert _channels("joint2", ("tx", "ty", "tz")) == (5.0, 3.0, 0.0), name
 
 
-def test_open_script_command_in_skeleton_edit_mode():
-    assert "skeleton Edit mode / script commands" in OPEN
-    _clean()
-    _chain("joint2", edit=True)
-    cmds.move(5, 6, 7, "joint2", a=True)
-    assert _world()["joint2"] == (1.0, 5.0, 3.0)
-    assert _channels("joint2", ("tx", "ty", "tz")) == (4.0, 4.0, 4.0)
+def _edit_joint2():
+    return _chain("joint2", edit=True)
+
+
+def _in_edit_mode(name):
+    assert bpy.context.mode == 'EDIT_ARMATURE', (name, "the entry left skeleton Edit mode")
+
+
+def test_skeleton_edit_mode_translate_x_5_in_every_entry():
+    """Skeleton Edit mode: Translate X = 5 on joint2 moves the joint itself (the joints below follow) through the
+    Translate field of that mode and through the script commands on the named joint, and reads back 5 there."""
+    entries = {"Channel Box Translate X": lambda: setattr(bpy.context.scene, "allset_joint_tx", "5"),
+               "setAttr": lambda: cmds.setAttr("joint2.translateX", 5.0),
+               "setAttr (group)": lambda: cmds.setAttr("joint2.translate", 5.0, 3.0, 0.0),
+               "xform -t": lambda: cmds.xform("joint2", t=(5, 3, 0))}
+    for name, entry in entries.items():
+        _clean()
+        arm = _edit_joint2()
+        home = tuple(arm.location)
+        entry()
+        _in_edit_mode(name)
+        got = tuple(round(v, 4) for v in cmds.getAttr("joint2.translate")[0])
+        assert got == (5.0, 3.0, 0.0), (name, got)
+        assert cmds.getAttr("joint2.translateX") == 5.0, name
+        got = _world()
+        assert got == {"joint1": (1.0, 2.0, 3.0), "joint2": (6.0, 5.0, 3.0), "joint3": (6.0, 8.0, 5.0)}, (name, got)
+        assert _channels("joint2", ("tx", "ty", "tz")) == (5.0, 3.0, 0.0), name
+        assert tuple(arm.location) == home, name
+
+
+def test_skeleton_edit_mode_world_point_in_every_entry():
+    """Skeleton Edit mode: joint2 put at the world point 5 6 7, and moved by 1 2 3, by the Status Line input and the
+    script commands (joint named, and no name = the picked joint); the skeleton object stays."""
+    cases = ((WORLD_ENTRIES, {"joint1": (1.0, 2.0, 3.0), "joint2": (5.0, 6.0, 7.0), "joint3": (5.0, 9.0, 9.0)}),
+             (WORLD_BY_ENTRIES, {"joint1": (1.0, 2.0, 3.0), "joint2": (2.0, 7.0, 6.0), "joint3": (2.0, 10.0, 8.0)}))
+    for entries, want in cases:
+        for name, entry in entries.items():
+            _clean()
+            _chain("joint2", edit=True)
+            arm = bpy.context.object
+            home = tuple(arm.location)
+            if "named" in name:        # the entries name the lead joint: joint2
+                entry = {"move -a (named)": lambda: cmds.move(5, 6, 7, "joint2", a=True),
+                         "xform -ws -t (named)": lambda: cmds.xform("joint2", ws=True, t=(5, 6, 7)),
+                         "move -r (named)": lambda: cmds.move(1, 2, 3, "joint2", r=True),
+                         "xform -ws -r -t (named)": lambda: cmds.xform("joint2", ws=True, r=True, t=(1, 2, 3))}[name]
+            entry()
+            _in_edit_mode(name)
+            assert tuple(arm.location) == home, name
+            got = _world()
+            assert got == want, (name, got)
