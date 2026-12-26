@@ -34,11 +34,15 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   channels a Move value changed.
 - **Status Line rename with several objects picked**: a shape no longer gets a `.001` name when the typed name is one
   of the picked objects' own.
-- **Graph Editor channel list** (#1039): Shift + click picks every row from the last clicked row to the clicked one,
-  like Maya, not only the two clicked rows; Ctrl + Shift + click adds that range to the picked rows.
-- **Graph Editor tangent handles** (#1040): with several keys selected, a click on one key's handle leaves the other
-  keys' handles shown, so a Shift + click on a second handle adds it and both can be dragged together, like Maya. The
-  Shift + click used to select every key of the curve.
+- **Graph Editor channel list** (#1039): Shift + click and Ctrl + Shift + click add every row between the clicked row
+  and the nearest row already picked, like Maya, not only the two clicked rows. Rows picked before stay picked, a node
+  row inside the range is picked with all its curves, and with no row picked only the clicked row is picked.
+- **Graph Editor tangent handles** (#1040): two tangent handles are picked and dragged together the way Maya does it.
+  With View > Tangents > On Active Keys, select the keys and Shift + click each key's handle: every Shift + click turns
+  that key into a handle selection and leaves the other keys selected, and one middle drag with the Move Keys tool
+  turns the picked tangents and moves the keys that are still selected. With View > Tangents > Always, click one
+  handle and Shift + click another. Shift + click on a picked handle changes nothing (it used to take the handle out).
+  With On Active Keys a plain click on one handle deselects the other keys and their handles go away, like Maya.
 - **Nonlinear deformer handle** (#1038): the handle's Scale in the Channel Box and `getAttr` is the largest half-width
   of the object in scene units, like Maya (0.5 for a cube of 1 unit), also in a centimetre scene, where it read one
   hundredth of that. The handle's size in the view and the deformation are unchanged; a handle made with an older
@@ -58,9 +62,11 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   Translate"; before, the key's step had the operator's general name such as "Set Key" or "Maya Visibility"), Edit >
   Repeat and Recent Commands show the same name, and Echo All Commands writes the command for a key too. Grow,
   Shrink, Duplicate and Group by key still leave what G repeats as it was, like Maya.
-- **Menu items whose name holds a slash** keep the whole name in the undo text and in Edit > Repeat: "Delete
-  Edge/Vertex", "Object/Component", "Toggle Show/Hide", "Soften/Harden Edges" (they were cut to the part after the
-  last slash).
+- **Menu items whose name holds a slash** (Display > Toggle Show/Hide, Edit Mesh > Delete Edge/Vertex, Curves >
+  Open/Close ...) keep the whole name: in the undo text and in Edit > Repeat, also after a run from the item's option
+  window (it read Repeat "Hide"), in the option window with no settings, in the warning of an item that cannot run on
+  the selection, on a shelf button made from the item and in a new Marking Menu Editor entry ("Delete Edge/Vertex",
+  not "Vertex").
 - **Attribute Editor tab of a cache modifier** (#1041): the tab of an imported Alembic / USD cache has the cache
   file with its path, a button that reads the file again, and Object Path as a search over the objects in the file,
   as Blender's own modifier panel has them. It showed the file and the path as two plain fields, with no way to
