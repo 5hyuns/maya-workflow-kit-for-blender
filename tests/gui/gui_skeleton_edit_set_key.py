@@ -2,8 +2,8 @@
 joint2 picked there key joint2's channels, the same ones S keys in Pose mode; the skeleton object and the other
 joints get no key, and the undo step is named like the Pose-mode one.
 
-Open: Z in skeleton Edit mode leaves the keys (an undo step of that mode holds the joints only, like a key on
-points in component mode); the last step holds that as it is, a change fails there."""
+Z takes the Shift+W keys away again on Blender 5.3. Open on Blender 5.2: Z in skeleton Edit mode leaves the keys (an
+undo step of that mode holds the joints only there); the last step holds that as it is, a change fails there."""
 
 import os
 import sys
@@ -112,8 +112,12 @@ def s_after_shift_w():
 def s_after_undo():
     got = curves()
     moved = sorted(k for k, times in got.items() if times == [1, 5])
-    check(f"open: Z in skeleton Edit mode leaves the Shift+W keys ({moved})",
-          moved == [JOINT2 + f"location[{i}]" for i in range(3)] and sorted(got) == TEN)
+    if bpy.app.version >= (5, 3, 0):
+        check(f"Z took the Shift+W keys away, the S keys stay ({got})",
+              sorted(got) == TEN and all(times == [1] for times in got.values()))
+    else:
+        check(f"open (Blender 5.2): Z in skeleton Edit mode leaves the Shift+W keys ({moved})",
+              moved == [JOINT2 + f"location[{i}]" for i in range(3)] and sorted(got) == TEN)
     check(f"Z left skeleton Edit mode on with joint2 picked ({bpy.context.mode})",
           bpy.context.mode == 'EDIT_ARMATURE' and joint_selection.edit_picks(skeleton()) == ["joint2"])
 
