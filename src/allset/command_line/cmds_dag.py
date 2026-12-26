@@ -135,14 +135,49 @@ class _Errors:
         message("ERROR", text)
 
 
+def _rename_joint(joint, new):
+    """rename on a joint: the joint rename of the Channel Box name field (a pose bone) or of the Outliner row (the
+    joint in skeleton Edit mode), so a script renames a joint the way those entries do."""
+    from ..ui import input_line
+    if input_line.clean_name(str(new)) is None:
+        raise RuntimeError(f"New name has no legal characters: {new}")
+    if isinstance(joint, bpy.types.PoseBone):
+        from ..ui import channel_box
+        channel_box.rename_lead(joint, str(new))
+        return joint.name
+    from ..ui import outliner_tree_edit
+    arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE' and o.data == joint.id_data and o.mode == 'EDIT')
+    return outliner_tree_edit.rename(('JOINT', arm.name, joint.name), str(new)) or joint.name
+
+
+def _named_joint(name):
+    """The joint called ``name`` (no object has the name): its pose bone, in skeleton Edit mode its edit bone."""
+    short = str(name).rsplit("|", 1)[-1]
+    if bpy.data.objects.get(short) is not None:
+        return None
+    from .cmds_rig_common import find_joint
+    hit = find_joint(short)
+    if hit is None:
+        return None
+    arm, bone = hit
+    if arm.mode == 'EDIT':
+        return arm.data.edit_bones.get(bone.name)
+    return arm.pose.bones.get(bone.name)
+
+
 def rename(*args, **kwargs):
     """``rename [object] newName``: Maya increments a taken name (hero -> hero1) and renames the shape with it
-    (pCube1 -> box10 gives boxShape10, -> hero gives heroShape). Returns the new name."""
+    (pCube1 -> box10 gives boxShape10, -> hero gives heroShape). A joint (named, or the picked lead joint) is renamed
+    by the same rule. Returns the new name."""
     f = _Flags("rename", kwargs)
     ignore_shape = f.get("ignoreShape", "is", False)
     f.done()
     names = list(_flatten(args))
     if len(names) == 1:
+        from ..ui import input_line
+        joints = input_line.picked_joints(bpy.context)
+        if joints:
+            return _rename_joint(joints[0], names[0])
         sel = _selection()
         if not sel:
             raise RuntimeError("rename: Nothing selected")
@@ -152,6 +187,9 @@ def rename(*args, **kwargs):
         found = sets.get(str(names[0])) if bpy.data.objects.get(str(names[0])) is None else None
         if found is not None:           # a set: the set's rename rule (Outliner, its right-click Rename...)
             return sets.rename(found, str(names[1])) or found.name
+        joint = _named_joint(names[0])
+        if joint is not None:
+            return _rename_joint(joint, names[1])
         ob, new = _object(names[0]), names[1]
     else:
         raise ValueError("rename: expected [object] newName")

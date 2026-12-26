@@ -211,11 +211,11 @@ def _set_attr(fn, args, kwargs):
 
 def _xform(fn, args, kwargs):
     names = [n for n in _flatten(args) if isinstance(n, str)]
+    if not _flag(kwargs, "query", "q", False):
+        return PASS     # a joint's Translate / Rotate / Scale are written like an object's (cmds_shim.xform)
     if not names or not _is_joint(names[0]):
         return PASS
     arm, bone = find_joint(names[0])
-    if not _flag(kwargs, "query", "q", False):
-        raise RuntimeError("xform: moving a joint by script is not supported in Maya Workflow Kit")
     _view_layer()
     ws = _flag(kwargs, "worldSpace", "ws", False)
     m = joint_world(arm, bone) if ws else joint_local(arm, bone)
