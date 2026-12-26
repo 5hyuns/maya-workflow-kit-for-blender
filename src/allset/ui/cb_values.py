@@ -383,6 +383,29 @@ def get_value(ob, key):
 _DRIVEN_KINDS = {"LOC": 0, "ROT": 1, "SCALE": 2}
 
 
+def maya_euler(m3, order='XYZ'):
+    """Maya's Euler angles of a rotation: the middle axis within +-90 degrees (Maya: aim (0 1 0) / up (1 0 0) ->
+    -180 0 135, where Blender's ``to_euler`` gives -0 180 -45, the smaller angle sum)."""
+    e = list(m3.to_euler(order))
+    mid = "XYZ".index(order[1])
+    if abs(e[mid]) > math.pi / 2 + 1e-6:
+        for i in range(3):
+            if i == mid:
+                e[i] = math.pi - e[i]
+                e[i] = e[i] - 2 * math.pi if e[i] > math.pi else e[i] + 2 * math.pi if e[i] <= -math.pi else e[i]
+            else:
+                e[i] = e[i] - math.pi if e[i] >= 0 else e[i] + math.pi
+    return e
+
+
+def evaluated_local(ob):
+    """Maya's local matrix of ``ob`` after its constraints (without the pivot offset): what Maya's channels read."""
+    from mathutils import Matrix, Vector
+    from ..operators import constraint_nodes
+    return (Matrix.Translation(-Vector(ob.delta_location)) @ constraint_nodes._raw_frame(ob).inverted_safe()
+            @ ob.matrix_world)
+
+
 def driven_value(ob, key):
     """The value a constraint gives a Translate / Rotate / Scale channel of an object, in the units of ``get_value``;
     None when no constraint drives the channel. Read from the object's place after its constraints, as it stands
@@ -393,11 +416,10 @@ def driven_value(ob, key):
     part = _DRIVEN_KINDS.get(kind)
     if part is None or key not in constrained_keys(ob):
         return None
-    from ..command_line import cmds_rig_common
-    m = cmds_rig_common.evaluated_local(ob)
+    m = evaluated_local(ob)
     if part == 1:
         order = ob.rotation_mode if ob.rotation_mode in ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX') else 'XYZ'
-        return cmds_rig_common.maya_euler(m.to_3x3().normalized(), order)[idx]
+        return maya_euler(m.to_3x3().normalized(), order)[idx]
     t, _q, s = m.decompose()
     return (t, None, s)[part][idx]
 
