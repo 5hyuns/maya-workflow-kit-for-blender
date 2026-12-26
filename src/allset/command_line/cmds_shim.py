@@ -378,8 +378,8 @@ def _write_channels(ob, keys, values):
 
 def _nodes(args):
     """The nodes move / rotate / scale / xform change: each name through ``channel_node`` (an object, or for a joint
-    its pose bone, the node the Channel Box shows); with no names the picked joints (the lead last), else the picked
-    objects."""
+    its pose bone, the node the Channel Box shows); with no names the picked joints (the lead last; in skeleton Edit
+    mode too), else the picked objects."""
     names = list(_flatten(args))
     if names:
         return [channel_node(n) for n in names]
@@ -388,6 +388,12 @@ def _nodes(args):
         bones = cb_nodes.targets(bpy.context)       # the lead first
         if bones:
             return bones[1:] + bones[:1]
+    if bpy.context.mode == 'EDIT_ARMATURE':
+        from ..operators import joint_selection
+        bones = [ob.pose.bones[n] for ob in bpy.context.objects_in_mode_unique_data or () if ob.type == 'ARMATURE'
+                 for n in joint_selection.edit_picks(ob) if n in ob.pose.bones]
+        if bones:
+            return bones
     return _objects((), True)
 
 
