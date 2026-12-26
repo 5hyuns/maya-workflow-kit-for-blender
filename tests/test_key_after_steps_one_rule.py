@@ -20,8 +20,6 @@ repeat_maya = import_module(kit.MODULE + ".operators.repeat_maya")
 owner = import_module(kit.MODULE + ".after_steps")
 preferences = import_module(kit.MODULE + ".preferences")
 
-menu_tree = import_module(kit.MODULE + ".ui.menu_tree")
-undo_steps = import_module(kit.MODULE + ".undo_steps")
 
 import test_entry_routes as routes
 
