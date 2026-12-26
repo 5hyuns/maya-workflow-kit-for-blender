@@ -4,10 +4,13 @@
 While the kit draws a Graph Editor's handles, Blender's own handle picking is off, so the kit picks and drags them:
 
 - a left press on a handle end (closer than any key) selects that handle: plain / Ctrl = only it (a handle that is
-  already selected keeps the selection, so several drag together), Shift = toggle, Ctrl+Shift = add; a drag from
-  there moves every selected handle. Anywhere else the press passes through to the Graph Editor's own click.
+  already selected keeps the selection, so several drag together), Shift and Ctrl+Shift = add (a Shift press starts
+  no drag); a drag from there moves every selected handle. Anywhere else the press passes through to the Graph
+  Editor's own click.
+  Adding the handle of a selected key turns that key's selection into the handle's (Maya): the other selected keys
+  stay selected keys, and a Shift + click on a handle that is already picked changes nothing.
   With several keys selected, a plain click on one handle leaves the other keys' handles shown (not selected), so a
-  Shift + click adds one of them, like Maya; they go when a key is selected or nothing is.
+  Shift + click adds one of them; they go when a key is selected or nothing is.
 - a middle drag with the Move Keys or Rotate Tangents tool and selected handles but no selected key moves those
   handles; with Shift (``length``) only the length of a weighted tangent changes, by the drag along the axis its first
   3 px pick, and a non-weighted tangent stays as it is.
@@ -264,7 +267,7 @@ class Drag:
             fc.id_data.update_tag()
 
 
-_MODES = (('SET', "Set", "Select only this handle"), ('TOGGLE', "Toggle", "Toggle this handle"),
+_MODES = (('SET', "Set", "Select only this handle"), ('PICK', "Pick", "Add this handle; no drag starts"),
           ('ADD', "Add", "Add this handle"))
 _BUTTONS = (('LEFT', "Left", ""), ('MIDDLE', "Middle", ""))
 
@@ -295,12 +298,7 @@ def select_row(context, handles, row, mode):
     kp = fc.keyframe_points[i]
     name = _flag(side)
     was = bool(getattr(kp, name)) and not kp.select_control_point
-    if mode == 'TOGGLE':
-        setattr(kp, name, not was)
-        if not was:
-            fc.select = True
-        return True
-    if mode == 'SET' and was:
+    if mode in {'SET', 'PICK'} and was:
         return False                    # an already selected handle keeps the selection
     if mode == 'SET':
         # the handles shown now stay shown (On Active Keys hides a deselected key's handles), so a Shift + click
@@ -349,9 +347,9 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
                 remember_press(context, handles)        # a marquee may follow
                 return {'PASS_THROUGH'}
             changed = select_row(context, handles, row, self.mode)
-            if self.mode == 'TOGGLE':
+            if self.mode == 'PICK':
                 _redraw(context)
-                return {'FINISHED'}
+                return {'FINISHED'} if changed else {'CANCELLED'}
             handles = graph_handles.current(context)
         else:
             if graph_move.key_tool(context) not in {'MOVE', 'REGION', 'ROTATE'}:

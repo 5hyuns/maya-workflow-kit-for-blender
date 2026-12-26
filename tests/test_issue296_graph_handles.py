@@ -176,7 +176,7 @@ def test_shift_click_adds_the_handle_of_another_selected_key():
     h, shown, sel, keys = state()
     # only that handle is selected; the last key's handles are still shown, so they can be clicked
     assert (shown, sel, keys) == ([0, 2], [(0, 1)], [False, False, False]), (shown, sel, keys)
-    assert drag.select_row(ctx, h, row(h, 2, 1), 'TOGGLE')
+    assert drag.select_row(ctx, h, row(h, 2, 1), 'PICK')
     h, shown, sel, keys = state()
     assert (shown, sel, keys) == ([0, 2], [(0, 1), (2, 1)], [False, False, False]), (shown, sel, keys)
     # a click on a handle that is already selected keeps both; the drag moves both
@@ -189,13 +189,13 @@ def test_shift_click_adds_the_handle_of_another_selected_key():
     d.finish()
     for i, old in zip((0, 2), before):
         assert kps[i].handle_right[1] > old[1] + 0.1, (i, old, tuple(kps[i].handle_right))
-    # Shift + click again takes the second handle out
+    # Shift + click on a handle that is already picked changes nothing (Maya)
     h = state()[0]
-    assert drag.select_row(ctx, h, row(h, 2, 1), 'TOGGLE')
-    assert state()[2] == [(0, 1)]
+    assert not drag.select_row(ctx, h, row(h, 2, 1), 'PICK')
+    assert state()[2] == [(0, 1), (2, 1)]
     # selecting a key ends it: only that key's handles show
     kps[1].select_control_point = kps[1].select_left_handle = kps[1].select_right_handle = True
-    kps[0].select_right_handle = False
+    kps[0].select_right_handle = kps[2].select_right_handle = False
     assert state()[1] == [1] and not gk._kept
     # with nothing selected no handle shows
     kps[2].select_control_point = True
@@ -203,6 +203,62 @@ def test_shift_click_adds_the_handle_of_another_selected_key():
     assert state()[1] == [1, 2]
     drag.deselect_all(ctx)
     assert state()[1] == [] and not gk._kept
+
+
+def test_shift_click_turns_a_selected_key_into_its_handle():
+    """Maya, #1040: the first and the last key selected; Shift + click on the first key's left handle makes that key
+    a handle selection (the key itself and its other handle are not selected) and leaves the last key a selected
+    key; Shift + click on the last key's right handle does the same there, so one drag turns both tangents and no
+    key moves; Shift + click on a picked handle changes nothing."""
+    fc = _curve(keys=((5, 1.0), (15, 2.0), (25, 3.0)))
+    weights.set_weighted(fc, False)
+    weights.third_arms(fc)
+    kps = fc.keyframe_points
+    for i in (0, 2):                                   # Blender sets a selected key's handle flags too
+        kps[i].select_control_point = kps[i].select_left_handle = kps[i].select_right_handle = True
+    space, region = _space(use_only_selected_keyframe_handles=True), _region()
+    ctx = _ctx([fc], space)
+
+    def flags():
+        return [(bool(kp.select_control_point), bool(kp.select_left_handle), bool(kp.select_right_handle))
+                for kp in kps]
+
+    def handles():
+        return gh.Handles(ctx, space, region)
+
+    def row(h, key, side):
+        return next(i for i in range(len(h)) if h.keys[i] == key and h.sides[i] == side)
+
+    def picked(h):
+        return sorted((int(h.keys[i]), int(h.sides[i])) for i in range(len(h)) if h.selected[i])
+
+    gk._kept.clear()
+    h = handles()
+    assert drag.select_row(ctx, h, row(h, 0, 0), 'PICK')
+    assert flags() == [(False, True, False), (False, False, False), (True, True, True)], flags()
+    h = handles()
+    assert picked(h) == [(0, 0)] and sorted({int(k) for k in h.keys}) == [0, 2], (picked(h), h.keys)
+    assert not drag.select_row(ctx, h, row(h, 0, 0), 'PICK')           # again: nothing changes
+    assert flags() == [(False, True, False), (False, False, False), (True, True, True)], flags()
+    assert drag.select_row(ctx, h, row(h, 2, 1), 'PICK')
+    assert flags() == [(False, True, False), (False, False, False), (False, False, True)], flags()
+    h = handles()
+    assert picked(h) == [(0, 0), (2, 1)], picked(h)
+    assert not drag.select_row(ctx, h, row(h, 2, 1), 'PICK')
+    assert not drag.select_row(ctx, h, row(h, 0, 0), 'PICK')
+    assert picked(handles()) == [(0, 0), (2, 1)]
+    # one drag turns both tangents; the keys stay at 1 and 3
+    d = drag.Drag(SimpleNamespace(region=region), h, [i for i in range(len(h)) if h.selected[i]])
+    assert sorted((it["i"], it["side"]) for it in d.items) == [(0, 0), (2, 1)]
+    before = (kps[0].handle_left[1], kps[2].handle_right[1])
+    d.apply(0.0, 30.0)
+    d.finish()
+    assert kps[0].handle_left[1] > before[0] + 0.1 and kps[2].handle_right[1] > before[1] + 0.1
+    assert [tuple(kp.co) for kp in kps] == [(5.0, 1.0), (15.0, 2.0), (25.0, 3.0)], [tuple(kp.co) for kp in kps]
+    # the other handle of a picked key: both sides of that key are picked, the key is not
+    h = handles()
+    assert drag.select_row(ctx, h, row(h, 0, 1), 'PICK')
+    assert flags()[0] == (False, True, True), flags()
 
 
 def test_pick_nearest_end():
