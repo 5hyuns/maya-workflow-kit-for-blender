@@ -27,9 +27,10 @@ OPEN = {
         "it take the name. Which one Maya does is not known yet.",
     "skeleton Edit mode / name fields":
         "in skeleton Edit mode the Channel Box and Attribute Editor name fields rename the skeleton object; the "
-        "Outliner row, the Status Line input and the script command rename the picked joint. In that mode the "
-        "Channel Box shows the picked joint's name as plain text and the Attribute Editor shows the skeleton "
-        "object, so its name field names the node it shows.",
+        "Outliner row, the Status Line input and the script command rename the picked joint. In that mode neither "
+        "panel draws its name field: the Channel Box shows the picked joint's name as plain text above its "
+        "Translate fields, the Attribute Editor only two lines of guidance text, so the name fields are reached "
+        "there through their properties alone.",
 }
 
 
