@@ -86,6 +86,21 @@ def children(items, prefix):
             yield (None if extra[0] == "-" else f"{prefix}/{extra[0]}"), extra
 
 
+_LABELS = {}
+
+
+def label_of(path):
+    """The own label of the menu entry at ``path`` (the one owner of "what is this item called"): the entry's text
+    in the menu data, which may hold a slash ("Edit Mesh/Delete Edge/Vertex" is the item "Delete Edge/Vertex" of
+    Edit Mesh, "Select/Object/Component" the item "Object/Component"). A path the menus don't list (a marking menu
+    entry's, an editor's run-time one) is named by its last part. A "#2" for a repeated label is not part of it."""
+    if not _LABELS:
+        for p, it in iter_items():
+            _LABELS[p] = it[0]
+    label = _LABELS.get(path)
+    return label if label is not None else path.split("#")[0].rsplit("/", 1)[-1]
+
+
 def current_set(context=None):
     from .. import preferences
     try:
