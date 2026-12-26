@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One channel of one node: whether it has it, its value, writing and keying it, its animation curves and driver,
 and the key state drawn beside the value.
-Entry points: has_channel, get_value, set_value, keyframe, fcurve, driver, channel_state, row_state, channel_label.
+Entry points: has_channel, get_value, channel_value, set_value, keyframe, fcurve, driver, channel_state, row_state, channel_label.
 Related: cb_keys.py, cb_inputs.py."""
 
 import math
@@ -16,8 +16,8 @@ from .cb_nodes import (channel_prop, full_path, is_bone, joint_location, joint_l
 from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY_KEY, MODEL_PREFIX, SHAPE_PREFIX,
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
-from .cb_inputs import (SHAPE_PROPS, _row_kind, _row_read, _row_write, _virtual, blend_target, input_label, row_owner,
-                        row_choices,
+from .cb_inputs import (SHAPE_PROPS, _row_kind, _row_read, _row_write, _virtual, blend_target, constrained_keys,
+                        input_label, row_owner, row_choices,
                         shape_label)
 
 
@@ -378,6 +378,35 @@ def get_value(ob, key):
         from .. import rotation_display
         return rotation_display.shown_euler(ob)[idx]
     return getattr(ob, path)[idx]
+
+
+_DRIVEN_KINDS = {"LOC": 0, "ROT": 1, "SCALE": 2}
+
+
+def driven_value(ob, key):
+    """The value a constraint gives a Translate / Rotate / Scale channel of an object, in the units of ``get_value``;
+    None when no constraint drives the channel. Read from the object's place after its constraints, as it stands
+    after the last scene update."""
+    if is_bone(ob) or key not in MAIN_BY_KEY:
+        return None
+    _path, idx, kind = channel_path(key)
+    part = _DRIVEN_KINDS.get(kind)
+    if part is None or key not in constrained_keys(ob):
+        return None
+    from ..command_line import cmds_rig_common
+    m = cmds_rig_common.evaluated_local(ob)
+    if part == 1:
+        order = ob.rotation_mode if ob.rotation_mode in ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX') else 'XYZ'
+        return cmds_rig_common.maya_euler(m.to_3x3().normalized(), order)[idx]
+    t, _q, s = m.decompose()
+    return (t, None, s)[part][idx]
+
+
+def channel_value(ob, key):
+    """The value a channel shows and a script reads (Channel Box, Attribute Editor, getAttr): for a channel a
+    constraint drives, the value the constraint gives it, like Maya; else the node's own value (``get_value``)."""
+    value = driven_value(ob, key)
+    return get_value(ob, key) if value is None else value
 
 
 # Called before the Channel Box writes a channel: (node, key). The Set Driven Key window keeps a

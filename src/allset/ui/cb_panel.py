@@ -19,7 +19,7 @@ from .cb_inputs import (SHAPE_PROPS, _drawing_sigs, _inputs, shown_inputs, _modi
                         blend_shape_key, blend_shape_node, blend_shape_targets, con_node, constrained_keys,
                         constraint_enabled, constraint_node_name, constraints, is_open, mod_node, node_block,
                         pick_input_node, rebuild_rows, row_for, shape_data, shape_label, weight_name)
-from .cb_values import (_held_states, _holding, _holds_states, channel_label, entry_kind, get_value, has_channel,
+from .cb_values import (_held_states, _holding, _holds_states, channel_label, channel_value, entry_kind, has_channel,
                         row_state)
 from .cb_selection import sel_toggle, selected_channels, selection_column, value_cell
 from .cb_menus import ALLSET_OT_cb_rotate_order, MENU_BAR
@@ -147,7 +147,7 @@ def draw_channel_row(layout, ob, key, value_owner, value_prop, selected, constra
     if constrained:
         # Maya draws constrained channels blue: a pressed button is the user's
         # theme selection colour (wcol_tool inner_sel; Blender's factory #4772b3 is blue); UILayout has no other colour.
-        text = cb_entry.format_value(get_value(ob, key), entry_kind(ob, key), bpy.context.scene)
+        text = cb_entry.format_value(channel_value(ob, key), entry_kind(ob, key), bpy.context.scene)
         right.operator("allset.cb_select_channel", text=text, depress=True).key = key
         row.label(text="", icon='CONSTRAINT')
         return row
