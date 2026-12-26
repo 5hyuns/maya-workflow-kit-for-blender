@@ -31,6 +31,7 @@ from . import results
 from . import live_refs
 from . import i18n
 from . import switch_keep
+from . import switch_layout
 # the Maya layout workspaces, also read through this module by other UI, tools and the tests
 from .switch_layout import (BLENDER_LAYOUT_KEY, BLENDER_PREV_KEY, MASK_KEY, PREV_KEY, STRIP_MASKS,  # noqa: F401
                             TEMPLATE_KEY, TEMPLATE_WORKSPACE, USER_KEY, USER_UNIT_KEY, WORKSPACE, _delete_later,
@@ -636,11 +637,37 @@ def _add_shortcut():
     _keymaps.append((km, kmi))
 
 
+# The Status Line and Shelf rows of the Maya layout across every file load (also in Blender mode: a Maya workspace
+# the file keeps in the background is shown again by the next switch to Maya): ``switch_layout.note_rows``.
+@bpy.app.handlers.persistent
+def _rows_before_load(*_args):
+    switch_layout.note_rows()
+
+
+@bpy.app.handlers.persistent
+def _rows_after_load(*_args):
+    try:
+        switch_layout.restore_rows()
+    except Exception as ex:      # a handler that raises must not stop the other load handlers' work
+        print("Maya Workflow Kit: Status Line / Shelf rows not restored after the load:", ex)
+
+
+@bpy.app.handlers.persistent
+def _rows_load_failed(*_args):
+    switch_layout.forget_rows()
+
+
+_LOAD_HANDLERS = (("load_pre", _rows_before_load), ("load_post", _rows_after_load),
+                  ("load_post_fail", _rows_load_failed))
+
+
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.TOPBAR_HT_upper_bar.append(draw_topbar_switch)
     bpy.types.TOPBAR_MT_edit.append(draw_edit_menu)
+    for name, fn in _LOAD_HANDLERS:
+        getattr(bpy.app.handlers, name).append(fn)
     _add_shortcut()
 
 
@@ -651,6 +678,13 @@ def unregister():
         except (ReferenceError, RuntimeError):
             pass
     _keymaps.clear()
+    for name, fn in _LOAD_HANDLERS:
+        if fn in getattr(bpy.app.handlers, name):
+            getattr(bpy.app.handlers, name).remove(fn)
+    try:
+        switch_layout.forget_rows()
+    except AttributeError:       # no file data to look at while Blender starts or quits
+        pass
     bpy.types.TOPBAR_MT_edit.remove(draw_edit_menu)
     bpy.types.TOPBAR_HT_upper_bar.remove(draw_topbar_switch)
     for fn in (_apply_pending, *_timers):

@@ -357,6 +357,74 @@ def _mark_strips(ws):
                 area.spaces.active.mask = mask
 
 
+# The rows' marks across a file load. A file opened without its window layout (Load UI off in the Open dialog or
+# the Preferences, a script's file -open without script nodes, a new scene from a script) keeps the screens, but the
+# Masks belong to the file that goes, so its Image Editors are left pointing at nothing. Every load goes through
+# these: what is noted before the load is put back after it on the screens that are still there. The note is a
+# custom property on the screen itself, taken off again after the load: a screen that stays keeps it through the
+# load (its session uid changes), a screen that comes with the file has none.
+ROWS_KEY = "allset_rows_at_load"
+_load_mark = [""]
+
+
+def note_rows():
+    """Before a file load: which Image Editor of which screen is the Status Line row and which the Shelf row."""
+    _load_mark[0] = uuid.uuid4().hex[:12]
+    for screen in bpy.data.screens:
+        rows = []
+        for ai, area in enumerate(screen.areas):
+            for si, space in enumerate(area.spaces):
+                mask = getattr(space, "mask", None) if space.type == 'IMAGE_EDITOR' else None
+                if mask is not None and mask.name in STRIP_MASKS:
+                    rows.append(f"{ai} {si} {mask.name}")
+        if rows:
+            screen[ROWS_KEY] = [_load_mark[0]] + rows
+        elif ROWS_KEY in screen:
+            del screen[ROWS_KEY]
+
+
+def forget_rows():
+    """Take the notes of ``note_rows`` off the screens (the load did not happen, or it is done). Returns them:
+    {screen name: [(area index, space index, mask name)]} of this load's notes."""
+    mark, _load_mark[0] = _load_mark[0], ""
+    out = {}
+    for screen in bpy.data.screens:
+        if ROWS_KEY not in screen:
+            continue
+        note = [str(v) for v in screen[ROWS_KEY]]
+        del screen[ROWS_KEY]
+        if mark and note and note[0] == mark:
+            out[screen.name] = [(int(ai), int(si), name) for ai, si, name in (row.split(" ", 2) for row in note[1:])]
+    return out
+
+
+def restore_rows():
+    """After a file load: the rows noted by ``note_rows`` whose screen stayed (a load without the file's window
+    layout) and whose mark went with the old file are the Status Line and the Shelf again. A screen that came with
+    the file is left as it is. Returns the number of rows put back."""
+    done = 0
+    for screen_name, rows in forget_rows().items():
+        screen = bpy.data.screens.get(screen_name)
+        for ai, si, name in rows:
+            if screen is None or ai >= len(screen.areas) or si >= len(screen.areas[ai].spaces):
+                continue
+            space = screen.areas[ai].spaces[si]
+            if space.type != 'IMAGE_EDITOR' or space.mask is not None:
+                continue
+            mask = bpy.data.masks.get(name)
+            if mask is None:
+                mask = bpy.data.masks.new(name)
+                mask.use_fake_user = True
+                # a workspace the switch appended takes its marks along when it goes (``_delete_workspace``)
+                for ws in bpy.data.workspaces:
+                    if PREV_KEY in ws and screen in ws.screens[:]:
+                        ws[MASK_KEY] = sorted(set(ws.get(MASK_KEY, ())) | {name})
+            space.mask = mask
+            screen.areas[ai].tag_redraw()
+            done += 1
+    return done
+
+
 BLENDER_LAYOUT_KEY = "allset_blender_layout"
 BLENDER_PREV_KEY = "allset_blender_prev"     # on a template Maya workspace: the user's workspace before it (#185)
 
