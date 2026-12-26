@@ -212,7 +212,11 @@ def install(tangents):
 
 
 def start(state=('key', 'key')):
-    step(lambda: reset(state))
+    """The start state again, as an undo step of its own (an undo of what follows comes back here)."""
+    def go():
+        reset(state)
+        bpy.ops.ed.undo_push(message="start")
+    step(go)
     step(lambda: None)
 
 
@@ -254,3 +258,14 @@ def middle_drag(dy=40, n=6):
 def moved_px():
     """How far each key went up on screen since ``middle_drag`` began, in pixels."""
     return [round(key_px(i)[1] - C["before"]["px"][i][1], 1) for i in (0, 1)]
+
+
+def undo():
+    """Ctrl+Z over the Graph Editor."""
+    def keys_():
+        ev('LEFT_CTRL', 'PRESS', ctrl=True)
+        ev('Z', 'PRESS', ctrl=True)
+        ev('Z', 'RELEASE', ctrl=True)
+        ev('LEFT_CTRL', 'RELEASE')
+    step(keys_)
+    step(lambda: None)

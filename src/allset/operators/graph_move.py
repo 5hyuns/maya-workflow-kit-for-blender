@@ -21,7 +21,9 @@ the move itself (Blender's transform would read the held Shift as precision mode
 ``snapped_time``, ``whole_frame``, ``normalization``.
 
 With only tangents selected a middle drag with the Move Keys or Rotate Tangents tool turns them and the keys stay
-(``operators/graph_handle_drag.py``); with Shift only a weighted tangent changes, in length. The Scale Keys tool scales
+(``operators/graph_handle_drag.py``); with Shift only a weighted tangent changes, in length. With keys selected and
+the tangent handles of other keys picked, one Move Keys drag (without Shift) moves the keys and turns those tangents by
+the same mouse motion, like Maya. The Scale Keys tool scales
 the keys those tangents belong to, with and without Shift. The keys of a locked animation layer don't move
 (``key_nodes.may_edit``).
 """
@@ -527,6 +529,10 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
         if self._tool == 'REGION':
             self._tool = 'MOVE'                 # the Region Keys tool's middle drag moves the keys
         self._lock = self.axis or (not unconstrained(context) and self._tool != 'ROTATE')
+        self._handles = None                    # the picked tangent handles of other keys go along (Maya)
+        if self._tool == 'MOVE' and not self.axis:
+            from . import graph_handle_drag
+            self._handles = graph_handle_drag.picked_drag(context) or None
         self._axis = None
         self._origin = self._press
         self._moved = False
@@ -559,6 +565,9 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
             elif self._axis == 'VALUE':
                 dt = 0.0
             self._keys.apply(dt, dv, self._snap, time_axis=self._axis != 'VALUE')
+            if self._handles:
+                self._handles.apply(0.0 if self._axis == 'VALUE' else x - self._origin[0],
+                                    0.0 if self._axis == 'TIME' else y - self._origin[1])
         elif self._tool == 'SCALE':
             sx = scale_factor(x - self._press[0])
             sy = scale_factor(y - self._press[1])
@@ -576,6 +585,8 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
         if drag_cancelled(event):
             self._keys.restore()
             self._keys.finish()
+            if self._handles:
+                self._handles.restore()
             _redraw(context)
             return {'CANCELLED'}
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
@@ -587,6 +598,8 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
             if not self._moved:
                 return {'CANCELLED'}
             self._keys.finish()
+            if self._handles:
+                self._handles.finish()
             _redraw(context)
             return {'FINISHED'}
         return {'RUNNING_MODAL'}

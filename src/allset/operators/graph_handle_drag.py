@@ -13,7 +13,8 @@ While the kit draws a Graph Editor's handles, Blender's own handle picking is of
   Shift + click adds one of them; they go when a key is selected or nothing is.
 - a middle drag with the Move Keys or Rotate Tangents tool and selected handles but no selected key moves those
   handles; with Shift (``length``) only the length of a weighted tangent changes, by the drag along the axis its first
-  3 px pick, and a non-weighted tangent stays as it is.
+  3 px pick, and a non-weighted tangent stays as it is. With selected keys too, the Move Keys drag moves the keys and
+  these handles in one go (``graph_move.ALLSET_OT_graph_key_drag``), like Maya.
 - a marquee also picks the handle ends inside it (Shift toggles them, Ctrl deselects); when it caught handle ends,
   only the keys inside it count (Blender's marquee would also take a whole curve it merely crosses).
 
@@ -267,6 +268,19 @@ class Drag:
             fc.id_data.update_tag()
 
 
+def picked_drag(context, handles=None):
+    """The ``Drag`` of the handles picked now (empty without one, or while the kit draws no handles here)."""
+    if handles is None:
+        from ..ui import graph_handles
+        try:
+            handles = graph_handles.current(context)
+        except (AttributeError, ReferenceError, RuntimeError, ValueError):
+            handles = None
+        if handles is None:
+            return None
+    return Drag(context, handles, [r for r in range(len(handles)) if handles.selected[r]])
+
+
 _MODES = (('SET', "Set", "Select only this handle"), ('PICK', "Pick", "Add this handle; no drag starts"),
           ('ADD', "Add", "Add this handle"))
 _BUTTONS = (('LEFT', "Left", ""), ('MIDDLE', "Middle", ""))
@@ -356,8 +370,7 @@ class ALLSET_OT_graph_handle_drag(bpy.types.Operator):
                 return {'PASS_THROUGH'}
             if any(kp.select_control_point for fc in _editable(context) for kp in fc.keyframe_points):
                 return {'PASS_THROUGH'}         # keys selected: the key drag moves them
-        rows = [r for r in range(len(handles)) if handles.selected[r]]
-        self._drag = Drag(context, handles, rows)
+        self._drag = picked_drag(context, handles)
         if not self._drag:
             if changed:
                 _redraw(context)

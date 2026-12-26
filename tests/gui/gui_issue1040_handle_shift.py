@@ -11,6 +11,7 @@ from sim import check, run, step  # noqa: E402
 import handles1040 as h  # noqa: E402
 
 GUI_TIMEOUT = 300
+C = {}
 
 h.install('ACTIVE')
 
@@ -74,6 +75,36 @@ def s_both_turn():
     check(f"... the keys stay at 1 and 3 ({h.values()}, frames {h.frames()}, moved {h.moved_px()} px)",
           h.values() == [0.01, 0.03] and h.frames() == [5.0, 25.0] and h.moved_px() == [0.0, 0.0])
     check(f"... both handles still picked ({h.picked()})", h.picked() == [(0, 0), (1, 1)])
+
+
+# --- one key a handle selection, the other a selected key: one middle drag does both -------------------------------
+
+h.start()
+h.click("h5", shift=True)
+h.middle_drag(40)
+
+
+@step
+def s_mixed():
+    a = [h.angle(0, 0), h.angle(1, 1)]
+    check(f"with the first key's handle picked and the last key selected, a middle drag 40 px up turns the first "
+          f"key's tangent ({h.C['before']['angles'][0]} -> {a[0]} degrees)", abs(a[0] - 172.5) < 1.0)
+    check(f"... and moves the last key 40 px up with its tangent as it was (keys moved {h.moved_px()} px, its "
+          f"tangent {a[1]} degrees, frames {h.frames()})",
+          h.moved_px() == [0.0, 40.0] and a[1] == -45.0 and h.frames() == [5.0, 25.0])
+    check(f"... the first key stays at 1 ({h.values()[0]}), the selection is as before ({h.flags()})",
+          h.values()[0] == 0.01 and h.flags() == [(False, True, False), (True, True, True)])
+    C["mixed"] = (h.values(), a)
+
+
+h.undo()
+
+
+@step
+def s_mixed_undo():
+    a = [h.angle(0, 0), h.angle(1, 1)]
+    check(f"one Ctrl+Z takes the whole drag back ({C['mixed']} -> {h.values()}, {a})",
+          h.values() == [0.01, 0.03] and a == [-135.0, -45.0])
 
 
 run()
