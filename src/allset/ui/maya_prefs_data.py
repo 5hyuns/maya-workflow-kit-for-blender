@@ -11,7 +11,7 @@ Blender's preferences, so a page row is one of:
                                              Recommended setup note and a button that opens that Preferences section
   ("missing", label, note)                   a Maya control with no kit / Blender counterpart (greyed + the reason)
   ("op", idname, label)                      a check box that runs a kit toggle operator (``maya_prefs.OP_STATES``
-                                             tells whether it is on)
+                                             tells whether it is on, ``maya_prefs.OP_PROPS`` names its check box)
 
 ``MAYA_START_VALUES`` = the default value of each scene row, like Maya (Edit > Restore Default Settings).
 """
@@ -53,6 +53,7 @@ PAGES = (
         ("Panel Configurations", [
             ("pref", "maya_layout_on_open", "When opening: Restore saved layouts from file"),
             ("pref", "start_in_maya_layout", "Starting new scenes: Maya layout"),
+            ("pref", "tool_settings_tab", "Tool Settings Tab"),
         ]),
     ]),
     ("VIEWCUBE", "ViewCube", 1, "ViewCube: ViewCube Preferences", [

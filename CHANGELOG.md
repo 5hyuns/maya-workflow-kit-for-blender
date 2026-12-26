@@ -59,6 +59,9 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   file with its path, a button that reads the file again, and Object Path as a search over the objects in the file,
   as Blender's own modifier panel has them. It showed the file and the path as two plain fields, with no way to
   read a changed file again from the tab.
+- **Preferences > UI Elements** (#1042): Tool Box is a check box with its label beside it, like the rows around it
+  (it was a button with a centred label). The page also lists the Tool Settings Tab preference, which opens the Tool
+  Settings as a tab of the dock on the right.
 
 ## [0.35.0] — 2026-12-25
 

@@ -10248,7 +10248,9 @@
    "Restore Default Settings": "Restore Default Settings",
    "Revert to Saved": "Revert to Saved",
    "Save": "Save",
-   "Tool": "Tool"
+   "Show or hide the Tool Box": "Show or hide the Tool Box",
+   "Tool": "Tool",
+   "Tool Box": "Tool Box"
   },
   "Labels/ui/menu_bar_addons": {
    "Add-on Menus": "Add-on Menus"

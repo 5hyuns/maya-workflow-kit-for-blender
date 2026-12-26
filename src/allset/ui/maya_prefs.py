@@ -18,7 +18,7 @@ the changes (Maya saves).
 """
 
 import bpy
-from bpy.props import CollectionProperty, EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
 
 from . import marked_window
 from . import maya_prefs_data as data
@@ -168,6 +168,20 @@ def _toolbox_shown(context):
 OP_STATES = {"allset.toolbox_toggle": _toolbox_shown}    # "op" rows: is the toggle on
 
 
+def _toolbox_get(_self):
+    return _toolbox_shown(bpy.context)
+
+
+def _toolbox_set(_self, value):
+    if bool(value) != _toolbox_shown(bpy.context):
+        bpy.ops.allset.toolbox_toggle()
+
+
+# "op" rows are drawn as the WindowManager check box that reads the toggle's state and runs it: the same check box
+# and label as the rows around it
+OP_PROPS = {"allset.toolbox_toggle": "allset_prefs_toolbox"}
+
+
 def _draw_row(layout, context, row):
     kind = row[0]
     if kind in {"pref", "scene"}:
@@ -191,8 +205,7 @@ def _draw_row(layout, context, row):
         note_row.label(text=note, icon='INFO')
     elif kind == "op":
         _k, idname, label = row
-        on = OP_STATES[idname](context)
-        layout.operator(idname, text=label, icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT', emboss=False)
+        layout.prop(_wm(context), OP_PROPS[idname], text=label)
     elif kind == "missing":
         _k, label, note = row
         sub = layout.row()
@@ -375,10 +388,12 @@ def register():
     wm.allset_prefs_category = EnumProperty(name="Category", items=CATEGORY_ITEMS, update=_category_update)
     wm.allset_prefs_cats = CollectionProperty(type=ALLSET_PG_prefs_category)
     wm.allset_prefs_cat_index = IntProperty(name="Category", default=0, update=_cat_index_update)
+    wm.allset_prefs_toolbox = BoolProperty(name="Tool Box", description="Show or hide the Tool Box",
+                                           get=_toolbox_get, set=_toolbox_set, options={'SKIP_SAVE'})
 
 
 def unregister():
-    for name in ("allset_prefs_category", "allset_prefs_cats", "allset_prefs_cat_index"):
+    for name in ("allset_prefs_category", "allset_prefs_cats", "allset_prefs_cat_index", "allset_prefs_toolbox"):
         if hasattr(bpy.types.WindowManager, name):
             delattr(bpy.types.WindowManager, name)
     for cls in reversed(classes):
