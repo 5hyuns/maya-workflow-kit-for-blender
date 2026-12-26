@@ -101,7 +101,7 @@ def _channel_curves(context):
     cb = _cb()
     sel = cb.selected_channels(context)
     out, seen = [], set()
-    for ob in cb.targets(context) if cb.lead(context) is not None else ():
+    for ob in cb.key_targets(context) if cb.lead(context) is not None else ():
         curves = []
         for key in sel:
             if not cb.has_channel(ob, key):
@@ -187,7 +187,7 @@ def paste_selected(context, frame=None):
     frame = context.scene.frame_current if frame is None else frame
     sel = cb.selected_channels(context)
     n = 0
-    for i, ob in enumerate(cb.targets(context)):
+    for i, ob in enumerate(cb.key_targets(context, make=True)):
         curves = copied[0] if len(copied) == 1 else (copied[i] if i < len(copied) else None)
         if curves is None:
             break
@@ -252,6 +252,7 @@ NOTICES = {}
 class _AllChannels:
     """Breakdown All / Mute All / Unmute All: every channel the Channel Box shows (Maya selectedOnly = false)."""
     bl_options = {'REGISTER', 'UNDO'}
+    sets_keys = False
 
     @classmethod
     def poll(cls, context):
@@ -260,7 +261,7 @@ class _AllChannels:
     def execute(self, context):
         cb = _cb()
         n = 0
-        for ob in cb.targets(context):
+        for ob in cb.key_targets(context, make=self.sets_keys):
             for key in cb.drawn_keys(ob):
                 n += bool(self.act(cb, ob, key))
         results.result(self, f"{self.bl_label}: {n} channel(s)")
@@ -271,6 +272,7 @@ class ALLSET_OT_cb_breakdown_all(_AllChannels, bpy.types.Operator):
     """Set a breakdown key on every channel shown (Maya Channels > Breakdown All)"""
     bl_idname = "allset.cb_breakdown_all"
     bl_label = "Breakdown All"
+    sets_keys = True
 
     def act(self, cb, ob, key):
         # like Maya, every row shown: a nonkeyable one shown grey too (Key All Keyable takes the keyable ones only)

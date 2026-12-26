@@ -772,6 +772,43 @@ def targets(context=None):
     return nodes
 
 
+def edit_joints(context=None, make=False):
+    """The joints picked in skeleton Edit mode (``joint_selection.edit_picks``) as the nodes their channels live on
+    (pose bones), the lead first; [] outside that mode. A joint placed in this Edit-mode session has no channels
+    yet and is left out; ``make`` gives it them first (rotate order xyz, like every new joint)."""
+    context = context or bpy.context
+    active = active_object(context)
+    if active is None or active.type != 'ARMATURE' or active.mode != 'EDIT':
+        return []
+    from ..operators import joint_selection
+    arms = [active] + [ob for ob in getattr(context, "objects_in_mode_unique_data", None) or ()
+                       if ob != active and ob.type == 'ARMATURE' and ob.mode == 'EDIT']
+    out = []
+    for arm in arms:
+        names = joint_selection.edit_picks(arm)
+        names = names[-1:] + names[:-1]                     # edit_picks has the lead last
+        new = [n for n in names if n not in arm.pose.bones] if make else ()
+        if new:
+            arm.update_from_editmode()                      # the new joints get their pose bones, the mode stays
+            for n in new:
+                pb = arm.pose.bones.get(n)
+                if pb is not None:
+                    pb.rotation_mode = euler_mode(pb, 'XYZ')
+        out += [arm.pose.bones[n] for n in names if n in arm.pose.bones]
+    return out
+
+
+def key_targets(context=None, make=False):
+    """The nodes a key command keys, shows and edits, the lead first: ``targets`` and, in skeleton Edit mode, the
+    joints picked there (``edit_joints``; none picked: no node), like Maya, where a key goes on the picked joints.
+    The one rule every key entry asks (the S key and the Key menu through ``key_nodes.nodes``, the Channel Box's key
+    commands, the script commands). ``make``: for a command that sets keys (``edit_joints``)."""
+    context = context or bpy.context
+    if placing_joints(context):
+        return edit_joints(context, make)
+    return targets(context)
+
+
 def target_count(context=None):
     """``len(targets(context))`` without building the list (the Channel Box's "+N" on every redraw). In Pose Mode
     the lead is one of the picked bones; an active object that isn't selected is a target too."""

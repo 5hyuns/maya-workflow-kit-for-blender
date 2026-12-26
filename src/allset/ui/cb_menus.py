@@ -10,7 +10,8 @@ from bpy.props import BoolProperty, EnumProperty, StringProperty
 from .. import i18n, results
 from . import chrome
 
-from .cb_nodes import MAYA_ROTATE_ORDERS, lead, pose_armature, pose_objects, set_bone_selected, set_rotate_order, targets
+from .cb_nodes import (MAYA_ROTATE_ORDERS, key_targets, lead, pose_armature, pose_objects, set_bone_selected,
+                       set_rotate_order, targets)
 from .cb_keys import HIDDEN_PROP, _flag_list, is_locked, set_channel_flags, takes_row_key
 from .cb_values import (LockedChannel, break_connection, channel_fcurves, get_value, has_channel, keyframe,
                         remove_channel_curves, set_value)
@@ -21,6 +22,7 @@ class _ChannelAction:
     """Base: acts on selected channels of all target objects."""
     bl_options = {'REGISTER', 'UNDO'}
     use_all = False  # True: every keyable attribute, picked channels or not (Key All Keyable)
+    keys = None      # a key command: 'SET' (it sets keys) / 'EDIT'; its nodes are ``cb_nodes.key_targets``
 
     @classmethod
     def poll(cls, context):
@@ -47,17 +49,18 @@ class _ChannelAction:
 
     def execute(self, context):
         count = 0
-        for ob in targets(context):
+        nodes = key_targets(context, make=self.keys == 'SET') if self.keys else targets(context)
+        for ob in nodes:
             for key in self.channel_keys(context, ob):
                 count += bool(self.act(context, ob, key))
         results.result(self, f"{self.bl_label}: {count} channel(s)")
         return {'FINISHED'}
 
 
-def _op(idname, label, doc, act, use_all=False, **props):
+def _op(idname, label, doc, act, use_all=False, keys=None, **props):
     cls = type(f"ALLSET_OT_{idname}", (_ChannelAction, bpy.types.Operator), {
         "bl_idname": f"allset.{idname}", "bl_label": label, "__doc__": doc,
-        "act": act, "use_all": use_all, "__annotations__": props})
+        "act": act, "use_all": use_all, "keys": keys, "__annotations__": props})
     return cls
 
 
@@ -117,14 +120,15 @@ def _act_duplicate(self, context, ob, key):
 
 
 CHANNEL_OPS = (
-    _op("cb_key_selected", "Key Selected", "Set a key on the selected channels", _act_key),
-    _op("cb_key_all", "Key All Keyable", "Set a key on every keyable channel", _act_key, use_all=True),
+    _op("cb_key_selected", "Key Selected", "Set a key on the selected channels", _act_key, keys='SET'),
+    _op("cb_key_all", "Key All Keyable", "Set a key on every keyable channel", _act_key, use_all=True,
+        keys='SET'),
     _op("cb_breakdown_selected", "Breakdown Selected", "Set a breakdown key on the selected channels",
-        _act_breakdown),
+        _act_breakdown, keys='SET'),
     _op("cb_mute", "Mute Selected", "Mute or unmute the animation of the selected channels", _act_mute,
-        mute=BoolProperty(default=True)),
+        keys='EDIT', mute=BoolProperty(default=True)),
     _op("cb_delete_keys", "Delete Selected", "Delete the animation curves of the selected channels",
-        _act_delete),
+        _act_delete, keys='EDIT'),
     _op("cb_break_connections", "Break Connections",
         "Remove the animation curve or driver feeding the selected channels", _act_break),
     _op("cb_lock", "Lock Selected", "Lock or unlock the selected channels", _act_lock,
