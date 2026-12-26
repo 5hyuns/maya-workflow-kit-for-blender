@@ -124,6 +124,6 @@ def unregister():
     _up_label.clear()
     _scroll.clear()
     _FIRST_HIDDEN.clear()
-    _picked["ids"], _picked["sig"] = set(), None
+    _picked["ids"], _picked["sig"], _picked["anchor"] = set(), None, None
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

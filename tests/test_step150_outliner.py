@@ -21,7 +21,7 @@ def _clear():
             coll.remove(d)
     chrome._expanded.clear()
     chrome._scroll.clear()
-    chrome._picked["ids"], chrome._picked["sig"] = set(), None
+    chrome._picked["ids"], chrome._picked["sig"], chrome._picked["anchor"] = set(), None, None
 
 
 def _space(only_selected=False):
@@ -142,13 +142,75 @@ def test_highlight_only_picked_rows():
     chrome.pick_row(ctx, tx)
     assert lit() == ["Translate X"], lit()
     smile = next(r for r in rows if r[0] == "SHAPES")
-    chrome.pick_row(ctx, smile, shift=True)
+    chrome.pick_row(ctx, smile, ctrl=True)
     assert lit() == ["Translate X", "blendShape1"], lit()
     chrome.pick_row(ctx, tx, ctrl=True)
     assert lit() == ["blendShape1"], lit()
     # a new scene selection = a new load: picks are dropped, the selected nodes light up again
     cube.select_set(False)
     assert lit() == [], lit()
+
+
+def _six_channels():
+    """pCube1 keyed on Translate X / Y / Z and Rotate X / Y / Z, pCube2 keyed on Translate X."""
+    _clear()
+    cube = _cube()
+    cube.rotation_mode = 'XYZ'
+    for path in ("location", "rotation_euler"):
+        for i in range(3):
+            cube.keyframe_insert(path, index=i, frame=1)
+    other = _cube("pCube2")
+    other.keyframe_insert("location", index=0, frame=1)
+    return cube, other
+
+
+def _row_names(rows):
+    return [chrome.attr_label(fc) if k == "ATTR" else n.name for k, n, fc in rows]
+
+
+def test_shift_click_picks_the_range():
+    """#1039: Shift + click picks every row from the last clicked row to this one, like Maya (not only the two
+    clicked rows); Ctrl + Shift adds the range; the start row stays the same for the next Shift click."""
+    cube, other = _six_channels()
+    ctx = _ctx()
+    rows = chrome.rows(ctx, ctx.space_data)
+    assert _row_names(rows) == ["pCube1", "Translate X", "Translate Y", "Translate Z", "Rotate X", "Rotate Y",
+                                "Rotate Z", "pCube2", "Translate X"], _row_names(rows)
+
+    def lit():
+        picked = chrome.picked_ids(ctx, rows)
+        return [i for i, (k, n, fc) in enumerate(rows) if chrome.row_id((k, n, fc)) in picked]
+
+    def shown():
+        return [i for i, (k, _n, fc) in enumerate(rows) if k == "ATTR" and fc.select and not fc.hide]
+
+    chrome.pick_row(ctx, rows[1])                       # Translate X
+    chrome.pick_row(ctx, rows[5], shift=True)           # Rotate Y: rows 1 .. 5
+    assert lit() == [1, 2, 3, 4, 5] and shown() == [1, 2, 3, 4, 5], (lit(), shown())
+    # a second Shift click counts from the same start row (the range shrinks)
+    chrome.pick_row(ctx, rows[3], shift=True)
+    assert lit() == [1, 2, 3] and shown() == [1, 2, 3], (lit(), shown())
+    # upwards: start at Rotate Y, Shift + click Translate Y
+    chrome.pick_row(ctx, rows[5])
+    chrome.pick_row(ctx, rows[2], shift=True)
+    assert lit() == [2, 3, 4, 5] and shown() == [2, 3, 4, 5], (lit(), shown())
+    # Ctrl + click moves the start row; Ctrl + Shift adds the range to what is picked
+    chrome.pick_row(ctx, rows[1])
+    chrome.pick_row(ctx, rows[4], ctrl=True)            # Translate X + Rotate X, start = Rotate X
+    assert lit() == [1, 4], lit()
+    chrome.pick_row(ctx, rows[6], ctrl=True, shift=True)
+    assert lit() == [1, 4, 5, 6] and shown() == [1, 4, 5, 6], (lit(), shown())
+    # a range over a node row takes all its curves: Rotate Z .. pCube2
+    chrome.pick_row(ctx, rows[6])
+    chrome.pick_row(ctx, rows[7], shift=True)
+    assert lit() == [6, 7] and shown() == [6, 8], (lit(), shown())
+    # no start row yet (new scene selection): Shift adds the row and makes it the start
+    cube.select_set(True)
+    chrome.pick_row(ctx, rows[2], shift=True)
+    assert lit() == [2], lit()
+    chrome.pick_row(ctx, rows[4], shift=True)
+    assert lit() == [2, 3, 4], lit()
+    cube.select_set(False)
 
 
 def test_click_joint_row_shows_only_its_curves():

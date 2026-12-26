@@ -18,6 +18,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
   channels a Move value changed.
 - **Status Line rename with several objects picked**: a shape no longer gets a `.001` name when the typed name is one
   of the picked objects' own.
+- **Graph Editor channel list** (#1039): Shift + click picks every row from the last clicked row to the clicked one,
+  like Maya, not only the two clicked rows; Ctrl + Shift + click adds that range to the picked rows.
 
 ## [0.35.0] — 2026-12-25
 

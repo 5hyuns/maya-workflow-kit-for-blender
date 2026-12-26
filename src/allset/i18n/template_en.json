@@ -14364,7 +14364,7 @@
   },
   "Tooltips/ui/graph_outliner": {
    "Maya Curves > Pin Channel / Unpin Channel: pinned curves stay listed and drawn whatever is selected": "Maya Curves > Pin Channel / Unpin Channel: pinned curves stay listed and drawn whatever is selected",
-   "Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift adds; the +/- sign folds the attributes": "Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift adds; the +/- sign folds the attributes",
+   "Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift picks the rows from the last clicked one to this one; the +/- sign folds the attributes": "Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift picks the rows from the last clicked one to this one; the +/- sign folds the attributes",
    "Scroll the Maya Graph Editor outliner by rows (positive = down the list)": "Scroll the Maya Graph Editor outliner by rows (positive = down the list)"
   },
   "Tooltips/ui/graph_view": {

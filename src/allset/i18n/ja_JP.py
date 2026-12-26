@@ -5869,7 +5869,7 @@ STRINGS = {
     "Maya Export to Offline File / Assign Offline File: the selected reference's edits to / from a file": 'Maya オフラインファイルにエクスポート / オフラインファイルの割り当て: 選択リファレンスの編集をファイルへ / ファイルから',
     'Maya Game Exporter: export models or animation clips (one FBX take per clip) for a game engine': 'Maya ゲームエクスポータ: ゲームエンジン向けにモデルまたはアニメーションクリップ (クリップごとに 1 つの FBX テイク) を書き出し',
     'Maya Go to Bind Pose: every joint of the skeleton back to where it was when the skin was bound': 'Maya バインドポーズに移動: スケルトンのすべてのジョイントをスキンをバインドしたときの位置に戻す',
-    'Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift adds; the +/- sign folds the attributes': 'Maya グラフエディタのアウトライナ: ノード (そのすべてのカーブ) またはアトリビュート (そのカーブ) をクリック。Ctrl で切り替え、\nShift で追加。+/- 記号でアトリビュートを折りたたみ',
+    'Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift picks the rows from the last clicked one to this one; the +/- sign folds the attributes': 'Maya グラフエディタのアウトライナ: ノード (そのすべてのカーブ) またはアトリビュート (そのカーブ) をクリック。Ctrl で切り替え、\nShift で最後にクリックした行からこの行までを選択。+/- 記号でアトリビュートを折りたたみ',
     'Maya History > Echo All Commands: one command line in the Script Editor history': 'Maya の ヒストリ > すべてのコマンドをエコー: スクリプトエディタのヒストリに 1 コマンド 1 行',
     "Maya Hypershade Browser swatch: a light / camera = select it; a texture / utility = show it in its graph;\na world = the scene's environment": 'Maya Hypershade ブラウザのスウォッチ: ライト / カメラ = 選択。テクスチャ / ユーティリティ = そのグラフに表示。\nワールド = シーンの環境',
     'Maya Hypershade Edit menu commands': 'Maya Hypershade の編集メニューのコマンド',

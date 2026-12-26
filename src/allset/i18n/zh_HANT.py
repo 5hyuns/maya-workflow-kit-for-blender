@@ -5869,7 +5869,7 @@ STRINGS = {
     "Maya Export to Offline File / Assign Offline File: the selected reference's edits to / from a file": 'Maya 導出到脫機檔案 / 指定脫機檔案：將選定參考的編輯寫入檔案 / 從檔案讀取',
     'Maya Game Exporter: export models or animation clips (one FBX take per clip) for a game engine': 'Maya 遊戲導出器：為遊戲引擎導出模型或動畫片段 (每個片段一個 FBX take)',
     'Maya Go to Bind Pose: every joint of the skeleton back to where it was when the skin was bound': 'Maya 轉到綁定姿勢：骨架的每個關節都回到綁定蒙皮時的位置',
-    'Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift adds; the +/- sign folds the attributes': 'Maya 曲線編輯器大綱視圖：單擊節點 (其所有曲線) 或屬性 (該曲線)；Ctrl 切換，\nShift 添加；+/- 符號折疊屬性',
+    'Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,\nShift picks the rows from the last clicked one to this one; the +/- sign folds the attributes': 'Maya 曲線編輯器大綱視圖：單擊節點 (其所有曲線) 或屬性 (該曲線)；Ctrl 切換，\nShift 選擇從上次單擊的行到此行；+/- 符號折疊屬性',
     'Maya History > Echo All Commands: one command line in the Script Editor history': 'Maya 歷史 > 回顯所有命令：在腳本編輯器歷史中每條命令一行',
     "Maya Hypershade Browser swatch: a light / camera = select it; a texture / utility = show it in its graph;\na world = the scene's environment": 'Maya Hypershade 瀏覽器樣例：燈光 / 攝影機 = 選中它；紋理 / 工具節點 = 在其節點圖中顯示；\n世界 = 場景的環境',
     'Maya Hypershade Edit menu commands': 'Maya Hypershade 編輯選單命令',

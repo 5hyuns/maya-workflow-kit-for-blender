@@ -25,7 +25,7 @@ THUMB = (0.36, 0.36, 0.36, 1.0)          # Maya scroll bar thumb (right of the r
 _scroll = {}                             # area pointer -> first row shown
 # Rows the user picked in this outliner (Maya highlights only those, not every attribute of a selected node), valid
 # while the scene selection is the one they were picked under.
-_picked = {"ids": set(), "sig": None}
+_picked = {"ids": set(), "sig": None, "anchor": None}    # anchor = id of the row a Shift range starts from
 
 
 def node_selected(context, kind, node):
@@ -210,31 +210,52 @@ def show_rows(context, chosen):
         fc.hide = not on
 
 
+def row_range(all_rows, anchor_id, row):
+    """The rows from the range anchor (the row with id ``anchor_id``) to ``row``, both included, in list order; None
+    when the anchor is not listed any more. Rows of other animation layers are left out."""
+    ids = [row_id(r) for r in all_rows]
+    rid = row_id(row)
+    if anchor_id is None or anchor_id not in ids or rid not in ids:
+        return None
+    a, b = ids.index(anchor_id), ids.index(rid)
+    return [r for r in all_rows[min(a, b):max(a, b) + 1] if r[0] not in graph_layers.KINDS]
+
+
 def pick_row(context, row, ctrl=False, shift=False):
-    """A click on an outliner row: remember the picked rows (the highlight) and show / select their curves. Ctrl
-    toggles, Shift adds, a plain click replaces."""
+    """A click on an outliner row: remember the picked rows (the highlight) and show / select their curves. A plain
+    click replaces, Ctrl toggles, Shift picks every row from the last clicked one to this one (like Maya's Outliner),
+    Ctrl+Shift adds that range. The row of a plain or Ctrl click is the next range's start; with no start yet Shift
+    adds the row."""
     space = context.space_data
     all_rows = rows(context, space)
-    kind, node, fc = row
     rid = row_id(row)
     listed = {node_key(n): c for _k, n, c in listed_nodes(context, space)}
-    picked = set(listed.get(node_key(node), ()) if kind not in ATTR_KINDS else [fc])
+
+    def curves_of(r):
+        return set(listed.get(node_key(r[1]), ()) if r[0] not in ATTR_KINDS else [r[2]])
+    picked = curves_of(row)
     current = {c for c in listed_curves(context, space) if c.select and not c.hide}
     ids = picked_ids(context, all_rows)
-    if ctrl:
-        chosen, ids = current ^ picked, ids ^ {rid}
+    anchor = _picked.get("anchor") if _picked["sig"] == selection_sig(context) else None
+    span = row_range(all_rows, anchor, row) if shift else None
+    if span is not None:
+        in_range = set().union(*(curves_of(r) for r in span))
+        span_ids = {row_id(r) for r in span}
+        chosen, ids = (current | in_range, ids | span_ids) if ctrl else (in_range, span_ids)
+    elif ctrl:
+        chosen, ids, anchor = current ^ picked, ids ^ {rid}, rid
     elif shift:
-        chosen, ids = current | picked, ids | {rid}
+        chosen, ids, anchor = current | picked, ids | {rid}, rid
     else:
-        chosen, ids = picked, {rid}
-    _picked["ids"], _picked["sig"] = ids, selection_sig(context)
+        chosen, ids, anchor = picked, {rid}, rid
+    _picked["ids"], _picked["sig"], _picked["anchor"] = ids, selection_sig(context), anchor
     show_rows(context, chosen)
     return chosen
 
 
 class ALLSET_OT_graph_channel_click(bpy.types.Operator):
     """Maya Graph Editor outliner: click a node (all its curves) or an attribute (that curve); Ctrl toggles,
-    Shift adds; the +/- sign folds the attributes"""
+    Shift picks the rows from the last clicked one to this one; the +/- sign folds the attributes"""
     bl_idname = "allset.graph_channel_click"
     bl_label = "Graph Editor Outliner Click"
     bl_options = {'REGISTER', 'UNDO'}
