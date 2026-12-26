@@ -149,12 +149,9 @@ def run_action(context, action, option=False, path=None, label=None):
             res = _run_action(context, action, option, path)
     else:
         res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
-    if outer and isinstance(res, set) and 'FINISHED' in res:
-        from ..command_line import runner         # Script Editor History > Echo All Commands
-        runner.echo_action(action)
-    if outer and not option and isinstance(res, set) and res & {'FINISHED', 'RUNNING_MODAL'}:
-        from ..operators import repeat_maya       # Maya G / Recent Commands
-        repeat_maya.record(label, action, path, context)
+    if outer:
+        from .. import after_steps                # the echo and the G record, the same as a key's run of the command
+        after_steps.finished(context, label, action, path, res, option)
     return res
 
 
