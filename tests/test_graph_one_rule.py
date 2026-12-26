@@ -291,7 +291,7 @@ def test_lost_focus_does_what_esc_does():
 
     def key_drag():
         log = _Log()
-        return SimpleNamespace(_keys=log, button='MIDDLE'), log
+        return SimpleNamespace(_keys=log, _handles=log, button='MIDDLE'), log     # the keys and the picked tangents
 
     def tangent():
         log = _Log()
