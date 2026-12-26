@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared lookups of the maya.cmds rig commands: the ID property names, the channels something other than a
-constraint node drives (the nodes themselves: operators/constraint_nodes.py), the local matrix after constraints
-(``evaluated_local``, ``maya_euler``; the value a constrained channel shows: ui/cb_values.channel_value) and the joint lookup (``find_joint``, ``joint_world``, ``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
+constraint node drives (the nodes themselves: operators/constraint_nodes.py), Maya's Euler angles (``maya_euler``; the
+value a constrained channel shows is ui/cb_values.channel_value) and the joint lookup (``find_joint``, ``joint_world``, ``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
 
-import math
 import types
 
 import bpy
@@ -80,24 +79,10 @@ def _no_scale(m):
     return Matrix.LocRotScale(t, q, None)
 
 
-def evaluated_local(ob):
-    """Maya's local matrix of ``ob`` after its constraints (without the pivot offset): what Maya's channels read."""
-    return Matrix.Translation(-Vector(ob.delta_location)) @ _raw_frame(ob).inverted_safe() @ ob.matrix_world
-
-
 def maya_euler(m3, order='XYZ'):
-    """Maya's Euler angles of a rotation: the middle axis within +-90 degrees (Maya: aim (0 1 0) / up (1 0 0) ->
-    -180 0 135, where Blender's ``to_euler`` gives -0 180 -45, the smaller angle sum)."""
-    e = list(m3.to_euler(order))
-    mid = "XYZ".index(order[1])
-    if abs(e[mid]) > math.pi / 2 + 1e-6:
-        for i in range(3):
-            if i == mid:
-                e[i] = math.pi - e[i]
-                e[i] = e[i] - 2 * math.pi if e[i] > math.pi else e[i] + 2 * math.pi if e[i] <= -math.pi else e[i]
-            else:
-                e[i] = e[i] - math.pi if e[i] >= 0 else e[i] + math.pi
-    return e
+    """Maya's Euler angles of a rotation (the Channel Box's rule, ``ui/cb_values.maya_euler``)."""
+    from ..ui import cb_values
+    return cb_values.maya_euler(m3, order)
 
 
 def _channel_values(ob, m):

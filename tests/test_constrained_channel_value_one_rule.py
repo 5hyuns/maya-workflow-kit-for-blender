@@ -221,4 +221,4 @@ def test_one_owner_reads_a_constrained_channel():
     src = pathlib.Path(import_module(kit.MODULE).__file__).parent
     hits = [p.relative_to(src).as_posix() for p in src.rglob("*.py")
             if "evaluated_local(" in p.read_text(encoding="utf-8")]
-    assert sorted(hits) == ["command_line/cmds_rig_common.py", "ui/cb_values.py"], hits
+    assert hits == ["ui/cb_values.py"], hits

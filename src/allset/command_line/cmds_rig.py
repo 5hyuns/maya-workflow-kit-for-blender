@@ -33,7 +33,7 @@ from .cmds_shim import (_Flags, _flatten, _object, _objects, _selection, _view_l
                         linear_factor)
 from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, CHANNELS, CONSTRAINT_TYPES, MAIN_KEYS,
                               _LONG, _KEY, _cb, _target, _taken_names, _keys_of, _foreign_keys,
-                              _raw_frame, _own_world, _no_scale, evaluated_local, maya_euler, _channel_values,
+                              _raw_frame, _own_world, _no_scale, maya_euler, _channel_values,
                               _skeletons, joint_names, find_joint, joint_world,
                               _joint_parent_world, joint_local)  # noqa: F401
 from .cmds_constraints import (_requested_keys, _axes, _up_helper, _axis, delete_node, _resolve, _vec, _constrain,
