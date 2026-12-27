@@ -24,14 +24,16 @@ pivot = import_module(kit.MODULE + ".operators.pivot")
 OPEN = {
     "hidden picked node / Status Line input":
         "the Status Line input changes only the shown picked nodes; the Channel Box and the script commands change "
-        "a hidden picked node too. Which one the input does in Maya is not known yet.",
+        "a hidden picked node too. In Maya the input changes a hidden picked node too: a known difference from "
+        "Maya.",
     "active node not picked / Channel Box":
         "the Channel Box (and the Attribute Editor) take the active node as the lead when it is not picked; the "
         "Status Line input and the script commands change only the picked nodes. Maya has no such state.",
     "constrained Translate / setAttr":
         "setAttr refuses a Translate a constraint drives; the Channel Box, the Attribute Editor and xform write the "
-        "value under the constraint (every one of them reads the value the constraint gives). What a typed value "
-        "does to a constrained channel in Maya is not known yet.",
+        "value under the constraint (every one of them reads the value the constraint gives). Maya takes the typed "
+        "value from every entry without an error, and the constraint's value is back at the next update: a known "
+        "difference from Maya.",
 }
 
 

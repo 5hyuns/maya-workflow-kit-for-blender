@@ -20,11 +20,14 @@ tree_edit = import_module(kit.MODULE + ".ui.outliner_tree_edit")
 OPEN = {
     "several picked / Status Line input":
         "the Status Line input renames every picked node (the lead takes the name, the others the next numbers); "
-        "the name fields and the script command rename one node. The numbers Maya gives the other nodes are not "
-        "known yet.",
+        "the name fields and the script command rename one node. In Maya the input gives the name to the node "
+        "picked first and the next numbers to the others in the order they were picked: a known difference from "
+        "Maya.",
     "joint takes an object's name / Outliner":
         "a joint renamed to a name an object has: the Outliner row gives it the next number, the other entries let "
-        "it take the name. Which one Maya does is not known yet.",
+        "it take the name. In Maya a joint below another joint takes the name from the Outliner row, the name "
+        "fields and the script command (a name has to differ only from the names under the same parent), and the "
+        "Status Line input adds a number to it: the kit's Outliner row and Status Line input differ from Maya here.",
     "skeleton Edit mode / name fields":
         "in skeleton Edit mode the Channel Box and Attribute Editor name fields rename the skeleton object; the "
         "Outliner row, the Status Line input and the script command rename the picked joint. In that mode neither "

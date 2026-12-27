@@ -4,8 +4,8 @@ command setKeyframe key the same channels of the same nodes with the same values
 setKeyframe -attribute key one channel alike; a key that comes with -time or -value gets the tangents of the S key's
 key. In skeleton Edit mode every entry keys the joints picked there, as in Pose mode. Two rules are the kit's own
 (Maya has nothing to compare them with): the step Blender's undo history shows for Shift+W / E / R, and the numbers
-of a Rotate key on a quaternion node. The differences that are still open (Maya's answer is not known yet) are
-listed in ``OPEN`` with their reason and checked as they are."""
+of a Rotate key on a quaternion node. The differences from Maya that are still there are listed in ``OPEN`` with
+what Maya does and checked as they are."""
 
 import math
 
@@ -366,7 +366,7 @@ def test_set_keyframe_leaves_the_value_of_a_node_in_animation_layers():
     hs.reset()
 
 
-# --- open differences (Maya's answer is not known yet) ------------------------------------------------------------------
+# --- open differences (what Maya does is in each one's text) ------------------------------------------------------------
 
 def _raises(run):
     try:
@@ -378,8 +378,9 @@ def _raises(run):
 
 def _open_layer_time_value():
     """setKeyframe with another time or a value on a node in animation layers is refused (the S key's key at the
-    current time is the only one the layers take). Which layer Maya keys then, and whether -value is the layer's
-    own value or the result, is not known for a call without -animLayer."""
+    current time is the only one the layers take). Maya keys the selected layer there (the base curve when the base
+    layer is the selected one), and -value is the value the attribute reads afterwards. The kit refuses the call, a
+    known difference from Maya."""
     out = []
     for make in (hs.layer, hs.layer_base):
         for flags in ({"t": 5}, {"v": 2.0}, {"t": 5, "v": 2.0}):
@@ -393,7 +394,8 @@ def _open_layer_time_value():
 def _open_translate_keys_and_a_nonkeyable_channel():
     """Translate Y shown nonkeyable, Translate Z hidden: Shift+W, Key > Set Key on Translate and the shelf button
     key Translate X alone; Key Selected on the three rows keys X and the grey Y; setKeyframe -at tx ty tz keys all
-    three. Whether Maya's Set Key on Translate keys a nonkeyable Translate channel is not known."""
+    three. In Maya Shift+W and Key > Set Key on Translate key all three channels, the nonkeyable and the hidden one
+    too. The kit keys only the keyable one there, a known difference from Maya."""
     entries = {
         "Shift+W": lambda: bpy.ops.allset.set_key('INVOKE_DEFAULT', True, channels='TRANSLATE', global_key=True),
         "Key > Set Key on Translate": lambda: bpy.ops.allset.menu_item(item="Key/Set Key on Translate"),
@@ -427,8 +429,9 @@ def _open_skeleton_edit_moved_joint():
     itself moves, so its keys go along (the curve keeps its one key, Translate X reads 2 at 1 and at 10) and Auto
     Key adds none; in Pose mode the same value is a pose that the key at 1 takes back. setKeyframe -value 2 on the
     joint moved in that Edit-mode session keys the value from the joint's place before the move: Translate X reads 4
-    at 5 once the mode is left. Whether Maya's move of a keyed joint is the model for a move in skeleton Edit mode
-    is not known."""
+    at 5 once the mode is left. Maya has no such mode: a keyed joint moved there goes back to its key's value when
+    the time changes, and Auto Key sets a key at the time of the move, as in the kit's Pose mode. What the kit does
+    in skeleton Edit mode is a known difference from Maya."""
     hs.build(hs.skeleton_edit)
     scene = bpy.context.scene
     SET_KEY["S"]()
