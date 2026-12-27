@@ -5,6 +5,8 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.35.1] — 2026-12-27
+
 ### Fixed
 - **Set Key in skeleton Edit mode**: S, Shift+W / E / R, Key > Set Key and its Translate / Rotate / Scale items, the
   shelf button, the Channel Box's Key Selected and Key All Keyable and the script command `setKeyframe` key the
