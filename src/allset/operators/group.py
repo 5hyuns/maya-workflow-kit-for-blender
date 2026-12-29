@@ -64,9 +64,14 @@ class ALLSET_OT_group_transform(bpy.types.Operator):
     release_confirm: bpy.props.BoolProperty(default=True)
 
     def invoke(self, context, _event):
-        kwargs = {name: getattr(self, name) for name in self.properties.keys() if name != 'operation'}
+        op = getattr(bpy.ops.transform, self.operation)
+        supported = op.get_rna_type().properties
+        # Gizmos can retain properties from a previous transform (for example,
+        # orient_axis from rotation), which other transform operators reject.
+        kwargs = {name: getattr(self, name) for name in self.properties.keys()
+                  if name != 'operation' and name in supported}
         with selection_context(context):
-            res = getattr(bpy.ops.transform, self.operation)('INVOKE_DEFAULT', **kwargs)
+            res = op('INVOKE_DEFAULT', **kwargs)
         return {'FINISHED'} if res & {'RUNNING_MODAL', 'FINISHED'} else {'CANCELLED'}
 
 
