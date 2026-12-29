@@ -249,6 +249,11 @@ GRAPH_WER = {"W": "transform.translate", "E": "transform.rotate", "R": "transfor
 def patch_graph_outliner(kd):
     _add(kd, "Animation Channels", "allset.graph_channel_click", make_event("LEFTMOUSE", any=True),
          first=True, shadows=("Animation Channels", "View2D Buttons List"))   # Hypergraph items poll False here
+    # the Dope Sheet's channel list (Blender's rows): Ctrl+Shift + click picks a range like Shift + click, as in
+    # Maya's lists (the item it replaces did nothing on a channel row)
+    kd.remove("Animation Channels", "anim.channels_click", type="LEFTMOUSE", shift=True, ctrl=True)
+    _add(kd, "Animation Channels", "anim.channels_click", make_event("LEFTMOUSE", "CLICK", shift=True, ctrl=True),
+         {"extend_range": True}, shadows=("Animation Channels", "View2D Buttons List"))
     # #96: the wheel scrolls the kit's rows (ui/graph_outliner.py keeps the offset). In the channel region
     # the wheel goes to "View2D" and never reaches "Animation Channels" (--debug-handlers), so the items
     # sit first in View2D; the operator passes through anywhere but a kit Graph Editor's outliner pane.

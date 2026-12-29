@@ -12,6 +12,7 @@ equivalent for are greyed with their notice (ui/notices.py).
 import bpy
 from bpy.props import BoolProperty, FloatProperty
 
+from .. import after_steps
 from .. import i18n
 from . import notices
 
@@ -189,15 +190,15 @@ def draw(layout, context):
     edit = _mesh_mode(context)
     sel = list(context.scene.tool_settings.mesh_select_mode)
     multi = layout.row()
-    multi.operator("allset.component_mode", text="Multi-Component",
-                   depress=edit and all(sel)).type = 'MULTI'
+    after_steps.mark_row(multi.operator("allset.component_mode", text="Multi-Component",
+                                        depress=edit and all(sel))).type = 'MULTI'
     row = layout.row(align=True)
     row.scale_x = row.scale_y = 1.3
     row.operator("allset.select_mode", text="", icon='OBJECT_DATAMODE',
                  depress=context.mode == 'OBJECT').mode = 'OBJECT'
     for comp, icon, i in COMPONENT_ICONS:
-        row.operator("allset.component_mode", text="", icon=icon,
-                     depress=edit and sel[i] and not all(sel)).type = comp
+        after_steps.mark_row(row.operator("allset.component_mode", text="", icon=icon,
+                                          depress=edit and sel[i] and not all(sel))).type = comp
     uv = row.row(align=True)
     uv.enabled = False
     uv.operator("allset.menu_unavailable", text="", icon='UV').item = "Modeling Toolkit/UV"

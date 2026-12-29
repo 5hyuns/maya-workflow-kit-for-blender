@@ -10,11 +10,11 @@ import bpy
 
 from ..operators import auto_key
 
-from .cb_nodes import targets
+from .cb_nodes import constraint_turns, targets, translate_frame
 from .cb_keys import (MAIN_BY_KEY, MODEL_PREFIX, channel_path, input_parts, is_constraint_key, is_hidden,
                       is_history_key, is_input_key, is_locked)
-from .cb_values import (_non_euler_rot, channel_label, entry_kind, get_value, has_channel, input_owner,
-                        model_node, set_value)
+from .cb_values import (_non_euler_rot, channel_label, edited_as_shown, entry_kind, get_value, has_channel,
+                        held_in_drag, input_owner, model_node, set_value, start_value, write_held)
 from .cb_selection import _slider, _view3d_tool, selected_channels, slider_armed
 
 
@@ -97,6 +97,8 @@ def node_axes(ob, key):
         return None
     axis = Vector((0.0, 0.0, 0.0))
     axis[index] = 1.0
+    if constraint_turns(ob):
+        parent = translate_frame(ob)        # the turn its constraint gives it is not above it
     return world.translation.copy(), parent @ axis
 
 
@@ -187,10 +189,13 @@ def rotate_axis(ob, key, eps=1e-3):
         saved = {n: tuple(getattr(ob, n)) for n in ("rotation_euler", "rotation_quaternion", "rotation_axis_angle",
                                                     "location", "scale")}
         mode = ob.rotation_mode
-        basis0 = ob.matrix_basis.copy()
+        shown = {k: start_value(ob, k) for k in ("rx", "ry", "rz") if edited_as_shown(ob, k)}
         hooks = cb_values.WRITE_HOOKS[:]
         cb_values.WRITE_HOOKS[:] = []
         try:
+            for k, value in shown.items():          # a constrained node turns about the axes of the Rotate it shows
+                set_value(ob, k, value)
+            basis0 = ob.matrix_basis.copy()
             set_value(ob, key, get_value(ob, key) + eps)
             basis1 = ob.matrix_basis.copy()
         finally:
@@ -267,7 +272,8 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
             return self._pass(context, event)  # let the tool's MMB drag run
         if attribute_edit.busy(context):
             return {'PASS_THROUGH'}
-        self._starts = {(ob, key): get_value(ob, key) for ob, key in pairs}
+        self._starts = {(ob, key): start_value(ob, key) for ob, key in pairs}
+        self._held = held_in_drag(self._starts)
         self._nodes = {ob: model_node(ob, key) for ob, key in pairs if key.startswith(MODEL_PREFIX)}
         self._node_starts = {ob: dict(node.params) for ob, node in self._nodes.items()}
         self._drags = {}
@@ -344,7 +350,11 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
         self._finished = True
         changed = False
         histories = {}
+        written = set()
         try:
+            if not cancel:
+                changed = any(value != self._starts[pair] for pair, value in self._held.items())
+                written = write_held(self._held, self._starts)
             for ob, node in self._nodes.items():
                 if node.valid():
                     if cancel:
@@ -358,6 +368,10 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
                 if key.startswith(MODEL_PREFIX):
                     continue
                 try:
+                    if (ob, key) in self._held:
+                        if (ob, key) in written:
+                            auto_key.key_channels(ob, [key], context.scene)
+                        continue
                     changed |= get_value(ob, key) != start
                     if cancel:
                         set_value(ob, key, start)
@@ -420,13 +434,16 @@ class ALLSET_OT_cb_virtual_slider(bpy.types.Operator):
                         value = drag_limit(ob, key, value)
                     if key.startswith(MODEL_PREFIX):
                         pending[ob][channel_path(key)[0]] = value
+                    elif pair in self._held:
+                        self._held[pair] = value
                     elif get_value(ob, key) != value:
                         set_value(ob, key, value)
                 for ob, params in pending.items():
                     if self._nodes[ob].params != params:
                         self._nodes[ob].preview(context, params)
                 ob, key = next(iter(self._starts))
-                self._header(context, f"{channel_label(key)}: {get_value(ob, key):.3f}")
+                self._header(context, f"{channel_label(key)}: "
+                                      f"{self._held.get((ob, key), get_value(ob, key)):.3f}")
                 context.area.tag_redraw()
             elif event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE':
                 return self._finish(context)

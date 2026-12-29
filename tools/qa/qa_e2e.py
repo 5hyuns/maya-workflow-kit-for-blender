@@ -47,7 +47,7 @@ switch = import_module(kit.MODULE + ".switch")
 TAG = qa.env_tag()
 WORK = qa.out_dir() / f"b_{TAG}"
 WORK.mkdir(parents=True, exist_ok=True)
-VERSION = f"Blender {bpy.app.version_string}, kit {qa.git_head()} (working tree, 0.35.1)"
+VERSION = f"Blender {bpy.app.version_string}, kit {qa.git_head()} (working tree, 0.35.3)"
 FRAMES = (1, 7, 10, 15, 20)
 TOL = 1e-4          # cm / radians: two fingerprint numbers closer than this are the same (was: values rounded to
 #                     4 decimals and hashed, so evaluation noise of ~5e-6 cm across a rounding step read as a change)

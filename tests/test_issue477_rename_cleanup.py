@@ -1,5 +1,5 @@
-"""#477: the Channel Box name field, the Status Line rename and the Outliner rename make a name of what was typed,
-like Maya: leading digits and symbols dropped, other characters a name can't hold -> "_", accents dropped, a
+"""#477: the Channel Box name field and the Outliner rename make a name of what was typed (the Status Line rename
+refuses what is no name as it stands), like Maya: leading digits and symbols dropped, other characters a name can't hold -> "_", accents dropped, a
 namespace prefix dropped, a trailing "#" = the next free number; only text with nothing usable is refused. A name
 ending in a number with leading zeros gives the shape that number without them (Cube_01 -> Cube_Shape1)."""
 
@@ -70,20 +70,23 @@ def test_hash_takes_the_next_number():
     assert cb.rename_lead(ob, "box#") == "box2"
 
 
-def test_status_line_rename_hash_numbers_each():
+def test_status_line_refuses_a_hash():
     ob = _one_cube()
     bpy.ops.mesh.primitive_cube_add()
     other = bpy.context.active_object
     ob.select_set(True)
     other.select_set(True)
     bpy.context.view_layer.objects.active = ob
-    assert il.rename(bpy.context, "crate#") == ["crate1", "crate2"]
-    assert ob.name == "crate1" and other.name == "crate2"
+    names = ob.name, other.name
+    assert il.rename(bpy.context, "crate#") == []
+    assert (ob.name, other.name) == names       # like Maya: the field takes no "#"
 
 
-def test_status_line_rename_cleans_up():
+def test_status_line_refuses_a_name_it_would_have_to_clean_up():
     ob = _one_cube()
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
-    assert il.rename(bpy.context, "9 big-box") == ["big_box"]
+    shape = ob.data.name
+    assert il.rename(bpy.context, "9 big-box") == [] and (ob.name, ob.data.name) == ("pCube1", shape)
+    assert il.rename(bpy.context, "big box") == ["big_box"]
     assert ob.data.name == "big_boxShape"

@@ -339,42 +339,150 @@ def set_rotate_order(node, order):
 # --- world placement: one owner for "put this node at a world point" (the Status Line input, the script commands
 # move and xform -ws) -------------------------------------------------------------------------------------------------
 
-def _translate_frame(node):
+def _shown(ob):
+    try:
+        return ob.visible_get()
+    except RuntimeError:                # not in this view layer
+        return False
+
+
+def object_world(ob):
+    """World matrix of an object as its values are now. Blender does not work out the matrix of an object whose
+    Visibility is off, so ``matrix_world`` of a hidden node stays where it was when it was hidden: a hidden node's
+    matrix is built from its own values and the nodes above it (an object parent, or a joint). One that a constraint
+    moves, or that hangs on anything else (a vertex, a curve), keeps the matrix Blender has."""
+    if _shown(ob) or any(not con.mute for con in ob.constraints):
+        return ob.matrix_world
+    parent = ob.parent
+    if parent is None:
+        return ob.matrix_basis.copy()
+    if ob.parent_type == 'OBJECT':
+        above = object_world(parent)
+    elif ob.parent_type == 'BONE' and parent.pose is not None and ob.parent_bone in parent.pose.bones:
+        from mathutils import Matrix
+        joint = parent.pose.bones[ob.parent_bone]       # (a child of a bone hangs at the bone's end)
+        above = object_world(parent) @ joint.matrix @ Matrix.Translation((0.0, joint.bone.length, 0.0))
+    else:
+        return ob.matrix_world
+    return above @ ob.matrix_parent_inverse @ ob.matrix_basis
+
+
+_TURNING_KEYS = ("rx", "ry", "rz", "sx", "sy", "sz")
+
+
+def joint_above(pb):
+    """What stands above joint ``pb``'s own bone values in its skeleton's space (4x4): its rest place, moved by the
+    joints above it."""
+    rest = pb.bone.matrix_local
+    if pb.parent is None:
+        return rest
+    return pb.parent.matrix @ pb.parent.bone.matrix_local.inverted_safe() @ rest
+
+
+def above(node):
+    """World matrix (4x4) of everything above an object's or a joint's own Translate / Rotate / Scale, without what
+    its constraints do: the parent and its parent inverse, or the skeleton and the joints above. None for an object
+    that hangs on a joint, a vertex or a curve."""
+    from mathutils import Matrix
+    if is_bone(node):
+        return object_world(node.id_data) @ joint_above(node)
+    if node.parent is None:
+        return Matrix.Identity(4)
+    return object_world(node.parent) @ node.matrix_parent_inverse if node.parent_type == 'OBJECT' else None
+
+
+def constraint_turns(node):
+    """True when ``node`` shows the Rotate or Scale a constraint gives it: the axes its Translate runs along are those
+    above it (``above``), not the ones it stands in. Not where the node's own values count too
+    (``cb_values.own_value_enters``): there the constraint's turn stands above them."""
+    from . import cb_values
+    return any(cb_values.own_value_hidden(node, key) for key in _TURNING_KEYS)
+
+
+def translate_frame(node):
     """The 3x3 matrix that takes a change of ``node``'s own location (an object's, a joint's bone location) to
-    world space: everything above it (parent, parent inverse, the skeleton, the joints above)."""
+    world space: everything above it (parent, parent inverse, the skeleton, the joints above). The turn or scale a
+    constraint gives the node is the Rotate or Scale it shows and not above it, like Maya: a cube a parent constraint
+    holds to a turned locator still moves along world X by its Translate X."""
+    frame = above(node) if constraint_turns(node) else None
+    if frame is not None:
+        return frame.to_3x3()
     own = node.matrix_basis.inverted_safe()
     if is_bone(node):
-        return (node.id_data.matrix_world @ node.matrix @ own).to_3x3()
-    return (node.matrix_world @ own).to_3x3()
+        return (object_world(node.id_data) @ node.matrix @ own).to_3x3()
+    return (object_world(node) @ own).to_3x3()
 
 
 def world_position(node, pivot=False):
     """World position of ``node`` (Blender length): an object's Translate point (``pivot``: its pivot, the Translate
-    point plus the kit's pivot offset), a joint's position. The view layer must be up to date."""
+    point plus the kit's pivot offset), a joint's position. The view layer must be up to date; a hidden node is
+    read from its own values (``object_world``)."""
     if is_bone(node):
         edit = edit_joint(node)
         if edit is not None:
-            return edit[0].matrix_world @ edit[1].head
-        return node.id_data.matrix_world @ node.matrix.translation
-    here = node.matrix_world.translation.copy()
+            return object_world(edit[0]) @ edit[1].head
+        return object_world(node.id_data) @ node.matrix.translation
+    here = object_world(node).translation.copy()
     if not pivot:
         from mathutils import Vector
-        here -= _translate_frame(node) @ Vector(node.delta_location)
+        here -= translate_frame(node) @ Vector(node.delta_location)
     return here
 
 
-def moved_translate(node, delta):
-    """Translate X / Y / Z (Blender length, the Channel Box values) ``node`` has once it is moved by the world
-    vector ``delta``: an object's, or a joint's (root or child, ``joint_translate``). The caller writes them with
-    ``write_channel``, so a locked channel keeps its value and a child joint held at its parent's end is freed, like
-    every other Translate entry. The view layer must be up to date."""
+_UNMOVED = 1e-9     # Blender length: a Translate value a move leaves as it was
+_UNFED = 1e-5       # of a channel's largest matrix number: a world axis below it does not reach the channel
+
+
+def _fed_channels(axes, delta, placed):
+    """Which Translate channels a move by the world vector ``delta`` changes, [(moved, placed)] for X Y Z. ``axes``:
+    the 3x3 matrix from a world step to the channels. The matrices are single precision, so a quarter turn above the
+    node leaves 4e-8 where a 0 belongs, and a move of 100 would seem to change every channel. The limit is on the
+    matrix and not on the step's length: a real step of 0.0001 on one axis still counts beside 100 on another. Steps
+    that cancel out (along a diagonal under a parent turned 45) leave rounding below 1e-6 of what went in."""
+    out = []
+    for row in axes:
+        top = max(abs(v) for v in row)
+        fed = [a for a in range(3) if abs(row[a]) > top * _UNFED]
+        parts = [row[a] * delta[a] for a in fed]
+        out.append((abs(sum(parts)) > max(_UNMOVED, 1e-6 * sum(map(abs, parts))), any(a in fed for a in placed)))
+    return out
+
+
+_TRANSLATE_KEYS = ("tx", "ty", "tz")
+
+
+def moved_channels(node, delta, placed=(), own_axes=False):
+    """{channel: value} (Blender length, the Channel Box values) of the Translate channels ``node`` takes once it is
+    moved by the world vector ``delta`` (``own_axes``, an object: along the axes its shown Rotate gives it, in its
+    parent's units): an object's, or a joint's (root or child, ``joint_translate``). The caller
+    writes them with ``write_channel``, so a locked channel keeps its value and a child joint held at its parent's end
+    is freed, like every other Translate entry. A Translate channel of an object or a joint that a constraint drives
+    alone moves from the value it shows, like Maya, and is left out when the move does not change it; any other
+    channel is always there. ``placed``: the world axes (0 1 2) ``delta`` puts the node at a given point of; there an
+    unmoved constrained channel that has a key at the current frame is there with the value it shows, so the point given
+    again corrects that key. The view layer must be up to date."""
     from mathutils import Vector
+    from . import cb_values
     edit = edit_joint(node) if is_bone(node) else None
     if edit is not None:
         from ..operators import joint_edit
-        return joint_edit.moved_translate(edit[0], edit[1], delta)
-    location = Vector(node.location) + _translate_frame(node).inverted_safe() @ Vector(delta)
-    return joint_translate(node, location) if is_bone(node) else location
+        return dict(zip(_TRANSLATE_KEYS, joint_edit.moved_translate(edit[0], edit[1], delta)))
+    start = Vector(node.location)
+    to_own = cb_values.shown_turn(node) if own_axes else translate_frame(node).inverted_safe()
+    end = start + to_own @ Vector(delta)
+    axes = to_own
+    if is_bone(node):
+        start, end = (Vector(joint_translate(node, loc)) for loc in (start, end))
+        axes = joint_translate_axes(node) @ to_own
+    step = end - start
+    out = {}
+    for i, (key, (moves, given)) in enumerate(zip(_TRANSLATE_KEYS, _fed_channels(axes, delta, placed))):
+        if not cb_values.edited_as_shown(node, key):
+            out[key] = end[i]
+        elif moves or (given and cb_values.keyed_now(node, key)):
+            # ``placed``: the step is the way from where the node stands
+            out[key] = (cb_values.driven_value if placed else cb_values.start_value)(node, key) + step[i]
+    return out
 
 
 def bone_selected(pb):

@@ -324,12 +324,13 @@ def test_select_rows_like_maya():
     assert _picked(sk) == {j3, j4}, _picked(sk)
     s, a, hidden, live = tree.row_state(bpy.context, rows[m], set())
     assert s and a, (s, a)
-    # a range of joints from the active joint
+    # Shift: the joints from the nearest picked joint row to this one are added
     j = rows.index(_row(rows, j2))
-    tree.select_row(bpy.context, rows, j, 'REPLACE')
-    tree.select_row(bpy.context, rows, k, 'RANGE', anchor=tree.active_row(bpy.context, rows))
+    tree.press_row(bpy.context, rows, j)
+    assert tree.press_row(bpy.context, rows, k, shift=True) == j
     assert _picked(sk) == {j2, j3}, f"range rows j2, j3 pick the joints ({_picked(sk)})"
-    # a range that also holds an object row picks objects (the skeleton stands for its joints)
+    # a drag over rows that also hold an object row picks objects (the skeleton stands for its joints): the kit's
+    # own handling of a range over rows of several kinds
     tree.select_row(bpy.context, rows, m, 'RANGE', anchor=k)
     picked = {o.name for o in bpy.context.selected_objects}
     assert sk.mode == 'OBJECT' and picked == {sk.name, "pCylinder1"}, (sk.mode, picked)
@@ -370,9 +371,16 @@ def test_tree_picks_set_the_lead():
     tree.select_row(bpy.context, rows, i["pA1"], 'TOGGLE')
     tree.select_row(bpy.context, rows, i["pA1"], 'TOGGLE')
     assert pick_order.last(bpy.context) == a, "A picked again last: A leads"
-    tree.select_row(bpy.context, rows, i["pC1"], 'REPLACE')
-    tree.select_row(bpy.context, rows, i["pA1"], 'RANGE', anchor=tree.active_row(bpy.context, rows))
-    assert pick_order.last(bpy.context) == a and {o.name for o in bpy.context.selected_objects} == {"pA1", "pB1", "pC1"}
+    tree.press_row(bpy.context, rows, i["pC1"])
+    tree.press_row(bpy.context, rows, i["pA1"], shift=True)
+    assert [o.name for o in pick_order.ordered(bpy.context)] == ["pC1", "pB1", "pA1"], "the clicked row is last"
+    assert pick_order.last(bpy.context) == a and bpy.context.view_layer.objects.active == a
+    # Shift adds: a row picked before stays, and the range starts at the nearest picked row (pB1, not the lead)
+    tree.press_row(bpy.context, rows, i["pB1"])
+    tree.press_row(bpy.context, rows, i["pA1"], ctrl=True)
+    tree.press_row(bpy.context, rows, i["pC1"], shift=True)
+    assert [o.name for o in pick_order.ordered(bpy.context)] == ["pA1", "pB1", "pC1"]
+    assert pick_order.last(bpy.context) == c
 
 
 def test_search_row_above_rows():

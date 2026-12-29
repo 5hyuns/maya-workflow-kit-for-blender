@@ -4,6 +4,7 @@ an object Shift+drag cancelled with RMB leaves no copy; W hold menu check boxes.
 
 import os
 import sys
+from importlib import import_module
 
 import bmesh
 import bpy
@@ -11,7 +12,10 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim import check, ev, run, step, setup, screenshot, tap, view3d, win  # noqa: E402
+from handle_strip import PICK_BEFORE, TOOLS, aim, found, middle, on_screen, pick, strip_scene  # noqa: E402
+from sim import MODULE, check, ev, run, step, setup, screenshot, tap, view3d, win  # noqa: E402
+
+GUI_TIMEOUT = 400
 
 SHOTS = os.environ.get("ALLSET_GUI_SHOTS", "")
 C = {}
@@ -220,5 +224,88 @@ def s_menu_shot():
     tap('ESC')
     check("W hold menu opened (screenshot)", True)
 
+
+# --- Shift+click on a handle that lies over other components: like Maya nothing changes ------------------------------
+# A strip of eight unit faces seen from the front; the view is zoomed so that the tool's handle lies ``reach`` units
+# right of the middle of the selection: over a selected component, an unselected one, a face between two edges, or
+# another object right of the strip.
+
+#        name, tool, component, picked (in pick order), reach
+CLICKS = [
+    ("Move, two edges, over a selected edge", 'MOVE', 'EDGE', (1, 5), 2.0),
+    ("Move, two edges picked right to left, over a selected edge", 'MOVE', 'EDGE', (5, 1), 2.0),
+    ("Move, two edges, over an unselected edge", 'MOVE', 'EDGE', (1, 5), 3.0),
+    ("Move, two edges, between two edges", 'MOVE', 'EDGE', (1, 5), 2.5),
+    ("Move, two edges, over another object", 'MOVE', 'EDGE', (6, 8), 2.6),
+    ("Move, one edge, over an unselected edge", 'MOVE', 'EDGE', (3,), 2.0),
+    ("Scale, two edges, over a selected edge", 'SCALE', 'EDGE', (1, 5), 2.0),
+    ("Scale, two edges, over an unselected edge", 'SCALE', 'EDGE', (1, 5), 3.0),
+    ("Rotate, two edges, over a selected edge", 'ROTATE', 'EDGE', (1, 5), 2.0),
+    ("Rotate, two edges, over an unselected edge", 'ROTATE', 'EDGE', (1, 5), 3.0),
+    ("Move, two faces, over a selected face", 'MOVE', 'FACE', (0, 4), 2.0),
+    ("Move, two faces, over an unselected face", 'MOVE', 'FACE', (0, 4), 3.0),
+    ("Move, two vertices, over a selected vertex", 'MOVE', 'VERT', (1, 5), 2.0),
+    ("Move, two vertices, over an unselected vertex", 'MOVE', 'VERT', (1, 5), 3.0),
+    ("Move, two objects, over a selected object", 'MOVE', 'OBJECT', (1, 5), 2.0),
+    ("Move, two objects, over an unselected object", 'MOVE', 'OBJECT', (1, 5), 3.0),
+    ("Rotate, two objects, over an unselected object", 'ROTATE', 'OBJECT', (1, 5), 3.0),
+]
+
+def shift_click(name, tool, kind, picks, reach, move=0):
+    """Steps: pick, zoom, hover the handle, Shift+press, (``move`` px), release, look, undo once."""
+    def s_scene():
+        strip_scene(kind, picks)
+        with v3d_override():
+            bpy.ops.wm.tool_set_by_id(name=TOOLS[tool])
+
+    def s_pick():
+        pick(kind, picks)
+        aim(tool, kind, picks, reach)
+        C["found"] = found(kind)
+
+    def s_hover():
+        C["at"] = at = on_screen(middle(kind, picks) + Vector((reach, 0, 0)))
+        C["handles"] = {}
+        manip = import_module(f"{MODULE}.operators.manip")
+        C["kind"] = manip.kind
+        def seen(context):
+            C["handles"]["kind"] = got = C["kind"](context)
+            return got
+        manip.kind = seen
+        hover(int(at.x), int(at.y))
+
+    def s_press():
+        at = C["at"]
+        shift_down()
+        ev('LEFTMOUSE', 'PRESS', x=int(at.x) + 1, y=int(at.y), shift=True)
+        if move:
+            ev('MOUSEMOVE', 'NOTHING', x=int(at.x) + 1 + move, y=int(at.y), shift=True)
+
+    def s_release():
+        at = C["at"]
+        ev('LEFTMOUSE', 'RELEASE', x=int(at.x) + 1 + move, y=int(at.y), shift=True)
+        shift_up()
+
+    def s_wait():
+        pass
+
+    def s_look():
+        import_module(f"{MODULE}.operators.manip").kind = C["kind"]
+        check(f"{name}: the press is on the handle ({C['handles']})",
+              C["handles"].get("kind") == ('DUPLICATE' if kind == 'OBJECT' else 'EXTRUDE'))
+        now = found(kind)
+        check(f"{name}: a Shift+click changes nothing ({C['found']} -> {now})", now == C["found"])
+        with v3d_override():
+            bpy.ops.ed.undo()
+
+    def s_undone():
+        now = found(kind)[1]
+        check(f"{name}: no undo step: one Undo goes to the pick before ({now})", now == [PICK_BEFORE[kind]])
+    for fn in (s_scene, s_pick, s_wait, s_hover, s_press, s_release, s_wait, s_wait, s_look, s_undone):
+        step(fn)
+
+
+for case in CLICKS:
+    shift_click(*case)
 
 run()

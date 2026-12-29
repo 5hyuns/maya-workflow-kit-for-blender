@@ -10,6 +10,7 @@ import bpy
 from bpy.app.handlers import persistent
 from bpy.props import EnumProperty
 
+from .. import after_steps
 from .. import compat, update_summary
 from .uv_islands import _edit_meshes, picked_anywhere, sync
 
@@ -255,7 +256,7 @@ def set_component(context, mode, convert=False):
     return mode_selection.switch(context, {'VERTEX': 'VERT'}.get(mode, mode), convert)
 
 
-class ALLSET_OT_uv_component(bpy.types.Operator):
+class ALLSET_OT_uv_component(after_steps.RowEntry, bpy.types.Operator):
     """Maya UV components: open the UV Editor (once) and pick Vertex / Edge / Face / UV / UV Shell there.
     Blender picks UVs in the UV Editor only"""
     bl_idname = "allset.uv_component"

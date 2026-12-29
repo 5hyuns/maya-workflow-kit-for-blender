@@ -14,6 +14,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import compat, undo_steps
 from . import uv_tools
 from .uv_selection import loop_test, synced_test  # noqa: F401
@@ -578,7 +579,7 @@ class ALLSET_OT_uv_snap_stack(_ShellOp, bpy.types.Operator):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_snap_together(_ShellOp, bpy.types.Operator):
+class ALLSET_OT_uv_snap_together(after_steps.RowEntry, _ShellOp, bpy.types.Operator):
     """Move the first selected UV's shell so that UV lands on the second (Maya Snap Together)"""
     bl_idname = "allset.uv_snap_together"
     bl_label = "Snap Together"
@@ -603,7 +604,7 @@ class ALLSET_OT_uv_snap_together(_ShellOp, bpy.types.Operator):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_distribute(_TogetherOp, bpy.types.Operator):
+class ALLSET_OT_uv_distribute(after_steps.RowEntry, _TogetherOp, bpy.types.Operator):
     """Line the selected shells up to the right, widest first, touching (Maya Distribute Shells)"""
     bl_idname = "allset.uv_distribute"
     bl_label = "Distribute Shells"
@@ -627,7 +628,7 @@ class ALLSET_OT_uv_gather(_ShellOp, bpy.types.Operator):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_normalize(_ShellOp, bpy.types.Operator):
+class ALLSET_OT_uv_normalize(after_steps.RowEntry, _ShellOp, bpy.types.Operator):
     """Scale the UVs of the faces the selection touches to fill the 0-1 tile under them, u and v separately (Maya
     Normalize); UVs shared with untouched faces split off"""
     bl_idname = "allset.uv_normalize"
@@ -768,7 +769,7 @@ def invert_pins(bm, uv):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_pin_selection(_ShellOp, bpy.types.Operator):
+class ALLSET_OT_uv_pin_selection(after_steps.RowEntry, _ShellOp, bpy.types.Operator):
     """Pin, unpin or invert the pins of the selected UVs; an edge gives the UVs of its ends on the faces beside it
     (Maya Pin Selection)"""
     bl_idname = "allset.uv_pin_selection"

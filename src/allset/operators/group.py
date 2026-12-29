@@ -55,18 +55,22 @@ class ALLSET_OT_group_transform(bpy.types.Operator):
     bl_label = "Transform Group"
     bl_options = {'INTERNAL'}
 
-    operation: bpy.props.EnumProperty(items=[(n, n.title(), "") for n in ('translate', 'rotate', 'trackball')])
-    constraint_axis: bpy.props.BoolVectorProperty(size=3)
-    orient_type: bpy.props.StringProperty(default='GLOBAL')
-    orient_axis: bpy.props.EnumProperty(items=[(a, a, "") for a in 'XYZ'], default='Z')
-    orient_matrix_type: bpy.props.StringProperty(default='GLOBAL')
-    orient_matrix: bpy.props.FloatVectorProperty(size=(3, 3), subtype='MATRIX')
-    release_confirm: bpy.props.BoolProperty(default=True)
+    # SKIP_SAVE: Blender fills any other property in from the drag before this one, and it would go on to the transform
+    operation: bpy.props.EnumProperty(items=[(n, n.title(), "") for n in ('translate', 'rotate', 'trackball')],
+                                      options={'SKIP_SAVE'})
+    constraint_axis: bpy.props.BoolVectorProperty(size=3, options={'SKIP_SAVE'})
+    orient_type: bpy.props.StringProperty(default='GLOBAL', options={'SKIP_SAVE'})
+    orient_axis: bpy.props.EnumProperty(items=[(a, a, "") for a in 'XYZ'], default='Z', options={'SKIP_SAVE'})
+    orient_matrix_type: bpy.props.StringProperty(default='GLOBAL', options={'SKIP_SAVE'})
+    orient_matrix: bpy.props.FloatVectorProperty(size=(3, 3), subtype='MATRIX', options={'SKIP_SAVE'})
+    release_confirm: bpy.props.BoolProperty(default=True, options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
-        kwargs = {name: getattr(self, name) for name in self.properties.keys() if name != 'operation'}
+        op = getattr(bpy.ops.transform, self.operation)
+        takes = op.get_rna_type().properties
+        kwargs = {name: getattr(self, name) for name in self.properties.keys() if name in takes}
         with selection_context(context):
-            res = getattr(bpy.ops.transform, self.operation)('INVOKE_DEFAULT', **kwargs)
+            res = op('INVOKE_DEFAULT', **kwargs)
         return {'FINISHED'} if res & {'RUNNING_MODAL', 'FINISHED'} else {'CANCELLED'}
 
 

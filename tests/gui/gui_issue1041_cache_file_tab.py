@@ -99,7 +99,13 @@ def s_rows():
     check("nothing changes until the file is read again", paths() == ["/box/boxShape"])
     if C.get("reload"):
         x, y = C["reload"]
-        ev('MOUSEMOVE', 'NOTHING', x=x, y=y)
+        ev('MOUSEMOVE', 'NOTHING', x=x, y=y)    # the button lights up at the next tick; the click comes then
+
+
+@step
+def s_click():
+    if C.get("reload"):
+        x, y = C["reload"]
         ev('LEFTMOUSE', 'PRESS', x=x, y=y)
         ev('LEFTMOUSE', 'RELEASE', x=x, y=y)
 

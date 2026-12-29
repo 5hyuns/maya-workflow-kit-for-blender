@@ -15,6 +15,7 @@ like a click on a Maya surface material; any other Blender node goes into the cu
 import bpy
 from bpy.props import StringProperty
 
+from .. import after_steps
 from .. import compat
 from ..operators import material as material_ops
 
@@ -114,7 +115,7 @@ def draw_item(layout, idname, label):
     if is_shader(idname):
         layout.operator("allset.hs_shader", text=label, translate=not greyed).node_type = idname
     else:
-        op = layout.operator("allset.hs_node", text=label, translate=not greyed)
+        op = after_steps.mark_row(layout.operator("allset.hs_node", text=label, translate=not greyed))
         op.node_type = idname
         op.label = ""
 

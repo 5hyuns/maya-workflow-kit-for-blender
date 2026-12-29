@@ -136,11 +136,11 @@ def test_outliner_shape_row():
         by_command = (cmds.ls(sl=True), cb_nodes.lead_shape(bpy.context))
         outliner_select.select_row(bpy.context, rows, 1, 'REPLACE')
         assert (cmds.ls(sl=True), cb_nodes.lead_shape(bpy.context)) == by_command
-        for name, mode, anchor in (("Ctrl", 'TOGGLE', None), ("Shift", 'RANGE', 0)):
+        for name, ctrl, shift in (("Ctrl", True, False), ("Shift", False, True), ("Ctrl+Shift", True, True)):
             cam, _cube = _two()
-            outliner_select.select_row(bpy.context, rows, 0, 'REPLACE')
+            outliner_tree.press_row(bpy.context, rows, 0)
             assert cmds.ls(sl=True) == ["camera1"] and not _row_selected(rows, 1), (name, cmds.ls(sl=True))
-            outliner_select.select_row(bpy.context, rows, 1, mode, anchor)
+            outliner_tree.press_row(bpy.context, rows, 1, ctrl=ctrl, shift=shift)
             assert cmds.ls(sl=True) == ["camera1", "cameraShape1"], (name, cmds.ls(sl=True))
             assert _row_selected(rows, 0) and _row_selected(rows, 1), name
             lead, head, labels = _channel_box(cam)

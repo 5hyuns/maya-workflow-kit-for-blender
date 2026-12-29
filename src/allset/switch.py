@@ -27,6 +27,7 @@ import os
 
 import bpy
 
+from . import after_steps
 from . import results
 from . import live_refs
 from . import i18n
@@ -569,7 +570,7 @@ def request(on, layout=True):
         bpy.app.timers.register(_apply_pending, first_interval=0.0)
 
 
-class ALLSET_OT_switch_mode(bpy.types.Operator):
+class ALLSET_OT_switch_mode(after_steps.RowEntry, bpy.types.Operator):
     """Switch between Maya mode (Maya keymap, layout and menus) and plain Blender.
     Nothing in the open file's scenes changes; Blender's preferences are never changed"""
     bl_idname = "allset.switch_mode"
@@ -607,11 +608,11 @@ def draw_topbar_switch(self, context):
     row.scale_x = 0.85
     sub = row.row(align=True)
     sub.active = on
-    sub.operator(ALLSET_OT_switch_mode.bl_idname, text="Maya", emboss=False).mode = 'MAYA'
+    after_steps.mark_row(sub.operator(ALLSET_OT_switch_mode.bl_idname, text="Maya", emboss=False)).mode = 'MAYA'
     row.label(text="|")
     sub = row.row(align=True)
     sub.active = not on
-    sub.operator(ALLSET_OT_switch_mode.bl_idname, text="Blender", emboss=False).mode = 'BLENDER'
+    after_steps.mark_row(sub.operator(ALLSET_OT_switch_mode.bl_idname, text="Blender", emboss=False)).mode = 'BLENDER'
 
 
 def draw_edit_menu(self, context):
@@ -619,8 +620,8 @@ def draw_edit_menu(self, context):
     if is_on():
         return
     self.layout.separator()
-    self.layout.operator(ALLSET_OT_switch_mode.bl_idname, text="Switch to Maya Mode",
-                         icon='EVENT_M').mode = 'MAYA'
+    after_steps.mark_row(self.layout.operator(ALLSET_OT_switch_mode.bl_idname, text="Switch to Maya Mode",
+                                              icon='EVENT_M')).mode = 'MAYA'
 
 
 classes = (ALLSET_OT_switch_mode,)

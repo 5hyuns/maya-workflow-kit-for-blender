@@ -16,7 +16,10 @@ keeps its own list of step names in Blender's order, from what it can see being 
   its step named after ``bl_label`` when it finishes;
 - operators Blender registered (``WindowManager.operators``: REGISTER + UNDO operators run from keys, tools and
   buttons), read after every depsgraph update and before each kit push. Blender empties that list on undo / redo
-  *before* ``undo_pre`` runs, so it can't be read from the undo handlers.
+  *before* ``undo_pre`` runs, so it can't be read from the undo handlers;
+- a step of an undo group (an UNDO_GROUPED operator, ``operator_step``; a kit push with ``group``): Blender puts it
+  in the place of the newest step when that is of the same group, so the list keeps that entry and its name. Time
+  steps that follow each other are one entry with the name of the first one, like Maya (``operators/time_undo``).
 
 ``undo_pre`` names the active step (the one Ctrl+Z takes back) and moves the position back, ``redo_pre`` moves forward
 and names that step; ``undo_post`` / ``redo_post`` write the text. A step the kit never saw (an UNDO-only operator
@@ -33,6 +36,7 @@ MAX_STEPS = 512
 
 _stack = []            # step names, oldest first (Blender's undo order)
 _ids = []              # a serial number for each step of _stack (kit state that goes back with a step: step_id)
+_groups = []           # the undo group of each step of _stack (None: a step of its own)
 _serial = [0]
 _by_pointer = {}       # registered operator pointer -> the serial number of its step
 _pos = [-1]            # index of Blender's active step in _stack (-1 = before every known step)
@@ -49,6 +53,7 @@ _before = [None]       # (text, error) of the result field before the undo / red
 def reset():
     _stack.clear()
     _ids.clear()
+    _groups.clear()
     _by_pointer.clear()
     _pos[0] = -1
     _seen.clear()
@@ -58,18 +63,23 @@ def reset():
     _before[0] = None
 
 
-def _add(name, pointer=None):
+def _add(name, pointer=None, group=None):
     _new_command()
     del _stack[_pos[0] + 1:]
     del _ids[_pos[0] + 1:]
+    del _groups[_pos[0] + 1:]
+    if group is not None and 0 <= _pos[0] < len(_stack) and _groups[_pos[0]] == group:
+        return _ids[_pos[0]]              # it takes the place of the newest step of its group: the same entry and name
     _stack.append(name or "")
     _serial[0] += 1
     _ids.append(_serial[0])
+    _groups.append(group)
     if pointer:
         _by_pointer[pointer] = _serial[0]
     if len(_stack) > MAX_STEPS:
         del _stack[:len(_stack) - MAX_STEPS]
         del _ids[:len(_ids) - MAX_STEPS]
+        del _groups[:len(_groups) - MAX_STEPS]
     if len(_by_pointer) > 4 * MAX_STEPS:
         live = set(_ids)
         for key in [key for key, sid in _by_pointer.items() if sid not in live]:
@@ -133,10 +143,23 @@ def _scan():
     _looked[0] = mark
 
 
-def pushed(name):
-    """A kit ``ed.undo_push`` made a step called ``name`` (Maya's chunk name). Returns its serial number."""
+def pushed(name, group=None):
+    """A kit ``ed.undo_push`` made a step called ``name`` (Maya's chunk name). Returns its serial number. ``group``:
+    the step is one of that undo group (it joins the newest step when that is of the same group)."""
     _scan()
-    return _add(name)
+    return _add(name, group=group)
+
+
+def active_group():
+    """The undo group of the newest step (the one an Undo takes back), or None: a step of that group joins it."""
+    _scan()
+    return _groups[_pos[0]] if 0 <= _pos[0] < len(_groups) else None
+
+
+def active_step():
+    """The serial number of the newest step (the one an Undo takes back), or None."""
+    _scan()
+    return _ids[_pos[0]] if 0 <= _pos[0] < len(_ids) else None
 
 
 def step_of(pointer):
@@ -148,12 +171,17 @@ def step_of(pointer):
 def operator_step(op, name=None):
     """A kit operator reported a result: Blender pushes its step (named ``bl_label``) when it finishes, if it is the
     outer call of an UNDO operator. Returns the step's serial number (``step_id``), or None. ``name``: Maya's name
-    of the step (the menu item of the command a key ran, ``after_steps``), also for a step already counted."""
+    of the step (the menu item of the command a key ran, ``after_steps``), also for a step already counted. An
+    UNDO_GROUPED operator's step joins the newest step when that is of its undo group, and keeps that step's name."""
     from .. import undo_steps
     if undo_steps.depth() > 0:            # inside a Maya command: that command pushes the one step
         return None
     try:
-        if 'UNDO' not in op.bl_options:
+        options = op.bl_options
+        if 'UNDO_GROUPED' in options:
+            _scan()
+            return _add(name or op.bl_label, group=getattr(op, "bl_undo_group", "") or op.bl_label)
+        if 'UNDO' not in options:
             return None
         name, p = name or op.bl_label, op.as_pointer()
     except (AttributeError, ReferenceError, TypeError):

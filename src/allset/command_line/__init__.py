@@ -12,6 +12,7 @@ runs the entry (``runner.prepare``).
 import bpy
 from bpy.props import StringProperty
 
+from .. import after_steps
 from .. import live_refs, results
 from . import runner, undo_text
 from ..ui import own_draw
@@ -48,7 +49,11 @@ def _on_command(self, context):
     if not text.strip():
         return
     self.allset_cmd = ""  # re-enters this callback with "" -> returns above
-    submit(text)  # an error shows red in the result field
+    from ..operators import time_undo
+    with time_undo.script() as moves:
+        submit(text)  # an error shows red in the result field
+    if time_undo.push_script(moves, text.strip()):
+        return                            # it moved the time: its step joins a run of time moves, like Maya
     # An operator called from a property update doesn't push an undo step,
     # so push one: one command = one Ctrl+Z.
     bpy.ops.ed.undo_push(message=f"Command: {text[:40]}")
@@ -84,7 +89,7 @@ class ALLSET_OT_command_line_language(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_script_editor(bpy.types.Operator):
+class ALLSET_OT_script_editor(after_steps.RowEntry, bpy.types.Operator):
     """Open the Maya Script Editor: history over input with MEL / Python tabs"""
     bl_idname = "allset.script_editor"
     bl_label = "Script Editor"
@@ -246,7 +251,7 @@ def draw_command_line(layout, context):
     sub.alert = _result["error"]
     sub.label(text=_result["text"] or " ")
     row.menu(ALLSET_MT_command_history.bl_idname, text="", icon='RECOVER_LAST')
-    row.operator(ALLSET_OT_script_editor.bl_idname, text="", icon='CONSOLE')
+    after_steps.mark_row(row.operator(ALLSET_OT_script_editor.bl_idname, text="", icon='CONSOLE'))
 
 
 # --- the bottom row itself ------------------------------------------------------------

@@ -156,6 +156,8 @@ def test_a_locked_channel_keeps_its_keys():
     before = {f: _get(pb, key, f) for f in (5, 9)}
     assert cmds.keyframe(pb.name, e=True, at=ATTRS[key], r=True, tc=2) == 0
     assert cmds.keyframe(pb.name, e=True, at=ATTRS[key], vc=3) == 0
+    assert not cmds.keyframe(pb.name, q=True, at=ATTRS[key], tc=True), "a locked channel's keys are left out"
+    cb.set_locked(pb, key, False)
     assert cmds.keyframe(pb.name, q=True, at=ATTRS[key], tc=True) == [5.0, 9.0]
     assert all(_close(_get(pb, key, f), v) for f, v in before.items())
     js._clean()

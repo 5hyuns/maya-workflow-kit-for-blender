@@ -40,7 +40,8 @@ def _graph(curves):
     """A Graph Editor showing ``curves`` (pCube2 picked: its curves)."""
     space = SimpleNamespace(type='GRAPH_EDITOR', mode='FCURVES', use_normalization=False)
     return SimpleNamespace(visible_fcurves=list(curves), editable_fcurves=list(curves), space_data=space,
-                           scene=bpy.context.scene, preferences=bpy.context.preferences,
+                           scene=bpy.context.scene, view_layer=bpy.context.view_layer,
+                           preferences=bpy.context.preferences,
                            window_manager=bpy.context.window_manager, area=None, region=None)
 
 

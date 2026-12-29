@@ -59,7 +59,7 @@ from .cb_values import (model_node, shape_owner, shape_paths, shape_keyable, inp
                         constraint_weight, _own_weight,
                         input_curve_id, input_curve_paths, history_node_of, _history_get, _history_set, curve_owner,
                         channel_label, has_channel, _non_euler_rot, get_value, channel_value, driven_value, WRITE_HOOKS, set_value, enter_value,
-                        write_channel, insert_key, field_channel, keyframe,
+                        write_channel, start_value, insert_key, field_channel, keyframe,
                         _fcurves, shape_fcurves, input_fcurves, blend_fcurves, fcurve, channel_fcurves, joint_curve_indices,
                         joint_value_at, joint_location_at, joint_curve_path,
                         remove_channel_curves, driver, channel_state, keyed_at, _held_states, _holding, _UNSET,
@@ -203,17 +203,19 @@ def apply_entry(key, text, context=None, nodes=None):
                         continue
                     histories.setdefault(pair[0], (ob, {}))[1][field] = value
                 else:
-                    value = cb_entry.parse_entry(text, get_value(ob, k), kind, scene, entry_choices(ob, k))
+                    value = cb_entry.parse_entry(text, start_value(ob, k), kind, scene, entry_choices(ob, k))
             except (ValueError, TypeError, SyntaxError):
                 return 0
             entries.append((ob, k, value))
-    written = []
+    written, given = [], {}                     # given: every value typed for one node
+    for ob, k, value in entries:
+        given.setdefault(ob.as_pointer(), {})[k] = value
     for ob, k, value in entries:
         if k.startswith(MODEL_PREFIX):
             for hook in WRITE_HOOKS:
                 hook(ob, k)
-        elif not is_history_key(k) and not write_channel(ob, k, value):   # a locked channel keeps its value
-            continue
+        elif not is_history_key(k) and not write_channel(ob, k, value, given[ob.as_pointer()]):
+            continue                            # a locked channel keeps its value
         written.append((ob, k))
     for ob, k in written:
         if not is_history_key(k):
@@ -384,9 +386,10 @@ class ALLSET_PG_cb_row(bpy.types.PropertyGroup):
 
 # --- the name line: click to rename (#283) ---------------------------------------------------------------
 
-def rename_lead(ob, text):
+def rename_lead(ob, text, elsewhere='KEEP'):
     """Maya Channel Box name field: rename the lead (spaces -> "_", Maya's name rule; a taken name gets the next
-    number of its base, the shape follows like Maya's rename). Returns the new name, None when nothing changed."""
+    number of its base, the shape follows like Maya's rename). ``elsewhere``: what a joint does with a name used
+    under another parent (``naming.rename_joint``). Returns the new name, None when nothing changed."""
     from . import input_line
     name = input_line.clean_name(text)
     if name is None:
@@ -401,8 +404,7 @@ def rename_lead(ob, text):
         return None
     from ..operators import naming
     if is_bone(ob):
-        ob.name = naming.free_name(name, {b.name for b in ob.id_data.data.bones if b.name != ob.name})
-        return ob.name
+        return naming.rename_joint(ob, name, elsewhere)
     old = ob.name
     new = naming.rename_object(ob, name)
     return new if new != old else None

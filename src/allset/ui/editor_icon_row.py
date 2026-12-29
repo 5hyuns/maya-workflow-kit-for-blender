@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from bpy.props import StringProperty
 
-from .. import i18n
+from .. import after_steps, i18n
 from . import graph_icons, menu_map, menu_sets
 from .editor_kinds import GE, DS
 from .editor_icon_data import ICONS, NOTICES
@@ -216,6 +216,12 @@ def _toggle_state(context, key):
     return None
 
 
+def _leaves_repeat(editor, action):
+    """Like Maya's Graph Editor tangent buttons, a click on one leaves what G repeats as it was (the Tangents menu
+    items of the same commands are repeated)."""
+    return editor == GE and isinstance(action, tuple) and action[0] == "allset.set_tangent"
+
+
 class ALLSET_OT_editor_icon(bpy.types.Operator):
     """Maya editor icon-row button"""
     bl_idname = "allset.editor_icon"
@@ -242,7 +248,11 @@ class ALLSET_OT_editor_icon(bpy.types.Operator):
             return {'CANCELLED'}
         from ..marking.modal import run_action
         try:
-            run_action(context, it[2])
+            if _leaves_repeat(editor, it[2]):
+                with after_steps.leaving_repeat():
+                    run_action(context, it[2])
+            else:
+                run_action(context, it[2])
         except RuntimeError as ex:
             self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
             return {'CANCELLED'}

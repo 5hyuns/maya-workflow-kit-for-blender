@@ -19,6 +19,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import i18n
 from .. import results
 from .. import live_refs
@@ -132,7 +133,7 @@ def properties_tab_later(window, tab, tries=40, search="", pin=None):
         bpy.app.timers.register(tick, first_interval=0.05)
 
 
-class ALLSET_OT_open_editor(bpy.types.Operator):
+class ALLSET_OT_open_editor(after_steps.RowEntry, bpy.types.Operator):
     """Open this editor in a new window (Maya Windows menu)"""
     bl_idname = "allset.open_editor"
     bl_label = "Open Editor"

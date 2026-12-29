@@ -5701,6 +5701,8 @@ STRINGS = {
     'Go to the default view (Maya Home)': '转到默认视图 (Maya Home)',
     'Go to the next / previous key and select it (Maya Ctrl+Alt+. / Ctrl+Alt+,)': '转到下一个 / 上一个关键帧并选中它 (Maya Ctrl+Alt+. / Ctrl+Alt+,)',
     'Go to the next / previous key the Time Slider shows (Maya . / ,)': '转到时间滑块上显示的下一个 / 上一个关键帧 (Maya . / ,)',
+    'Go to the start / end of the playback range (Maya Go to Min / Max Frame)': '转到播放范围的开头 / 结尾 (Maya Go to Min / Max Frame)',
+    'Play Range Start / End': '播放范围开头 / 结尾',
     'Go to the next / previous frame of the playback range (Maya Alt+. / Alt+,)': '转到播放范围的下一帧 / 上一帧 (Maya Alt+. / Alt+,)',
     'Go to the next input (left) or output (right) node in the history (Maya in/out arrows)': '转到历史中的下一个输入 (左) 或输出 (右) 节点 (Maya 输入/输出箭头)',
     'Group the selected objects under a new transform (Maya Ctrl+G). With root joints selected their skeleton\ngoes under the group': '将选定对象分组到新的变换节点下 (Maya Ctrl+G)。选定根关节时，其骨架\n放到该组下',
@@ -6873,7 +6875,7 @@ STRINGS = {
     'Unhide': '取消隐藏',
     'Outliner Hover': '大纲视图悬停',
     'Light up the Outliner row under the mouse': '高亮显示鼠标下方的大纲视图行',
-    'Click a row to select it (Ctrl: toggle, Shift: range, Ctrl+Shift: add), drag over rows to select them, click\nits arrow to expand it (Shift: with everything below), double-click its name to rename it, click empty space to\nselect nothing': '单击行以选择 (Ctrl: 切换, Shift: 范围, Ctrl+Shift: 添加), 在行上拖动以选择它们, 单击\n箭头以展开 (Shift: 包括下方全部), 双击名称以重命名, 单击空白处以\n取消选择',
+    'Click a row to select it (Ctrl: toggle, Shift: add the rows up to the nearest picked one), drag over rows to\nselect them, click its arrow to expand it (Shift: with everything below), double-click its name to rename it,\nclick empty space to select nothing': '单击行以选择 (Ctrl: 切换, Shift: 添加到最近的已选行为止的各行), 在行上拖动以\n选择它们, 单击箭头以展开 (Shift: 包括下方全部), 双击名称以重命名,\n单击空白处以取消选择',
     'Delete the selection and everything below it (Maya Edit > Delete)': '删除所选项及其下的所有内容 (Maya 编辑 > 删除)',
     'Hide the selected objects from the Outliner (they stay in the scene), or show them in it again': '在大纲视图中隐藏选定对象 (它们仍留在场景中), 或再次显示它们',
     "Maya's Outliner right-click menu (the same on every row and on empty space)": 'Maya 大纲视图的右键菜单 (在任何行和空白处都相同)',
@@ -8352,6 +8354,7 @@ STRINGS = {
     'No skins selected to copy.': '未选择要复制的蒙皮。',
     'No deformable objects selected.': '未选择可变形对象。',
     'Target {target} does not match with base {base}.': '目标 {target} 与基础 {base} 不匹配。',
+    'Rename: "{name}" is not a name. Use letters (A-Z), digits and underscores, with no digit first. Nothing was renamed.': '重命名："{name}" 不是有效的名称。请使用字母 (A-Z)、数字和下划线，且不能以数字开头。未重命名任何对象。',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

@@ -192,7 +192,7 @@ def test_outliner_selection_modes():
     tree.select_row(bpy.context, rows, names.index("pPlane1"), 'TOGGLE')
     assert set(bpy.context.selected_objects) == {a}
     _select([grp], grp)
-    tree.select_row(bpy.context, rows, names.index("pSphere1"), 'RANGE', anchor=tree.active_row(bpy.context, rows))
+    tree.press_row(bpy.context, rows, names.index("pSphere1"), shift=True)      # Shift: from the picked group1 row
     assert set(bpy.context.selected_objects) == {grp, a, b}
     tree.select_row(bpy.context, rows, names.index("pPlane1"), 'REPLACE')
     assert bpy.context.selected_objects == [d]

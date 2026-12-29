@@ -18,6 +18,7 @@ wraps ``IMAGE_HT_header.draw`` and calls ``draw_header`` first). ``ALLSET_MT_ren
 
 import bpy
 
+from .. import after_steps
 from .. import results
 
 KEPT_PROP = "allset_kept"
@@ -163,7 +164,7 @@ def draw_header(layout, context):
     if image is None or image.type != 'RENDER_RESULT':
         return
     row = layout.row(align=True)
-    row.operator("allset.render", text="Render", icon='RENDER_STILL')
+    after_steps.mark_row(row.operator("allset.render", text="Render", icon='RENDER_STILL'))
     row.operator("allset.render_keep_image", text="Keep Image", icon='PINNED')
     row.operator("allset.render_remove_image", text="Remove Image", icon='X')
     row.operator("allset.render_remove_all_images", text="Remove All", icon='TRASH')

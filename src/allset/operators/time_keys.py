@@ -17,15 +17,16 @@ re-exports the other modules' names.
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
+from .. import after_steps
 from .. import results
 from .. import undo_steps
 from .. import i18n
-from . import saved_options
+from . import saved_options, time_undo
 from .key_nodes import (_cb, editable, _in, keys_in, may_edit, _move, node_fcurves, nodes, prefix, slider_fcurves,  # noqa: F401
-                        time_range, without_deformer_curves)
+                        slider_times, time_range, without_deformer_curves)
 from .key_scope import (_CLIPBOARD, copy_scope, CurveRef, delete_scope, drop_empty, EPS, KeyScope,  # noqa: F401
                         _offset_value, PASTE_METHODS, paste_scope, scale_scope, scope_curves, scope_nodes, scope_range,
-                        _snap, snap_curves, snap_points, snap_scope, value_unit)
+                        slider_keys, _snap, snap_curves, snap_points, snap_scope, value_unit)
 
 # Maya tangent -> (interpolation, handle type or None); FLAT also levels the handles.
 # (reused by the Graph Editor tangent buttons)
@@ -191,6 +192,15 @@ def picked_node_keys(ob, context=None, shown_only=False):
 CHANNEL_SETS = {"TRANSLATE": ("tx", "ty", "tz"), "ROTATE": ("rx", "ry", "rz"), "SCALE": ("sx", "sy", "sz")}
 
 
+def group_locked(context, channels):
+    """Every Translate / Rotate / Scale channel (``channels`` of CHANNEL_SETS) of every node Set Key keys is locked:
+    Shift+W / E / R key nothing then and say nothing, like Maya."""
+    cb = _cb()
+    keys = [(node, k) for node in shape_key_nodes(context) for k in CHANNEL_SETS.get(channels, ())
+            if cb.has_channel(node, k)]
+    return bool(keys) and all(cb.is_locked(node, k) for node, k in keys)
+
+
 def animated(node, key):
     """The channel already has animation: a curve of its own or, in animation layers, a curve on one of its layers
     (BaseAnimation included). A driven channel has none."""
@@ -224,7 +234,9 @@ def shape_key_nodes(context, make=False):
 def set_key(context, breakdown=False, channels="", animated_only=False):
     """S: key every keyable channel of every node (or the active keying set); ``breakdown`` (Set Breakdown Key):
     breakdown keys, on the shapes' keyable attributes too; ``channels`` = one of CHANNEL_SETS
-    (Shift+W / E / R) keys only those. ``animated_only`` (Key > Set Key on Animated): only the selected nodes'
+    (Shift+W / E / R, Key > Set Key on Translate / Rotate / Scale) keys those three channels, like Maya also one
+    that is nonkeyable (shown grey in the Channel Box) or hidden from it; a locked one is left out without a
+    message. ``animated_only`` (Key > Set Key on Animated): only the selected nodes'
     channels that already have animation, their shapes' animated attributes too (a camera's animated Focal Length),
     with the same rules (a locked channel is not keyed). Count of channels keyed."""
     scene = context.scene
@@ -271,39 +283,54 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
         if synced is not None:
             keys = synced
         elif only is not None:
-            keys = keyable_channels(node)
+            # the group's channels by name, whatever their keyable flag (setKeyframe -attribute translate)
+            keys = [k for k in only if cb.has_channel(node, k)]
         else:
             # the attributes of the deformer and blendShape nodes open in the Channel Box (#339) and of the nodes picked
             # beside it, on every node that has the same deformer (like a typed value); Set Breakdown Key also keys
             # the shape's keyable attributes (Maya -shape 1: a camera's Focal Length), S and Set Key don't
             keys = selection_keys(node, context, shape=breakdown)
         for key in keys:
-            if (only is None or key in only) and cb.is_keyable(node, key):
-                count += bool(cb.keyframe(node, key, keytype))
+            if only is not None or cb.is_keyable(node, key):
+                count += bool(cb.keyframe(node, key, keytype))      # a locked channel takes no key (cb_values)
     return count
 
 
 # --- Time Slider edits ------------------------------------------------------------------------
 
 def delete_keys(context, a, b):
+    """Time Slider Delete (and the removal of its Cut): the keys ``key_scope.slider_keys`` gives for a..b; the other
+    channels keep their values (``time_hold.values_kept``)."""
+    from . import time_hold
+    from .key_scope import ids_of, remove_keys
+    picked = slider_keys(context, a, b)
+    if not picked:
+        return 0
     n = 0
-    for node in nodes(context):
-        for fc, pts in keys_in(node, a, b, 'CHANNEL'):
-            from .key_scope import remove_keys
+    with time_hold.values_kept(context, ids_of(nodes(context))) as touch:
+        for fc, pts in picked:
+            touch(fc)
             n += remove_keys(fc, pts)
     return n
 
 
 def copy_keys(context, a, b):
-    """Time Slider copy: the nodes' keys in a..b onto the animation clipboard (see ``copy_scope``)."""
-    # the keys of the range's frame cells (``_in``)
-    return copy_scope(context, KeyScope(time_range="Start/End", start=a, end=b, slider=True),
+    """Time Slider copy (and Cut's): the nodes' keys in a..b onto the animation clipboard (see ``copy_scope``), as long
+    as the range is (``slider_times``: 1..11 is 11 frames)."""
+    start, end = slider_times(a, b)
+    return copy_scope(context, KeyScope(time_range="Start/End", start=start, end=end, slider=True),
                       inside=lambda kp: _in(kp, a, b))
 
 
-def paste_keys(context, frame):
-    """Time Slider paste at ``frame`` (Merge by default, like Maya): one copied node goes to every node, several in order."""
-    return paste_scope(context, frame=frame)
+def paste_keys(context, frame, span=None):
+    """Time Slider paste at ``frame`` (Merge by default, like Maya): one copied node goes to every node, several in
+    order. ``span`` (first, last frame of the range picked in the Time Slider): the keys take the place of the keys in
+    the range's frame cells (``_in``), what was copied stretched or squeezed onto the range's times
+    (``slider_times``), like Maya; a pasted key can land between two frames."""
+    if span is None:
+        return paste_scope(context, frame=frame)
+    start, end = slider_times(*span)
+    return paste_scope(context, time_range="Start/End", start=start, end=end, method="Replace", picked=True)
 
 
 def _find_curve(node, path, index):
@@ -313,7 +340,7 @@ def _find_curve(node, path, index):
 
 def snap_keys(context, a, b):
     """Time Slider Snap: the selection's keys in the range to whole frames (``key_scope.snap_curves``)."""
-    return snap_curves([pair for node in nodes(context) for pair in keys_in(node, a, b, 'CHANNEL')])
+    return snap_curves(slider_keys(context, a, b))
 
 
 def convert_keys(pairs, ktype, context=None):
@@ -423,7 +450,9 @@ class ALLSET_OT_set_key(bpy.types.Operator):
             return {'CANCELLED'}        # Maya: nothing animated keys nothing and prints nothing
         if n == 0:
             from . import point_keys
-            if not (self.channels != 'ALL' and point_keys.applies(context)):     # Maya: silent on points
+            # Maya: silent on points, and when the group's channels are all locked
+            if not (self.channels != 'ALL' and (point_keys.applies(context)
+                                                or group_locked(context, self.channels))):
                 self.report({'WARNING'}, "Nothing keyable selected")
             return {'CANCELLED'}
         # Maya prints nothing for a key (#100: Blender's "Successfully added ... keying set" text is gone too)
@@ -433,7 +462,8 @@ class ALLSET_OT_set_key(bpy.types.Operator):
 
 ACTIONS = (("CUT", "Cut", "Remove keys and place on the animation clipboard"),
            ("COPY", "Copy", "Copy keys and place on the animation clipboard"),
-           ("PASTE", "Paste", "Paste keys from the animation clipboard at the current time"),
+           ("PASTE", "Paste", "Paste keys from the animation clipboard at the current time, or at the start of the "
+                            "picked range"),
            ("DELETE", "Delete", "Delete keys but do not place on the animation clipboard"),
            ("SNAP", "Snap", "Snap keys to whole frames"),
            ("TO_KEY", "Convert to Key", "Change existing breakdowns into keys"),
@@ -443,7 +473,7 @@ ACTIONS = (("CUT", "Cut", "Remove keys and place on the animation clipboard"),
            ("TANGENT", "Tangent", "Set in and out tangents"))
 
 
-class ALLSET_OT_time_keys(bpy.types.Operator):
+class ALLSET_OT_time_keys(after_steps.RowEntry, bpy.types.Operator):
     """Edit the selection's keys in the Time Slider range (Shift-drag), else at the current frame (Maya Time Slider menu)"""
     bl_idname = "allset.time_keys"
     bl_label = "Time Slider Keys"
@@ -487,7 +517,8 @@ class ALLSET_OT_time_keys(bpy.types.Operator):
             n = copy_keys(context, a, b)
             delete_keys(context, a, b)
         elif act == "PASTE":
-            n = paste_keys(context, frame)
+            # the Key menu's Paste Keys: at the current time, whatever range is picked
+            n = paste_keys(context, frame, (a, b) if b > a and self.time_range == 'SLIDER' else None)
         elif act == "DELETE":
             n = delete_keys(context, a, b)
             context.window_manager.allset_time_range_on = False     # Maya: the highlight goes with the keys
@@ -519,7 +550,7 @@ def sound_span(scene):
     return int(s.frame_final_start), int(s.frame_final_end)
 
 
-class ALLSET_OT_time_set_range(bpy.types.Operator):
+class ALLSET_OT_time_set_range(after_steps.RowEntry, bpy.types.Operator):
     """Set the playback range (Maya Time Slider > Set Range to)"""
     bl_idname = "allset.time_set_range"
     bl_label = "Set Range to"
@@ -583,7 +614,7 @@ class ALLSET_OT_key_jump(bpy.types.Operator):
     bl_idname = "allset.key_jump"
     bl_label = "Jump to Key"
     bl_options = {'UNDO_GROUPED'}
-    bl_undo_group = "Frame Change"
+    bl_undo_group = time_undo.FRAMES
 
     next: BoolProperty(name="Next", default=True, options={'SKIP_SAVE'})
 
@@ -599,7 +630,9 @@ class ALLSET_OT_key_jump(bpy.types.Operator):
         frame = jump_frame(frames, scene.frame_float, self.next, playback_range(scene))
         if frame is None:
             return {'CANCELLED'}
+        start = scene.frame_float
         set_time(scene, frame)
+        time_undo.stepped(self, scene, start)
         return {'FINISHED'}
 
 
@@ -626,7 +659,7 @@ class ALLSET_OT_frame_step(bpy.types.Operator):
     bl_idname = "allset.frame_step"
     bl_label = "Next / Previous Frame"
     bl_options = {'UNDO_GROUPED'}
-    bl_undo_group = "Frame Change"
+    bl_undo_group = time_undo.FRAMES
 
     next: BoolProperty(name="Next", default=True, options={'SKIP_SAVE'})
 
@@ -637,8 +670,35 @@ class ALLSET_OT_frame_step(bpy.types.Operator):
     def execute(self, context):
         from ..ui.time_slider_view import playback_range
         scene = context.scene
-        set_time(scene, step_frame(scene.frame_float, self.next, playback_range(scene)))
+        start = scene.frame_float
+        set_time(scene, step_frame(start, self.next, playback_range(scene)))
+        time_undo.stepped(self, scene, start)
         return {'FINISHED'}
 
+class ALLSET_OT_range_jump(bpy.types.Operator):
+    """Go to the start / end of the playback range (Maya Go to Min / Max Frame)"""
+    bl_idname = "allset.range_jump"
+    bl_label = "Play Range Start / End"
+    bl_options = {'UNDO_GROUPED'}
+    bl_undo_group = time_undo.FRAMES
+
+    end: BoolProperty(name="End", options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene is not None
+
+    def execute(self, context):
+        from ..ui.time_slider_view import playback_range
+        scene = context.scene
+        start = scene.frame_float
+        try:
+            bpy.ops.screen.frame_jump(end=self.end)      # Blender's jump (it knows a running playback)
+        except RuntimeError:                             # no screen in this context
+            set_time(scene, playback_range(scene)[1 if self.end else 0])
+        time_undo.stepped(self, scene, start)
+        return {'FINISHED'}
+
+
 classes = (ALLSET_OT_set_key, ALLSET_OT_time_keys, ALLSET_OT_time_set_range, ALLSET_OT_key_jump,
-           ALLSET_OT_frame_step)
+           ALLSET_OT_frame_step, ALLSET_OT_range_jump)

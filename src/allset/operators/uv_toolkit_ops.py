@@ -29,6 +29,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import compat, i18n, results, undo_steps
 from . import uv_tools, uv_transform
 from .uv_modify import all_points, selected_ids
@@ -63,7 +64,7 @@ def _loops(island):
 # --- Align Min / Avg / Max ----------------------------------------------------------------------------------
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_align_to(bpy.types.Operator):
+class ALLSET_OT_uv_align_to(after_steps.RowEntry, bpy.types.Operator):
     """Line the selected UVs up on the left, centre or right (bottom, centre or top) of their bounding box; with the
     UV Shell mask whole shells move (Maya UV Toolkit Align)"""
     bl_idname = "allset.uv_align_to"
@@ -194,7 +195,7 @@ def straighten_points(bm, uv, pts, where, chosen, axis='UV', tolerance=STRAIGHTE
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_straighten_uvs(bpy.types.Operator):
+class ALLSET_OT_uv_straighten_uvs(after_steps.RowEntry, bpy.types.Operator):
     """Line up the selected UV edges that run nearly along U or V (within the angle tolerance): each connected run
     becomes straight (Maya Straighten UVs)"""
     bl_idname = "allset.uv_straighten_uvs"
@@ -706,7 +707,7 @@ def pixel_distance_rows(du, dv):
     return [(size, du * size, dv * size, d * size) for size in PIXEL_MAP_SIZES]
 
 
-class ALLSET_OT_uv_measure_pixel_distance(bpy.types.Operator):
+class ALLSET_OT_uv_measure_pixel_distance(after_steps.RowEntry, bpy.types.Operator):
     """Measure Pixel Distance: the width, height and diagonal of the bounding box of the selected UVs in pixels for
     map sizes 4096 down to 128, shown in a Pixel Distance window (Maya UV Editor > Image > Measure Pixel Distance)"""
     bl_idname = "allset.uv_measure_pixel_distance"
@@ -748,7 +749,7 @@ class ALLSET_OT_uv_measure_pixel_distance(bpy.types.Operator):
             for value in (m, u, v, d):
                 grid.label(text=f"{round(value, 2):g} px")
         col.separator()
-        col.operator(self.bl_idname, text="Measure Again")
+        after_steps.mark_row(col.operator(self.bl_idname, text="Measure Again"))
 
 
 def _scale_get(axis):

@@ -19,6 +19,7 @@ import numpy as np
 from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
+from .. import after_steps
 from . import marked_window
 
 KIND = "COMPONENT_EDITOR"
@@ -399,7 +400,7 @@ class ALLSET_OT_component_editor(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_ce_load(bpy.types.Operator):
+class ALLSET_OT_ce_load(after_steps.RowEntry, bpy.types.Operator):
     """Load the selected components into the Component Editor (Maya Load Components)"""
     bl_idname = "allset.ce_load"
     bl_label = "Load Components"
@@ -537,7 +538,7 @@ class ALLSET_PT_component_editor(bpy.types.Panel):
         bottom.label(text="Auto Normalization:")
         bottom.label(text="Interactive")
         buttons = layout.row(align=True)
-        buttons.operator("allset.ce_load", text="Load Components")
+        after_steps.mark_row(buttons.operator("allset.ce_load", text="Load Components"))
         buttons.operator("allset.ce_close", text="Close")
 
 

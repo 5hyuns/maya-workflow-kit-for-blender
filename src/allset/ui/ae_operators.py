@@ -7,6 +7,7 @@ Related: ``attribute_editor`` (registers them), ``ae_nodes``."""
 import bpy
 from bpy.props import EnumProperty, StringProperty
 
+from .. import after_steps
 from .. import results, live_refs
 from . import channel_box
 from .ae_nodes import _kind, ae_node, current_tab, hidden_types, tab_target, tabs
@@ -219,7 +220,7 @@ class ALLSET_OT_ae_toggle(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_dock_show(bpy.types.Operator):
+class ALLSET_OT_dock_show(after_steps.RowEntry, bpy.types.Operator):
     """Show the Attribute Editor, the Channel Box / Layer Editor or the Modeling Toolkit: the tab stack's tab, or a
     floating window when the layout has no tab stack (Maya Windows > General Editors)"""
     bl_idname = "allset.dock_show"

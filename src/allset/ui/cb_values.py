@@ -9,7 +9,7 @@ import math
 import bpy
 
 from .. import compat
-from . import cb_entry, cb_nodes
+from . import cb_entry, cb_given, cb_nodes
 
 from .cb_nodes import (channel_prop, full_path, is_bone, joint_location, joint_location_indices, joint_translate,
                        lead, set_joint_translate)
@@ -17,7 +17,7 @@ from .cb_keys import (BLEND_PREFIX, CUSTOM_PREFIX, HISTORY_PREFIX, MAIN, MAIN_BY
                       blend_path, channel_path, input_parts, is_blend_key, is_constraint_key, is_history_key, is_input_key,
                       is_keyable, is_locked, is_shape_key, model_parts, nice_name)
 from .cb_inputs import (SHAPE_PROPS, _row_kind, _row_read, _row_write, _virtual, blend_target, constrained_keys,
-                        input_label, row_owner, row_choices,
+                        constraint_enabled, constraint_keys, constraints, input_label, row_owner, row_choices,
                         shape_label)
 
 
@@ -406,16 +406,95 @@ def evaluated_local(ob):
             @ ob.matrix_world)
 
 
+def shown_turn(ob):
+    """The 3x3 rotation of object ``ob`` in its parent's axes: the one its Rotate shows (the constraint's when one
+    drives it)."""
+    turned = any(own_value_hidden(ob, key) for key in _ROTATE_KEYS)
+    return (evaluated_local(ob) if turned else ob.matrix_basis).to_3x3().normalized()
+
+
+def _joint_driven(pb, kind):
+    """Joint ``pb``'s Maya Translate / Rotate / Scale (``kind`` LOC / ROT / SCALE, Blender units) as its constraints
+    leave it: the bone values that alone would pose it where it stands now, read like its own values
+    (``_joint_maya``). None in skeleton Edit mode (nothing is posed there)."""
+    if pb.id_data.mode == 'EDIT':
+        return None
+    loc, q, scale = (cb_nodes.joint_above(pb).inverted_safe() @ pb.matrix).decompose()
+    if kind == "LOC":
+        return joint_translate(pb, loc)
+    if kind == "SCALE":
+        return cb_nodes.joint_scale(pb, scale)
+    euler = q.to_euler(pb.rotation_mode, pb.rotation_euler) if pb.rotation_mode in cb_nodes.MAYA_ROTATE_ORDERS else None
+    if euler is None:               # a Quaternion / Axis Angle joint: the turn about its Maya axes
+        a = cb_nodes.joint_axes(pb)
+        return maya_euler((a.transposed() @ q.to_matrix() @ a).normalized())
+    return cb_nodes.joint_rotate(pb, euler)
+
+
+def constraint_driven(ob, key):
+    """True for a Translate / Rotate / Scale channel of an object or a joint that an enabled constraint drives: the
+    channel shows the constraint's value (``driven_value``) and keeps no typed value (``write_channel``; with Auto
+    Key on a channel that has keys takes it as a key). Never in skeleton Edit mode, where nothing is posed."""
+    if key not in MAIN_BY_KEY or channel_path(key)[2] not in _DRIVEN_KINDS or key not in constrained_keys(ob):
+        return False
+    return not (is_bone(ob) and ob.id_data.mode == 'EDIT')
+
+
+def own_value_enters(ob, key):
+    """True when a constraint that drives channel ``key`` works from the node's own value: a Child Of (a parent or
+    offset constraint made on channels without keys: the own values stand on top of the target's place; one made on
+    keyed channels takes them over, ``constraint_nodes.create``), a Copy Location / Scale with Offset on or a Copy
+    Rotation that mixes (the own value is the offset), or a constraint outside the kit's weight model whose Influence
+    lies between 0 and 1 (a blend of the own value and the target). A value given to such a channel changes where the
+    node stands."""
+    from ..operators import constrain_multi
+    for con in constraints(ob):
+        if not constraint_enabled(con) or key not in constraint_keys(con):
+            continue
+        if constrain_multi.member(con, ob) is not None:
+            continue
+        if con.type == 'CHILD_OF' or con.type in ('COPY_LOCATION', 'COPY_SCALE') and con.use_offset:
+            return True
+        if con.type in ('COPY_ROTATION', 'COPY_TRANSFORMS') and con.mix_mode != 'REPLACE':
+            return True
+        if 0.0 < con.influence < 1.0 and constrain_multi.single_weight(con, ob) is None:
+            return True
+    return False
+
+
+def ik_driven(pb):
+    """True for a joint an enabled IK handle turns: one of the joints of the handle's chain (``ik_fk.chain``). Not in
+    skeleton Edit mode, where nothing is posed."""
+    if not is_bone(pb) or pb.id_data.mode == 'EDIT':
+        return False
+    from ..operators import ik_fk
+    for other in pb.id_data.pose.bones:
+        for con in other.constraints:
+            if con.type == 'IK' and not con.mute and con.influence > 0.0 and pb in ik_fk.chain(other, con):
+                return True
+    return False
+
+
+def _posed_apart(pb):
+    """True when joint ``pb`` stands turned or scaled away from where its own values alone put it."""
+    basis, own = cb_nodes.joint_above(pb).inverted_safe() @ pb.matrix, pb.matrix_basis
+    return max(abs(basis[i][j] - own[i][j]) for i in range(3) for j in range(3)) >= 1e-5
+
+
 def driven_value(ob, key):
-    """The value a constraint gives a Translate / Rotate / Scale channel of an object, in the units of ``get_value``;
-    None when no constraint drives the channel. Read from the object's place after its constraints, as it stands
-    after the last scene update."""
-    if is_bone(ob) or key not in MAIN_BY_KEY:
+    """The value a constraint gives a Translate / Rotate / Scale channel of an object or a joint, or an IK handle
+    the Rotate of a joint of its chain, like Maya, in the units of ``get_value``; None when nothing of the kind
+    drives the channel. Read from the node's place after its constraints, as it stands after the last scene
+    update."""
+    if not constraint_driven(ob, key):
+        if key in _ROTATE_KEYS and ik_driven(ob) and _posed_apart(ob):
+            return _joint_driven(ob, "ROT")[channel_path(key)[1]]
         return None
     _path, idx, kind = channel_path(key)
-    part = _DRIVEN_KINDS.get(kind)
-    if part is None or key not in constrained_keys(ob):
-        return None
+    part = _DRIVEN_KINDS[kind]
+    if is_bone(ob):
+        values = _joint_driven(ob, kind)
+        return None if values is None else values[idx]
     m = evaluated_local(ob)
     if part == 1:
         order = ob.rotation_mode if ob.rotation_mode in ('XYZ', 'YZX', 'ZXY', 'XZY', 'YXZ', 'ZYX') else 'XYZ'
@@ -425,8 +504,9 @@ def driven_value(ob, key):
 
 
 def channel_value(ob, key):
-    """The value a channel shows and a script reads (Channel Box, Attribute Editor, getAttr): for a channel a
-    constraint drives, the value the constraint gives it, like Maya; else the node's own value (``get_value``)."""
+    """The value a channel shows and a script reads (Channel Box, Attribute Editor, getAttr): for a channel of an
+    object or a joint that a constraint drives, the value the constraint gives it, and for the Rotate of a joint an
+    IK handle turns the solved rotation, like Maya; else the node's own value (``get_value``)."""
     value = driven_value(ob, key)
     return get_value(ob, key) if value is None else value
 
@@ -511,25 +591,401 @@ def set_value(ob, key, value):
         getattr(ob, path)[idx] = value
 
 
-def write_channel(ob, key, value):
-    """A value set on one channel of one node (Channel Box, Status Line, Attribute Editor, the script commands move /
-    rotate / scale / xform): a locked channel keeps its value, with no message, like Maya. True when it was
-    written."""
+_SHOWN = 1e-5       # radians: a rotation typed back as the field shows it (three decimals of a degree)
+
+
+def own_value_hidden(ob, key):
+    """True for a channel a constraint drives alone: the node's own value does not show, and the node stays where the
+    constraint puts it whatever that value is (``constraint_driven`` without ``own_value_enters``)."""
+    return constraint_driven(ob, key) and not own_value_enters(ob, key)
+
+
+def edited_as_shown(ob, key):
+    """The one question of every entry that gives a value to a constrained channel: does it work from the value the
+    channel shows (relative edits and drags start there, the shown value given back gets no key), like Maya? True
+    where a constraint drives the channel alone and Auto Key keys the value given to it. Everywhere else, so also on a
+    constrained node without keys and with Auto Key off, the entry edits the node's own value, which is written and
+    kept. The three Rotate values are one turn: a key on one of them counts for all."""
+    if not own_value_hidden(ob, key):
+        return False
+    return any(_auto_key_takes(ob, k) for k in (_ROTATE_KEYS if key in _ROTATE_KEYS else (key,)))
+
+
+def start_value(ob, key):
+    """The value an edit relative to channel ``key`` starts from (``+=``, a Relative field, a drag, the script
+    commands with -relative), in the units of ``get_value``: for a channel edited as shown (``edited_as_shown``) the
+    value the constraint gives it, like Maya, or the value given to it since the time last changed (``cb_given``, so
+    ``+=1`` twice adds 2), else the node's own."""
+    if not edited_as_shown(ob, key):
+        return get_value(ob, key)
+    bpy.context.view_layer.update()         # the constraint's value as things are now
+    return cb_given.value(ob, key, float(driven_value(ob, key)), get_value(ob, key))
+
+
+def _auto_key_takes(ob, key):
+    """True when Auto Key is on and channel ``key`` has keys: a value given to the channel is keyed at the current
+    time."""
+    from ..operators import auto_key
+    return auto_key.enabled() and any(len(fc.keyframe_points) for fc in channel_fcurves(ob, key))
+
+
+def _keep_shown_turn(ob, key, given):
+    """A value for one Rotate channel of a Quaternion / Axis Angle node that a constraint turns is written with the
+    other Rotate values: they are kept as one rotation, so the ones not ``given`` with it take the value they show,
+    not the own one hidden under the constraint. A locked one keeps its own value. With a key at the current frame that
+    key's rotation is the start."""
+    if key not in _ROTATE_KEYS or not _non_euler_rot(ob, "ROT") or keyed_now(ob, key):
+        return
+    shown = {k: start_value(ob, k) for k in _ROTATE_KEYS if k != key and k not in given and edited_as_shown(ob, k)
+             and not is_locked(ob, k)}
+    for k, value in shown.items():
+        set_value(ob, k, value)
+
+
+def write_attr(ob, key, value, given=()):
+    """setAttr's value on one channel of one node, and the write under ``write_channel``, which every other entry
+    calls: a locked channel keeps its value, with no message, like Maya. A channel a constraint drives takes the value
+    as the node's own: it moves the node where the constraint works from the own value (``own_value_enters``), else it
+    is kept under the constraint, and with Auto Key on the entry's Auto Key sets the key; the channel still
+    reads the constraint's value. The shown Rotate of a joint an IK handle turns, given back to it, changes nothing,
+    so the handle keeps the chain. ``given``: the channels the entry gives a value together, this one among them
+    (``_keep_shown_turn``). True when it was written. (``set_value`` is the plain writer the kit's own commands
+    use.)"""
     if not has_channel(ob, key) or is_locked(ob, key):
         return False
+    shown = None
+    if edited_as_shown(ob, key):
+        _keep_shown_turn(ob, key, given)
+        bpy.context.view_layer.update()
+        shown = float(driven_value(ob, key))
+    elif key in _ROTATE_KEYS and not constraint_driven(ob, key):
+        solved = driven_value(ob, key)      # a joint an IK handle turns: the solved rotation it shows
+        if solved is not None and abs(float(value) - solved) <= _SHOWN:
+            return False
     set_value(ob, key, value)
+    if shown is not None:
+        cb_given.keep(ob, key, value, shown, lambda k: get_value(ob, k), given)
     return True
 
 
-def enter_value(ob, key, value, context=None):
-    """A value typed for one channel (Channel Box, Status Line): a locked channel keeps its value, and Auto Key keys
-    a channel that has keys. True when it was written."""
-    if not write_channel(ob, key, value):
+def keyed_now(ob, key):
+    """True when channel ``key`` has a key at the current frame: one that a key set now takes the place of (Blender
+    replaces a key less than 0.01 frames away)."""
+    frame = bpy.context.scene.frame_current
+    return any(abs(kp.co.x - frame) < 0.01 for fc in channel_fcurves(ob, key) for kp in fc.keyframe_points)
+
+
+def _shows(ob, key, value):
+    """True when channel ``key``, which a constraint drives alone, shows ``value`` already (equal within
+    ``auto_key.EPS``, the tolerance Auto Key compares a value with its curve by)."""
+    from ..operators import auto_key
+    shown = driven_value(ob, key)
+    return shown is not None and abs(float(value) - shown) <= auto_key.EPS * max(1.0, abs(shown))
+
+
+def _gives_shown_value(ob, key, value, given=None, turn=False):
+    """True when Auto Key would add a key to channel ``key``, a constraint drives it alone and ``value`` is the value
+    it shows already. False where the channel has a key at the current frame: that key takes the value given, so a
+    number typed again corrects it. A relative rotation (``turn``) and the rotation of a Quaternion / Axis Angle node
+    are one turn, so they are left out only when every Rotate value ``given`` with this one ({channel: value}) is the
+    one shown."""
+    if not edited_as_shown(ob, key) or keyed_now(ob, key):
+        return False
+    bpy.context.view_layer.update()         # the shown value is the constraint's: read it as things are now
+    values = {key: value}
+    if key in _ROTATE_KEYS and given and (turn or _non_euler_rot(ob, "ROT")):
+        values.update((k, v) for k, v in given.items() if k in _ROTATE_KEYS)
+    return all(_shows(ob, k, v) for k, v in values.items())
+
+
+def write_channel(ob, key, value, given=None, turn=False):
+    """A value set on one channel of one node (Channel Box, Status Line, Attribute Editor, the script commands move /
+    rotate / scale / xform): ``write_attr``'s rules, and with Auto Key on a constrained channel that has keys takes
+    only a value other than the one it shows, so, like Maya, it gets a key when the value differs from both its curve
+    and the shown value (setAttr: from its curve alone). A key at the current frame always takes the value.
+    ``given``: {channel: value} of the values the entry gives the node together, this one among them; ``turn``: they
+    are the Rotate values of a relative rotation, which, like Maya, keys every one of them that has keys, also one it
+    leaves as shown. True when it was written."""
+    if _gives_shown_value(ob, key, value, given, turn):
+        return False
+    return write_attr(ob, key, value, given or ())
+
+
+def enter_value(ob, key, value, context=None, given=None, turn=False):
+    """A value typed for one channel (Channel Box, Status Line): a locked channel keeps its value, and Auto Key keys a
+    written channel that has keys (a constrained one given another value than it shows: ``write_channel``). ``given``,
+    ``turn``: as there. True when it was written."""
+    if not write_channel(ob, key, value, given, turn):
         return False
     context = context or bpy.context
     from ..operators import auto_key
     auto_key.key_channels(ob, [key], context.scene)
     return True
+
+
+def enter_changed(node, values, context=None, turn=False):
+    """``enter_value`` for the channels ``values`` ({channel: value}) of a moved or (``turn``) turned node, given
+    together: a channel that has its value already is not entered (one edited as shown: ``write_channel`` knows)."""
+    for key, value in values.items():
+        if edited_as_shown(node, key) or abs(value - get_value(node, key)) > 1e-9:
+            enter_value(node, key, value, context, values, turn)
+
+
+# --- a drag over channels: while it runs a channel a constraint drives alone is not written (it would show the
+# constraint's value all the same); its value is held and given to ``write_channel`` once, on release -----------------
+
+def held_in_drag(starts):
+    """{(node, channel): value} of the dragged channels ``starts`` (the same, their start values) that a constraint
+    drives alone; the drag changes the values in it instead of writing the channels."""
+    return {pair: value for pair, value in starts.items() if edited_as_shown(*pair)}
+
+
+def write_held(held, starts):
+    """The drag was let go: the ``held`` values that differ from ``starts`` go to ``write_channel``, those of one
+    node together. Returns the (node, channel) pairs written; the caller keys them (Auto Key)."""
+    moved = {pair: value for pair, value in held.items() if value != starts[pair]}
+    given = {}
+    for (ob, key), value in moved.items():
+        given.setdefault(ob.as_pointer(), {})[key] = value
+    return {(ob, key) for (ob, key), value in moved.items() if write_channel(ob, key, value, given[ob.as_pointer()])}
+
+
+# --- a rotation value applied to a node: one owner for the Status Line's Relative field and the script commands
+# rotate and xform -ro. Like Maya, a relative rotation turns the node (it does not add to each Rotate channel), and a
+# world-space value is the node's world rotation. The angles are worked out in Python floats: a Rotate value of
+# exactly 90 has to stay exactly 90 ---------------------------------------------------------------------------------
+
+_ROTATE_KEYS = ("rx", "ry", "rz")
+_TURN = 2.0 * math.pi
+_UNTURNED = 1e-9    # radians: a Rotate value a turn leaves as it was
+
+
+def _mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _flip(a):
+    return [[a[j][i] for j in range(3)] for i in range(3)]
+
+
+def _euler_matrix(values, order):
+    """3x3 rotation (rows) of Rotate ``values`` (radians, X Y Z) in rotate order ``order`` (its first axis turns
+    first)."""
+    m = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    for name in order:
+        i = "XYZ".index(name)
+        j, k = (i + 1) % 3, (i + 2) % 3
+        c, s = math.cos(values[i]), math.sin(values[i])
+        r = [[0.0] * 3 for _ in range(3)]
+        r[i][i] = 1.0
+        r[j][j], r[j][k], r[k][j], r[k][k] = c, -s, s, c
+        m = _mul(r, m)
+    return m
+
+
+def _matrix_euler(m, order):
+    """Rotate X Y Z (radians) of the 3x3 rotation ``m`` in ``order``, the middle axis within +-90 degrees. Where two
+    axes line up (the middle one at +-90) the last axis of the order reads 0 and the first carries the turn; they
+    line up when the two numbers the last axis would be read from are both nothing but rounding."""
+    i, j, k = ("XYZ".index(c) for c in order)
+    p = 1.0 if (j - i) % 3 == 1 else -1.0
+    out = [0.0, 0.0, 0.0]
+    s = max(-1.0, min(1.0, -p * m[k][i]))
+    if math.hypot(m[k][j], m[k][k]) < 1e-6:
+        out[j] = math.copysign(math.pi / 2, s)
+        out[i] = math.atan2(-p * m[j][k], m[j][j])
+    else:
+        out[j] = math.asin(s)
+        out[i] = math.atan2(p * m[k][j], m[k][k])
+        out[k] = math.atan2(p * m[j][i], m[i][i])
+    return out
+
+
+def _lined_up(m, order):
+    """True when the rotation ``m`` has the middle axis of ``order`` at +-90 degrees (``_matrix_euler``)."""
+    j, k = "XYZ".index(order[1]), "XYZ".index(order[2])
+    return math.hypot(m[k][j], m[k][k]) < 1e-6
+
+
+def _other_reading(e, order):
+    """The second way to write the rotation with Rotate values ``e``: the middle axis of ``order`` mirrored about
+    90 degrees, the other two half a turn on."""
+    j = "XYZ".index(order[1])
+    return [math.pi - v if a == j else v + math.pi for a, v in enumerate(e)]
+
+
+def _nearest_euler(m, order, near):
+    """Rotate X Y Z of the rotation ``m`` nearest the values ``near``: of its two readings (the middle axis within
+    +-90 degrees, or past it), each taken to the whole turns of ``near``, the one whose three values are the least
+    away from them; when both are as far, the one with the middle axis past 90. Where two axes line up there is one
+    reading: the last axis of the order at a whole turn."""
+    j = "XYZ".index(order[1])
+    first = _matrix_euler(m, order)
+    best = None
+    for e in (first,) if _lined_up(m, order) else (first, _other_reading(first, order)):
+        e = [v + _TURN * round((n - v) / _TURN) for v, n in zip(e, near)]
+        away = sum(abs(v - n) for v, n in zip(e, near))
+        inside = math.cos(e[j]) >= -1e-12
+        if best is None or away < best[0] - 1e-6 or (abs(away - best[0]) <= 1e-6 and best[1] and not inside):
+            best = (away, inside, e)
+    return best[2]
+
+
+def _half(v):
+    """``v`` within half a turn of 0; exactly half a turn keeps its sign."""
+    return math.remainder(v, _TURN)
+
+
+def _smaller(first, second, order):
+    """Of two readings of one rotation the one whose three values are smaller in sum, each written with the middle
+    axis of ``order`` within +-90 degrees or between 90 and 270 and the other two within half a turn; ``first``
+    when both are as large."""
+    j = "XYZ".index(order[1])
+    pair = []
+    for e in (first, second):
+        e = [_half(v) for v in e]
+        if e[j] < -math.pi / 2 - 1e-9:
+            e[j] += _TURN
+        pair.append(e)
+    return pair[1] if sum(map(abs, pair[1])) < sum(map(abs, pair[0])) - 1e-6 else pair[0]
+
+
+def _smallest_euler(m, order, typed=None):
+    """Rotate X Y Z of the rotation ``m`` with the smaller numbers (``_smaller``): 10 400 30 reads 10 40 30,
+    10 -100 30 reads 10 260 30 and 200 200 200 reads 20 -20 20 (Rotate Order xyz). ``typed``: values that give
+    ``m``; a half turn among them keeps its sign, one worked out from ``m`` reads 180. Where two axes line up the
+    last axis reads 0."""
+    first = _matrix_euler(m, order)
+    if _lined_up(m, order):
+        return first
+    if typed is None:
+        first = [math.pi if abs(abs(v) - math.pi) < 1e-6 else v for v in first]
+        return [math.pi if abs(v + math.pi) < 1e-6 else v
+                for v in _smaller(first, _other_reading(first, order), order)]
+    j = "XYZ".index(order[1])
+    typed = [_half(v) for v in typed]
+    other = _other_reading(typed, order)
+    if abs(typed[j]) > math.pi / 2:
+        typed, other = other, typed         # the reading with the middle axis within +-90 first
+    return _smaller(typed, other, order)
+
+
+def _squared(m):
+    """The 3x3 rotation (rows) nearest the rows ``m`` in Python floats: its X axis as it is, Y squared to it, Z
+    across the two. Takes out scale, skew and the rounding of single-precision numbers, and gives a rotation for a
+    mirrored matrix too."""
+    x = [float(m[i][0]) for i in range(3)]
+    y = [float(m[i][1]) for i in range(3)]
+    n = math.sqrt(sum(v * v for v in x))
+    if n < 1e-12:
+        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    x = [v / n for v in x]
+    d = sum(a * b for a, b in zip(x, y))
+    y = [b - a * d for a, b in zip(x, y)]
+    n = math.sqrt(sum(v * v for v in y))
+    if n < 1e-12:
+        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    y = [v / n for v in y]
+    z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]
+    return [[x[i], y[i], z[i]] for i in range(3)]
+
+
+def _turn_of(m):
+    """The rotation (3x3, rows) in the 4x4 or 3x3 matrix ``m`` without its scale and skew (``_squared``)."""
+    return _squared(m.to_3x3())
+
+
+def _above(ob):
+    """The matrix above an object's own Translate / Rotate / Scale. A skew kept between the object and its parent
+    (the object was put under a scaled, turned parent with its world placement kept) is no turn above its Rotate
+    values, like Maya's Shear, so then it is the parent's matrix alone. So it is for an object whose Rotate a
+    constraint drives alone: the turn the constraint gives is the Rotate the object shows, not a turn above it."""
+    parent = ob.parent
+    if parent is not None and ob.parent_type == 'OBJECT':
+        kept = ob.matrix_parent_inverse.to_3x3()
+        cols = [kept.col[i].normalized() for i in range(3)]
+        if any(abs(cols[a].dot(cols[b])) > 1e-5 for a, b in ((0, 1), (0, 2), (1, 2))):
+            return cb_nodes.object_world(parent).to_3x3()
+    if any(own_value_hidden(ob, key) for key in _ROTATE_KEYS):
+        from ..operators import constraint_nodes        # its Rotate is the constraint's: only the parent is above
+        return constraint_nodes._raw_frame(ob).to_3x3()
+    return (cb_nodes.object_world(ob) @ ob.matrix_basis.inverted_safe()).to_3x3()
+
+
+def rotate_frame(node):
+    """World rotation (3x3, rows) of the axes ``node``'s Rotate X / Y / Z turn in: everything above its Rotate values
+    (the nodes above it; a joint: the joints above and its own Joint Orient). A joint's world axes are the ones its
+    Joint Orient is read in, so a top joint with Joint Orient 0 turns in the world's axes like an object with no
+    parent. The view layer must be up to date; a hidden object is read from its own values
+    (``cb_nodes.object_world``)."""
+    if not is_bone(node):
+        return _squared(_above(node))
+    from ..operators import joint_frames
+    order = cb_nodes.rotate_order(node) or 'XYZ'
+    own = [driven_value(node, k) if own_value_hidden(node, k) else v
+           for k, v in zip(_ROTATE_KEYS, cb_nodes.joint_rotate(node))]
+    own = _euler_matrix(own, order)
+    axes = cb_nodes.joint_axes(node)
+    posed = _mul(_mul(_turn_of(cb_nodes.object_world(node.id_data)), _turn_of(node.matrix)),
+                 [list(row) for row in axes])
+    if joint_frames.SCRIPT_FRAME not in node.bone:
+        posed = _mul(_flip([list(row) for row in joint_frames.MAYA_WORLD]), posed)
+    return _squared(_mul(_squared(posed), _flip(own)))
+
+
+def turned_channels(node, values, space='PARENT', relative=True):
+    """{channel: value} (radians, the Channel Box values) of the Rotate channels an object or joint takes once the
+    rotation ``values`` (radians, in the node's Rotate Order) is applied to it, like Maya.
+
+    - ``relative``: the node is turned by ``values`` about the axes of the node above it ('PARENT': the axes its
+      Rotate values are read in, so a joint's Joint Orient and the turn of its parent change nothing), about its own
+      axes ('OBJECT') or about the world's ('WORLD'). Of the ways to write the new rotation the values are the
+      ones nearest the old values plus ``values`` (``_nearest_euler``), so a turn about one axis that the others do
+      not change just adds, past any number of turns (0 0 0 turned by 0 0 270: 0 0 270). About the world's axes they
+      are the ones nearest the old values. Where two axes line up the last axis reads 0.
+    - not ``relative``: 'WORLD' gives the values at which the node's world rotation is ``values``. With nothing
+      turned above the node they are the smaller numbers that write it (``_smallest_euler``: 400 becomes 40); so
+      they are under a mirrored parent. Under a turned parent the middle axis of the Rotate Order is within +-90
+      degrees. Any other space: the values themselves.
+
+    A Rotate channel of an object or a joint that a constraint drives alone is turned from the value it shows, like its
+    Translate is moved (``cb_nodes.moved_channels``): under an orient constraint that shows 10 20 40, the world
+    rotation 10 20 30 gives 10 20 30. Such channels are left out when a relative turn leaves all three as they show;
+    any other channel is always there.
+
+    A parent's scale takes no part unless it skews the node (a scaled node above a turned one) or mirrors it: then
+    the turn above the node is read with its X axis kept, Y squared to it and Z across the two. A Quaternion / Axis
+    Angle node turns the same way, in the Rotate X / Y / Z it shows. The caller writes the values with
+    ``write_channel`` / ``enter_changed`` (``turn``: a relative one), so a locked channel keeps its value and the others
+    take theirs. For 'WORLD'
+    the view layer must be up to date."""
+    values = [float(v) for v in values]
+    order = cb_nodes.rotate_order(node) or 'XYZ'
+    turn = _euler_matrix(values, order)
+    frame = rotate_frame(node) if space == 'WORLD' else None
+    mirrored = frame is not None and not is_bone(node) and _above(node).determinant() < 0.0
+    if frame is not None and all(abs(frame[i][j] - (i == j)) < 1e-6 for i in range(3) for j in range(3)):
+        frame = None                        # nothing turned above the node: the world's axes are its parent's
+    if not relative:
+        if space != 'WORLD':
+            new = values
+        elif frame is None:
+            new = _smallest_euler(turn, order, None if mirrored else values)
+        else:
+            local = _mul(_flip(frame), turn)
+            new = _smallest_euler(local, order) if mirrored else _matrix_euler(local, order)
+        return dict(zip(_ROTATE_KEYS, new))
+    led = [edited_as_shown(node, k) for k in _ROTATE_KEYS]
+    now = [float(start_value(node, k)) for k in _ROTATE_KEYS]
+    own = _euler_matrix(now, order)
+    if space == 'WORLD':
+        new = _mul(turn, own) if frame is None else _mul(_mul(_flip(frame), turn), _mul(frame, own))
+        new = _nearest_euler(new, order, now)
+    else:
+        new = _mul(own, turn) if space == 'OBJECT' else _mul(turn, own)
+        new = _nearest_euler(new, order, [n + v for n, v in zip(now, values)])
+    turned = any(abs(new[i] - now[i]) > _UNTURNED for i in range(3))
+    return {k: new[i] for i, k in enumerate(_ROTATE_KEYS) if turned or not led[i]}
 
 
 def insert_key(struct, name, index, keytype='KEYFRAME', frame=None, group=None):

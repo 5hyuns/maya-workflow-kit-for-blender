@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from importlib import import_module
 import math
+from types import SimpleNamespace
 
 import bpy
 from mathutils import Vector
@@ -87,3 +88,49 @@ def test_locked_group_is_not_added_to_editable_selection():
             assert root not in ctx.selected_editable_objects
             assert bpy.ops.transform.translate(value=(1, 0, 0)) == {'CANCELLED'}
         assert root.matrix_world == before
+
+
+@contextmanager
+def transforms_seen():
+    """The (operation, settings) the group's handle drag starts Blender's transform with, instead of starting it."""
+    seen = []
+
+    class Op:
+        def __init__(self, name):
+            self.name = name
+
+        def __call__(self, _how, **kwargs):
+            seen.append((self.name, kwargs))
+            return {'FINISHED'}
+
+        def get_rna_type(self):
+            return getattr(bpy.ops.transform, self.name).get_rna_type()
+
+    ops = SimpleNamespace(**{n: Op(n) for n in ('translate', 'rotate', 'trackball')})
+    group.bpy = SimpleNamespace(ops=SimpleNamespace(transform=ops), context=bpy.context, types=bpy.types)
+    try:
+        yield seen
+    finally:
+        group.bpy = bpy
+
+
+def test_a_group_drag_remembers_no_setting():
+    """#1045: Blender fills a setting that isn't SKIP_SAVE in from the drag before (a drag needs a window: the results
+    are in tests/gui/gui_group_manipulator.py)."""
+    props = bpy.ops.allset.group_transform.get_rna_type().properties
+    kept = [p.identifier for p in props if p.identifier != 'rna_type' and not p.is_skip_save]
+    assert len(props) == 8 and kept == [], kept
+
+
+def test_a_group_drag_passes_only_what_the_transform_takes():
+    """#1045: Move has no orient_axis and the free rotate neither axes nor orientation; a setting they don't know
+    must not stop the drag."""
+    given = dict(constraint_axis=(True, False, False), orient_type='LOCAL', orient_axis='X', release_confirm=True)
+    with fixture() as (ctx, _root, _child), transforms_seen() as seen:
+        for operation in ('translate', 'rotate', 'trackball'):
+            drag = SimpleNamespace(operation=operation, properties={'operation': 0, **given}, **given)
+            assert group.ALLSET_OT_group_transform.invoke(drag, ctx, None) == {'FINISHED'}
+    assert seen == [
+        ('translate', dict(constraint_axis=(True, False, False), orient_type='LOCAL', release_confirm=True)),
+        ('rotate', given),
+        ('trackball', dict(release_confirm=True))], seen

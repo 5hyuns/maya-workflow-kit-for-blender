@@ -266,28 +266,32 @@ def insert_loops(bm, edge, t, position='RELATIVE', count=2, smoothing=math.radia
 
 
 def loop_path(edge):
-    """The edge loop through ``edge`` as a vertex chain: (vertices, edges, closed); edges[i] joins vertices i, i+1."""
+    """The edge loop through ``edge`` as a vertex chain: (vertices, edges, closed); edges[i] joins vertices i, i+1.
+    Where three faces share an edge the loop may go round without meeting ``edge`` again: it ends when it comes to
+    the same edge from the same side a second time."""
     fwd_e, fwd_v = [], []
-    e, v = edge, edge.verts[1]
+    e, v, seen = edge, edge.verts[1], set()
     closed = False
     while True:
         nxt = loop_next(e, v)
-        if nxt is None:
+        if nxt is None or (nxt, v) in seen:
             break
         if nxt is edge:
             closed = True
             break
+        seen.add((nxt, v))
         fwd_e.append(nxt)
         v = nxt.other_vert(v)
         fwd_v.append(v)
         e = nxt
     back_e, back_v = [], []
     if not closed:
-        e, v = edge, edge.verts[0]
+        e, v, seen = edge, edge.verts[0], set()
         while True:
             nxt = loop_next(e, v)
-            if nxt is None or nxt is edge:
+            if nxt is None or nxt is edge or (nxt, v) in seen:
                 break
+            seen.add((nxt, v))
             back_e.append(nxt)
             v = nxt.other_vert(v)
             back_v.append(v)

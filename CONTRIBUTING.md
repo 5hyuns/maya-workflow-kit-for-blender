@@ -30,6 +30,13 @@ re-creates Maya's behaviour in its own code, and keeping it that way protects bo
   Blender settings (set `BLENDER` to your Blender executable; without it the tools look for a portable
   5.2 build in a fixed folder, see `DEFAULT_BLENDER` in `tools/build.py`). A few
   tests that need maintainer-only data or tools are skipped.
+- How the kit decides things, in case it helps (none of it is a condition for a pull request): with default
+  settings the kit behaves like Maya.
+- A behaviour that is not the Maya way is welcome as an option; the option starts switched off.
+- The menu item, hotkey, marking menu entry and shelf button of one command all run the same menu item, so a
+  change to a command is made once and every way into it follows.
+- New menu commands are wired in by me: the menu tables are generated, so there is no need to edit them. The
+  structure is described in [DEVELOPMENT.md](DEVELOPMENT.md).
 - Looking for a place to start:
   [good first issue](https://github.com/5hyuns/maya-workflow-kit-for-blender/labels/good%20first%20issue) and
   [help wanted](https://github.com/5hyuns/maya-workflow-kit-for-blender/labels/help%20wanted).

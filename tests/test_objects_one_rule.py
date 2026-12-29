@@ -88,12 +88,15 @@ def test_a_taken_name_gives_the_next_number_by_every_entry():
     assert naming.free_name("pSphere1", {"pCube1"}) == "pSphere1"
     assert naming.free_name("pSphere1", {"pSphere1"}) == "pSphere2"
     assert naming.free_name("pSphere1", {"pSphere1", "pSphere2"}) == "pSphere3"
-    assert il.rename_plan("pSphere1", ["a", "b"], {"pSphere1"}) == ["pSphere2", "pSphere3"]
     _clear()
     _empty("pSphere1")
     ob = _empty("other")
     _select(ob)
     assert cb.rename_lead(ob, "pSphere1") == "pSphere2" and ob.name == "pSphere2"
+    for ob in (_empty("a"), _empty("b")):
+        ob.select_set(True)
+    bpy.data.objects["pSphere2"].select_set(False)
+    assert sorted(il.rename(bpy.context, "pSphere1")) == ["pSphere3", "pSphere4"]
 
 
 def test_a_taken_joint_name_gives_the_next_number():

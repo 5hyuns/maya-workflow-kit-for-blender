@@ -7,8 +7,10 @@ input field:
 
 - Abs / Rel apply the current tool (Move / Rotate / Scale; any other tool = Move) to the selection on
   the axes typed in; an empty field leaves that axis alone; the fields clear afterwards.
-- Rename shows the lead's name; Enter renames the selection (spaces -> "_", Maya's name rule,
-  numbers for the 2nd, 3rd ... object; the single-user data follows as ``<name>Shape``).
+- Rename shows the lead's name; Enter renames the picked nodes in pick order (spaces -> "_", Maya's name rule;
+  the first pick takes the name, the 2nd, 3rd ... the next numbers; the single-user data follows as
+  ``<name>Shape``).
+- Abs / Rel and Rename work on every picked node, a hidden one too, like Maya.
 - Select by name selects with ``*`` / ``?`` wildcards; nothing found = an error, the text stays.
 
 The fields are Scene string properties with get / set (set = Enter), so an entry is one undo step.
@@ -80,17 +82,12 @@ def number_hash(name, taken):
     return f"{base}{naming.next_number(base, taken)}"
 
 
-def rename_plan(name, objects, taken):
-    """New names for ``objects`` (lead first): ``name`` for the first when it is free, else the next number of its
-    base (``naming.free_name``: pSphere1 -> pSphere2)."""
-    from ..operators import naming
-    used = set(taken)
-    out = []
-    for _ob in objects:
-        new = naming.free_name(name, used)
-        used.add(new)
-        out.append(new)
-    return out
+def is_name(text):
+    """True when a typed text is a name as it stands, spaces read as "_": a letter (A-Z) or "_" first, then letters,
+    digits and "_". Like Maya, the Status Line field takes nothing else; every other rename entry makes a name of it
+    (``clean_name``). A namespace prefix does not count (the kit has none)."""
+    name = re.sub(r"\s", "_", text.strip().rsplit(":", 1)[-1])
+    return re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) is not None
 
 
 def shape_name(name):
@@ -153,7 +150,8 @@ def transform(context, texts, relative):
         return _transform_components(context, kind, vals, relative)
     from . import channel_box as cb
     if context.mode == 'OBJECT':
-        nodes = [ob for ob in context.selected_objects if ob.visible_get()]
+        from ..operators import dag
+        nodes = dag.picked(context)         # every picked object, a hidden one too
     elif context.mode == 'POSE':
         # the picked joints, a parent before the joints below it
         nodes = sorted(cb.targets(context), key=lambda pb: len(pb.parent_recursive))
@@ -169,30 +167,41 @@ def transform(context, texts, relative):
             _move_node(node, vals, relative, context)
             context.view_layer.update()     # the nodes below are placed from this one's new matrix
             continue
-        for a, v in vals:
-            key = ("rx", "ry", "rz")[a] if kind == 'ROTATE' else ("sx", "sy", "sz")[a]
-            if relative:
-                now = cb.get_value(node, key)
-                v = now + v if kind == 'ROTATE' else now * v
-            cb.enter_value(node, key, v, context)
+        if kind == 'ROTATE' and relative:
+            _turn_node(node, vals, context)
+            continue
+        keys = ("rx", "ry", "rz") if kind == 'ROTATE' else ("sx", "sy", "sz")
+        # (a relative Rotate went through ``_turn_node``; a relative Scale multiplies the value the channel shows)
+        given = {keys[a]: cb.start_value(node, keys[a]) * v if relative else v for a, v in vals}
+        for key, v in given.items():
+            cb.enter_value(node, key, v, context, given)
     return len(nodes)
+
+
+def _turn_node(node, vals, context=None):
+    """A relative Rotate value turns an object or joint about the axes of the node above it, like Maya (the typed
+    number is not just added to its channel), through the rotation owner (``cb_values.turned_channels``) and the
+    Channel Box's value entry: a locked Rotate channel keeps its value, Auto Key keys a changed channel that has
+    keys."""
+    from . import cb_values
+    turn = [0.0, 0.0, 0.0]
+    for a, v in vals:
+        turn[a] = v
+    cb_values.enter_changed(node, cb_values.turned_channels(node, turn, 'PARENT', True), context, True)
 
 
 def _move_node(node, vals, relative, context=None):
     """Move an object or a joint in world axes: an absolute value places its pivot (a joint: its position) on that
-    axis. Only its Translate changes, through the world placement owner (``cb_nodes.moved_translate``) and the
+    axis. Only its Translate changes, through the world placement owner (``cb_nodes.moved_channels``) and the
     Channel Box's value entry: a locked Translate channel keeps its value, Auto Key keys a changed channel that has
     keys, and a child joint held at its parent's end is freed so the value moves it."""
-    from . import channel_box as cb
-    from . import cb_nodes
+    from . import cb_nodes, cb_values
     here = cb_nodes.world_position(node, pivot=True)
     delta = Vector()
     for a, v in vals:
         delta[a] = v if relative else v - here[a]
-    new = cb_nodes.moved_translate(node, delta)
-    for key, value in zip(("tx", "ty", "tz"), new):
-        if abs(value - cb.get_value(node, key)) > 1e-9:
-            cb.enter_value(node, key, value, context)
+    new = cb_nodes.moved_channels(node, delta, placed=() if relative else [a for a, _v in vals])
+    cb_values.enter_changed(node, new, context)
 
 
 def _move_edit_joints(context, vals, relative):
@@ -262,30 +271,33 @@ def rename(context, text):
     if name is None:
         _say(BAD_NAME.format(text.strip()))
         return []
+    if not is_name(text):
+        from .. import i18n
+        _say(i18n.compose("Rename: \"{name}\" is not a name. Use letters (A-Z), digits and underscores, with no digit "
+                          "first. Nothing was renamed.", name=text.strip()))
+        return []
     joints = picked_joints(context)
     if joints is not None:      # joints picked: the joints, like the Channel Box / AE / Outliner rename
-        return _rename_joints(joints, name)
-    ld = lead(context)
-    obs = [o for o in context.selected_objects if o != ld]
-    obs = ([ld] if ld is not None else []) + sorted(obs, key=lambda o: o.name)
+        return _rename_joints(joints[1:] + joints[:1], name)
+    obs = rename_objects(context)
     if not obs:
         _say("Rename: nothing is selected.")
         return []
     from ..operators import naming
-    taken = {o.name for o in bpy.data.objects if o not in obs} | set(naming.STARTUP_NAMES)
-    if name.endswith("#"):
-        new = []                        # box#: box1, box2, ... (each the next free number)
-        for _ob in obs:
-            new.append(number_hash(name, taken | set(new)))
-    else:
-        new = rename_plan(name, obs, taken)
-    # the rename rule of every entry (the shapes follow; the old names are set aside first: two may swap)
-    return naming.rename_objects(obs, new)
+    return naming.rename_picked(obs, name)
+
+
+def rename_objects(context):
+    """The objects a rename is for, in pick order (the first pick first, the lead last), a hidden picked one too:
+    the Status Line input renames them all, the script command ``rename`` with no node named the first."""
+    from ..operators import dag, pick_order
+    return dag.picked_in_order(context) if context.mode == 'OBJECT' else pick_order.ordered(context)
 
 
 def picked_joints(context):
     """The joints a rename is for (lead first), or None when objects are picked: the picked joints in Pose mode
-    (``cb_nodes.targets``), the picked joints of skeleton Edit mode (``joint_selection.edit_picks``)."""
+    (``cb_nodes.targets``), the picked joints of skeleton Edit mode (``joint_selection.edit_picks``). Blender keeps
+    no pick order among the joints of one skeleton: those after the lead come in the skeleton's order."""
     from . import cb_nodes
     if cb_nodes.pose_armature(context):
         return cb_nodes.targets(context)
@@ -301,39 +313,23 @@ def picked_joints(context):
 
 
 def _rename_joints(bones, name):
-    """Rename the picked joints (lead first): one joint through the Channel Box name field's rename (in skeleton
-    Edit mode the Outliner's joint rename), several like objects (the lead gets ``name``, the others the next free
-    ``name<N>``)."""
+    """Rename the picked joints (lead last): one joint through the Channel Box name field's rename (in skeleton
+    Edit mode the Outliner's joint rename) with the Status Line's number for a joint under a parent, several like
+    several objects (``naming.rename_picked``)."""
     if not bones:
         _say("Rename: nothing is selected.")
         return []
     from . import channel_box
     if len(bones) == 1:
         if channel_box.is_bone(bones[0]):
-            new = channel_box.rename_lead(bones[0], name)
+            new = channel_box.rename_lead(bones[0], name, elsewhere='SUFFIX')
         else:                           # skeleton Edit mode: the Outliner row's rename of that joint
             from . import outliner_tree_edit
             arm = next(o for o in bpy.context.objects_in_mode_unique_data if o.data == bones[0].id_data)
-            new = outliner_tree_edit.rename(('JOINT', arm.name, bones[0].name), name)
+            new = outliner_tree_edit.rename(('JOINT', arm.name, bones[0].name), name, elsewhere='SUFFIX')
         return [new] if new is not None else []
-    picked = {b.as_pointer() for b in bones}
-    taken = {o.name for o in bpy.data.objects}
-    for owner in {b.id_data for b in bones}:        # the skeleton object (Pose) or its data (Edit mode)
-        if isinstance(owner, bpy.types.Object):
-            taken |= {pb.name for pb in owner.pose.bones if pb.as_pointer() not in picked}
-        else:
-            taken |= {eb.name for eb in owner.edit_bones if eb.as_pointer() not in picked}
-    if name.endswith("#"):
-        new = []
-        for _b in bones:
-            new.append(number_hash(name, taken | set(new)))
-    else:
-        new = rename_plan(name, bones, taken)
-    for b in bones:                     # free the old names first
-        b.name = f"__allset_tmp_{b.as_pointer()}"
-    for b, nm in zip(bones, new):
-        b.name = nm
-    return new
+    from ..operators import naming
+    return naming.rename_picked(bones, name)
 
 
 def select_by_name(context, text):

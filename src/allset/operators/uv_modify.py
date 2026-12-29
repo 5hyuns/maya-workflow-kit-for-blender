@@ -14,6 +14,7 @@ import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import compat, undo_steps
 from . import uv_shells
 from .uv_shells import _index_loops, _meshes, shells, target_shells, uv_points
@@ -545,7 +546,7 @@ class ALLSET_OT_uv_match_grid(_ModOp, bpy.types.Operator):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_layout_along(_ModOp, bpy.types.Operator):
+class ALLSET_OT_uv_layout_along(after_steps.RowEntry, _ModOp, bpy.types.Operator):
     """Lay the selected shells out in one row along U, tallest first, scaled to fit the 0-1 square (Maya Layout
     Along)"""
     bl_idname = "allset.uv_layout_along"

@@ -7,14 +7,15 @@ Related: cb_channels.py (more Channels commands)."""
 import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
+from .. import after_steps
 from .. import i18n, results
 from . import chrome
 
 from .cb_nodes import (MAYA_ROTATE_ORDERS, key_targets, lead, pose_armature, pose_objects, set_bone_selected,
                        set_rotate_order, targets)
 from .cb_keys import HIDDEN_PROP, _flag_list, is_locked, set_channel_flags, takes_row_key
-from .cb_values import (LockedChannel, break_connection, channel_fcurves, get_value, has_channel, keyframe,
-                        remove_channel_curves, set_value)
+from .cb_values import (LockedChannel, break_connection, channel_fcurves, channel_value, has_channel,
+                        keyframe, remove_channel_curves, write_channel)
 from .cb_selection import selected_channels
 
 
@@ -82,7 +83,7 @@ def _act_mute(self, context, ob, key):
 
 def _act_delete(self, context, ob, key):
     """Delete Selected = Maya cutKey -clear on the channel (``key_scope.cut_channels``: a locked channel keeps its
-    keys, an emptied curve goes)."""
+    keys, an emptied curve goes, the other channels keep their values)."""
     from ..operators import key_scope
     return bool(key_scope.cut_channels(context, [(ob, channel_fcurves(ob, key))]))
 
@@ -111,12 +112,14 @@ def _act_keyable(self, context, ob, key):
     return set_channel_flags(ob, key, keyable=self.keyable, channel_box=None if self.keyable else True)
 
 
+# Duplicate Values and Paste Selected Attribute Values give the values a channel shows to the value owner
+# (cb_values.write_channel); Auto Key keys what changed by its own look at the changed nodes (auto_key._on_depsgraph)
 def _act_duplicate(self, context, ob, key):
     ld = lead(context)
     if ob == ld or not has_channel(ld, key) or is_locked(ob, key):
         return False
-    set_value(ob, key, get_value(ld, key))
-    return True
+    given = {k: channel_value(ld, k) for k in self.channel_keys(context, ob) if has_channel(ld, k)}
+    return write_channel(ob, key, given[key], given)
 
 
 CHANNEL_OPS = (
@@ -162,7 +165,7 @@ class ALLSET_OT_cb_copy_attr_values(bpy.types.Operator):
         values = {}
         for key in selected_channels(context):
             if has_channel(ld, key):
-                value = get_value(ld, key)
+                value = channel_value(ld, key)
                 values[key] = tuple(value) if hasattr(value, "__len__") and not isinstance(value, str) else value
         _values_clipboard.clear()
         _values_clipboard.update(values)
@@ -186,8 +189,7 @@ class ALLSET_OT_cb_paste_attr_values(bpy.types.Operator):
         for ob in targets(context):
             for key, value in _values_clipboard.items():
                 if has_channel(ob, key) and not is_locked(ob, key):
-                    set_value(ob, key, value)
-                    count += 1
+                    count += write_channel(ob, key, value, _values_clipboard)
         results.result(self, f"Pasted {count} attribute value(s)")
         return {'FINISHED'}
 
@@ -278,7 +280,7 @@ class ALLSET_MT_cb_freeze(bpy.types.Menu):
         lay = self.layout
         for text, t, r, sc in (("Translate", True, False, False), ("Rotate", False, True, False),
                                ("Scale", False, False, True), ("All", True, True, True)):
-            op = lay.operator("allset.freeze_transform", text=text)
+            op = after_steps.mark_row(lay.operator("allset.freeze_transform", text=text))
             op.translate, op.rotate, op.scale = t, r, sc
 
 
@@ -326,24 +328,24 @@ class ALLSET_MT_cb_edit(bpy.types.Menu):
     def draw(self, context):
         lay = self.layout
         chrome.grey(lay, "Expressions...")
-        lay.operator("allset.sdk_window", text="Set Driven Key...")
-        lay.operator("allset.open_editor", text="Graph Editor").ui_type = 'FCURVES'
+        after_steps.mark_row(lay.operator("allset.sdk_window", text="Set Driven Key..."))
+        after_steps.mark_row(lay.operator("allset.open_editor", text="Graph Editor")).ui_type = 'FCURVES'
         chrome.grey(lay, "Channel Control")
         chrome.grey(lay, "Connection Editor")
-        lay.operator("allset.dock_show", text="Attribute Editor").dock = 'ATTRIBUTE_EDITOR'
-        lay.operator("allset.material_attributes", text="Material Attributes...")
+        after_steps.mark_row(lay.operator("allset.dock_show", text="Attribute Editor")).dock = 'ATTRIBUTE_EDITOR'
+        after_steps.mark_row(lay.operator("allset.material_attributes", text="Material Attributes..."))
         lay.separator()
-        lay.operator("allset.add_attribute", text="Add Attribute...")
-        lay.operator("allset.edit_attribute", text="Edit Attribute...")
+        after_steps.mark_row(lay.operator("allset.add_attribute", text="Add Attribute..."))
+        after_steps.mark_row(lay.operator("allset.edit_attribute", text="Edit Attribute..."))
         chrome.grey(lay, "Duplicate Attribute")
-        lay.operator("allset.delete_attribute", text="Delete Attributes")
+        after_steps.mark_row(lay.operator("allset.delete_attribute", text="Delete Attributes"))
         for label in (i18n.mark("Publish to Asset"), i18n.mark("Unpublish from Asset"), "Lock Unpublished Attributes",
                       "Unlock Unpublished Attributes"):
             chrome.grey(lay, label)
         lay.separator()
         lay.operator(ALLSET_OT_cb_make_lead.bl_idname, text="Select Node").only = True
-        lay.operator("allset.delete", text="Delete Node")
-        lay.operator("allset.delete_history", text="Delete History")
+        after_steps.mark_row(lay.operator("allset.delete", text="Delete Node"))
+        after_steps.mark_row(lay.operator("allset.delete_history", text="Delete History"))
         lay.separator()
         lay.menu("ALLSET_MT_cb_settings", text="Settings")
         lay.separator()

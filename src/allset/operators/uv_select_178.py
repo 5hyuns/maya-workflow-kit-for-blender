@@ -30,6 +30,7 @@ import bmesh
 import bpy
 from bpy.props import EnumProperty
 
+from .. import after_steps
 from .. import compat, undo_steps
 from . import uv_tools
 from .component import select_only
@@ -560,7 +561,7 @@ class ALLSET_OT_uv_to_connected_faces(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_uv_unpin_all(bpy.types.Operator):
+class ALLSET_OT_uv_unpin_all(after_steps.RowEntry, bpy.types.Operator):
     """Maya UV Editor Edit > Unpin All: every pinned UV of the meshes unpinned"""
     bl_idname = "allset.uv_unpin_all"
     bl_label = "Unpin All"

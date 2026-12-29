@@ -20,6 +20,7 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, PointerProperty, StringProperty
 
+from .. import after_steps
 from .. import results
 from . import naming
 from .. import i18n
@@ -535,6 +536,16 @@ def pick(context, coll, mode='REPLACE'):
     _picked["names"], _picked["sig"] = names, _signature(context)
 
 
+def repick(context, colls):
+    """Make ``colls`` the picked sets, in that order, with the object selection as it is now: an Outliner range over
+    object rows and set rows picks both."""
+    names = []
+    for coll in colls:
+        if coll.name not in names:
+            names.append(coll.name)
+    _picked["names"], _picked["sig"] = names, _signature(context) if names else None
+
+
 def unpick():
     _picked["names"], _picked["sig"] = [], None
 
@@ -557,7 +568,7 @@ def delete(coll):
 
 # --- operators -----------------------------------------------------------------------------------
 
-class ALLSET_OT_create_set(bpy.types.Operator):
+class ALLSET_OT_create_set(after_steps.RowEntry, bpy.types.Operator):
     """New set holding the selected objects"""
     bl_idname = "allset.create_set"
     bl_label = "Set"
@@ -588,7 +599,7 @@ class ALLSET_OT_create_set(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_create_quick_select_set(bpy.types.Operator):
+class ALLSET_OT_create_quick_select_set(after_steps.RowEntry, bpy.types.Operator):
     """New set of the selected objects, also listed under Edit > Quick Select Sets"""
     bl_idname = "allset.create_quick_select_set"
     bl_label = "Create Quick Select Set"

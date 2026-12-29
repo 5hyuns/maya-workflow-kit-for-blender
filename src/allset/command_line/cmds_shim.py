@@ -340,7 +340,8 @@ def select(*args, **kwargs):
     elif deselect:
         picked = [o for o in now if o not in obs]
     elif add:
-        picked = [o for o in now if o not in obs] + obs
+        # the nodes picked before in their pick order, a hidden one at its place in it
+        picked = [o for o in dag.picked_in_order(bpy.context) if o in now and o not in obs] + obs
     else:
         picked = obs
     dag.set_picked(bpy.context, picked)
@@ -369,11 +370,19 @@ def _channels(ob, keys):
     return [_cb().get_value(ob, k) for k in keys]
 
 
-def _write_channels(ob, keys, values):
-    """Blender values into the channels ``keys`` of ``ob`` the way the Channel Box writes them: a locked channel
-    keeps its value with no message, a quaternion node turns by its Rotate X / Y / Z, like Maya."""
-    for key, value in zip(keys, values):
-        _cb().write_channel(ob, key, value)
+def _start_values(ob, keys):
+    """The Blender values a relative edit of the channels ``keys`` starts from (``cb_values.start_value``: the shown
+    value of a constrained channel)."""
+    from ..ui import cb_values
+    return [cb_values.start_value(ob, k) for k in keys]
+
+
+def _write_channels(ob, values, turn=False):
+    """``values`` ({channel: Blender value}) into the channels of ``ob`` the way the Channel Box writes them: a locked
+    channel keeps its value with no message, a quaternion node turns by its Rotate X / Y / Z, like Maya. ``turn``: a
+    relative rotation (``cb_values.write_channel``)."""
+    for key, value in values.items():
+        _cb().write_channel(ob, key, value, values, turn)
 
 
 def _nodes(args):
@@ -398,11 +407,24 @@ def _nodes(args):
 
 
 def _translate_to(ob, v, relative):
-    """Translate (Blender values) that puts ``ob``'s Maya world position (an object's Translate point, a joint's
-    position) at ``v`` (relative: moves it by ``v``): the world placement owner, ``cb_nodes.moved_translate``."""
+    """{channel: Blender value} of the Translate that puts ``ob``'s Maya world position (an object's Translate point,
+    a joint's position) at ``v`` (relative: moves it by ``v``): the world placement owner,
+    ``cb_nodes.moved_channels``."""
     from ..ui import cb_nodes
     bpy.context.view_layer.update()
-    return cb_nodes.moved_translate(ob, v if relative else v - cb_nodes.world_position(ob))
+    if relative:
+        return cb_nodes.moved_channels(ob, v)
+    return cb_nodes.moved_channels(ob, v - cb_nodes.world_position(ob), placed=(0, 1, 2))
+
+
+def _turned(ob, rad, space, relative):
+    """{channel: radians} of the Rotate ``ob`` has once the rotation ``rad`` is applied to it: the rotation owner,
+    ``cb_values.turned_channels`` (a relative rotation turns the node about its parent's axes ('PARENT'), its own
+    ('OBJECT') or the world's ('WORLD'); an absolute world-space one is its world rotation)."""
+    from ..ui import cb_values
+    if space == 'WORLD':
+        bpy.context.view_layer.update()     # world matrices as they are now
+    return cb_values.turned_channels(ob, rad, space, relative)
 
 
 def _auto_key_nodes(nodes, keys):
@@ -423,16 +445,18 @@ def move(*args, **kwargs):
     values, names = _split_values(args)
     v = Vector([_to_bu(x) for x in values])
     nodes = _nodes(names)
+    from ..ui import cb_nodes
     for ob in nodes:
         if os_ and relative:      # along the object's own axes (its rotate, any rotation mode), in its parent's units
             if _cb().is_bone(ob):
                 raise RuntimeError("move: -objectSpace -relative on a joint is not supported in Maya Workflow Kit")
-            loc = ob.location + ob.matrix_basis.to_3x3().normalized() @ v
+            bpy.context.view_layer.update()
+            loc = cb_nodes.moved_channels(ob, v, own_axes=True)
         else:
             # Maya ``move -a`` puts the transform's translate (its origin, not a centred pivot) at the point; the
             # kit's pivot offset (delta_location) stays on top of it. A joint: its position.
             loc = _translate_to(ob, v, relative)
-        _write_channels(ob, _TRANSLATE, loc)
+        _write_channels(ob, loc)
     bpy.context.view_layer.update()     # world matrices for the next command
     _auto_key_nodes(nodes, _TRANSLATE)
     return None
@@ -442,14 +466,14 @@ def rotate(*args, **kwargs):
     f = _Flags("rotate", kwargs)
     relative = f.get("relative", "r", False)
     f.get("absolute", "a", True)
-    f.get("objectSpace", "os", True)
+    os_ = f.get("objectSpace", "os", False)
     f.done()
     values, names = _split_values(args)
     rad = [_to_rad(x) for x in values]
     nodes = _nodes(names)
     for ob in nodes:
-        now = _channels(ob, _ROTATE)
-        _write_channels(ob, _ROTATE, [now[i] + rad[i] if relative else rad[i] for i in range(3)])
+        # Maya ``rotate -r`` turns the node about its parent's axes, with -os about its own; -a writes the values
+        _write_channels(ob, _turned(ob, rad, 'OBJECT' if os_ else 'PARENT', relative), relative)
     bpy.context.view_layer.update()     # world matrices for the next command
     _auto_key_nodes(nodes, _ROTATE)
     return None
@@ -463,8 +487,8 @@ def scale(*args, **kwargs):
     values, names = _split_values(args)
     nodes = _nodes(names)
     for ob in nodes:
-        now = _channels(ob, _SCALE)
-        _write_channels(ob, _SCALE, [now[i] * values[i] if relative else values[i] for i in range(3)])
+        now = _start_values(ob, _SCALE) if relative else ()
+        _write_channels(ob, {k: now[i] * values[i] if relative else values[i] for i, k in enumerate(_SCALE)})
     bpy.context.view_layer.update()     # world matrices for the next command
     _auto_key_nodes(nodes, _SCALE)
     return None
@@ -561,7 +585,7 @@ def xform(*args, **kwargs):
     cp = f.get("centerPivots", "cp", False)
     sh = f.get("shear", "sh")
     ws = f.get("worldSpace", "ws", False)
-    f.get("objectSpace", "os", False)
+    os_ = f.get("objectSpace", "os", False)
     relative = f.get("relative", "r", False)
     f.get("absolute", "a", False)
     f.get("preserve", "p", False)
@@ -611,17 +635,18 @@ def xform(*args, **kwargs):
             if ws:
                 loc = _translate_to(ob, v, relative)        # a joint: its position (the world placement owner)
             else:
-                loc = Vector(_channels(ob, _TRANSLATE)) + v if relative else v
-            _write_channels(ob, _TRANSLATE, loc)
+                loc = dict(zip(_TRANSLATE, Vector(_start_values(ob, _TRANSLATE)) + v if relative else v))
+            _write_channels(ob, loc)
             written += _TRANSLATE
         if ro is not None:
-            now = _channels(ob, _ROTATE)
-            r = [_to_rad(x) for x in ro]
-            _write_channels(ob, _ROTATE, [now[i] + r[i] if relative else r[i] for i in range(3)])
+            # Maya: -r turns the node like ``rotate -r`` (-os about its own axes, -ws about the world's); -ws alone
+            # gives it that world rotation
+            space = 'WORLD' if ws else 'OBJECT' if os_ else 'PARENT'
+            _write_channels(ob, _turned(ob, [_to_rad(x) for x in ro], space, relative), relative)
             written += _ROTATE
         if s is not None:
-            now = _channels(ob, _SCALE)
-            _write_channels(ob, _SCALE, [now[i] * s[i] if relative else s[i] for i in range(3)])
+            now = _start_values(ob, _SCALE) if relative else ()
+            _write_channels(ob, {k: now[i] * s[i] if relative else s[i] for i, k in enumerate(_SCALE)})
             written += _SCALE
         bpy.context.view_layer.update()
     _auto_key_nodes(obs, dict.fromkeys(written))
@@ -751,9 +776,10 @@ def _shape_value(ob, key, time=None):
     return cmds_node_attrs._value_at(ob, key, time)
 
 
-def _set_key(ob, key, value):
-    """setAttr's value write: Maya units to Blender's, then the one channel writer every entry uses (setAttr has
-    raised on a locked channel before this, like Maya)."""
+def _set_key(ob, key, value, given):
+    """setAttr's value write: Maya units to Blender's, then the value owner's setAttr write (``cb_values.write_attr``;
+    ``given``: the channels setAttr gives a value together; it has raised on a locked channel before this, like
+    Maya)."""
     kind = _cb().channel_path(key)[2]
     if kind == "LOC":
         value = _to_bu(value)
@@ -762,7 +788,8 @@ def _set_key(ob, key, value):
     elif kind == "SHAPE":
         from . import cmds_node_attrs
         value = cmds_node_attrs.to_blender(ob, key, value)     # the Channel Box's units (Focus Distance in cm)
-    _cb().write_channel(ob, key, value)
+    from ..ui import cb_values
+    cb_values.write_attr(ob, key, value, given)
 
 
 def _auto_key(nodes):
@@ -870,7 +897,7 @@ def setAttr(attr, *values, **kwargs):
             from . import cmds_node_attrs      # Maya refuses a value outside the attribute's limits
             lo, hi = _limits(ob, k[len(_cb().CUSTOM_PREFIX):])
             cmds_node_attrs.refuse_past_limits(f"{ob.name}.{name}", v, lo, hi)
-        _set_key(ob, k, v)
+        _set_key(ob, k, v, keys)
     _auto_key_channels(ob, keys)
     return None
 

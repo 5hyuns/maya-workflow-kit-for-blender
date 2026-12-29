@@ -21,6 +21,7 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, StringProperty
 
+from .. import after_steps
 from .. import undo_steps
 from .. import update_summary
 from .. import compat
@@ -566,7 +567,7 @@ class ALLSET_OT_assign_material(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_material_attributes(bpy.types.Operator):
+class ALLSET_OT_material_attributes(after_steps.RowEntry, bpy.types.Operator):
     """Show the object's material in the Attribute Editor (Maya Material Attributes)"""
     bl_idname = "allset.material_attributes"
     bl_label = "Material Attributes"

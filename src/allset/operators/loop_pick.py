@@ -19,7 +19,9 @@ Blender has the loop pick (``mesh.loop_select``: nearest edge decides the direct
 the linked pick (``mesh.select_linked_pick``) but no "between two picks on the loop" — ``mesh.shortest_path_select``
 takes any shortest path — so the run is walked here in bmesh: an edge loop continues through a 4-valence vertex
 on the edge that shares no face with the current one, an edge ring and a face loop cross a quad to its opposite
-edge. On a closed loop or ring the shorter way round is taken.
+edge. On a closed loop or ring the shorter way round is taken. At the corner of a hole, or where three faces share an
+edge, a step can't always be walked back, so a run may go round without meeting its start again: it ends when it
+comes to the same element from the same side a second time (#1044).
 
 Keymap: "Mesh" LEFTMOUSE DOUBLE_CLICK (Shift = between, Ctrl = deselect, Ctrl+Shift = add). A double-click is first offered to every keymap as
 DOUBLE_CLICK and re-sent as PRESS only when nothing took it, so the select tool's own press items keep
@@ -58,11 +60,12 @@ def edge_run(a, b):
         return [a]
     found = []
     for start in a.verts:
-        path, cur, at = [a], a, start
+        path, cur, at, seen = [a], a, start, set()
         while True:
             nxt = _continue_edge(cur, at)
-            if nxt is None or nxt is a:
+            if nxt is None or nxt is a or (nxt, at) in seen:     # seen: going round without meeting ``a`` again
                 break
+            seen.add((nxt, at))
             path.append(nxt)
             if nxt is b:
                 found.append(path)
@@ -183,7 +186,7 @@ def vert_run(a, b):
         return [a], []
     found = []
     for first in a.link_edges:
-        verts, edges, cur, at = [a], [first], first, a
+        verts, edges, cur, at, seen = [a], [first], first, a, set()
         while True:
             nv = cur.other_vert(at)
             verts.append(nv)
@@ -191,8 +194,9 @@ def vert_run(a, b):
                 found.append((verts, edges))
                 break
             nxt = _continue_edge(cur, nv)
-            if nxt is None or nxt is first:
+            if nxt is None or nxt is first or (nxt, nv) in seen:
                 break
+            seen.add((nxt, nv))
             edges.append(nxt)
             at, cur = nv, nxt
     return min(found, key=lambda p: len(p[0])) if found else None
@@ -206,12 +210,13 @@ def face_run(a, b):
         return None
     found = []
     for across in a.edges:
-        path, cur = [a], a
+        path, cur, seen = [a], a, set()
         while True:
             others = [f for f in across.link_faces if f is not cur]
-            if not others or others[0] is a:
+            if not others or others[0] is a or (others[0], across) in seen:
                 break
             nf = others[0]
+            seen.add((nf, across))
             path.append(nf)
             if nf is b:
                 found.append(path)

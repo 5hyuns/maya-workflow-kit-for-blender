@@ -25,6 +25,7 @@ import bpy
 from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
+from .. import after_steps
 from .. import results
 from ..names import PRODUCT
 from . import saved_options
@@ -826,7 +827,7 @@ def make_group(group, name, context):
     return empty
 
 
-class ALLSET_OT_create_reference(bpy.types.Operator):
+class ALLSET_OT_create_reference(after_steps.RowEntry, bpy.types.Operator):
     """Reference another scene: its objects come in linked and editable (library override), names prefixed
     with the namespace (Maya File > Create Reference; .blend files only)"""
     bl_idname = "allset.create_reference"

@@ -18,6 +18,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import kdtree
 
+from .. import after_steps
 from . import marked_window
 
 KIND = "SHAPE_EDITOR"
@@ -256,7 +257,7 @@ class ALLSET_OT_shape_editor(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_shape_pick(bpy.types.Operator):
+class ALLSET_OT_shape_pick(after_steps.RowEntry, bpy.types.Operator):
     """Select this row in the Shape Editor"""
     bl_idname = "allset.shape_pick"
     bl_label = "Select Shape"
@@ -304,7 +305,7 @@ class ALLSET_OT_shape_expand(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_shape_create(bpy.types.Operator):
+class ALLSET_OT_shape_create(after_steps.RowEntry, bpy.types.Operator):
     """Create a blendShape deformer (no targets) on the selected meshes (Maya Create Blend Shape)"""
     bl_idname = "allset.shape_create"
     bl_label = "Create Blend Shape"
@@ -334,7 +335,7 @@ class ALLSET_OT_shape_create(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_shape_add_target(bpy.types.Operator):
+class ALLSET_OT_shape_add_target(after_steps.RowEntry, bpy.types.Operator):
     """Add a target to the selected blendShape: a copy of the base, weight 1, in Edit (Maya Add Target)"""
     bl_idname = "allset.shape_add_target"
     bl_label = "Add Target"
@@ -429,7 +430,7 @@ class ALLSET_OT_shape_edit(_TargetOp, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_shape_key(_TargetOp, bpy.types.Operator):
+class ALLSET_OT_shape_key(after_steps.RowEntry, _TargetOp, bpy.types.Operator):
     """Set a key on the selected targets' weights at the current time (Maya Shapes > Key)"""
     bl_idname = "allset.shape_key"
     bl_label = "Key"
@@ -605,8 +606,8 @@ def _keyed_icon(key, kb, frame):
 def draw_toolbar(layout, context):
     row = layout.row(align=False)
     tools = row.row(align=True)
-    tools.operator("allset.shape_create", text="Create Blend Shape")
-    tools.operator("allset.shape_add_target", text="Add Target")
+    after_steps.mark_row(tools.operator("allset.shape_create", text="Create Blend Shape"))
+    after_steps.mark_row(tools.operator("allset.shape_add_target", text="Add Target"))
     row.prop(context.window_manager, "allset_se_filter", text="", icon='VIEWZOOM')
 
 
@@ -640,7 +641,8 @@ def draw_tree(layout, context):
         if here:
             name.prop(key, "name", text="")
         else:
-            pick = name.operator("allset.shape_pick", text=key.name, icon='SHAPEKEY_DATA', emboss=False)
+            pick = after_steps.mark_row(name.operator("allset.shape_pick", text=key.name, icon='SHAPEKEY_DATA',
+                                                      emboss=False))
             pick.key, pick.index = key.name, 0
         envelope = weight.row(align=True)
         envelope.enabled = False             # Blender has no envelope: 1.000, read-only
@@ -664,8 +666,9 @@ def draw_tree(layout, context):
                 name.prop(kb, "name", text="")
             else:
                 on = kb.name in picked
-                pick = name.operator("allset.shape_pick", text=kb.name, emboss=on, depress=on,
-                                     icon='AUTOMERGE_ON' if kb.name in combos else 'NONE')
+                pick = after_steps.mark_row(name.operator(
+                    "allset.shape_pick", text=kb.name, emboss=on, depress=on,
+                    icon='AUTOMERGE_ON' if kb.name in combos else 'NONE'))
                 pick.key, pick.index = key.name, i
             field = weight.row(align=True)
             field.scale_x = 0.55
@@ -683,7 +686,8 @@ def draw_tree(layout, context):
             edit.alert = is_edit                 # Maya draws the Edit button red while sculpting
             op = edit.operator("allset.shape_edit", text="Edit", depress=is_edit)
             op.key, op.target = key.name, kb.name
-            op = buttons.operator("allset.shape_key", text="", icon=_keyed_icon(key, kb, frame), emboss=False)
+            op = after_steps.mark_row(buttons.operator("allset.shape_key", text="", icon=_keyed_icon(key, kb, frame),
+                                                       emboss=False))
             op.key, op.target = key.name, kb.name
             for w, label in ibs.get(kb.name, ()):
                 _draw_inbetween(col, key, kb, w, label, in_edit)

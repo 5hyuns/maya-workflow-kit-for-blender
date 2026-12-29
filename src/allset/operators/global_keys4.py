@@ -16,6 +16,7 @@ import re
 
 import bpy
 
+from .. import after_steps
 from .. import results
 from .. import undo_steps
 from . import display
@@ -171,7 +172,7 @@ def playback_to_animation_range(scene):
     scene.use_preview_range = False
 
 
-class ALLSET_OT_playback_range_anim(bpy.types.Operator):
+class ALLSET_OT_playback_range_anim(after_steps.RowEntry, bpy.types.Operator):
     """Set the playback range to the animation range (Maya Alt+\\)"""
     bl_idname = "allset.playback_range_anim"
     bl_label = "Playback Range = Animation Range"

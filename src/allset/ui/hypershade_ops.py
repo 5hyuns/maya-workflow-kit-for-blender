@@ -8,6 +8,7 @@ from hypershade_materials.py.
 import bpy
 from bpy.props import EnumProperty, StringProperty
 
+from .. import after_steps
 from .. import compat, results
 from ..operators import material as material_ops
 from ..operators import menu_extras
@@ -155,7 +156,7 @@ class ALLSET_OT_hs_create(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_hs_node(bpy.types.Operator):
+class ALLSET_OT_hs_node(after_steps.RowEntry, bpy.types.Operator):
     """Add this Maya node type to the current material's graph (Maya Hypershade Create: a texture / utility node
     is made on its own; the Blender node is left unconnected)"""
     bl_idname = "allset.hs_node"

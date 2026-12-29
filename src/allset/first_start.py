@@ -22,6 +22,7 @@ import os
 import bpy
 from bpy.app.handlers import persistent
 
+from . import after_steps
 from . import app_template, preferences
 
 _armed = [False]
@@ -237,7 +238,7 @@ class ALLSET_OT_make_maya(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_new_maya_scene(bpy.types.Operator):
+class ALLSET_OT_new_maya_scene(after_steps.RowEntry, bpy.types.Operator):
     """Start a new file in the Maya layout (centimetre scene, Maya views, Status Line, shelf, Channel Box).
     A modified scene asks first: Save / Don't Save / Cancel"""
     bl_idname = "allset.new_maya_scene"

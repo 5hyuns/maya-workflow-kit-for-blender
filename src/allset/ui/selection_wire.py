@@ -804,8 +804,8 @@ _FRAME_READERS = frozenset((
     "operators.live:frame_changed", "operators.auto_key:_on_frame", "operators.playback_maya:_on_frame",
     "ui.time_slider:_drop_keys", "ui.maya_joints:_frame_post", "ui.ghosting:_on_frame", "ui.selection_wire:_on_frame",
     "ui.maya_grid_depth:_depth_on_frame", "ui.playback_redraw:_on_frame",
-    # only drops its cached joint layer states (no data written)
-    "ui.layer_joints:_on_frame"))
+    # only drop what they keep (no data written): the joint layer states, the values given to constrained channels
+    "ui.layer_joints:_on_frame", "ui.cb_given:_clear"))
 _PACKAGE = __name__.rsplit(".ui.", 1)[0]
 
 

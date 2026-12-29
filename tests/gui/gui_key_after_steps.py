@@ -1,8 +1,9 @@
-"""A command run by its real key leaves the same after-steps as its menu item: the undo step's name (the
-"Undo: <name>" text), what G repeats (Edit > Repeat's label) and the echoed command (Echo All Commands).
+"""A command run by its real key leaves the undo step's name (the "Undo: <name>" text) and the echoed command (Echo
+All Commands) of its menu item, and leaves what G repeats (Edit > Repeat's label) as it was, like Maya.
 
-Real key events over the viewport: Shift+W (Set Key on Translate), G, H (Toggle Show/Hide), Z, Ctrl+D; then the menu
-item Key > Set Key on Translate, run like a click on its row, for the same three."""
+Create > Polygon Primitives > Sphere from the menu, then real key events over the viewport: Shift+W (Set Key on
+Translate), G (a second sphere, no new key), H (Toggle Show/Hide), Z, Ctrl+D; and the menu item Key > Set Key on
+Translate, run like a click on its row, which G does repeat."""
 
 import os
 import sys
@@ -48,6 +49,16 @@ def left():
     return undo_text._stack[-1] if undo_text._stack else None, repeat_maya.label(bpy.context), echo
 
 
+def spheres():
+    return sorted(o.name for o in bpy.context.scene.objects if o.name.startswith("pSphere"))
+
+
+def pick(ob):
+    for other in bpy.context.scene.objects:
+        other.select_set(other is ob)
+    bpy.context.view_layer.objects.active = ob
+
+
 def frames(ob, path):
     return sorted({round(k.co.x) for fc in import_module(MODULE + ".compat").id_fcurves(ob)
                    if fc.data_path == path for k in fc.keyframe_points})
@@ -65,10 +76,15 @@ def s_scene():
     import_module(MODULE + ".preferences").get().se_echo_all = True
     runner.echo_command = lambda text: ECHO.append(text) or True
     with override():
-        bpy.ops.mesh.primitive_cube_add()
+        bpy.ops.allset.menu_item(item="Create/Polygon Primitives/Sphere", clicked=True)     # what G repeats now
+        if bpy.context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        bpy.ops.mesh.primitive_cube_add(location=(4.0, 0.0, 0.0))
         bpy.context.object.name = "pCube1"
+        pick(bpy.context.object)
         bpy.context.scene.frame_set(1)
         bpy.ops.ed.undo_push(message="start")
+    ECHO.clear()
     centre()
     key('W', shift=True)
 
@@ -80,7 +96,8 @@ def s_after_shift_w():
     check(f"Shift+W keyed Translate only at 1 ({frames(ob, 'location')}, {frames(ob, 'scale')})",
           frames(ob, "location") == [1] and frames(ob, "scale") == [])
     check(f"Shift+W: undo step 'Set Key on Translate' ({name})", name == "Set Key on Translate")
-    check(f"Shift+W: Edit > Repeat ({g})", g == 'Repeat "Set Key on Translate"')
+    check(f"Shift+W leaves what G repeats as it was ({g}, {spheres()})",
+          g == 'Repeat "Sphere"' and spheres() == ["pSphere1"])
     check(f"Shift+W: echo ({echo})", echo == ["bpy.ops.allset.set_key(channels='TRANSLATE')"])
     bpy.context.scene.frame_set(5)
     centre()
@@ -91,10 +108,15 @@ def s_after_shift_w():
 def s_after_g():
     ob = bpy.data.objects["pCube1"]
     name, g, _echo = left()
-    check(f"G after Shift+W keyed Translate at 5 ({frames(ob, 'location')}, {frames(ob, 'scale')})",
-          frames(ob, "location") == [1, 5] and frames(ob, "scale") == [])
-    check(f"G: the step and the record keep the item's name ({name}, {g})",
-          name == "Set Key on Translate" and g == 'Repeat "Set Key on Translate"')
+    check(f"G after Shift+W made the second sphere ({spheres()})", spheres() == ["pSphere1", "pSphere2"])
+    check(f"G after Shift+W set no key at 5 ({frames(ob, 'location')}, {frames(ob, 'scale')})",
+          frames(ob, "location") == [1] and frames(ob, "scale") == [])
+    check(f"G: the step and the record are the sphere's ({name}, {g})", name == "Sphere" and g == 'Repeat "Sphere"')
+    with override():
+        if bpy.context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+    pick(ob)
+    ECHO.clear()
     centre()
     key('H')
 
@@ -105,7 +127,7 @@ def s_after_h():
     name, g, echo = left()
     check(f"H hid pCube1 ({ob.hide_viewport}, {ob.hide_get()})", ob.hide_viewport or ob.hide_get())
     check(f"H: undo step 'Toggle Show/Hide' ({name})", name == "Toggle Show/Hide")
-    check(f"H: Edit > Repeat ({g})", g == 'Repeat "Toggle Show/Hide"')
+    check(f"H leaves what G repeats as it was ({g})", g == 'Repeat "Sphere"')
     check(f"H: echo ({echo})", echo == ["bpy.ops.allset.visibility(action='TOGGLE')"])
     centre()
     key('Z')
@@ -133,7 +155,7 @@ def s_after_undo():
 @step
 def s_after_duplicate():
     name, g, echo = left()
-    meshes = sorted(o.name for o in bpy.context.scene.objects if o.type == 'MESH')
+    meshes = sorted(o.name for o in bpy.context.scene.objects if o.type == 'MESH' and o.name not in spheres())
     check(f"Ctrl+D duplicated ({meshes})", len(meshes) == 2)
     check(f"Ctrl+D: undo step 'Duplicate' and echo ({name}, {echo})",
           name == "Duplicate" and echo == ["bpy.ops.allset.duplicate()"])

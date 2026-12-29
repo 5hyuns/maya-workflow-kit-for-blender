@@ -28,6 +28,29 @@ def fcurves(anim_id):
 _MODIFIERS = {"LEFT_SHIFT", "RIGHT_SHIFT", "LEFT_CTRL", "RIGHT_CTRL", "LEFT_ALT", "RIGHT_ALT"}
 
 
+class Endless(Exception):
+    """Raised by ``bounded``: the code ran more lines than it may."""
+
+
+def bounded(module, fn, *args, lines=50000, **kw):
+    """``fn(*args)``, or Endless after ``lines`` lines run in ``module`` (also when an operator runs them): a walk that
+    never ends fails its test instead of hanging Blender."""
+    path, count, old = module.__file__, [0], sys.gettrace()
+
+    def line(_frame, event, _arg):
+        if event == 'line':
+            count[0] += 1
+            if count[0] > lines:
+                raise Endless(f"{os.path.basename(path)} does not end")
+        return line
+
+    sys.settrace(lambda frame, _event, _arg: line if frame.f_code.co_filename == path else None)
+    try:
+        return fn(*args, **kw)
+    finally:
+        sys.settrace(old)
+
+
 def release_modifier_keys():
     """A headless test sees Shift / Ctrl / Alt as up: the kit reads the OS key state (a held Shift opens
     a menu item's option box), so a key pressed on this machine's keyboard during a run must not change a test.

@@ -142,7 +142,9 @@ def s_plane_check():
     last = [op.bl_idname for op in bpy.context.window_manager.operators][-1:]
     check(f"#215 Ctrl first + XY plane handle moves in XY ({d.x / k:.3f}, {d.y / k:.3f}, {d.z / k:.3f} cm, {last})",
           abs(d.z) < 1e-7 and (abs(d.x) > 0.5 * k or abs(d.y) > 0.5 * k))
-    check(f"#215 ... with grid snapping (moved {d.x / k:.4f}, {d.y / k:.4f} cm)", whole_cm(d.x) and whole_cm(d.y))
+    at = ob1().location         # Step Snap starts as Absolute: the place it lands on is whole, not the way it went
+    check(f"#215 ... with step snapping (lands at {at.x / k:.4f}, {at.y / k:.4f} cm, moved {d.x / k:.4f}, "
+          f"{d.y / k:.4f})", whole_cm(at.x) and whole_cm(at.y) and not (whole_cm(d.x) and whole_cm(d.y)))
     check("#215 ... no box select (selection kept)", [o.name for o in bpy.context.selected_objects] == C["sel"])
     C["l2"] = ob1().location.copy()
     hover(screen(ob1().matrix_world.translation))
@@ -180,8 +182,9 @@ def s_center_drag_check():
     d = ob1().location - C["l2"]
     k = mod("operators.units").maya_unit()
     check(f"#215 Ctrl first + centre drag moves ({d.x / k:.3f}, {d.y / k:.3f}, {d.z / k:.3f} cm)", d.length > 0.5 * k)
-    check(f"#215 ... with grid snapping (moved {d.x / k:.4f}, {d.y / k:.4f}, {d.z / k:.4f} cm)",
-          all(whole_cm(v) for v in d))
+    at = ob1().location
+    check(f"#215 ... with step snapping (lands at {at.x / k:.4f}, {at.y / k:.4f}, {at.z / k:.4f} cm)",
+          all(whole_cm(v) for v in at))
 
 
 # --- #212 Shift+W / E / R in every editor -----------------------------------------------------------------------

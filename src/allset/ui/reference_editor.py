@@ -14,6 +14,7 @@ Hypershade pane draws there), drawn by ``ALLSET_PT_reference_editor``. Menus com
 import bpy
 from bpy.props import BoolProperty, StringProperty
 
+from .. import after_steps
 from .. import live_refs
 
 EDITOR = "Reference Editor"
@@ -209,7 +210,7 @@ def draw_icons(layout):
             row = line.row(align=True)
             continue
         icon, idname, props, _tip = it
-        op = row.operator(idname, text="", icon=icon)
+        op = after_steps.mark_row(row.operator(idname, text="", icon=icon))
         for k, v in props.items():
             setattr(op, k, v)
 
@@ -237,7 +238,7 @@ def draw_particulars(layout, context):
         field.alignment = 'LEFT'
         field.label(text=value)
         if button == "RELOAD":
-            op = row.operator("allset.reference_cmd", text="Reload")
+            op = after_steps.mark_row(row.operator("allset.reference_cmd", text="Reload"))
             op.action = "RELOAD"
         else:
             row.prop(context.scene, "allset_ref_read_only", text="Read Only")
@@ -260,8 +261,8 @@ def draw_list(layout, context):
     for ref in items:
         row = col.row(align=True)
         loaded = refs.is_loaded(ref)
-        op = row.operator("allset.reference_cmd", text="", icon='CHECKBOX_HLT' if loaded else 'CHECKBOX_DEHLT',
-                          emboss=False)
+        op = after_steps.mark_row(row.operator(
+            "allset.reference_cmd", text="", icon='CHECKBOX_HLT' if loaded else 'CHECKBOX_DEHLT', emboss=False))
         op.action, op.reference = "TOGGLE", ref.name
         lock = " (locked)" if refs.is_locked(ref) else ""
         name = row.row(align=True)

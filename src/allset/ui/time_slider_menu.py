@@ -6,6 +6,7 @@ Range to, Playblast) and the operator that opens it; items with no Blender count
 
 import bpy
 
+from .. import after_steps
 from .. import i18n
 from .time_slider_view import _is_timeline
 
@@ -106,7 +107,7 @@ class ALLSET_OT_time_slider_unavailable(bpy.types.Operator):
 
 
 def _keys(layout, action, text=None, **props):
-    op = layout.operator("allset.time_keys", text=text)
+    op = after_steps.mark_row(layout.operator("allset.time_keys", text=text))
     op.action = action
     for k, v in props.items():
         setattr(op, k, v)
@@ -196,7 +197,7 @@ class ALLSET_MT_time_slider_range(bpy.types.Menu):
         lay = self.layout
         for mode, label in (("START_END", "Start/End"), ("MIN_MAX", "Min/Max"), ("SELECTED", "Selected"),
                             ("SOUND", "Sound Length")):
-            lay.operator("allset.time_set_range", text=label).mode = mode
+            after_steps.mark_row(lay.operator("allset.time_set_range", text=label)).mode = mode
         _menu_item(lay, "Playback/Set Range to/Enabled Clips", "Enabled Clips")
 
 

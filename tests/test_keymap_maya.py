@@ -169,7 +169,7 @@ def test_space_is_free_for_hotbox():
     for km in ("3D View", "Outliner", "Graph Editor", "Dopesheet", "Node Editor", "Image"):
         assert _any_event(km, "SPACE") == ["allset.hotbox"], (km, _any_event(km, "SPACE"))
     assert _one("Frames", "allset.play", "V", alt=True)
-    assert not _one("Frames", "screen.frame_jump", "V", alt=True, shift=True).properties.end
+    assert _one("Frames", "allset.menu_item", "V", alt=True, shift=True).properties.item == "Playback/Play Range Start"
 
 
 # --- conflicts ---------------------------------------------------------------

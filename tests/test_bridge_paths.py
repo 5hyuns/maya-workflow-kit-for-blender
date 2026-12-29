@@ -324,7 +324,7 @@ def test_channel_slider_mode_changes_restore_bridge_preview():
         initial_mode = bpy.context.mode
         node.preview(bpy.context, dict(previous, taper=.5))
         operator = SimpleNamespace(
-            _finished=False, _nodes={ob: node}, _node_starts={ob: previous},
+            _finished=False, _held={}, _nodes={ob: node}, _node_starts={ob: previous},
             _starts={(ob, cb.model_key(record, 'taper')): previous['taper']},
             _mode=initial_mode, _window=bpy.context.window.as_pointer(), _header=lambda *args: None)
         assert edit.claim(bpy.context, operator)

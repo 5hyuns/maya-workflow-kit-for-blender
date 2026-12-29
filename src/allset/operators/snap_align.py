@@ -249,7 +249,7 @@ def match_transform(context, translate=True, rotate=True, scale=True, axes=None,
     lead, others = match_lead(context)
     if lead is None or not others:
         return 0
-    from ..ui import channel_box
+    from ..ui import cb_values, channel_box
     lt, lr, ls = _maya_frame(lead).decompose()
     lead_size = box_size(lead) if box and scale else None
     for node in others:
@@ -260,6 +260,9 @@ def match_transform(context, translate=True, rotate=True, scale=True, axes=None,
             elif axes is not None:
                 kept.update({key: channel_box.get_value(node, key)
                              for key, use in zip(_CHANNELS[kind], axes) if not use})
+        # the matched channels a constraint drives alone: what they hold now (one kept by ``axes`` is not matched)
+        held = {key: channel_box.get_value(node, key) for kind, on in (("t", translate), ("r", rotate), ("s", scale))
+                for key in _CHANNELS[kind] if on and key not in kept and cb_values.edited_as_shown(node, key)}
         t, r, s = _maya_frame(node).decompose()
         target_s = ls if scale else s
         if lead_size is not None:
@@ -269,6 +272,13 @@ def match_transform(context, translate=True, rotate=True, scale=True, axes=None,
             setattr(node, prop, value)
         for key, value in kept.items():
             channel_box.set_value(node, key, value)
+        given = {key: channel_box.get_value(node, key) for key in held}
+        for key, value in held.items():
+            channel_box.set_value(node, key, value)
+        # like any value given to a constrained channel; Auto Key keys it by its own look at the changed nodes
+        # (auto_key._on_depsgraph)
+        for key, value in given.items():
+            channel_box.write_channel(node, key, value, given)
         if isinstance(node, bpy.types.PoseBone):
             context.view_layer.update()      # the next bone's frame may hang below this one
     return len(others)

@@ -10,6 +10,8 @@ behind the curves; Maya's Swap Buffer Curve has no counterpart).
 
 import bpy
 
+from .. import after_steps
+
 # (kind, icon) in Maya's toolbar order
 TANGENT_BUTTONS = (("AUTO", 'HANDLE_AUTOCLAMPED'), ("SPLINE", 'IPO_BEZIER'), ("CLAMPED", 'HANDLE_AUTO'),
                    ("LINEAR", 'IPO_LINEAR'), ("FLAT", 'IPO_SINE'), ("STEPPED", 'IPO_CONSTANT'),
@@ -36,10 +38,10 @@ def draw_toolbar(self, context):
     layout.separator()
     row = layout.row(align=True)
     for kind, icon in TANGENT_BUTTONS:
-        row.operator("allset.set_tangent", text="", **_icon(kind, icon)).kind = kind
+        after_steps.leave_repeat(row.operator("allset.set_tangent", text="", **_icon(kind, icon))).kind = kind
     row = layout.row(align=True)
     for kind, icon in HANDLE_BUTTONS:
-        row.operator("allset.set_tangent", text="", **_icon(kind, icon)).kind = kind
+        after_steps.leave_repeat(row.operator("allset.set_tangent", text="", **_icon(kind, icon))).kind = kind
     row = layout.row(align=True)
     row.operator("graph.ghost_curves_create", text="", icon='GHOST_ENABLED')
     row.operator("graph.ghost_curves_clear", text="", icon='GHOST_DISABLED')

@@ -378,9 +378,12 @@ def patch_key_batch_2(kd):
     for km in SELECT_MM_KEYMAPS:
         for mods, binding in SELECT_MM_KEYS:
             _add(kd, km, "allset.tap_hold", make_event("Q", **mods), {"binding": binding})
-    # Spin Edge Backward / Forward (Forward = counter-clockwise seen from the faces' normal side, like Maya)
-    _add(kd, "Mesh", "mesh.edge_rotate", make_event("LEFT_ARROW", ctrl=True, alt=True), {"use_ccw": False})
-    _add(kd, "Mesh", "mesh.edge_rotate", make_event("RIGHT_ARROW", ctrl=True, alt=True), {"use_ccw": True})
+    # Spin Edge Backward / Forward (Forward = counter-clockwise seen from the faces' normal side, like Maya): the
+    # keys run the menu items, so they leave the items' undo step name and echo
+    _add(kd, "Mesh", "allset.menu_item", make_event("LEFT_ARROW", ctrl=True, alt=True),
+         {"item": "Edit Mesh/Spin Edge Backward", "hotkey": True})
+    _add(kd, "Mesh", "allset.menu_item", make_event("RIGHT_ARROW", ctrl=True, alt=True),
+         {"item": "Edit Mesh/Spin Edge Forward", "hotkey": True})
     _add(kd, "3D View", "allset.repeat_at_mouse", make_event("G", shift=True), shadows=REPEAT_SHADOWS)
     _add(kd, "Object Mode", "allset.camera_from_view", make_event("C", shift=True, ctrl=True))
 
@@ -398,6 +401,10 @@ def patch_global_keys_4(kd):
         _add(kd, km, "allset.cut", make_event("X", ctrl=True), shadows=CUT_SHADOWS)
     # Blender's paste leaves no active object after a cut: the kit paste makes the first pasted node the lead.
     _add(kd, "Object Mode", "allset.paste", make_event("V", ctrl=True), shadows=("3D View",))
+    # Copy runs its menu item: no undo step and the item's echo, by the key as by the menu
+    kd.remove("3D View", "view3d.copybuffer", type="C", ctrl=True)
+    _add(kd, "3D View", "allset.menu_item", make_event("C", ctrl=True), {"item": "Edit/Copy", "hotkey": True},
+         shadows=("Pose", "Font"))                 # they keep their own copy
     kd.remove("3D View", "view3d.toggle_xray", type="X", alt=True)
     _add(kd, "3D View", "view3d.walk", make_event("X", alt=True), shadows=VIEW3_SHADOWS)
     _add(kd, "Screen", "allset.playback_range_anim", make_event("BACK_SLASH", alt=True))

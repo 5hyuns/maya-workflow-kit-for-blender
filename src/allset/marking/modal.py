@@ -145,7 +145,7 @@ def run_action(context, action, option=False, path=None, label=None):
     outer = undo_steps.depth() == 0
     label = label or _label(action, path)
     if _ui_only(action):
-        with undo_steps.nested():     # a layout / panel type / UI element: no undo step (Maya's undo skips the UI)
+        with undo_steps.nested():     # a layout / panel type / UI element / a copy: no undo step, like Maya
             res = _run_action(context, action, option, path)
     else:
         res = undo_steps.command(label, lambda: _run_action(context, action, option, path))
@@ -155,12 +155,20 @@ def run_action(context, action, option=False, path=None, label=None):
     return res
 
 
+# Blender's own operators that change no scene data, like the kit operators that set ``ui_only``: Maya's Copy
+# leaves no undo step.
+NO_STEP = frozenset({"view3d.copybuffer"})
+
+
 def _ui_only(action):
-    """True when ``action``'s command changes only the UI (its operator class sets ``ui_only``)."""
+    """True when ``action``'s command changes only the UI or no scene data (its operator class sets ``ui_only``, or
+    ``NO_STEP`` names it): it makes no undo step."""
     from ..operators import repeat_maya
     target = repeat_maya._command(action)
     if target is None or "." not in target:
         return False
+    if target in NO_STEP:
+        return True
     mod, name = target.split(".", 1)
     return bool(getattr(getattr(bpy.types, f"{mod.upper()}_OT_{name}", None), "ui_only", False))
 

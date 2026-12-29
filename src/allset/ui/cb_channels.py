@@ -127,7 +127,8 @@ def copy_selected(context):
 
 def cut_selected(context, clipboard=True):
     """Cut Selected (``clipboard``) / Delete Selected: the selected channels' keys go with the cutKey owner
-    (``key_scope.cut_channels``: a locked channel keeps its keys). Count of curves cut."""
+    (``key_scope.cut_channels``: a locked channel keeps its keys, the other channels their values). Count of
+    curves cut."""
     from ..operators import key_scope, node_curves
     per_node = _channel_curves(context)
     n = len(key_scope.cut_channels(context, per_node, clipboard=clipboard))
@@ -178,8 +179,8 @@ def paste_onto(fc, records, frame, made):
 def paste_selected(context, frame=None):
     """Paste the animation clipboard at the current time onto the selected channels: one copied node goes onto
     every selected node, several in order; within a node one copied curve goes onto every selected channel, as many
-    as selected go in order, else each onto its own channel."""
-    from ..operators import key_nodes, key_scope, node_curves
+    as selected go in order, else each onto its own channel. The channels not pasted into keep their values."""
+    from ..operators import key_nodes, key_scope, node_curves, time_hold
     cb = _cb()
     copied = key_scope.clipboard_nodes()
     if not copied:
@@ -187,39 +188,43 @@ def paste_selected(context, frame=None):
     frame = context.scene.frame_current if frame is None else frame
     sel = cb.selected_channels(context)
     n = 0
-    for i, ob in enumerate(cb.key_targets(context, make=True)):
-        curves = copied[0] if len(copied) == 1 else (copied[i] if i < len(copied) else None)
-        if curves is None:
-            break
-        clip = list(curves.items())
-        keys = [k for k in sel if cb.has_channel(ob, k)]
-        if len(clip) == 1 and keys:
-            pairs = [(k, clip[0][1]) for k in keys]
-        elif keys and len(keys) == len(clip):
-            pairs = [(k, rec) for k, (_c, rec) in zip(keys, clip)]
-        else:
-            held = key_nodes.channel_box_locked(ob)
-            for (part, rel, axis), records in clip:     # each onto its own channel
-                index, sign = key_scope.clip_curve(ob, part, rel, axis)
-                fc = key_scope._target_curve(ob, part, rel, index, frame)
-                if fc is None:
-                    continue
-                if not key_nodes.may_edit(fc, 'CHANNEL', held):
-                    key_scope.drop_empty(fc)            # made just now
-                    continue
-                n += paste_onto(fc, key_scope.signed_records(records, sign), frame, not len(fc.keyframe_points))
-            node_curves.sync([ob])
-            continue
-        for key, records in pairs:
-            if not cb.is_keyable(ob, key):
+    targets = list(cb.key_targets(context, make=True))
+    with time_hold.values_kept(context, key_scope.ids_of(targets)) as touch:
+        for i, ob in enumerate(targets):
+            curves = copied[0] if len(copied) == 1 else (copied[i] if i < len(copied) else None)
+            if curves is None:
+                break
+            clip = list(curves.items())
+            keys = [k for k in sel if cb.has_channel(ob, k)]
+            if len(clip) == 1 and keys:
+                pairs = [(k, clip[0][1]) for k in keys]
+            elif keys and len(keys) == len(clip):
+                pairs = [(k, rec) for k, (_c, rec) in zip(keys, clip)]
+            else:
+                held = key_nodes.channel_box_locked(ob)
+                for (part, rel, axis), records in clip:     # each onto its own channel
+                    index, sign = key_scope.clip_curve(ob, part, rel, axis)
+                    fc = key_scope._target_curve(ob, part, rel, index, frame)
+                    if fc is None:
+                        continue
+                    if not key_nodes.may_edit(fc, 'CHANNEL', held):
+                        key_scope.drop_empty(fc)            # made just now
+                        continue
+                    touch(fc)
+                    n += paste_onto(fc, key_scope.signed_records(records, sign), frame, not len(fc.keyframe_points))
+                node_curves.sync([ob])
                 continue
-            fc, made = _ensure_curve(ob, key, frame)
-            if fc is not None:
-                # the clipboard holds the channel's values: a joint's Rotate curve may run the other way
-                from . import cb_nodes
-                sign = cb_nodes.curve_channel(ob, fc.data_path, fc.array_index)[1]
-                n += paste_onto(fc, key_scope.signed_records(records, sign), frame, made)
-        node_curves.sync([ob])          # a deformer node's attribute: its copies on the node's other objects follow
+            for key, records in pairs:
+                if not cb.is_keyable(ob, key):
+                    continue
+                fc, made = _ensure_curve(ob, key, frame)
+                if fc is not None:
+                    # the clipboard holds the channel's values: a joint's Rotate curve may run the other way
+                    from . import cb_nodes
+                    sign = cb_nodes.curve_channel(ob, fc.data_path, fc.array_index)[1]
+                    touch(fc)
+                    n += paste_onto(fc, key_scope.signed_records(records, sign), frame, made)
+            node_curves.sync([ob])          # a deformer node's attribute: its copies on the node's other objects follow
     return n
 
 

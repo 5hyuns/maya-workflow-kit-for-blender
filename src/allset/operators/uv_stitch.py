@@ -20,6 +20,7 @@ import bpy
 from bpy.props import EnumProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import undo_steps
 from . import uv_shells, uv_tools
 from .uv_islands import _same, _uv_at, _uv_area, islands
@@ -139,7 +140,7 @@ def _faces_only(context, synced):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_stitch_together(uv_shells._ShellOp, bpy.types.Operator):
+class ALLSET_OT_uv_stitch_together(after_steps.RowEntry, uv_shells._ShellOp, bpy.types.Operator):
     """Stitch the shells along the selected border edges at once: the smaller shell moves, turns and scales onto the
     larger one and the edges are sewn (Maya Stitch Together)"""
     bl_idname = "allset.uv_stitch_together"

@@ -60,10 +60,12 @@ def _rename(entry, case):
 
 
 def test_every_entry_renames_alike():
+    """(The Status Line input alone refuses a text that is no name as it stands, like Maya.)"""
     for case in CASES:
         for entry in ("channel_box", "attribute_editor", "input_line", "cmds"):
             got = _rename(entry, case)
-            assert got == case[4:], (entry, case, got)
+            want = ("pCube1", "pCubeShape1") if entry == "input_line" and case[3] == "my-box 1" else case[4:]
+            assert got == want, (entry, case, got)
 
 
 def test_duplicate_names_the_shape_like_a_rename():

@@ -26,6 +26,12 @@ makes the last pick the active object, in one undo with that selection (``follow
 - after a drag the kit finishes itself (joints in a marquee, ``joint_marquee``) or an Outliner Ctrl+click the kit
   turns into a toggle (``select_2d``): after that step, so it waits for them.
 
+Like Maya, an object picked while Blender can't select it (hidden, or selection-locked: ``dag.hidden_picks``) has its
+place in the pick order too. Blender's selection does not hold it, so whoever picks it says so (``keep_hidden``) and
+``with_hidden`` puts it back where it was picked: before the first object picked after it. A hidden pick nobody told
+of (a file just loaded, or after an Undo or Redo: the kit forgets the places then) has no place of its own:
+``dag.picked_in_order`` keeps it first, or last when it leads.
+
 A selection a script makes (no operator) keeps Blender's active object; Match Transformations reads the pick order
 itself, so it agrees either way. In Pose mode Maya's lead is the joint picked last (the rig's active bone): the active
 object stays.
@@ -40,6 +46,10 @@ from bpy.app.handlers import persistent
 _orders = {}
 # same key -> session_uid of the active object when the order was last brought up to date (0: none)
 _actives = {}
+# same key -> {session_uid of an object picked while Blender can't select it: (number of the pick, the visible
+# selection it was picked with (``visibility._signature``), session_uids of the objects picked before it)}
+_hidden = {}
+_picks = [0]             # the newest pick number given out
 # the newest registered operator seen (pointer, 0: none) and the window it ran in, for ``run_follow``
 _ops = {"last": 0, "window": 0, "waited": 0.0}
 _RETRY = 0.05
@@ -49,8 +59,9 @@ SELECT_PREFIXES = ("VIEW3D_OT_select", "OBJECT_OT_select", "OUTLINER_OT_select",
 SELECT_OPS = {"OUTLINER_OT_item_activate"}
 
 
-def _sync(scene, view_layer):
-    """Bring the order of ``view_layer`` up to date with its selection; the selected objects in pick order."""
+def _order_now(scene, view_layer):
+    """(key, the selected objects by session_uid, their session_uids in pick order, the active object's session_uid)
+    of ``view_layer`` as its selection is now; nothing is stored."""
     key = (scene.session_uid, view_layer.name)
     selected = {ob.session_uid: ob for ob in view_layer.objects.selected}
     order = [uid for uid in _orders.get(key, ()) if uid in selected]
@@ -63,6 +74,12 @@ def _sync(scene, view_layer):
     if active_uid in selected and active_uid != _actives.get(key) and order[-1] != active_uid:
         order.remove(active_uid)
         order.append(active_uid)
+    return key, selected, order, active_uid
+
+
+def _sync(scene, view_layer):
+    """Bring the order of ``view_layer`` up to date with its selection; the selected objects in pick order."""
+    key, selected, order, active_uid = _order_now(scene, view_layer)
     _orders[key] = order
     _actives[key] = active_uid
     return [selected[uid] for uid in order]
@@ -86,6 +103,52 @@ def last(context):
     """The last picked of the selected objects (Maya's lead), or None when nothing is selected."""
     obs = ordered(context)
     return obs[-1] if obs else None
+
+
+# --- the picks Blender can't select --------------------------------------------------------------------------------
+
+def keep_hidden(context, hidden, signature, order=None, replace=False, again=()):
+    """The objects ``hidden`` are picked while Blender can't select them, with the visible selection ``signature``:
+    remember their place in the pick order. ``order``: every picked object, first pick first (a command that picks
+    a list); without it they are the newest picks, in the order given. ``replace``: no other such pick is left.
+    ``again``: the ones of ``hidden`` that were picked already and stay picked through a change of the visible
+    selection: they keep their place."""
+    if not hidden and not replace:
+        return
+    key = (context.scene.session_uid, context.view_layer.name)
+    places = {} if replace else dict(_hidden.get(key, {}))
+    for ob in hidden:
+        if ob in again and ob.session_uid in places:
+            n, _was, before = places[ob.session_uid]
+            places[ob.session_uid] = (n, signature, before)
+    fresh = [ob for ob in hidden if not (ob in again and ob.session_uid in places)]
+    if fresh:
+        if order is None:
+            uids = _order_now(context.scene, context.view_layer)[2] + list(places)
+            uids += [ob.session_uid for ob in fresh]
+        else:
+            uids = [ob.session_uid for ob in order]
+        for ob in fresh:
+            uid = ob.session_uid
+            _picks[0] += 1
+            before = uids[:uids.index(uid)] if uid in uids else uids
+            places[uid] = (_picks[0], signature, frozenset(before))
+    _hidden[key] = places
+
+
+def with_hidden(context, shown, hidden, signature):
+    """(``shown``, the selected objects in pick order, with the objects of ``hidden`` whose place is known put in
+    where they were picked; the objects of ``hidden`` whose place is not known). ``hidden``: the picked objects
+    Blender can't select, ``signature``: the visible selection they are picked with."""
+    places = _hidden.get((context.scene.session_uid, context.view_layer.name), {})
+    known = [ob for ob in hidden if places.get(ob.session_uid, (0, None))[1] == signature]
+    known.sort(key=lambda ob: places[ob.session_uid][0])
+    out = list(shown)
+    for ob in known:
+        before = places[ob.session_uid][2]
+        at = next((i for i, o in enumerate(out) if o.session_uid not in before), len(out))
+        out.insert(at, ob)
+    return out, [ob for ob in hidden if ob not in known]
 
 
 # --- the lead follows the last pick ----------------------------------------------------------------------------------
@@ -174,6 +237,21 @@ def _watch_ops():
         bpy.app.timers.register(run_follow, first_interval=0.0)
 
 
+_selection_readers = []
+
+
+def watch_selection(fn):
+    """``fn()`` runs after every update that can have changed the selection (one that updates the Scene). It only
+    reads: it writes nothing to the file. ``unwatch_selection`` takes it out."""
+    if fn not in _selection_readers:
+        _selection_readers.append(fn)
+
+
+def unwatch_selection(fn):
+    while fn in _selection_readers:
+        _selection_readers.remove(fn)
+
+
 @persistent
 def _on_depsgraph(scene, depsgraph):
     # selection and active-object changes update the Scene alone; edits that touch no Scene can't change them
@@ -184,18 +262,26 @@ def _on_depsgraph(scene, depsgraph):
         _watch_ops()
     except (ReferenceError, AttributeError, RuntimeError):
         pass
+    for fn in tuple(_selection_readers):
+        try:
+            fn()
+        except (ReferenceError, AttributeError, RuntimeError):      # nothing to read here: its next look decides
+            pass
 
 
 @persistent
 def _on_undo(*_args):
     # Undo / Redo empty the registered operators: the next one is new whatever its address
     _ops["last"] = 0
+    # the selection they bring back is not the one the hidden picks' places were kept for: forget them
+    _hidden.clear()
 
 
 @persistent
 def _on_load(*_args):
     _orders.clear()
     _actives.clear()
+    _hidden.clear()
     _ops["last"] = 0
 
 
@@ -219,4 +305,5 @@ def unregister_handlers():
         bpy.app.timers.unregister(run_follow)
     _orders.clear()
     _actives.clear()
+    _hidden.clear()
     _ops["last"] = 0

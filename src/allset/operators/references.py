@@ -24,6 +24,7 @@ import re
 import bpy
 from bpy.props import EnumProperty, StringProperty
 
+from .. import after_steps
 from .. import results
 from .. import i18n
 
@@ -559,7 +560,7 @@ ACTIONS = (("RELOAD", "Reload Reference", "Reload the selected reference (edits 
            ("LIST", "List Reference Edits", "List the edits made to the selected reference"))
 
 
-class ALLSET_OT_reference_cmd(bpy.types.Operator):
+class ALLSET_OT_reference_cmd(after_steps.RowEntry, bpy.types.Operator):
     """Maya Reference Editor command on the selected reference"""
     bl_idname = "allset.reference_cmd"
     bl_label = "Reference"
@@ -698,7 +699,7 @@ class ALLSET_OT_reference_replace(_PickRef, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_reference_offline(_PickRef, bpy.types.Operator):
+class ALLSET_OT_reference_offline(after_steps.RowEntry, _PickRef, bpy.types.Operator):
     """Maya Export to Offline File / Assign Offline File: the selected reference's edits to / from a file"""
     bl_idname = "allset.reference_offline"
     bl_label = "Offline File"

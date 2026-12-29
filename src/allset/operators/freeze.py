@@ -24,6 +24,7 @@ import bpy
 from bpy.props import BoolProperty
 from mathutils import Matrix, Vector
 
+from .. import after_steps
 from .. import i18n, results
 from . import point_key_move
 
@@ -396,7 +397,7 @@ def freeze_command(context, obs, translate=True, rotate=True, scale=True):
     return count, copies + baked, refused
 
 
-class ALLSET_OT_freeze_transform(_SelectedObjectsOp, bpy.types.Operator):
+class ALLSET_OT_freeze_transform(after_steps.RowEntry, _SelectedObjectsOp, bpy.types.Operator):
     """Bake translate/rotate/scale into the geometry: the channels read 0/0/1 and the
     pivot stays in place (Maya Modify > Freeze Transformations)"""
     bl_idname = "allset.freeze_transform"

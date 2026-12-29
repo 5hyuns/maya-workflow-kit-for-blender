@@ -17,6 +17,7 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
+from .. import after_steps
 from .. import undo_steps
 from . import uv_shells, uv_tools, uv_transform
 from .uv_islands import EPS
@@ -78,7 +79,7 @@ def _mode(context, synced):
 
 
 @undo_steps.no_redo_panel
-class ALLSET_OT_uv_flip(bpy.types.Operator):
+class ALLSET_OT_uv_flip(after_steps.RowEntry, bpy.types.Operator):
     """Mirror the selected UVs horizontally or vertically with the Flip options (Maya Flip): around the UV pivot, the
     selection's centre or the 0 line, cutting the flipped faces free first"""
     bl_idname = "allset.uv_flip"

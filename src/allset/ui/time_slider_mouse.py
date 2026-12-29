@@ -76,6 +76,7 @@ class ALLSET_OT_time_scrub(bpy.types.Operator):
             self._held = time_hold.snapshot()
         wm, scene = context.window_manager, context.scene
         self._old = (scene.frame_current, tuple(wm.allset_time_range), wm.allset_time_range_on)
+        self._start = scene.frame_float
         f = frame_at(region, event.mouse_x)
         if self.range:
             self._anchor = f
@@ -111,6 +112,9 @@ class ALLSET_OT_time_scrub(bpy.types.Operator):
             _tag(context)
             return {'RUNNING_MODAL'}
         if event.type == self._button and event.value == 'RELEASE':
+            if not self.range and self._held is None:
+                from ..operators import time_undo      # a click or a drag is an undo entry of the time, like Maya
+                time_undo.mouse_moved(self, scene, self._start)
             return {'FINISHED'}
         if drag_cancelled(event):
             self._set_frame(scene, self._old[0])

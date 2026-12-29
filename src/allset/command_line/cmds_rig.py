@@ -32,7 +32,7 @@ import bpy
 from .cmds_shim import (_Flags, _flatten, _object, _objects, _selection, _view_layer, _to_bu, _from_bu, _from_rad,
                         linear_factor)
 from .cmds_rig_common import (JOINT_RADIUS, JOINT_ORIENT, CHANNELS, CONSTRAINT_TYPES, MAIN_KEYS,
-                              _LONG, _KEY, _cb, _target, _taken_names, _keys_of, _foreign_keys,
+                              _LONG, _KEY, _cb, _target, _taken_names, _keys_of, _connected_keys,
                               _raw_frame, _own_world, _no_scale, maya_euler, _channel_values,
                               _skeletons, joint_names, find_joint, joint_world,
                               _joint_parent_world, joint_local)  # noqa: F401
@@ -190,7 +190,7 @@ def _set_attr(fn, args, kwargs):
         return PASS
     from .cmds_shim import channel_keys
     keys = channel_keys(ob, name) or ()
-    busy = _foreign_keys(ob)
+    busy = _connected_keys(ob)        # (a constrained channel raises nothing: cb_values.write_channel keeps it)
     if any(k in busy for k in keys):
         raise RuntimeError(f"setAttr: The attribute '{ob.name}.{name}' is locked or connected and cannot be "
                            f"modified.")

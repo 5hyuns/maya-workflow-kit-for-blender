@@ -32,6 +32,7 @@ Blender: a parent's ``hide_viewport`` / ``hide_set`` never hides its children an
 import bpy
 from bpy.app.handlers import persistent
 
+from .. import after_steps
 from .. import depsgraph_filter
 from .. import update_summary
 
@@ -482,8 +483,30 @@ def picked(context):
     return hidden + obs
 
 
+def picked_in_order(context):
+    """``picked`` in pick order, the first pick first (``pick_order``). Like Maya, a hidden one has its place among
+    the others: where it was picked (``pick_order.with_hidden``). One whose place is not known (the kit keeps the
+    places in memory until a file is loaded or an Undo or Redo) stays where ``picked`` puts it: first, or last when
+    the lead is one of them."""
+    from . import pick_order
+    from ..ui import outliner_tree_select as rows
+    obs = picked(context)
+    place = {ob: i for i, ob in enumerate(pick_order.ordered(context))}
+    hidden = [ob for ob in obs if ob not in place]
+    if hidden:
+        shown = sorted((ob for ob in obs if ob in place), key=place.get)
+        merged, unknown = pick_order.with_hidden(context, shown, hidden, rows.visible_signature(context))
+        if not unknown:
+            return merged
+        if len(unknown) < len(hidden):      # some places known: those among the shown ones, the others as below
+            return merged + unknown if context.view_layer.objects.active in unknown else unknown + merged
+    shown = iter(sorted((ob for ob in obs if ob in place), key=place.get))
+    return [next(shown) if ob in place else ob for ob in obs]
+
+
 def set_picked(context, objects):
-    """Pick exactly ``objects``, the last one the lead; the hidden ones stay hidden and count as picked."""
+    """Pick exactly ``objects`` (first pick first), the last one the lead; the hidden ones stay hidden and count as
+    picked, each at its place in that order."""
     from ..ui import outliner_tree_select as rows
     view_layer = context.view_layer
     for ob in list(view_layer.objects.selected):     # also a group the Locators filter hides
@@ -499,7 +522,7 @@ def set_picked(context, objects):
             hidden.append(ob)
     if objects:
         view_layer.objects.active = objects[-1]
-    rows._keep_hidden(context, hidden, True)
+    rows._keep_hidden(context, hidden, True, order=objects)
 
 
 def set_visibility(context, ob, hidden):
@@ -512,7 +535,7 @@ def set_visibility(context, ob, hidden):
             note_hidden(ob)         # hidden already in a file made in Blender: now the kit's Visibility off
         return
     view_layer = getattr(context, "view_layer", None)
-    before = picked(context) if view_layer is not None and context.mode == 'OBJECT' else []
+    before = picked_in_order(context) if view_layer is not None and context.mode == 'OBJECT' else []
     active = view_layer.objects.active if view_layer is not None else None
     ob.hide_viewport = hidden
     if hidden:
@@ -753,7 +776,7 @@ def drop_bool_inputs(inputs):
         mesh_maya.delete_bool_input(ob)
 
 
-class ALLSET_OT_delete(bpy.types.Operator):
+class ALLSET_OT_delete(after_steps.RowEntry, bpy.types.Operator):
     """Delete the selected objects and everything below them (Maya Edit > Delete)"""
     bl_idname = "allset.delete"
     bl_label = "Delete"

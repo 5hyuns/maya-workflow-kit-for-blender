@@ -104,9 +104,9 @@ KEYS = {
 
 
 def case(prefix, what, apply=None, restore=None, keys='ctrl_shift', start=lambda: handle_point('AXIS', 'Z'),
-         delta=Vector((0, -40))):
+         delta=Vector((0, -40)), lands=None):
     """Set the condition, pick the middle loop, Ctrl+Shift+drag from ``start()``, check that the edge slide ran and
-    the 4 loop vertices slid along the side edges, put the condition back."""
+    the 4 loop vertices slid along the side edges (``lands``: to this height), put the condition back."""
     on = {"ctrl": True, "shift": True}
 
     def s_select():
@@ -162,6 +162,9 @@ def case(prefix, what, apply=None, restore=None, keys='ctrl_shift', start=lambda
         check(f"{what}: the 4 loop vertices slid along the side edges "
               f"({[tuple(round(c, 3) for c in co) for co in loop]})",
               len(moved) == 4 and all(on_an_edge(co) for co in loop))
+        if lands is not None:
+            check(f"{what}: the loop lands at {lands} ({[round(co[2], 4) for co in loop]})",
+                  all(abs(co[2] - lands) < 1e-4 for co in loop))
         if restore:
             with override():
                 restore()
@@ -229,7 +232,9 @@ case('plain', "no extra condition")
 case('soft', "soft selection on", setter(ts, 'use_proportional_edit', True), setter(ts, 'use_proportional_edit', False))
 case('sym', "symmetry X on", setter(lambda: cube().data, 'use_mirror_x', True),
      setter(lambda: cube().data, 'use_mirror_x', False))
-case('snap_grid', "snapping on (increment)", setter(ts, 'use_snap', True), setter(ts, 'use_snap', False))
+# The slide is rounded to the step of 1: 40 px slide a little less than half a step (rounded to none), 60 px about 0.7
+case('snap_grid', "snapping on (increment)", setter(ts, 'use_snap', True), setter(ts, 'use_snap', False),
+     delta=Vector((0, -60)), lands=-1.0)
 
 
 def snap_vertex():

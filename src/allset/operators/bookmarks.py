@@ -19,7 +19,9 @@ import random
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, IntProperty, StringProperty
 
+from .. import after_steps
 from .. import results
+from . import time_undo
 from .naming import next_number
 
 ENDS = "allset_bookmarks"       # older files: scene ID property {marker name: end frame}
@@ -216,7 +218,7 @@ class _BookmarkFields:
         row.prop(self, "end")
 
 
-class ALLSET_OT_bookmark_create(_BookmarkFields, bpy.types.Operator):
+class ALLSET_OT_bookmark_create(after_steps.RowEntry, _BookmarkFields, bpy.types.Operator):
     """Create a Time Slider bookmark (a timeline marker) at the selected range or the current time"""
     bl_idname = "allset.bookmark_create"
     bl_label = "Create Bookmark"
@@ -241,7 +243,7 @@ class ALLSET_OT_bookmark_create(_BookmarkFields, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_bookmark_edit(_AtTime, _BookmarkFields, bpy.types.Operator):
+class ALLSET_OT_bookmark_edit(after_steps.RowEntry, _AtTime, _BookmarkFields, bpy.types.Operator):
     """Edit the Time Slider bookmark at the current time: its name, colour, start and end"""
     bl_idname = "allset.bookmark_edit"
     bl_label = "Edit Bookmark"
@@ -295,7 +297,7 @@ class ALLSET_OT_bookmark_update(_AtTime, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_bookmark_frame(_AtTime, bpy.types.Operator):
+class ALLSET_OT_bookmark_frame(after_steps.RowEntry, _AtTime, bpy.types.Operator):
     """Set the playback range to a Time Slider bookmark's range (this one, the next or the previous)"""
     bl_idname = "allset.bookmark_frame"
     bl_label = "Frame Bookmark"
@@ -329,12 +331,11 @@ class ALLSET_OT_bookmark_frame(_AtTime, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_bookmark_go(_AtTime, bpy.types.Operator):
+class ALLSET_OT_bookmark_go(after_steps.RowEntry, _AtTime, bpy.types.Operator):
     """Move the current time to the start of the next or previous Time Slider bookmark (wrapping round, like Maya)"""
     bl_idname = "allset.bookmark_go"
     bl_label = "Next / Previous Bookmark"
-    bl_options = {'UNDO_GROUPED'}
-    bl_undo_group = "Frames"          # like Blender's own frame jumps
+    bl_options = set()                # its undo step is ``time_undo``'s: it joins a run of time steps, like Maya
 
     previous: BoolProperty(name="Previous", options={'SKIP_SAVE'},
                            description="The previous bookmark instead of the next one")
@@ -345,7 +346,9 @@ class ALLSET_OT_bookmark_go(_AtTime, bpy.types.Operator):
         if target is None:
             self.report({'WARNING'}, "There is no bookmark")
             return {'CANCELLED'}
+        start = scene.frame_float
         scene.frame_current = target.frame
+        time_undo.stepped(self, scene, start, starts=False)
         _redraw(context)
         return {'FINISHED'}
 
@@ -361,7 +364,7 @@ def delete(scene, targets):
     return len(targets)
 
 
-class ALLSET_OT_bookmark_delete(_AtTime, bpy.types.Operator):
+class ALLSET_OT_bookmark_delete(after_steps.RowEntry, _AtTime, bpy.types.Operator):
     """Delete the Time Slider bookmark at the current time, or every bookmark (Maya Delete / Delete All Bookmarks)"""
     bl_idname = "allset.bookmark_delete"
     bl_label = "Delete Bookmark"

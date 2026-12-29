@@ -7,7 +7,7 @@ Curves (``clamp_keys``, ``offset_keys``). The operators that run them are in gra
 
 import bpy
 
-from . import key_nodes, key_scope, time_keys
+from . import key_nodes, key_scope, time_hold, time_keys
 
 MUTE_NAME = "Maya mute"
 EPS = 1e-4
@@ -80,11 +80,13 @@ def delete_selected(context):
     """Delete Keys in a Graph Editor or a Dope Sheet (the Delete key and Edit > Delete in both): the selected keys
     (in a Dope Sheet those of folded rows too), with ``key_scope.remove_keys``: a curve that lost its last key goes,
     the keys next to the removed ones take Maya's tangents again right away; a locked channel's or animation layer's
-    keys stay. Count removed."""
+    keys stay. The other channels keep their values (``time_hold.values_kept``). Count removed."""
     from . import graph_driven_keys
-    n = graph_driven_keys.delete_selected(context)     # driven-key curves first: a curve without keys goes
-    for fc, pts in edit_keys(context):
-        n += key_scope.remove_keys(fc, pts)
+    with time_hold.values_kept(context, time_hold.owners_of([fc for fc, _pts in edit_keys(context)])) as touch:
+        n = graph_driven_keys.delete_selected(context)     # driven-key curves first: a curve without keys goes
+        for fc, pts in edit_keys(context):
+            touch(fc)
+            n += key_scope.remove_keys(fc, pts)
     return n
 
 
@@ -187,7 +189,13 @@ def _own_target(context):
 
 def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge",
                         flipped=False):
-    """Paste Keys from the editor's own key buffer; ``flipped`` = the mirrored pose (left and right swapped)."""
+    """Paste Keys from the editor's own key buffer; ``flipped`` = the mirrored pose (left and right swapped). The
+    channels not pasted into keep their values (``time_hold.values_kept``)."""
+    with time_hold.values_kept(context, time_hold.owners_of(editor_curves(context))) as touch:
+        return _paste_buffer(context, time_range, time_offset, value_offset, copies, method, flipped, touch)
+
+
+def _paste_buffer(context, time_range, time_offset, value_offset, copies, method, flipped, touch):
     space = _space(context)
     graph = space.type == 'GRAPH_EDITOR'
     paste = bpy.ops.graph.paste if graph else bpy.ops.action.paste
@@ -228,6 +236,7 @@ def paste_editor_native(context, time_range="Current", time_offset=0.0, value_of
                     if kp.as_pointer() not in ids and kp.co.x >= start - EPS:
                         time_keys._move(kp, span + 1.0)
         for fc in {f.as_pointer(): f for f, _k in pasted}.values():
+            touch(fc)
             fc.update()
         n += len(pasted)
         shift += span + 1.0
@@ -384,7 +393,8 @@ def selected_range(context):
 
 
 def remove_keys(context, mode):
-    """Maya Keys > Remove Key items. Count of removed keys, or None when the mode needs selected keys and has none."""
+    """Maya Keys > Remove Key items. Count of removed keys, or None when the mode needs selected keys and has none. The
+    other channels keep their values (``time_hold.values_kept``)."""
     picked = [fc for fc, _pts in selected_keys(context)]
     a = b = None
     if mode in {"OUTSIDE", "RIPPLE"}:
@@ -395,31 +405,34 @@ def remove_keys(context, mode):
     curves = picked or (editor_curves(context) if mode in {"UNSNAPPED", "BEFORE", "AFTER"} else [])
     frame = context.scene.frame_current + context.scene.frame_subframe
     n = 0
-    for fc in key_nodes.editable(curves, 'KEYS'):
-        if mode == "UNSNAPPED":
-            gone = [kp for kp in fc.keyframe_points if abs(kp.co.x - round(kp.co.x)) > EPS]
-        elif mode == "BEFORE":
-            gone = [kp for kp in fc.keyframe_points if kp.co.x < frame - EPS]
-        elif mode == "AFTER":
-            gone = [kp for kp in fc.keyframe_points if kp.co.x > frame + EPS]
-        elif mode == "OUTSIDE":
-            _ensure_key(fc, a)
-            _ensure_key(fc, b)
-            gone = [kp for kp in fc.keyframe_points if kp.co.x < a - EPS or kp.co.x > b + EPS]
-        else:                                   # RIPPLE
-            if b - a < EPS:
-                continue
-            _ensure_key(fc, a)
-            _ensure_key(fc, b)
-            gone = [kp for kp in fc.keyframe_points if a + EPS < kp.co.x < b - EPS]
-        n += len(gone)
-        _remove_at(fc, [kp.co.x for kp in gone])
-        if mode == "RIPPLE":
-            later = sorted((kp for kp in fc.keyframe_points if kp.co.x >= b - EPS), key=lambda kp: kp.co.x)
-            for kp in later:
-                time_keys._move(kp, a - b + (RIPPLE_GAP if abs(kp.co.x - b) < EPS else 0.0))
-            fc.update()
-        key_scope.drop_empty(fc)
+    with time_hold.values_kept(context, time_hold.owners_of(curves)) as touch:
+        for fc in key_nodes.editable(curves, 'KEYS'):
+            if mode == "UNSNAPPED":
+                gone = [kp for kp in fc.keyframe_points if abs(kp.co.x - round(kp.co.x)) > EPS]
+            elif mode == "BEFORE":
+                gone = [kp for kp in fc.keyframe_points if kp.co.x < frame - EPS]
+            elif mode == "AFTER":
+                gone = [kp for kp in fc.keyframe_points if kp.co.x > frame + EPS]
+            elif mode == "OUTSIDE":
+                _ensure_key(fc, a)
+                _ensure_key(fc, b)
+                gone = [kp for kp in fc.keyframe_points if kp.co.x < a - EPS or kp.co.x > b + EPS]
+            else:                                   # RIPPLE
+                if b - a < EPS:
+                    continue
+                _ensure_key(fc, a)
+                _ensure_key(fc, b)
+                gone = [kp for kp in fc.keyframe_points if a + EPS < kp.co.x < b - EPS]
+            if gone or mode == "RIPPLE":        # Ripple moves keys also where it removes none
+                touch(fc)
+            n += len(gone)
+            _remove_at(fc, [kp.co.x for kp in gone])
+            if mode == "RIPPLE":
+                later = sorted((kp for kp in fc.keyframe_points if kp.co.x >= b - EPS), key=lambda kp: kp.co.x)
+                for kp in later:
+                    time_keys._move(kp, a - b + (RIPPLE_GAP if abs(kp.co.x - b) < EPS else 0.0))
+                fc.update()
+            key_scope.drop_empty(fc)
     return n
 
 

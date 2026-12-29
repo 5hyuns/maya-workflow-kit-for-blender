@@ -1,11 +1,14 @@
-"""Set Key gives one result from every entry in the hard scenes, like Maya: the S key (over the view, from any
-editor, over a Channel Box field), Key > Set Key, the shelf button, the Channel Box's Key All Keyable and the script
-command setKeyframe key the same channels of the same nodes with the same values and tangents; Key Selected and
-setKeyframe -attribute key one channel alike; a key that comes with -time or -value gets the tangents of the S key's
-key. In skeleton Edit mode every entry keys the joints picked there, as in Pose mode. Two rules are the kit's own
-(Maya has nothing to compare them with): the step Blender's undo history shows for Shift+W / E / R, and the numbers
-of a Rotate key on a quaternion node. The differences from Maya that are still there are listed in ``OPEN`` with
-what Maya does and checked as they are."""
+"""Set Key gives one result from every entry in the hard scenes, like Maya: the S key (over the view, from any editor,
+over a Channel Box field), Key > Set Key, the shelf button, the Channel Box's Key All Keyable and the script command
+setKeyframe key the same channels of the same nodes with the same values and tangents; Key Selected and setKeyframe
+-attribute key one channel alike; a key that comes with -time or -value gets the tangents of the S key's key. Set Key on
+Translate / Rotate / Scale (Shift+W / E / R, the Key menu items, the shelf buttons) key the three channels of the group,
+a nonkeyable or hidden one too, and leave a locked one out. In skeleton Edit mode every entry keys the joints picked
+there, as in Pose mode. Two rules are the kit's own: the step Blender's undo history shows for Shift+W / E / R, and the
+numbers of a Rotate key on a quaternion node. The known limits are listed in ``OPEN`` with what the kit does and checked
+as they are. Of the Set Key on Translate / Rotate / Scale lines (entry and channel flags), ``GROUP_KEYS_BY_THE_RULE``
+names the ones that follow the rule above and ``GROUP_KEYS_KIT_RULE`` the ones that follow the kit's own rule; that list
+may only get shorter."""
 
 import math
 
@@ -366,7 +369,200 @@ def test_set_keyframe_leaves_the_value_of_a_node_in_animation_layers():
     hs.reset()
 
 
-# --- open differences (what Maya does is in each one's text) ------------------------------------------------------------
+# --- Set Key on Translate / Rotate / Scale and the channel flags -------------------------------------------------------
+
+def _group_entries(key, group):
+    return {
+        f"Shift+{key}": lambda: bpy.ops.allset.set_key('INVOKE_DEFAULT', True, channels=group.upper(), global_key=True),
+        f"Key > Set Key on {group}": lambda: bpy.ops.allset.menu_item(item=f"Key/Set Key on {group}"),
+        f"shelf Set Key on {group}": lambda: hs.shelf(f"Set Key on {group}"),
+    }
+
+
+def _grey_y_hidden_z(prefix):
+    """Channel Y of the group nonkeyable (shown grey in the Channel Box), channel Z hidden."""
+    def flags():
+        cmds.setAttr(f"pCube1.{prefix}y", k=False)
+        cmds.setAttr(f"pCube1.{prefix}y", cb=True)
+        cmds.setAttr(f"pCube1.{prefix}z", k=False)
+        cmds.setAttr(f"pCube1.{prefix}z", cb=False)
+    return flags
+
+
+def _lock(*attrs):
+    def flags():
+        for attr in attrs:
+            cmds.setAttr("pCube1." + attr, lock=True)
+    return flags
+
+
+def _keyed(entries, flags):
+    """{entry: the curves it made, by path} on the plain cube with ``flags`` set."""
+    return {name: sorted(k.split("|")[1] for k in res) if not isinstance(res, str) else res
+            for name, res in _run(hs.plain, entries, before=flags).items()}
+
+
+# The lines of the Set Key on Translate / Rotate / Scale tests below: channel flags -> entries.
+GROUP_KEYS_BY_THE_RULE = {
+    "Translate Y nonkeyable, Translate Z hidden": (
+        "Shift+W", "Key > Set Key on Translate", "setKeyframe -at translate", "S", "Key > Set Key",
+        "Channel Box Key All Keyable", "setKeyframe pCube1", "Key Selected, the Translate X and Y rows",
+        "Key Selected, the Translate Y row", "setKeyframe -at translateY", "setKeyframe -at translateZ",
+        "setKeyframe pCube1.ty"),
+    "Rotate Y nonkeyable, Rotate Z hidden": ("Shift+E", "Key > Set Key on Rotate"),
+    "Scale Y nonkeyable, Scale Z hidden": ("Shift+R", "Key > Set Key on Scale"),
+    "Translate Y locked": ("Shift+W",),
+    "Translate X, Y and Z locked": ("Shift+W",),
+    "Rotate Y locked": ("Shift+E", "Key > Set Key on Rotate"),
+    "Scale Y locked": ("Shift+R", "Key > Set Key on Scale"),
+    "Translate X, Y and Z locked, what is said": ("Shift+W",),
+}
+_SHELF = "the shelf button runs the menu item, so it keys what the menu item keys"
+_MENU = "the menu item keys what Shift+W keys, as the Rotate and Scale items do with their keys"
+# The kit's own rule: channel flags -> (entries, the reason)
+GROUP_KEYS_KIT_RULE = {
+    "Translate Y nonkeyable, Translate Z hidden": (("shelf Set Key on Translate",), _SHELF),
+    "Rotate Y nonkeyable, Rotate Z hidden": (("shelf Set Key on Rotate",), _SHELF),
+    "Scale Y nonkeyable, Scale Z hidden": (("shelf Set Key on Scale",), _SHELF),
+    "Translate Y locked": (("Key > Set Key on Translate", "shelf Set Key on Translate"), _MENU),
+    "Translate X, Y and Z locked": (("Key > Set Key on Translate", "shelf Set Key on Translate"), _MENU),
+    "Rotate Y locked": (("shelf Set Key on Rotate",), _SHELF),
+    "Scale Y locked": (("shelf Set Key on Scale",), _SHELF),
+    "Translate X, Y and Z locked, what is said": (
+        ("Key > Set Key on Translate", "shelf Set Key on Translate", "S"),
+        "the kit's menu item and shelf button say nothing, as Shift+W; the text S gives with no keyable channel "
+        "left is the kit's own"),
+}
+
+
+_RAN = set()        # (channel flags, entry) of every line the four tests below ran
+
+
+def _named(flags, entries):
+    """Every line of ``flags`` (one per entry run) is in GROUP_KEYS_BY_THE_RULE or in GROUP_KEYS_KIT_RULE,
+    and in one of them only."""
+    _RAN.update((flags, entry) for entry in entries)
+    known = set(GROUP_KEYS_BY_THE_RULE.get(flags, ()))
+    ruled = set(GROUP_KEYS_KIT_RULE.get(flags, ((), ""))[0])
+    assert known | ruled == set(entries) and not known & ruled, (flags, sorted(known), sorted(ruled), sorted(entries))
+
+
+T = ["location[0]", "location[1]", "location[2]"]
+R = ["rotation_euler[0]", "rotation_euler[1]", "rotation_euler[2]"]
+S = ["scale[0]", "scale[1]", "scale[2]"]
+V = ["hide_viewport[0]"]
+
+
+def test_set_key_on_translate_keys_a_nonkeyable_and_a_hidden_channel_too():
+    """Translate Y shown nonkeyable, Translate Z hidden. Shift+W, Key > Set Key on Translate and setKeyframe
+    -attribute translate key Translate X, Y and Z, like Maya, and so does the shelf button; S, Key > Set Key, Key All
+    Keyable and setKeyframe on the node key the keyable channels (Translate X and the seven others); Key Selected keys
+    the picked rows; a channel named by itself is keyed whatever its flags."""
+    entries = dict(_group_entries("W", "Translate"))
+    entries.update({
+        "setKeyframe -at translate": lambda: cmds.setKeyframe("pCube1", at="translate"),
+        "S": SET_KEY["S"],
+        "Key > Set Key": SET_KEY["Key > Set Key"],
+        "Channel Box Key All Keyable": SET_KEY["Channel Box Key All Keyable"],
+        "setKeyframe pCube1": lambda: cmds.setKeyframe("pCube1"),
+        "Key Selected, the Translate X and Y rows": lambda: hs.picked_rows("cb_key_selected", ["tx", "ty"]),
+        "Key Selected, the Translate Y row": lambda: hs.picked_rows("cb_key_selected", ["ty"]),
+        "setKeyframe -at translateY": lambda: cmds.setKeyframe("pCube1", at="translateY"),
+        "setKeyframe -at translateZ": lambda: cmds.setKeyframe("pCube1", at="translateZ"),
+        "setKeyframe pCube1.ty": lambda: cmds.setKeyframe("pCube1.ty"),
+    })
+    eight = sorted(V + T[:1] + R + S)
+    want = {
+        "Shift+W": T, "Key > Set Key on Translate": T, "shelf Set Key on Translate": T,
+        "setKeyframe -at translate": T,
+        "S": eight, "Key > Set Key": eight, "Channel Box Key All Keyable": eight, "setKeyframe pCube1": eight,
+        "Key Selected, the Translate X and Y rows": T[:2], "Key Selected, the Translate Y row": T[1:2],
+        "setKeyframe -at translateY": T[1:2], "setKeyframe -at translateZ": T[2:], "setKeyframe pCube1.ty": T[1:2],
+    }
+    got = _keyed(entries, _grey_y_hidden_z("t"))
+    hs.reset()
+    _named("Translate Y nonkeyable, Translate Z hidden", got)
+    assert got == want, {k: v for k, v in got.items() if v != want[k]}
+
+
+def test_set_key_on_rotate_and_scale_follow_the_translate_rule():
+    """Rotate Y / Scale Y shown nonkeyable, Rotate Z / Scale Z hidden: Shift+E / Shift+R, their Key menu items and
+    shelf buttons key the three channels of their group (the one rule of the three groups, as Translate has it)."""
+    bad = []
+    for key, group, prefix, curves in (("E", "Rotate", "r", R), ("R", "Scale", "s", S)):
+        got = _keyed(_group_entries(key, group), _grey_y_hidden_z(prefix))
+        _named(f"{group} Y nonkeyable, {group} Z hidden", got)
+        if any(res != curves for res in got.values()) or len(got) != 3:
+            bad.append((group, got))
+    hs.reset()
+    assert not bad, bad
+
+
+def test_set_key_on_translate_leaves_a_locked_channel_out():
+    """Translate Y locked: every Set Key on Translate entry keys Translate X and Z; all three locked: no key and no
+    error, like Maya's Shift+W. Rotate and Scale leave their locked channel out the same way."""
+    bad = []
+    cases = (
+        ("W", "Translate", "Translate Y locked", _lock("ty"), [T[0], T[2]]),
+        ("W", "Translate", "Translate X, Y and Z locked", _lock("tx", "ty", "tz"), []),
+        ("E", "Rotate", "Rotate Y locked", _lock("ry"), [R[0], R[2]]),
+        ("R", "Scale", "Scale Y locked", _lock("sy"), [S[0], S[2]]),
+    )
+    for key, group, line, flags, curves in cases:
+        got = _keyed(_group_entries(key, group), flags)
+        _named(line, got)
+        if any(res != curves for res in got.values()) or len(got) != 3:
+            bad.append((group, curves, got))
+    hs.reset()
+    assert not bad, bad
+
+
+def _printed(run):
+    """What Blender printed while ``run`` ran (an operator's warning is printed as "Warning: <text>")."""
+    import os
+    import sys
+    import tempfile
+    sys.stdout.flush()
+    sys.stderr.flush()
+    with tempfile.TemporaryFile(mode="w+b") as tmp:
+        saved = os.dup(1), os.dup(2)
+        os.dup2(tmp.fileno(), 1)
+        os.dup2(tmp.fileno(), 2)
+        try:
+            run()
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(saved[0], 1)
+            os.dup2(saved[1], 2)
+            os.close(saved[0])
+            os.close(saved[1])
+        tmp.seek(0)
+        return tmp.read().decode("utf-8", "replace")
+
+
+def test_set_key_on_translate_with_all_three_locked_says_nothing():
+    """Translate X, Y and Z locked: Shift+W keys nothing and warns about nothing, like Maya, and so do the menu item
+    and the shelf button; S with no keyable channel left still says that nothing keyable is selected (the kit's own
+    text)."""
+    out = {}
+    for name, run in _group_entries("W", "Translate").items():
+        hs.build(hs.plain)
+        _lock("tx", "ty", "tz")()
+        text = _printed(run)
+        out[name] = (sorted(hs.curves()), "Nothing keyable selected" in text)
+    hs.build(hs.plain)
+    _lock(*[k for k in hs.TEN if k != "v"])()
+    cmds.setAttr("pCube1.v", k=False)
+    text = _printed(SET_KEY["S"])
+    out["S"] = (sorted(hs.curves()), "Nothing keyable selected" in text)
+    hs.reset()
+    _named("Translate X, Y and Z locked, what is said", out)
+    assert out == {"Shift+W": ([], False), "Key > Set Key on Translate": ([], False),
+                   "shelf Set Key on Translate": ([], False), "S": ([], True)}, out
+
+
+# --- known limits, held as the kit has them -----------------------------------------------------------------------------
 
 def _raises(run):
     try:
@@ -378,9 +574,7 @@ def _raises(run):
 
 def _open_layer_time_value():
     """setKeyframe with another time or a value on a node in animation layers is refused (the S key's key at the
-    current time is the only one the layers take). Maya keys the selected layer there (the base curve when the base
-    layer is the selected one), and -value is the value the attribute reads afterwards. The kit refuses the call, a
-    known difference from Maya."""
+    current time is the only one the layers take) and changes no curve: a known limit."""
     out = []
     for make in (hs.layer, hs.layer_base):
         for flags in ({"t": 5}, {"v": 2.0}, {"t": 5, "v": 2.0}):
@@ -389,24 +583,6 @@ def _open_layer_time_value():
             msg = _raises(lambda: cmds.setKeyframe("pCube1", at="tx", **flags))
             out.append(msg is not None and "animation layer" in msg and hs.curves() == was)
     return out == [True] * 6
-
-
-def _open_translate_keys_and_a_nonkeyable_channel():
-    """Translate Y shown nonkeyable, Translate Z hidden: Shift+W, Key > Set Key on Translate and the shelf button
-    key Translate X alone; Key Selected on the three rows keys X and the grey Y; setKeyframe -at tx ty tz keys all
-    three. In Maya Shift+W and Key > Set Key on Translate key all three channels, the nonkeyable and the hidden one
-    too. The kit keys only the keyable one there, a known difference from Maya."""
-    entries = {
-        "Shift+W": lambda: bpy.ops.allset.set_key('INVOKE_DEFAULT', True, channels='TRANSLATE', global_key=True),
-        "Key > Set Key on Translate": lambda: bpy.ops.allset.menu_item(item="Key/Set Key on Translate"),
-        "shelf": lambda: hs.shelf("Set Key on Translate"),
-        "Key Selected": lambda: hs.picked_rows("cb_key_selected", ["tx", "ty", "tz"]),
-        "setKeyframe": lambda: cmds.setKeyframe(at=["tx", "ty", "tz"]),
-    }
-    got = {name: sorted(k.split("|")[1] for k in res) for name, res in _run(hs.nonkeyable, entries).items()}
-    x, y, z = "location[0]", "location[1]", "location[2]"
-    return got == {"Shift+W": [x], "Key > Set Key on Translate": [x], "shelf": [x], "Key Selected": [x, y],
-                   "setKeyframe": [x, y, z]}
 
 
 def _translate_key_step_names():
@@ -429,9 +605,7 @@ def _open_skeleton_edit_moved_joint():
     itself moves, so its keys go along (the curve keeps its one key, Translate X reads 2 at 1 and at 10) and Auto
     Key adds none; in Pose mode the same value is a pose that the key at 1 takes back. setKeyframe -value 2 on the
     joint moved in that Edit-mode session keys the value from the joint's place before the move: Translate X reads 4
-    at 5 once the mode is left. Maya has no such mode: a keyed joint moved there goes back to its key's value when
-    the time changes, and Auto Key sets a key at the time of the move, as in the kit's Pose mode. What the kit does
-    in skeleton Edit mode is a known difference from Maya."""
+    at 5 once the mode is left. A known limit of skeleton Edit mode."""
     hs.build(hs.skeleton_edit)
     scene = bpy.context.scene
     SET_KEY["S"]()
@@ -454,6 +628,26 @@ def _open_skeleton_edit_moved_joint():
     scene.frame_set(1)
     out.append(round(cmds.getAttr("joint2.translateX"), 4) == 2.0)
     return all(out)
+
+
+def _open_all_three_locked_leave_no_step():
+    """Rotate X, Y and Z locked (Scale X, Y and Z for Shift+R): the key and the Key menu item key nothing and leave
+    no undo step: a known limit."""
+    out = []
+    for key, group, prefix in (("E", "Rotate", "r"), ("R", "Scale", "s")):
+        for name, run in _group_entries(key, group).items():
+            if name.startswith("shelf"):
+                continue
+            hs.build(hs.plain)
+            _lock(*[prefix + axis for axis in "xyz"])()
+            with hs.Steps() as steps:
+                run()
+            out.append((name, steps.names, sorted(hs.curves())))
+    want = [("Shift+E", [], []), ("Key > Set Key on Rotate", [], []),
+            ("Shift+R", [], []), ("Key > Set Key on Scale", [], [])]
+    if out != want:
+        print("all three locked:", out, flush=True)
+    return out == want
 
 
 def _quaternion_between(run_extra=None):
@@ -488,7 +682,7 @@ def test_a_quaternion_rotate_key_at_another_time_keeps_the_other_axes_of_that_ti
     assert w_x("setKeyframe -at -time 5 from time 1") == (0.6438, 0.7652), got
 
 
-# --- the kit's own rules (nothing in Maya to compare with) --------------------------------------------------------------
+# --- the kit's own rules ------------------------------------------------------------------------------------------------
 
 def test_shift_w_e_r_are_set_key_in_blenders_own_undo_history():
     """Shift+W / E / R run the Set Key operator on one group of channels, and Blender names a step in its own undo
@@ -577,14 +771,30 @@ def test_a_quaternion_rotate_key_with_a_value_past_a_half_turn_stays_on_its_neig
 
 OPEN = {
     "setKeyframe -time / -value on a node in animation layers is refused": _open_layer_time_value,
-    "Set Key on Translate and a nonkeyable Translate channel": _open_translate_keys_and_a_nonkeyable_channel,
     "a keyed joint moved in skeleton Edit mode takes its keys along, and -value there": _open_skeleton_edit_moved_joint,
+    "Set Key on Rotate / Scale with all three channels locked leaves no undo step": _open_all_three_locked_leave_no_step,
 }
 
 
-def test_the_open_differences_are_as_listed():
-    """Each open difference is still exactly as its entry in ``OPEN`` says; a change (a fix or a new difference)
-    fails here: update the entry, or remove it and add the scene to the tests above."""
+def test_the_set_key_on_translate_rotate_scale_lines_are_named_once():
+    """The two lists share no line, every line of the kit's own rule has its reason, and they hold the 35 lines of the
+    four tests above. The lines in the lists are the lines those tests ran: a line whose test is gone fails here."""
+    flags = sorted(set(GROUP_KEYS_BY_THE_RULE) | set(GROUP_KEYS_KIT_RULE))
+    assert len(flags) == 8, flags
+    for name in flags:
+        known = set(GROUP_KEYS_BY_THE_RULE.get(name, ()))
+        ruled, reason = GROUP_KEYS_KIT_RULE.get(name, ((), "-"))
+        assert not known & set(ruled) and reason, name
+    assert sum(len(entries) for entries in GROUP_KEYS_BY_THE_RULE.values()) == 23
+    assert sum(len(entries) for entries, _reason in GROUP_KEYS_KIT_RULE.values()) == 12
+    listed = {(name, entry) for name, entries in GROUP_KEYS_BY_THE_RULE.items() for entry in entries}
+    listed |= {(name, entry) for name, (entries, _reason) in GROUP_KEYS_KIT_RULE.items() for entry in entries}
+    assert _RAN == listed, (sorted(listed - _RAN), sorted(_RAN - listed))
+
+
+def test_the_known_limits_are_as_listed():
+    """Each known limit is still exactly as its entry in ``OPEN`` says; a change fails here: update the entry, or
+    remove it and add the scene to the tests above."""
     changed = [name for name, check in OPEN.items() if not check()]
     hs.reset()
     assert not changed, changed

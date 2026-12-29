@@ -8,6 +8,7 @@ import json
 
 import bpy
 
+from .. import after_steps
 from . import draw_safe, menu_map
 from .menu_item_ops import (ALLSET_OT_menu_item, ALLSET_OT_menu_run, ALLSET_OT_menu_set_value, ALLSET_OT_menu_tool,
                             ALLSET_OT_menu_unavailable, op_polls, prop_owner)
@@ -70,7 +71,7 @@ def draw_spec(layout, label, s, path, icon='NONE', icon_value=0, translate=True)
         if target == "wm.url_open" and "url" in props:     # the running Blender's manual / API pages
             from .. import compat
             props = dict(props, url=compat.docs_url(props["url"]))
-        op = draw_safe.op(layout, target, text=label, **iv)
+        op = after_steps.mark_row(draw_safe.op(layout, target, text=label, **iv))     # a row's run, not a key's
         for key, value in props.items():
             setattr(op, key, value)
 

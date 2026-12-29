@@ -89,7 +89,7 @@ def test_bevel_repeats_on_the_new_edge_after_a_component_menu():
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.context.scene.tool_settings.mesh_select_mode = (False, True, False)
     bpy.ops.mesh.select_all(action='SELECT')
-    assert bpy.ops.allset.bevel('EXEC_DEFAULT', True, fraction=0.1) == {'FINISHED'}
+    assert bpy.ops.allset.menu_item(item='Edit Mesh/Bevel', hotkey=True) == {'FINISHED'}    # the menu item
     modal.run_action(bpy.context, ('allset.component_mode', {'type': 'EDGE'}))
     bm = bmesh.from_edit_mesh(bpy.context.edit_object.data)
     bpy.ops.mesh.select_all(action='DESELECT')

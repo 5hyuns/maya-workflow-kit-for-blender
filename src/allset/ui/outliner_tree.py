@@ -47,8 +47,9 @@ from .outliner_tree_rows import (ALL_TYPES, CAMERAS, DEFAULT_SETS, EXPANDED, Opt
                                  TYPE_PROPS, WHEEL_ROWS, _Bones, _bump_expand, _cache, _drop_old_heads, _state, build,
                                  default_options, default_set_members, icon_kind, is_kit_skeleton, kit_skeleton_name,
                                  natural_key, options, set_expanded, subtree_keys, tail_rows, type_group)
-from .outliner_tree_select import (_keep_hidden, active_row, deselect_all, is_picked, picked_objects,  # noqa: F401
-                                   picked_unselectable, select_row, unselectable, visible_signature)
+from .outliner_tree_select import (_joint_member, _keep_hidden, active_row, deselect_all, drag_rows,  # noqa: F401
+                                   drop_unshown, check_lit, forget_lit, forget_picks, is_picked, picked_objects, picked_unselectable,
+                                   row_lit, select_row, unselectable, visible_signature)
 from .outliner_tree_geometry import (CHILD_SELECTED, COLUMNS, ICON_RGB, INSTANCE_RGB, JOINT_RGB, SCROLL,  # noqa: F401
                                      SCROLLBAR, SCROLL_X, SEARCH_ROW, _ICON_PARTS, _draw_restrict, _font_size, _icon,
                                      _quad, _restrict_textures, _triangle, column_xs, eye_x, first_row, page_rows,
@@ -129,8 +130,21 @@ def _on_save_post(*_args):
     hide_all()
 
 
+def _on_selection():
+    """The selection may have changed elsewhere: the rows lit by a click are forgotten when it did (``check_lit``).
+    Called by ``pick_order`` after an update of the Scene."""
+    check_lit(bpy.context)
+
+
+@persistent
+def _on_undo(*_args):
+    forget_lit()        # after Undo / Redo every row of a picked object is lit
+
+
 @persistent
 def _on_load_post(*_args):
+    forget_lit()
+    forget_picks()
     _cache.clear()
     SCROLL.clear()
     EXPANDED.clear()
@@ -232,10 +246,17 @@ def _pose_or_edit_bone(ob, name):
     return pb, None
 
 
-def row_state(context, row, live_objects, selected_set=None, signature=None, names=None):
-    """(selected, active, hidden, live) of a row (``names``: ``object_names()`` read for the redraw)."""
+def row_state(context, row, live_objects, selected_set=None, signature=None, names=None, lit=True):
+    """(selected, active, hidden, live) of a row (``names``: ``object_names()`` read for the redraw). ``lit``
+    False: a row whose object is picked through another of its rows counts as selected too (the object is picked,
+    whichever of its rows is lit)."""
     vl = context.view_layer
     kind = row.kind
+    if lit and (kind == 'JOINT' or _joint_member(row)):
+        state = row_state(context, row, live_objects, selected_set, signature, names, lit=False)
+        return state if not state[0] or row_lit(context, row) else (False, False, *state[2:])
+    if _joint_member(row):                  # a joint's member row: picked as the joint
+        row, kind = row._replace(kind='JOINT', sub=row.label, top=False), 'JOINT'
     if kind in ('OBJECT', 'SHAPE', 'MEMBER'):
         ob = object_named(row.ob, names)
         if ob is None:
@@ -255,6 +276,8 @@ def row_state(context, row, live_objects, selected_set=None, signature=None, nam
             elif callable(signature):
                 signature = signature()
             sel = is_picked(ob, signature)
+        if sel and lit and not row_lit(context, row):
+            sel = False         # picked through another of its rows only
         act = sel and vl.objects.active == ob and kind != 'SHAPE'
         return sel, act, hidden, ob in live_objects
     if kind == 'JOINT':
@@ -598,10 +621,48 @@ def _poll(context):
     return region is not None and region.type == 'WINDOW' and is_tree(context.space_data)
 
 
-def click_mode(event):
-    if event.ctrl and event.shift:
-        return 'RANGE_ADD'
-    return 'TOGGLE' if event.ctrl else 'RANGE' if event.shift else 'REPLACE'
+def drag_mode(ctrl, shift):
+    """What a drag over rows picks, from the keys held at its press (the press itself: ``press_row``), like Maya:
+    'RANGE' = the rows dragged over, in place of the selection; 'RANGE_ADD' (Shift) = those rows, added to what the
+    press picked; None (Ctrl, with or without Shift) = nothing more than the press."""
+    return None if ctrl else 'RANGE_ADD' if shift else 'RANGE'
+
+
+def row_picked(context, row, selected=None, signature=None):
+    """The row is picked, so a Shift range can start from it: it is drawn as selected, and a set row only when the
+    set itself is picked. A set whose members are all picked is not picked, like Maya (its row is drawn as selected
+    all the same)."""
+    if row.kind == 'SET':
+        from ..operators import sets
+        coll = sets.get(row.ob)
+        return coll is not None and coll in sets.picked(context)
+    return row_state(context, row, (), selected, signature)[0]
+
+
+def range_start(context, rows, index):
+    """The row a Shift click on row ``index`` ranges from, like Maya: the nearest other row that is picked
+    (``row_picked``; two rows equally near: the upper one). None when no other row is picked."""
+    from .list_range import nearest_picked
+    selected, signature = set(context.selected_objects), visible_signature(context)
+    return nearest_picked((i for i, r in enumerate(rows) if row_picked(context, r, selected, signature)), index)
+
+
+def press_row(context, rows, index, ctrl=False, shift=False):
+    """A press on row ``index``, like Maya: a click picks the row alone, Ctrl toggles it, and Shift, with or without
+    Ctrl, adds the rows from the nearest picked row (``range_start``) to this one. The rows picked before stay
+    picked, and the rows of the range go to the end of the pick order, the clicked row last. With no other row
+    picked, Shift picks this row alone and Ctrl+Shift adds it. A picked object inside a collapsed row, or left out
+    by the search text or a type filter, is no longer picked after a Shift press (``drop_unshown``). Returns the row the range
+    started from (the pressed row when there was no range to make, None when Shift found no picked row)."""
+    if not shift:
+        select_row(context, rows, index, 'TOGGLE' if ctrl else 'REPLACE', anchor=index)
+        return index
+    space = context.space_data
+    searching = bool(getattr(space, "filter_text", ""))
+    drop_unshown(context, rows, searching=searching, types=options(space).types if space is not None else ALL_TYPES)
+    start = range_start(context, rows, index)
+    select_row(context, rows, index, 'RANGE_ADD' if ctrl or start is not None else 'RANGE', anchor=start)
+    return start
 
 
 _click = {"key": None, "time": 0.0}
@@ -622,9 +683,9 @@ DRAG_ROWS = 0.5        # x row height the mouse moves before a press becomes a d
 
 
 class ALLSET_OT_outliner_tree_click(bpy.types.Operator):
-    """Click a row to select it (Ctrl: toggle, Shift: range, Ctrl+Shift: add), drag over rows to select them, click
-    its arrow to expand it (Shift: with everything below), double-click its name to rename it, click empty space to
-    select nothing"""
+    """Click a row to select it (Ctrl: toggle, Shift: add the rows up to the nearest picked one), drag over rows to
+    select them, click its arrow to expand it (Shift: with everything below), double-click its name to rename it,
+    click empty space to select nothing"""
     bl_idname = "allset.outliner_tree_click"
     bl_label = "Outliner Select"
     bl_options = {'REGISTER', 'UNDO'}
@@ -651,9 +712,7 @@ class ALLSET_OT_outliner_tree_click(bpy.types.Operator):
         k = row_index_at(area, region, y, u, n)
         if k is None:
             _click.update(key=None, time=0.0)
-            if event.shift or event.ctrl:
-                return {'CANCELLED'}
-            deselect_all(context)
+            deselect_all(context)           # also with Ctrl or Shift, like Maya
             redraw_outliners(context)
             return {'FINISHED'}
         row = rows[k]
@@ -680,9 +739,8 @@ class ALLSET_OT_outliner_tree_click(bpy.types.Operator):
             _click.update(key=None, time=0.0)
             bpy.ops.allset.outliner_tree_rename('INVOKE_DEFAULT')
             return {'CANCELLED'}           # the first press made the selection (and its undo step)
-        self.mode = click_mode(event)
-        self.anchor = k if self.mode in ('REPLACE', 'TOGGLE') else active_row(context, rows)
-        select_row(context, rows, k, self.mode, anchor=self.anchor)
+        self.mode = drag_mode(event.ctrl, event.shift)
+        self.anchor = press_row(context, rows, k, ctrl=event.ctrl, shift=event.shift)
         redraw_outliners(context)
         # Maya: dragging over rows selects them (from the pressed row)
         self.press_y, self.last, self.dragging, self.u = y, k, False, u
@@ -711,8 +769,9 @@ class ALLSET_OT_outliner_tree_click(bpy.types.Operator):
         if k == self.last or n == 0:
             return
         self.last = k
-        mode = 'RANGE_ADD' if self.mode in ('TOGGLE', 'RANGE_ADD') else 'RANGE'
-        select_row(context, rows, k, mode, anchor=self.pressed)
+        if self.mode is None:
+            return
+        drag_rows(context, rows, self.pressed, k, self.mode, start=self.anchor)
         redraw_outliners(context)
 
     def _set_column(self, context, rows, k, col, recursive):
@@ -887,14 +946,21 @@ classes = (ALLSET_OT_outliner_tree_click, ALLSET_OT_outliner_tree_hover, ALLSET_
            ALLSET_OT_outliner_tree_pan)
 
 
+def _handlers():
+    h = bpy.app.handlers
+    return ((h.save_pre, _on_save_pre), (h.save_post, _on_save_post), (h.load_post, _on_load_post),
+            (h.undo_post, _on_undo), (h.redo_post, _on_undo))
+
+
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     _handle[0] = bpy.types.SpaceOutliner.draw_handler_add(draw, (), 'WINDOW', 'POST_PIXEL')
-    for handlers, fn in ((bpy.app.handlers.save_pre, _on_save_pre), (bpy.app.handlers.save_post, _on_save_post),
-                         (bpy.app.handlers.load_post, _on_load_post)):
+    for handlers, fn in _handlers():
         if fn not in handlers:
             handlers.append(fn)
+    from ..operators import pick_order
+    pick_order.watch_selection(_on_selection)
     if not bpy.app.timers.is_registered(_first_hide):
         bpy.app.timers.register(_first_hide, first_interval=0.0)
 
@@ -902,10 +968,12 @@ def register():
 def unregister():
     if bpy.app.timers.is_registered(_first_hide):
         bpy.app.timers.unregister(_first_hide)
-    for handlers, fn in ((bpy.app.handlers.save_pre, _on_save_pre), (bpy.app.handlers.save_post, _on_save_post),
-                         (bpy.app.handlers.load_post, _on_load_post)):
+    for handlers, fn in _handlers():
         while fn in handlers:
             handlers.remove(fn)
+    from ..operators import pick_order
+    pick_order.unwatch_selection(_on_selection)
+    forget_lit()
     try:
         show_all()
     except (AttributeError, ReferenceError, RuntimeError):

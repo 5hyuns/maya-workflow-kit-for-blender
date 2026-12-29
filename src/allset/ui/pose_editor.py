@@ -10,6 +10,7 @@ Logic in ``operators/pose_space_227.py``; the window is ``marked_window`` kind P
 
 import bpy
 
+from .. import after_steps
 from . import marked_window
 
 KIND = "POSE_EDITOR"
@@ -41,7 +42,7 @@ def draw_toolbar(layout, context):
     ps = _ps()
     interp, pose = ps.current(context)
     row = layout.row(align=True)
-    row.operator("allset.pose_interpolator_create", text="Create Pose Interpolator")
+    after_steps.mark_row(row.operator("allset.pose_interpolator_create", text="Create Pose Interpolator"))
     sub = row.row(align=True)
     sub.enabled = interp is not None
     op = sub.operator("allset.pose_add", text="Add Pose")

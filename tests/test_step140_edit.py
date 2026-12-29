@@ -160,7 +160,7 @@ def test_key_menu_items_run_with_maya_factory_options():
     for menu in ("Key", "Edit/Keys"):
         for name, act in (("Cut", "CUT"), ("Copy", "COPY"), ("Snap", "SNAP")):
             assert m[f"{menu}/{name} Keys"] == ("allset.time_keys", {"action": act, "time_range": 'ALL'})
-        assert m[f"{menu}/Paste Keys"] == ("allset.time_keys", {"action": "PASTE"})     # Current + Merge
+        assert m[f"{menu}/Paste Keys"] == ("allset.time_keys", {"action": "PASTE", "time_range": 'ALL'})     # Current + Merge
         assert m[f"{menu}/Scale Keys"] == "allset.opt_scale_keys"
 
 

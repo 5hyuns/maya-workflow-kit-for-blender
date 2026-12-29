@@ -20,6 +20,7 @@ The view is the 3D View the operator runs in, else the main window's largest 3D 
 import bpy
 from bpy.props import BoolProperty
 
+from .. import after_steps
 from .. import results
 from . import film_fit, framing, units
 from .key_batch import VIEW_SENSOR, camera_matrix
@@ -112,7 +113,7 @@ def render_camera(context):
     return ob
 
 
-class ALLSET_OT_render(bpy.types.Operator):
+class ALLSET_OT_render(after_steps.RowEntry, bpy.types.Operator):
     """Render with Blender's render; a scene without a camera renders through persp, placed where the view looks
     from (like Maya)"""
     bl_idname = "allset.render"

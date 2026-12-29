@@ -16,6 +16,7 @@ AB) choices beside it, like Maya, and the framed areas carry their title at the 
 
 import bpy
 
+from .. import after_steps
 from .. import i18n
 from . import notices, uv_toolkit_icons
 
@@ -94,7 +95,7 @@ def _icon(key):
 
 def _op(layout, idname, text, key=None, **kw):
     """A toolkit button like Maya's: raised, as wide as its cell, its picture at the left edge."""
-    return layout.operator(idname, text=text, icon_value=_icon(key or text), **kw)
+    return after_steps.mark_row(layout.operator(idname, text=text, icon_value=_icon(key or text), **kw))
 
 
 def _path(path):
@@ -210,7 +211,8 @@ def _grid3(layout, op, prop, values=None, middle=None, extra=None):
                 cell.label(text="")
                 continue
             icon = uv_toolkit_icons.icon(f"Grid {place}")
-            o = cell.operator(op, text="" if icon else GLYPHS[place], icon_value=icon, translate=False)
+            o = after_steps.mark_row(cell.operator(op, text="" if icon else GLYPHS[place], icon_value=icon,
+                                                   translate=False))
             setattr(o, prop, value)
             for k, v in (extra or {}).items():
                 setattr(o, k, v)
@@ -376,7 +378,7 @@ def _align_snap(layout, context):
     row = col.row(align=True)
     for axis, where, label in ALIGN:      # Maya's row of six pictures; the label is the tooltip
         icon = _icon(f"Align {axis} {where}")
-        op = row.operator("allset.uv_align_to", text="" if icon else label, icon_value=icon)
+        op = after_steps.mark_row(row.operator("allset.uv_align_to", text="" if icon else label, icon_value=icon))
         op.axis, op.where = axis, where
     text, path = SNAP[0]
     _item(col.split(factor=0.75), path, text)
@@ -487,11 +489,14 @@ class ALLSET_PT_uv_toolkit(bpy.types.Panel):
         row = layout.row(align=True)
         row.scale_x = row.scale_y = 1.3
         for mode, icon, label in COMPONENTS:
-            row.operator("allset.uv_component", text="", icon=icon, depress=comp == mode).mode = mode
+            after_steps.mark_row(row.operator("allset.uv_component", text="", icon=icon,
+                                              depress=comp == mode)).mode = mode
         row.separator()
         for mode, icon in (('UV', 'UV_VERTEXSEL'), ('UV_EDGE', 'UV_EDGESEL'), ('UV_FACE', 'UV_FACESEL')):
-            row.operator("allset.uv_component", text="", icon=icon, depress=comp == mode).mode = mode
-        row.operator("allset.uv_component", text="", icon='UV_ISLANDSEL', depress=comp == 'SHELL').mode = 'SHELL'
+            after_steps.mark_row(row.operator("allset.uv_component", text="", icon=icon,
+                                              depress=comp == mode)).mode = mode
+        after_steps.mark_row(row.operator("allset.uv_component", text="", icon='UV_ISLANDSEL',
+                                          depress=comp == 'SHELL')).mode = 'SHELL'
         n = len([o for o in getattr(context, "objects_in_mode_unique_data", ()) if o.type == 'MESH'])
         row = layout.row()
         row.alignment = 'CENTER'

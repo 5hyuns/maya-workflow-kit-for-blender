@@ -117,6 +117,8 @@ def turn_off(windows, columns=None, active=None):
 
 @persistent
 def _on_playback_pre(*_args):
+    from ..operators import time_undo
+    time_undo.playback_ended()  # a playback that an Undo stopped leaves its start behind; ``allset.play`` notes its own
     restore()
     wm = bpy.context.window_manager
     skip, only = turn_off(wm.windows if wm is not None else (), active=active_panel if update_active() else None)
@@ -127,6 +129,8 @@ def _on_playback_pre(*_args):
 def _on_playback_post(*_args):
     every = bool(_state["only"])
     _state.update(on=False, skip=set(), only={})
+    from ..operators import time_undo
+    time_undo.playback_ended()  # however it stopped
     restore()
     if every:                   # Update View: Active: every panel shows the frame playback stopped on
         try:
@@ -188,22 +192,36 @@ class ALLSET_OT_play(bpy.types.Operator):
     bl_label = "Play / Stop"
 
     reverse: BoolProperty(name="Reverse", description="Play backwards", options={'SKIP_SAVE'})
+    stop: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})     # Esc: only stops, and passes the key on
 
     def invoke(self, context, event):
         area = context.area
-        if area is not None and area.type == 'VIEW_3D':
+        if area is not None and area.type == 'VIEW_3D' and not self.stop:
             note_panel(area)            # Alt+V over a panel: that panel is the active one
         return self.execute(context)
 
     def execute(self, context):
+        from ..operators import time_undo                 # like Maya, a playback is an undo entry of the time
+        scene = context.scene
         if any(w.screen is not None and w.screen.is_animation_playing for w in context.window_manager.windows):
-            return bpy.ops.screen.animation_play()        # stops the playback, wherever it was started
+            start = time_undo.playback_from(scene)
+            res = bpy.ops.screen.animation_play()         # stops the playback, wherever it was started
+            time_undo.playback_ended()
+            if start is not None and abs(scene.frame_float - start) > 1e-6:
+                time_undo.stepped(self, scene, start)
+            return {'PASS_THROUGH'} if self.stop else res
+        if self.stop:
+            return {'PASS_THROUGH'}
+        start = scene.frame_float
         window, area, region = main_view(context)
         if area is None:
-            return bpy.ops.screen.animation_play(reverse=self.reverse)
-        # from the viewport: Blender redraws the viewports and animation editors on each frame, not the shelf
-        with context.temp_override(window=window, screen=window.screen, area=area, region=region):
-            return bpy.ops.screen.animation_play(reverse=self.reverse)
+            res = bpy.ops.screen.animation_play(reverse=self.reverse)
+        else:
+            # from the viewport: Blender redraws the viewports and animation editors on each frame, not the shelf
+            with context.temp_override(window=window, screen=window.screen, area=area, region=region):
+                res = bpy.ops.screen.animation_play(reverse=self.reverse)
+        time_undo.playback_started(scene, start)      # after the start: a playback that starts drops the one before
+        return res
 
 
 _HANDLERS = (("animation_playback_pre", _on_playback_pre), ("animation_playback_post", _on_playback_post),
@@ -226,6 +244,8 @@ def unregister():
             handlers.remove(fn)
     _state.update(on=False, skip=set(), only={})
     _last["panel"] = 0
+    from ..operators import time_undo
+    time_undo.playback_ended()
     try:
         restore()
     except AttributeError:              # restricted bpy.data (quit)

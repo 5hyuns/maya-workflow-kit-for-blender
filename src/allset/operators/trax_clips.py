@@ -27,6 +27,7 @@ import math
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 
+from .. import after_steps
 from .. import compat, results  # noqa: F401  (compat also read by tests)
 from . import anim_layers as al
 from . import saved_options
@@ -543,7 +544,7 @@ def _redraw(context):
 PATH = "Trax Editor/Create/Animation Clip"
 
 
-class ALLSET_OT_trax_create_clip(bpy.types.Operator):
+class ALLSET_OT_trax_create_clip(after_steps.RowEntry, bpy.types.Operator):
     """Turn the current character's (or the selected objects') keys into a clip on the Trax tracks"""
     bl_idname = "allset.trax_create_clip"
     bl_label = "Create Clip"
@@ -591,7 +592,7 @@ class _OnSelected:
         return [self.clip] if self.clip else selected_instances(context.scene)
 
 
-class ALLSET_OT_trax_clip_edit(_OnSelected, bpy.types.Operator):
+class ALLSET_OT_trax_clip_edit(after_steps.RowEntry, _OnSelected, bpy.types.Operator):
     """Edit the selected Trax clips (Maya Trax Edit / Modify menu commands)"""
     bl_idname = "allset.trax_clip_edit"
     bl_label = "Edit Clips"
@@ -664,7 +665,7 @@ class ALLSET_OT_trax_insert_clip(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_trax_delete_source(bpy.types.Operator):
+class ALLSET_OT_trax_delete_source(after_steps.RowEntry, bpy.types.Operator):
     """Delete this source clip and all its instances"""
     bl_idname = "allset.trax_delete_source"
     bl_label = "Delete Source Clip"

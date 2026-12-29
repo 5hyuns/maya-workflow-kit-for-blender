@@ -29,7 +29,10 @@ def currentTime(*args, **kwargs):
     if query or not args:
         return float(scene.frame_current) + scene.frame_subframe
     t = float(args[0])
+    start = scene.frame_float
     scene.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
+    from ..operators import time_undo
+    time_undo.script_moved(scene, start)      # an undo entry that joins a run of time moves, like Maya
     return t
 
 
@@ -53,7 +56,8 @@ def _attr_keys(ob, attrs):
 def _targets(args, at, mode, shape=True):
     """[(object, [channel keys])]: ``node.attr`` names that attribute, else ``at`` or (``mode``) every keyable
     attribute ("keyable": with ``shape`` the shape's too, ``time_keys.keyable_attributes``; a shape named: its own
-    only) / every animated channel ("animated")."""
+    only) / every animated keyable channel ("animated keyable": cutKey and keyframe on a node leave the keys of a
+    nonkeyable or hidden channel alone, like Maya; naming the attribute takes them)."""
     names = list(_flatten(args))
     attrs = list(_flatten([at])) if at is not None else None
     out = []
@@ -137,20 +141,23 @@ def _targets(args, at, mode, shape=True):
             else:
                 keys = time_keys.keyable_attributes(ob, shape)
         else:
-            keys = [k for k in _all_keys(ob) if _cb().has_curve(ob, k)]
+            keys = _node_keys(ob, None, mode)
         out.append((ob, keys))
     return out
 
 
 def _node_keys(node, attrs, mode, shape=True):
     """The channel keys of ``node`` a key command acts on: ``attrs``, else every keyable (with ``shape``: the
-    shape's keyable attributes too) / animated one."""
+    shape's keyable attributes too) / ("animated keyable") animated one that is keyable
+    (``key_scope.keyable_channels``)."""
     if attrs:
         return _attr_keys(node, attrs)
     if mode == "keyable":
         from ..operators import time_keys
         return time_keys.keyable_attributes(node, shape)
-    return [k for k in _all_keys(node) if _cb().has_curve(node, k)]
+    cb = _cb()
+    from ..operators import key_scope
+    return key_scope.keyable_channels(node, [k for k in _all_keys(node) if cb.has_curve(node, k)])
 
 
 def _times(t):
@@ -473,7 +480,9 @@ def _one_copy(curves):
 def cutKey(*args, **kwargs):
     """Remove keys (all, or in -time); returns the number of curves cut, 0 with -clear. Without -clear the removed
     keys go onto the animation clipboard (like Maya; pasteKey and every Paste Keys entry read it). A channel locked
-    in the Channel Box keeps its keys (``key_scope.cut_channels``, the Channel Box Delete / Cut Selected owner too)."""
+    in the Channel Box keeps its keys (``key_scope.cut_channels``, the Channel Box Delete / Cut Selected owner too).
+    With only a node named (or the selection) the keyable channels' keys go and a nonkeyable or hidden channel keeps
+    its keys; -attribute or ``node.attr`` cuts that channel whatever its flags, like Maya."""
     f = _Flags("cutKey", kwargs)
     at = f.get("attribute", "at")
     t = f.get("time", "t")
@@ -486,7 +495,7 @@ def cutKey(*args, **kwargs):
     a, b = _range(t)
     cb = _cb()
     from ..operators import key_scope, node_curves
-    channels = [(ob, key, _one_copy(cb.channel_fcurves(ob, key))) for ob, keys in _targets(args, at, "animated")
+    channels = [(ob, key, _one_copy(cb.channel_fcurves(ob, key))) for ob, keys in _targets(args, at, "animated keyable")
                 for key in keys]
     per_node = {}
     for ob, _key, curves in channels:
@@ -495,7 +504,8 @@ def cutKey(*args, **kwargs):
     cut = key_scope.cut_channels(bpy.context, list(per_node.values()), a, b, clipboard=not clear)
     node_curves.sync([ob for ob, _c in per_node.values()])       # a deformer node's curve: its other copies follow
     curves = sum(1 for p in ptrs if cut.intersection(p))
-    # Maya: the attributes keep the values they had (a cut curve doesn't re-evaluate them)
+    # like Maya, an attribute whose curve still has keys reads the curve's value at once (``time_hold.values_kept``);
+    # one whose curve went keeps the value it had
     return 0 if clear else curves
 
 
@@ -550,8 +560,26 @@ def _set_joint_keys(ob, key, curves, times, vc, relative):
         c.update()
 
 
+def _one_turn(ob, key):
+    """True for Rotate X / Y / Z of a Quaternion / Axis Angle node: three channels of one rotation on four curves."""
+    cb = _cb()
+    return cb._non_euler_rot(ob, cb.channel_path(key)[2])
+
+
+def _turn_curves(ob, key):
+    """The curves of the whole rotation behind Rotate channel ``key`` of a Quaternion / Axis Angle node, each as a
+    script command edits it (``key_nodes.plug_curves``: a locked selected layer gives BaseAnimation's)."""
+    from ..operators import key_nodes
+    return [c for fc in _cb().channel_fcurves(ob, key) for c in [key_nodes._plug_layer_curve(ob, fc)] if c is not None]
+
+
 def keyframe(*args, **kwargs):
-    """Query (-q -tc / -vc / -kc, optional -time range) or change (-e: -tc / -vc, -r relative or absolute) keys."""
+    """Query (-q -tc / -vc / -kc, optional -time range) or change (-e: -tc / -vc, -r relative or absolute) keys.
+    With only a node named (or the selection) the keys of the keyable channels are read or changed and those of a
+    nonkeyable or hidden channel are left out; -attribute or ``node.attr`` takes that channel whatever its flags,
+    like Maya. A locked channel's keys are neither read nor changed, also with the channel named.
+    The rotation of a Quaternion / Axis Angle node is one turn on four curves: a time change of any of its Rotate
+    channels moves the keys of all four, once a command however many of them it takes."""
     f = _Flags("keyframe", kwargs)
     query = f.get("query", "q", False)
     edit = f.get("edit", "e", False)
@@ -569,8 +597,10 @@ def keyframe(*args, **kwargs):
     cb = _cb()
     from ..operators import key_nodes
     groups = []
-    for ob, keys in _targets(args, at, "animated"):
+    for ob, keys in _targets(args, at, "animated keyable"):
         for key in keys:
+            if query and cb.is_locked(ob, key):
+                continue                 # Maya leaves a locked channel's keys out, named or not
             # an edit takes the curve Maya's plug edit takes (a locked selected layer: BaseAnimation)
             if query and cb.joint_curve_indices(ob, key) is not None:
                 # a joint's Translate / Rotate / Scale: one key per time on any bone curve it reads, like the
@@ -591,7 +621,7 @@ def keyframe(*args, **kwargs):
                     groups.append((ob, key, fc, [kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]))
                 continue
             # a joint's Translate / Rotate / Scale: every bone curve it reads, as Maya's one curve of the plug
-            curves = key_nodes.plug_curves(ob, key)
+            curves = _turn_curves(ob, key) if _one_turn(ob, key) else key_nodes.plug_curves(ob, key)
             if curves:
                 groups.append((ob, key, curves, [[kp for kp in fc.keyframe_points if a - EPS <= kp.co.x <= b + EPS]
                                                  for fc in curves]))
@@ -614,15 +644,24 @@ def keyframe(*args, **kwargs):
     from ..operators import key_insert
 
     def editable(ob, key, curves):
-        # a joint channel on bone curves another channel reads too: its own lock (cb_values.is_locked) keeps it
+        # a joint channel on bone curves another channel reads too, a Rotate channel of a Quaternion node: its own
+        # lock (cb_values.is_locked) keeps it
         held = key_nodes.channel_box_locked(ob)
-        joint_lock = cb.joint_curve_indices(ob, key) is not None and cb.is_locked(ob, key)
-        return not joint_lock and all(key_nodes.may_edit(fc, 'PLUG', held) for fc in curves)
+        shared = cb.joint_curve_indices(ob, key) is not None or _one_turn(ob, key)
+        return not (shared and cb.is_locked(ob, key)) and all(key_nodes.may_edit(fc, 'PLUG', held) for fc in curves)
     groups = [g for g in groups if any(g[3]) and editable(*g[:3])]      # locked: kept, like Maya
-    moves = []
+    changed, touched = len(groups), [(ob, key) for ob, key, _curves, _pts in groups]
+    edits, turns, moves = [], set(), []
+    for group in groups:
+        if _one_turn(*group[:2]):
+            node = group[0].as_pointer()
+            if node in turns:
+                continue                    # the same four curves as the Rotate channel before it: changed once
+            turns.add(node)
+        edits.append(group)
     if tc is not None:
         # every curve is checked before any key moves: a refused move changes nothing, like Maya
-        for _ob, _key, curves, pts in groups:
+        for _ob, _key, curves, pts in edits:
             xs = _key_times(pts)       # the channel's key times (a joint's: on every bone curve it reads)
             if not relative and len(xs) > 1:
                 raise RuntimeError("Cannot move keys")      # several keys to one time
@@ -630,12 +669,12 @@ def keyframe(*args, **kwargs):
             if option != "over" and key_insert.passes_keys(curves, xs, dx):
                 raise RuntimeError("Cannot move keys")      # option move: keys keep their order
             moves += [(fc, xs, dx) for fc in curves]     # read after a -vc edit: a key it adds moves too
-    changed, touched = 0, []
-    for ob, key, curves, pts in groups:
+    for ob, key, curves, pts in edits:
         if vc is not None and cb.joint_curve_indices(ob, key) is not None:
             _set_joint_keys(ob, key, curves, _key_times(pts), vc, relative)
         elif vc is not None:
-            for fc, p in zip(curves, pts):
+            # (a Quaternion / Axis Angle rotation: on its first curve alone)
+            for p in pts[:1]:
                 for kp in p:
                     if relative:
                         y = kp.co.y + _blender_value(ob, key, float(vc)) - _blender_value(ob, key, 0.0)
@@ -644,8 +683,6 @@ def keyframe(*args, **kwargs):
                     _move_value(kp, y)
         for fc in curves:
             fc.update()
-        changed += 1
-        touched.append((ob, key))
     for fc, xs, dx in moves:
         if dx:
             # the owner Nudge Keys uses: a key landing on another key's time stays beside it, both kept (Maya)

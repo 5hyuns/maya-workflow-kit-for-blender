@@ -219,8 +219,10 @@ def _first(objects, active):
 def toggle(context, dependent=False):
     """Maya Toggle Visibility (h) on the selection (visible selected + hidden kept, or the rows picked in
     the Outliner). Returns the count."""
+    from . import dag, pick_order
     vl = context.view_layer
     objs = list(vl.objects)
+    order = dag.picked_in_order(context) if context.mode == 'OBJECT' else []
     members = _outliner_pick(context, vl)
     if members is None:
         selected = [ob for ob in objs if ob.visible_get() and ob.select_get()]
@@ -252,9 +254,11 @@ def toggle(context, dependent=False):
             if not ob.hide_viewport and joint_visibility.is_kit_skeleton(ob):
                 joint_visibility.show_roots(ob)
     signature = _signature(vl)
-    for ob in members:                        # hidden members stay selected (Maya)
-        if ob.hide_viewport:
-            ob[KEPT] = signature
+    kept = [ob for ob in members if ob.hide_viewport]
+    for ob in kept:                           # hidden members stay selected (Maya), at their place in the pick order
+        ob[KEPT] = signature
+    pick_order.keep_hidden(context, kept, signature, order=[ob for ob in order if ob in members] or None,
+                           replace=True)
     return len(members)
 
 

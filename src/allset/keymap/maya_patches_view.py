@@ -38,12 +38,18 @@ def patch_display(kd):
 # --- 4. Space reserved for the hotbox ---------------------------------------
 # Maya Space = hotbox (Space shows the hotbox),
 # Space does nothing in other editors.
-# Playback moves to Maya's Alt+V (PlaybackToggle) and Alt+Shift+V (GoToMinFrame).
+# Playback moves to Maya's Alt+V (PlaybackToggle) and Alt+Shift+V (GoToMinFrame). Esc stops a playback on the frame it
+# is on, like Maya and like Alt+V; Blender's Esc puts the time back where the playback started. The key goes on to the
+# editor's own Esc whether something plays or not, as with Blender's item.
 
 def patch_space(kd):
     kd.remove("Frames", "screen.animation_play", type="SPACE")  # IC:2258
     _add(kd, "Frames", "allset.play", make_event("V", alt=True))       # Blender's play, from the viewport
-    _add(kd, "Frames", "screen.frame_jump", make_event("V", alt=True, shift=True), {"end": False})
+    _add(kd, "Frames", "allset.menu_item", make_event("V", alt=True, shift=True),
+         {"item": "Playback/Play Range Start", "hotkey": True})     # the menu item: its undo step name and echo
+    kd.remove("Frames", "screen.animation_cancel", type="ESC")
+    under = tuple(n for n in kd.keymap_names() if n != "Frames" and kd.find(n, type="ESC"))
+    _add(kd, "Frames", "allset.play", make_event("ESC"), {"stop": True}, shadows=under)
 
 
 # --- 9. Camera: ortho tumble lock, framing in all views ----------------------

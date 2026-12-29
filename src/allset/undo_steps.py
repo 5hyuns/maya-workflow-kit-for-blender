@@ -18,6 +18,7 @@ import bpy
 _depth = [0]
 _pushed = [False]          # the command's operator already pushed its own step (option box "redo" runs)
 _waiting = []              # functions that want the serial number of the running command's step (``with_step``)
+_joined = [None]           # the running command's step joins the step before it: what pushes it (``joins``)
 
 
 def push(label):
@@ -42,6 +43,16 @@ def with_step(op, fn):
         fn(sid)
 
 
+def joins(push_step):
+    """The running command's undo step joins the step before it where that is of the same kind (time steps that
+    follow each other are one undo entry, like Maya): when the command finished, ``push_step(label)`` pushes its step
+    in place of ``push`` and returns the step's serial number. False outside a command."""
+    if not _depth[0]:
+        return False
+    _joined[0] = push_step
+    return True
+
+
 def mark_pushed():
     """The operator was called with undo=True: it made its own step (and is registered for Adjust Last Operation)."""
     _pushed[0] = True
@@ -62,6 +73,7 @@ def command(label, fn):
     outer = _depth[0] == 0
     if outer:
         _pushed[0] = False
+        _joined[0] = None
         _waiting.clear()
     _depth[0] += 1
     try:
@@ -70,11 +82,12 @@ def command(label, fn):
         _depth[0] -= 1
     if outer and not _pushed[0] and isinstance(res, set) and 'FINISHED' in res:
         _follow_lead()
-        sid = push(label)
+        sid = (_joined[0] or push)(label)
         for told in _waiting if sid is not None else ():
             told(sid)
     if outer:
         _waiting.clear()
+        _joined[0] = None
     return res
 
 

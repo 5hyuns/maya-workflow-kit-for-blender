@@ -13,6 +13,7 @@ import os
 
 import bpy
 
+from . import after_steps
 from . import i18n
 
 # True while ``register()`` puts saved settings back (see ``restore_backup``): no update callback runs then, as at a
@@ -851,11 +852,12 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         row = box.row()
         row.scale_y = 1.6
         if self.maya_mode:
-            row.operator("allset.switch_mode", text="Switch to Blender", icon='BLENDER').mode = 'BLENDER'
+            after_steps.mark_row(row.operator("allset.switch_mode", text="Switch to Blender",
+                                              icon='BLENDER')).mode = 'BLENDER'
         else:
             # Nothing is changed until the user asks for it: the same dialog as the first start.
             row.operator("allset.welcome", text="Make Blender feel like Maya", icon='EVENT_M')
-            row.operator("allset.switch_mode", text="Maya Mode Only").mode = 'MAYA'
+            after_steps.mark_row(row.operator("allset.switch_mode", text="Maya Mode Only")).mode = 'MAYA'
         box.label(text="Ctrl+Alt+Shift+M or the Maya / Blender switch at the right of the top bar switches at any time. "
                        "Blender's own preferences are never changed.", icon='INFO')
         from . import switch
@@ -878,7 +880,7 @@ class ALLSET_AddonPreferences(bpy.types.AddonPreferences):
         box = layout.box()
         row = box.row()
         row.scale_y = 1.4
-        row.operator("allset.new_maya_scene", icon='FILE_NEW')
+        after_steps.mark_row(row.operator("allset.new_maya_scene", icon='FILE_NEW'))
         row.operator("allset.maya_layout_here", icon='WORKSPACE')
         box.prop(self, "keymap_set")
         _draw_blender_keys(self, box)

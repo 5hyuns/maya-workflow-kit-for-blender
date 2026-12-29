@@ -39,6 +39,7 @@ the Image Editor header swap and register / unregister, and re-exports the names
 import bpy
 from bpy.props import IntProperty
 
+from .. import after_steps
 from .. import i18n
 from . import draw_replay, own_draw, shelf_data, shelf_icons
 
@@ -121,7 +122,7 @@ class ALLSET_OT_shelf_button_menu(bpy.types.Operator):
                     op.shelf, op.index = cur, index
                     row = layout.column()
                     row.enabled = record is not None
-                    op = row.operator("allset.shelf_editor_open", text="Edit")
+                    op = after_steps.mark_row(row.operator("allset.shelf_editor_open", text="Edit"))
                     op.shelf_id, op.index = cur, editable_index
                     op = row.operator(ALLSET_OT_shelf_remove_button.bl_idname, text="Delete")
                     op.shelf, op.index = cur, editable_index

@@ -27,6 +27,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import results
 from .. import undo_steps
 from . import units
@@ -577,7 +578,7 @@ def _uv_poll(context):
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
-class ALLSET_OT_uv_cut(bpy.types.Operator):
+class ALLSET_OT_uv_cut(after_steps.RowEntry, bpy.types.Operator):
     """Cut the UVs along the selected edges (Maya Cut UV Edges): a seam, and the shells separate in place"""
     bl_idname = "allset.uv_cut"
     bl_label = "Cut UV Edges"
@@ -606,7 +607,7 @@ class ALLSET_OT_uv_cut(bpy.types.Operator):
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
-class ALLSET_OT_uv_sew(bpy.types.Operator):
+class ALLSET_OT_uv_sew(after_steps.RowEntry, bpy.types.Operator):
     """Sew the UVs along the selected edges (Maya Sew UV Edges): the UVs on each edge meet half-way"""
     bl_idname = "allset.uv_sew"
     bl_label = "Sew UV Edges"

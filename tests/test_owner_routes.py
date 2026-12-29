@@ -449,8 +449,21 @@ def _rows_channels():
     for idname, text, props in cb.RMB_ITEMS:               # the Channel Box right-click menu
         if idname in ("allset.cb_lock", "allset.cb_hide", "allset.cb_keyable"):
             flags[f"Channel Box right-click {text}"] = (lambda i, p: lambda _s: _ok(_op(i, **p)))(idname, props)
+    import test_rotate_value_one_rule as rv
+    turns = {
+        "Status Line Relative Rotate": lambda _ob: rv._input(["", "30", ""], True),
+        "Status Line field, Relative Rotate": lambda _ob: rv._field((0, 30, 0), 'REL'),
+        "script rotate -r": lambda ob: cmds.rotate(0, 30, 0, ob.name, r=True),
+        "script rotate -r -os": lambda ob: cmds.rotate(0, 30, 0, ob.name, r=True, os=True),
+        "script rotate -r (selection)": lambda _ob: cmds.rotate(0, 30, 0, r=True),
+        "script xform -r -ro": lambda ob: cmds.xform(ob.name, r=True, ro=(0, 30, 0)),
+        "script xform -r -os -ro": lambda ob: cmds.xform(ob.name, r=True, os=True, ro=(0, 30, 0)),
+        "script xform -r -ws -ro": lambda ob: cmds.xform(ob.name, r=True, ws=True, ro=(0, 30, 0)),
+        "script xform -ws -ro": lambda ob: cmds.xform(ob.name, ws=True, ro=(10, 20, 30)),
+    }
     return [
-        ("Translate / Rotate / Scale values", "ui.cb_values.write_channel", value_cube, values),
+        ("Translate / Rotate / Scale values", "ui.cb_values.write_attr", value_cube, values),
+        ("A relative or world-space rotation value", "ui.cb_values.turned_channels", value_cube, turns),
         ("Channel lock / hide / keyable", "ui.cb_keys.set_channel_flags", _picked_cube, flags),
     ]
 
@@ -1193,6 +1206,27 @@ def _rows_snap_scale_convert_range():
             "Dope Sheet Edit > Scale (the Scale Keys window)": in_editor('DOPESHEET', same_as(
                 "Dope Sheet/Edit/Scale", "Key/Scale Keys", window("Dope Sheet/Edit/Scale", **scale))),
         }),
+        ("A key command that names no channel takes the keyable channels' curves",
+         "operators.key_scope.keyable_curves", key_10_picked, {
+             "Key > Delete Keys": _menu("Key/Delete Keys"),
+             "Key > Cut Keys": _menu("Key/Cut Keys"),
+             "Key > Copy Keys": _menu("Key/Copy Keys"),
+             "Key > Snap Keys": _menu("Key/Snap Keys"),
+             "Scale Keys Options Apply": window("Key/Scale Keys", **scale),
+             "Time Slider Delete": lambda _s: _ok(bpy.ops.allset.time_keys(action='DELETE')),
+             "Time Slider Cut": lambda _s: _ok(bpy.ops.allset.time_keys(action='CUT')),
+             "Time Slider Copy": lambda _s: _ok(bpy.ops.allset.time_keys(action='COPY')),
+             "Time Slider Snap": lambda _s: _ok(bpy.ops.allset.time_keys(action='SNAP')),
+         }),
+        ("A script key command on a node takes its keyable channels", "operators.key_scope.keyable_channels",
+         key_10_picked, {
+             "script cutKey": lambda _s: cmds.cutKey(),
+             "script cutKey on the node": lambda ob: cmds.cutKey(ob.name),
+             "script keyframe -query": lambda _s: cmds.keyframe(q=True, kc=True),
+             "script keyframe -query on the node": lambda ob: cmds.keyframe(ob.name, q=True, kc=True),
+             "script keyframe -edit": lambda _s: cmds.keyframe(e=True, r=True, tc=30),
+             "script keyframe -edit on the node": lambda ob: cmds.keyframe(ob.name, e=True, r=True, tc=30),
+         }),
         ("Convert to Key / Breakdown", "operators.time_keys.convert_keys", key_10_picked, {
             "Time Slider Keys > Convert to Breakdown": lambda _s: _ok(
                 bpy.ops.allset.time_keys(action='TO_BREAKDOWN')),
@@ -3181,7 +3215,7 @@ def test_picked_shape_click_rows():
             ("Outliner shape row", "command_line.cmds_misc.select_names", cube_and_camera, {
                 "click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'REPLACE'),
                 "Ctrl+click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'TOGGLE'),
-                "Shift+click": lambda _s: rows_select.select_row(bpy.context, pc._rows(), 1, 'RANGE', 0),
+                "Shift+click": lambda _s: _mod("ui.outliner_tree").press_row(bpy.context, pc._rows(), 1, shift=True),
             }),
             ("Wildcard names", "command_line.cmds_misc.match_nodes", cube_and_camera, {
                 "ls": lambda _s: cmds.ls("camera*"),

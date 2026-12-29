@@ -5701,6 +5701,8 @@ STRINGS = {
     'Go to the default view (Maya Home)': '既定のビューに移動 (Maya ホーム)',
     'Go to the next / previous key and select it (Maya Ctrl+Alt+. / Ctrl+Alt+,)': '次 / 前のキーに移動して選択 (Maya Ctrl+Alt+. / Ctrl+Alt+,)',
     'Go to the next / previous key the Time Slider shows (Maya . / ,)': 'タイムスライダに表示されている次 / 前のキーに移動 (Maya . / ,)',
+    'Go to the start / end of the playback range (Maya Go to Min / Max Frame)': '再生範囲の開始 / 終了に移動 (Maya Go to Min / Max Frame)',
+    'Play Range Start / End': '再生範囲の開始 / 終了',
     'Go to the next / previous frame of the playback range (Maya Alt+. / Alt+,)': '再生範囲の次 / 前のフレームに移動 (Maya Alt+. / Alt+,)',
     'Go to the next input (left) or output (right) node in the history (Maya in/out arrows)': 'ヒストリの次の入力 (左) または出力 (右) ノードへ移動 (Maya の入力/出力矢印)',
     'Group the selected objects under a new transform (Maya Ctrl+G). With root joints selected their skeleton\ngoes under the group': '選択オブジェクトを新しいトランスフォームの下にグループ化 (Maya Ctrl+G)。ルートジョイントを選択しているとそのスケルトン\nがグループの下に入ります',
@@ -6770,7 +6772,7 @@ STRINGS = {
     'Unhide': '非表示を解除',
     'Outliner Hover': 'アウトライナのホバー',
     'Light up the Outliner row under the mouse': 'マウスの下のアウトライナの行を明るく表示',
-    'Click a row to select it (Ctrl: toggle, Shift: range, Ctrl+Shift: add), drag over rows to select them, click\nits arrow to expand it (Shift: with everything below), double-click its name to rename it, click empty space to\nselect nothing': '行をクリックで選択 (Ctrl で切り替え、Shift で範囲、Ctrl+Shift で追加)、行の上をドラッグで選択、\n矢印をクリックで展開 (Shift: 下の階層すべて)、名前をダブルクリックで名前を変更、空白部分をクリックで\n選択解除',
+    'Click a row to select it (Ctrl: toggle, Shift: add the rows up to the nearest picked one), drag over rows to\nselect them, click its arrow to expand it (Shift: with everything below), double-click its name to rename it,\nclick empty space to select nothing': '行をクリックで選択 (Ctrl で切り替え、Shift で最も近い選択済みの行までの行を追加)、行の上をドラッグで\n選択、矢印をクリックで展開 (Shift: 下の階層すべて)、名前をダブルクリックで名前を変更、\n空白部分をクリックで選択解除',
     'Delete the selection and everything below it (Maya Edit > Delete)': '選択項目とその下のすべてを削除 (Maya の 編集 > 削除)',
     'Hide the selected objects from the Outliner (they stay in the scene), or show them in it again': '選択オブジェクトをアウトライナから非表示にします (シーンには残ります)。または再び表示します',
     "Maya's Outliner right-click menu (the same on every row and on empty space)": 'Maya のアウトライナの右クリックメニュー (どの行でも空白部分でも同じ)',
@@ -8351,6 +8353,7 @@ STRINGS = {
     'No skins selected to copy.': 'コピーするスキンが選択されていません。',
     'No deformable objects selected.': '変形可能なオブジェクトが選択されていません。',
     'Target {target} does not match with base {base}.': 'ターゲット {target} はベース {base} と一致しません。',
+    'Rename: "{name}" is not a name. Use letters (A-Z), digits and underscores, with no digit first. Nothing was renamed.': '名前の変更: "{name}" は名前として使えません。文字 (A-Z)、数字、アンダースコアを使用し、先頭に数字は使えません。名前は変更されていません。',
 }
 
 # (context, English): translation for texts that read differently in one place (i18n.CTX_*)

@@ -545,8 +545,9 @@ def test_cmds_transforms_and_attrs():
     assert abs(ob.location.x - 0.01) < 1e-6 and abs(ob.location.y - 0.05) < 1e-6
     cmds.rotate(0, 90, 0, "pCube1")
     assert abs(ob.rotation_euler.y - math.pi / 2) < 1e-6
-    cmds.rotate(0, 0, 45, "pCube1", relative=True)
-    assert abs(ob.rotation_euler.z - math.pi / 4) < 1e-6
+    cmds.rotate(0, 0, 45, "pCube1", relative=True)     # Y is at 90: X and Z turn about one line, X takes the turn
+    assert abs(ob.rotation_euler.x + math.pi / 4) < 1e-6 and abs(ob.rotation_euler.z) < 1e-6, tuple(ob.rotation_euler)
+    assert abs(ob.rotation_euler.y - math.pi / 2) < 1e-6
     cmds.scale(2, 2, 2, "pCube1")
     cmds.scale(1.5, 1, 1, "pCube1", r=True)
     assert abs(ob.scale.x - 3.0) < 1e-6 and abs(ob.scale.y - 2.0) < 1e-6

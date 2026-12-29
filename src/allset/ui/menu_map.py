@@ -174,7 +174,7 @@ MAP = {
     "Edit/Keys/Delete Keys": ("allset.time_keys", {"action": "DELETE", "time_range": 'ALL'}),
     "Edit/Keys/Cut Keys": ("allset.time_keys", {"action": "CUT", "time_range": 'ALL'}),
     "Edit/Keys/Copy Keys": ("allset.time_keys", {"action": "COPY", "time_range": 'ALL'}),
-    "Edit/Keys/Paste Keys": ("allset.time_keys", {"action": "PASTE"}),
+    "Edit/Keys/Paste Keys": ("allset.time_keys", {"action": "PASTE", "time_range": 'ALL'}),
     "Edit/Keys/Bake Simulation": "allset.bake_simulation",
     # Scale Keys defaults to factor 1 (a no-op), so a plain click opens the window
     "Edit/Keys/Scale Keys": "allset.opt_scale_keys",
@@ -524,7 +524,7 @@ MAP = {
     "Key/Insert Key": ("allset.insert_key", {"channels": "ALL"}),
     "Key/Cut Keys": ("allset.time_keys", {"action": "CUT", "time_range": 'ALL'}),
     "Key/Copy Keys": ("allset.time_keys", {"action": "COPY", "time_range": 'ALL'}),
-    "Key/Paste Keys": ("allset.time_keys", {"action": "PASTE"}),
+    "Key/Paste Keys": ("allset.time_keys", {"action": "PASTE", "time_range": 'ALL'}),
     "Key/Snap Keys": ("allset.time_keys", {"action": "SNAP", "time_range": 'ALL'}),
     # an inserted key (curve shape kept) on every animated channel of the selection
     "Key/Hold Current Keys": ("allset.insert_key", {"hold": True}),
@@ -548,8 +548,8 @@ MAP = {
     "Playback/Prev Key": ("allset.key_jump", {"next": False}),
     "Playback/Next Frame": ("allset.frame_step", {"next": True}),
     "Playback/Prev Frame": ("allset.frame_step", {"next": False}),
-    "Playback/Play Range Start": ("screen.frame_jump", {"end": False}),
-    "Playback/Play Range End": ("screen.frame_jump", {"end": True}),
+    "Playback/Play Range Start": ("allset.range_jump", {"end": False}),
+    "Playback/Play Range End": ("allset.range_jump", {"end": True}),
     "Playback/Set Range to/Start/End": ("allset.time_set_range", {"mode": "START_END"}),
     "Playback/Set Range to/Min/Max": ("allset.time_set_range", {"mode": "MIN_MAX"}),
     "Playback/Set Range to/Selected": ("allset.time_set_range", {"mode": "SELECTED"}),

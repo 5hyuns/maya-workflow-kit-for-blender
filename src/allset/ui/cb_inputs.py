@@ -443,26 +443,32 @@ def _axes(con, pattern):
     return [a for a in "xyz" if getattr(con, pattern.format(a), True)]
 
 
+def constraint_keys(con):
+    """Channel keys constraint ``con`` drives."""
+    out = set()
+    t = con.type
+    if t == 'CHILD_OF':
+        for k, pattern in (("t", "use_location_{}"), ("r", "use_rotation_{}"), ("s", "use_scale_{}")):
+            out.update(k + a for a in _axes(con, pattern))
+    elif t in ('COPY_TRANSFORMS', 'ARMATURE'):
+        out.update(k for k in MAIN_BY_KEY if k != "v")
+    elif t == 'COPY_LOCATION':
+        out.update("t" + a for a in _axes(con, "use_{}"))
+    elif t == 'COPY_ROTATION':
+        out.update("r" + a for a in _axes(con, "use_{}"))
+    elif t == 'COPY_SCALE':
+        out.update("s" + a for a in _axes(con, "use_{}"))
+    elif t in _AIM:
+        out.update(("rx", "ry", "rz"))
+    return out
+
+
 def constrained_keys(node):
     """Channel keys an enabled constraint drives (Maya draws them blue)."""
     out = set()
     for con in constraints(node):
-        if not constraint_enabled(con):
-            continue
-        t = con.type
-        if t == 'CHILD_OF':
-            for k, pattern in (("t", "use_location_{}"), ("r", "use_rotation_{}"), ("s", "use_scale_{}")):
-                out.update(k + a for a in _axes(con, pattern))
-        elif t in ('COPY_TRANSFORMS', 'ARMATURE'):
-            out.update(k for k in MAIN_BY_KEY if k != "v")
-        elif t == 'COPY_LOCATION':
-            out.update("t" + a for a in _axes(con, "use_{}"))
-        elif t == 'COPY_ROTATION':
-            out.update("r" + a for a in _axes(con, "use_{}"))
-        elif t == 'COPY_SCALE':
-            out.update("s" + a for a in _axes(con, "use_{}"))
-        elif t in _AIM:
-            out.update(("rx", "ry", "rz"))
+        if constraint_enabled(con):
+            out |= constraint_keys(con)
     return out
 
 

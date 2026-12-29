@@ -50,7 +50,7 @@ from .time_slider_mouse import (ALLSET_OT_time_scrub, ALLSET_OT_time_range_all, 
 from .time_slider_menu import (ALLSET_MT_time_slider, ALLSET_MT_time_slider_looping,  # noqa: F401
                                ALLSET_MT_time_slider_tangents, ALLSET_OT_time_slider_delete,
                                ALLSET_OT_time_slider_menu, ALLSET_OT_time_slider_unavailable, TIME_SLIDER_MENUS)
-from . import time_slider_bookmarks
+from . import time_slider_bookmarks, time_slider_header
 from .time_slider_ruler import (MAYA_RULER_H, ROWS, ROWS_BOOKMARKS, RULER_BG, RULER_CURRENT,  # noqa: F401
                                 RULER_FONT_SIZE, RULER_LABEL, STEP_DEVIATIONS, STEP_MATCHES, TICK_HALF_PAD, _TRIS,
                                 _draw_blue_pencil, _draw_ruler, _rows, _themed, _tris_batch, blue_pencil_marks,
@@ -546,9 +546,11 @@ classes = (ALLSET_MT_anim_preferences, ALLSET_PT_time_slider, ALLSET_OT_time_scr
            ALLSET_OT_time_slider_unavailable, *TIME_SLIDER_MENUS, *time_slider_bookmarks.classes)
 
 
-# Maya's undo never moves the current time (a time change isn't an undo step there); Blender's memfile undo restores
+# Maya's undo of an edit never moves the current time, and scrubbing is no undo step; Blender's memfile undo restores
 # the scene's frame_current with everything else, so Ctrl+Z after scrubbing jumped back. The frame
 # is put back from a 0 s timer, not inside undo_post (data written there before the next push is unsafe for redo).
+# Time steps (Next Frame, Next Key ...) are undo entries, like Maya: an Undo that takes a run of them back goes to
+# the time the run started from, a Redo to where it ended (``operators.time_undo.time_after``).
 _KEEP = {}
 
 
@@ -556,26 +558,46 @@ _KEEP = {}
 def _keep_frame_pre(*_args):
     scene = bpy.context.scene
     if scene is not None:
-        _KEEP["frame"] = (scene.name, scene.frame_current)
+        from ..operators import time_undo
+        _KEEP["frame"] = (scene.name, scene.frame_current, time_undo.run_of(scene))
+
+
+def _keep_frame_post(undo):
+    if "frame" in _KEEP:
+        _KEEP["undo"] = undo
+        if not bpy.app.timers.is_registered(restore_frame):
+            bpy.app.timers.register(restore_frame, first_interval=0.0)
 
 
 @persistent
-def _keep_frame_post(*_args):
-    if "frame" in _KEEP and not bpy.app.timers.is_registered(restore_frame):
-        bpy.app.timers.register(restore_frame, first_interval=0.0)
+def _keep_frame_undo_post(*_args):
+    _keep_frame_post(True)
+
+
+@persistent
+def _keep_frame_redo_post(*_args):
+    _keep_frame_post(False)
 
 
 def restore_frame():
-    """Put the frame from before the undo / redo back (None: timer done)."""
-    name, frame = _KEEP.pop("frame", (None, None))
+    """Put the frame from before the undo / redo back, or the time a run of time steps gives (None: timer done)."""
+    name, frame, run = _KEEP.pop("frame", (None, None, None))
+    undo = _KEEP.pop("undo", True)
     scene = bpy.context.scene
-    if scene is not None and scene.name == name and scene.frame_current != frame:
-        scene.frame_current = frame
+    if scene is None or scene.name != name:
+        return None
+    from ..operators import time_keys, time_undo
+    t = time_undo.time_after(scene, run, undo)
+    if t is None:
+        if scene.frame_current != frame:
+            scene.frame_current = frame
+    elif abs(scene.frame_float - t) > 1e-6:
+        time_keys.set_time(scene, t)
     return None
 
 
 _UNDO_HANDLERS = (("undo_pre", _keep_frame_pre), ("redo_pre", _keep_frame_pre),
-                  ("undo_post", _keep_frame_post), ("redo_post", _keep_frame_post),
+                  ("undo_post", _keep_frame_undo_post), ("redo_post", _keep_frame_redo_post),
                   ("depsgraph_update_post", _drop_held), ("undo_post", _drop_held), ("redo_post", _drop_held),
                   ("frame_change_post", _drop_keys))
 
@@ -589,6 +611,10 @@ def register():
     wm.allset_time_range_on = bpy.props.BoolProperty(
         name="Time Range", description="A Shift-dragged Time Slider range is highlighted", options={'SKIP_SAVE'})
     wm.allset_time_range = bpy.props.IntVectorProperty(name="Time Range", size=2, options={'SKIP_SAVE'})
+    # the Time Slider's current time field (a WindowManager property: Blender pushes no undo step of its own for it)
+    wm.allset_current_time = bpy.props.IntProperty(
+        name="Current Frame", get=time_slider_header.current_time_get, set=time_slider_header.current_time_set,
+        min=-1048574, max=1048574, options={'SKIP_SAVE'})
     _draw_handle.append(bpy.types.SpaceDopeSheetEditor.draw_handler_add(_draw_range, (), 'WINDOW', 'POST_PIXEL'))
     buttons, menus = header_classes()
 
@@ -643,6 +669,7 @@ def unregister():
     while _draw_handle:
         bpy.types.SpaceDopeSheetEditor.draw_handler_remove(_draw_handle.pop(), 'WINDOW')
     wm = bpy.types.WindowManager
+    del wm.allset_current_time
     del wm.allset_time_range
     del wm.allset_time_range_on
     for cls in reversed(classes):

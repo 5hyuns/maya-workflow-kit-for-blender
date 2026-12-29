@@ -12,6 +12,7 @@ import re
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
+from .. import after_steps
 from .. import results
 from .. import undo_steps
 from .display import is_preview
@@ -567,7 +568,7 @@ def delete_by_type(context, kind, objects):
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
-class ALLSET_OT_delete_history(bpy.types.Operator):
+class ALLSET_OT_delete_history(after_steps.RowEntry, bpy.types.Operator):
     """Bake the modifier stack and shape keys into the mesh (Maya Edit > Delete by
     Type > History, Alt+Shift+D)"""
     bl_idname = "allset.delete_history"

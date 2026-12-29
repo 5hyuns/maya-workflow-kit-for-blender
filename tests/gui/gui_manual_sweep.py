@@ -423,18 +423,12 @@ def m75_3():
     shapes = sorted(o.data.name for o in bpy.context.selected_objects)
     check(f"[M75-3] Rename crate: crate, crate1, crate2 + crateShape… ({names}, {shapes})",
           names == ["crate", "crate1", "crate2"] and all(s.startswith("crateShape") for s in shapes))
-    # a typed name is cleaned up like Maya (#477): leading digits go, other characters a name can't hold become "_"
-    inp().text = "1x"
-    n1 = sorted(o.name for o in bpy.context.selected_objects)
-    inp().text = "a-b"
-    n2 = sorted(o.name for o in bpy.context.selected_objects)
-    check(f"[M75-3] '1x' renames to x, x1, x2 and 'a-b' to a_b, a_b1, a_b2 ({n1}, {n2})",
-          n1 == ["x", "x1", "x2"] and n2 == ["a_b", "a_b1", "a_b2"])
-    # nothing usable left: refused with a Help Line message, the names stay
-    inp().text = "123"
-    e1 = notice()
-    check(f"[M75-3] '123' is refused with a Help Line message ({e1!r})",
-          e1 and sorted(o.name for o in bpy.context.selected_objects) == ["a_b", "a_b1", "a_b2"])
+    # like Maya, this field refuses what is not a name with a Help Line message, and every name stays
+    for typed, why in (("1x", "is not a name"), ("a-b", "is not a name"), ("123", "has no characters a name can use")):
+        inp().text = typed
+        names, said = sorted(o.name for o in bpy.context.selected_objects), notice()
+        check(f"[M75-3] '{typed}' is refused with a Help Line message ({names}, {said!r})",
+              f'"{typed}" {why}' in (said or "") and names == ["crate", "crate1", "crate2"])
 
 
 @step
@@ -568,11 +562,12 @@ def m78_3_left():
     check(f"[M78-3] Ctrl+Alt+Left spins it the other way, back ({e2})", e2 == C["e0"])
     mm = mod("ui.menu_map").MAP
     kc = sys.modules["sim"].maya_kc()
-    keys = {it.type: bool(it.properties.use_ccw) for it in kc.keymaps["Mesh"].keymap_items
-            if it.active and it.idname == "mesh.edge_rotate" and it.ctrl and it.alt}
-    check(f"[M78-3] the keys spin like the menu (Right = Forward, Left = Backward: {keys})",
-          keys.get('RIGHT_ARROW') == mm["Edit Mesh/Spin Edge Forward"][1]["use_ccw"]
-          and keys.get('LEFT_ARROW') == mm["Edit Mesh/Spin Edge Backward"][1]["use_ccw"])
+    keys = {it.type: it.properties.item for it in kc.keymaps["Mesh"].keymap_items
+            if it.active and it.idname == "allset.menu_item" and it.ctrl and it.alt}
+    check(f"[M78-3] the keys run the menu items (Right = Forward, Left = Backward: {keys})",
+          keys.get('RIGHT_ARROW') == "Edit Mesh/Spin Edge Forward"
+          and keys.get('LEFT_ARROW') == "Edit Mesh/Spin Edge Backward"
+          and mm["Edit Mesh/Spin Edge Forward"][1]["use_ccw"] and not mm["Edit Mesh/Spin Edge Backward"][1]["use_ccw"])
     tap('F8')
 
 
@@ -2321,7 +2316,7 @@ def _m78_2_w_check():
 def _m78_4_setup():
     clear()
     with override():
-        bpy.ops.allset.create('EXEC_DEFAULT', True, kind='CUBE')   # registered like a menu click
+        bpy.ops.allset.menu_item(item="Create/Polygon Primitives/Cube", clicked=True)   # a click on the menu row
     C["spots"] = [Vector((3 * k(), 2 * k(), 0)), Vector((-4 * k(), 1 * k(), 0)), Vector((1 * k(), -5 * k(), 0))]
     C["made"] = []
 

@@ -19,6 +19,7 @@ menu bar overflow: ``menu_bar_fit``. The names used elsewhere are importable fro
 import bpy
 from bpy.props import EnumProperty, StringProperty
 
+from .. import after_steps
 from . import draw_safe, input_line, menu_sets, own_draw, status_icons
 from .. import i18n, safe_reg
 # the split-out parts, also read through this module by other UI and the tests
@@ -141,7 +142,9 @@ def _flat(layout, op, name, depress=False, text=""):
     sub.scale_x = sub.scale_y = ICON_SCALE
     if not depress:
         sub.emboss = 'NONE'
-    return draw_safe.op(sub, op, text=text, icon_value=status_icons.icon(name), depress=depress)
+    # like Maya's Status Line buttons, a click leaves what G repeats as it was (the scene buttons mark their run)
+    return after_steps.leave_repeat(draw_safe.op(sub, op, text=text, icon_value=status_icons.icon(name),
+                                                 depress=depress))
 
 
 def _grey(layout, name, item):

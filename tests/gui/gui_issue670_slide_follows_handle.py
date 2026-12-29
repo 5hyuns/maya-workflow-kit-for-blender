@@ -1,6 +1,7 @@
 """#670 in a real UI: Ctrl+Shift+drag with the Move tool slides the selection the way the handle moves it, like Maya.
 An 8-sided cylinder's middle loop: the up arrow dragged up slides every loop point up its side edge by the same
-amount; the X arrow, the up arrow dragged sideways and the centre handle dragged sideways leave the loop where it was;
+amount; the up arrow dragged exactly sideways slides it a little (in perspective the point of the arrow's line nearest
+the mouse goes up a little on the way); the X arrow and the centre handle dragged sideways leave the loop where it was;
 a side edge made longer gets the same fraction of its length as the others; Esc puts the loop back and one undo step
 takes the whole slide back. Headless rule tests: tests/test_issue670_move_slide.py."""
 import os
@@ -198,6 +199,10 @@ def s_undo_check():
     check(f"one undo step takes the whole slide back ({gap:.5f})", gap < 1e-4)
 
 
+# How far the loop goes up its side edges for a 90 px sideways drag of the up arrow in this camera, and the tolerance of
+# the grab point (the arrows are not grabbed at the very same pixel).
+SIDEWAYS, SIDEWAYS_TOLERANCE = 0.0533, 0.005
+
 drag('x', lambda: handle_point('AXIS', 'X'), RIGHT)
 drag('side', lambda: handle_point('AXIS', 'Z'), RIGHT)
 drag('centre', lambda: handle_point('CENTER'), RIGHT)
@@ -205,11 +210,23 @@ drag('centre', lambda: handle_point('CENTER'), RIGHT)
 
 @step
 def s_still_check():
-    for prefix, what in (('x', "X arrow dragged along it"), ('side', "up arrow dragged sideways"),
-                         ('centre', "centre handle dragged sideways")):
+    for prefix, what in (('x', "X arrow dragged along it"), ('centre', "centre handle dragged sideways")):
         ran(prefix, what)
         most = max(v.length for v in moves(prefix))
         check(f"{what}: like Maya, the loop stays where it was (largest move {most:.4f})", most < 0.01)
+
+
+@step
+def s_sideways_check():
+    ran('side', "up arrow dragged sideways")
+    m = moves('side')
+    loop = C['side_loop']
+    rises = [m[i].z for i in loop]
+    check(f"up arrow dragged 90 px exactly sideways: every loop point goes {SIDEWAYS} up its side edge, give or take "
+          f"{SIDEWAYS_TOLERANCE} ({[round(z, 4) for z in rises]})",
+          all(abs(z - SIDEWAYS) <= SIDEWAYS_TOLERANCE for z in rises) and max(rises) - min(rises) < 1e-4
+          and all(m[i].xy.length < 1e-4 for i in loop))
+    check("... nothing else moved", all(m[i].length < 1e-4 for i in range(len(m)) if i not in loop))
 
 
 drag('long', lambda: handle_point('AXIS', 'Z'), UP, raise_top=1.0)

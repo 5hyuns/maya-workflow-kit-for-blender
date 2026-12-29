@@ -110,8 +110,8 @@ def test_rename_rules():
     assert il.clean_name(" my box ") == "my_box"
     assert il.clean_name("1box") == "box" and il.clean_name("bad-name") == "bad_name"
     assert il.clean_name("1") is None and il.clean_name("#") is None
-    assert il.rename_plan("box", ["a", "b", "c"], {"box1"}) == ["box", "box2", "box3"]
-    assert il.rename_plan("box", ["a"], {"box"}) == ["box1"]
+    assert il.is_name(" my box ") and il.is_name("_a1") and il.is_name("ns:box")
+    assert not any(il.is_name(text) for text in ("1box", "bad-name", "box#", "#box", "1", "\u00e9a", ""))
     assert il.shape_name("box") == "boxShape" and il.shape_name("box12") == "boxShape12"
 
 

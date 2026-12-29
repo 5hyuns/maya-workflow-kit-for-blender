@@ -11,6 +11,7 @@ Settings live in ``Scene.allset_mesh_tools`` (operators/mesh_tools.py).
 
 import bpy
 
+from .. import after_steps
 from . import notices
 from ..operators import cut_sew, mesh_tools, multi_cut
 from ..keymap.ic_data import platform_tool
@@ -104,8 +105,8 @@ class ALLSET_TL_cut_sew(bpy.types.WorkSpaceTool):
     def draw_settings(context, layout, tool):
         layout.label(text="Drag: Cut  ·  Ctrl+drag: Sew  ·  Shift+drag: Select  ·  Double-click: Edge loop", icon='INFO')
         row = layout.row(align=True)
-        row.operator("allset.uv_cut", text="Cut (x)").mesh_select = True
-        row.operator("allset.uv_sew", text="Sew (s)").mesh_select = True
+        after_steps.mark_row(row.operator("allset.uv_cut", text="Cut (x)")).mesh_select = True
+        after_steps.mark_row(row.operator("allset.uv_sew", text="Sew (s)")).mesh_select = True
         row.operator("allset.uv_unfold_layout", text="Unfold + Layout (d)")
 
 

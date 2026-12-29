@@ -11,6 +11,7 @@ header and the sidebar's Tool tab, with Maya's labels and start values.
 
 import bpy
 
+from .. import after_steps
 from ..operators import uv_brush
 from ..keymap.ic_data import platform_tool
 
@@ -84,7 +85,7 @@ class _UVBrushTool(bpy.types.WorkSpaceTool):
             layout.prop(s, "pin_method", text="" if header else None)
             if not header:
                 row = layout.row(align=True)
-                row.operator("allset.uv_unpin_all", text="Unpin All")
+                after_steps.mark_row(row.operator("allset.uv_unpin_all", text="Unpin All"))
                 row.operator("allset.uv_invert_pin", text="Invert Pin")
         elif m == "SMEAR":
             _sculpt_settings(layout, s, "smear_size", "smear_strength", header)

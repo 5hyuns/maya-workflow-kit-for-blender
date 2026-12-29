@@ -334,7 +334,7 @@ class ALLSET_OT_outliner_drag(bpy.types.Operator):
         row = rows[k] if k is not None else None
         if row is None or row.kind not in ('OBJECT', 'JOINT', 'MEMBER'):
             return {'PASS_THROUGH'}
-        picked = tree.row_state(context, row, set())[0]
+        picked = tree.row_state(context, row, set(), lit=False)[0]     # the object is picked, whichever row is lit
         if picked and row.kind == 'JOINT' and not (row.top and context.mode == 'OBJECT'):
             items = [(o, b) for o, b in edit.selected_items(context) if b is not None and o.name == row.ob]
             self.rows = [('JOINT', o.name, b) for o, b in items] or [('JOINT', row.ob, row.sub)]

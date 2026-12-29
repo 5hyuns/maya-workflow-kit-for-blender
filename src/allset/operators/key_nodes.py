@@ -118,10 +118,18 @@ def time_range(context=None):
     return f, f
 
 
+def slider_times(a, b):
+    """(start, end) times of the Time Slider range of whole frames a..b, like Maya: from frame a up to (not including)
+    frame b + 1, the cells the frames are drawn in. The one place that says it: which keys are in the range (``_in``),
+    how long its copy is and what a paste into it fills."""
+    return a, b + 1
+
+
 def _in(kp, a, b):
-    """A key in the Time Slider range of whole frames a..b: Maya's range runs from frame a up to (not including)
-    frame b + 1, the cells the frames are drawn in, so a key between frames belongs to the frame before it."""
-    return a - 1e-4 <= kp.co.x < b + 1 - 1e-4
+    """A key in the Time Slider range of whole frames a..b (``slider_times``): a key between frames belongs to the
+    frame before it."""
+    start, end = slider_times(a, b)
+    return start - 1e-4 <= kp.co.x < end - 1e-4
 
 
 # --- locks --------------------------------------------------------------------------------
@@ -144,6 +152,21 @@ def channel_box_locked(node):
     held, free = ({fc.as_pointer() for key in keys[on] for fc in cb.channel_fcurves(node, key)}
                   for on in (True, False))
     return held - free
+
+
+def channel_box_nonkeyable(node):
+    """{curve pointer} of the node's curves that only nonkeyable channels read (a channel shown grey in the Channel
+    Box or hidden from it; custom attributes too). A curve that holds several channels (a quaternion shown as Rotate
+    X / Y / Z) counts once none of them is keyable."""
+    cb = _cb()
+    keys = {True: [], False: []}
+    for key in list(cb.MAIN_BY_KEY) + [cb.CUSTOM_PREFIX + k for k in cb.custom_keys(node)]:
+        keys[bool(cb.is_keyable(node, key))].append(key)
+    if not keys[False]:
+        return set()
+    free, off = ({fc.as_pointer() for key in keys[on] for fc in cb.channel_fcurves(node, key)}
+                 for on in (True, False))
+    return off - free
 
 
 def may_edit(fc, edit, held=()):

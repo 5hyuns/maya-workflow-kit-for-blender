@@ -9,8 +9,10 @@ recorded; Edit > Repeat reads ``Repeat "<label>"``; Recent Commands lists the hi
 Blender's G (``screen.repeat_last``) repeats the last *registered* operator, and the kit's menu / shelf / marking-menu
 commands are never registered (``marking/modal.run_action`` calls operators from Python, undo_steps.py:4-6). So the kit
 keeps its own record of Maya commands (``record``) next to Blender's operator list: G repeats whichever is newer —
-the kit record unless a repeatable Blender operator was registered after it (key commands such as Ctrl+E). Some
-commands count from the menu only (``MENU_ONLY``). Selection, transform, view, undo and screen operators never
+the kit record unless a repeatable Blender operator was registered after it. A hotkey leaves what G repeats as it
+was: G after it runs the menu item, shelf button or hotbox entry that came before. Extrude is the one command whose
+key G repeats too (``KEY_REPEATS``); a kit menu row or a panel button that runs a command's operator itself is
+repeated like a menu item. Selection, transform, view, undo and screen operators never
 count: Maya's repeatLast doesn't take selection clicks or manipulator drags; a manipulator drag on a kit node (Ctrl+E then drag) is a node edit, so
 G after it extrudes the new selection (like Maya; #184).
 """
@@ -29,6 +31,8 @@ SKIP_PREFIXES = ("TRANSFORM_OT_", "VIEW3D_OT_view", "VIEW3D_OT_zoom", "VIEW3D_OT
                  "ALLSET_OT_inview_", "ALLSET_OT_attribute_field_", "ALLSET_OT_node_attribute_apply",
                  "ALLSET_OT_cb_virtual_slider", "ALLSET_OT_option_editor_", "ALLSET_OT_model_channel_entry")
 NO_RECORD = {"Edit/Repeat", "Edit/Recent Commands List", "Edit/Undo", "Edit/Redo"}
+# Commands G does not repeat from their menu item either, like Maya: G after them runs the command before.
+MENU_NO_RECORD = frozenset({"Display/Show/Show Last Hidden", "Display/Show/All Components"})
 # These kit operators implement selection/display or manipulator drags, just like
 # the native operators excluded above. They are UI state, not another modeling command.
 NON_COMMANDS = frozenset({
@@ -48,6 +52,7 @@ NON_COMMANDS = frozenset({
     "ALLSET_OT_bridge_ramp", "ALLSET_OT_bridge_path",
     "ALLSET_OT_bridge_upgrade",
     "ALLSET_OT_history_rebind", "ALLSET_OT_history_rebind_apply",
+    "ALLSET_OT_time_undo_step",      # the undo step of a time move: not its command
 })
 
 
@@ -63,11 +68,12 @@ SELECTION_CLICKS = frozenset({
 NOT_A_PICK = frozenset({"ALLSET_OT_create_quick_select_set"})        # makes a set: a command
 
 
-# Repeated when a menu ran them (the kit record), not when a key did (Blender's operator list): Maya's Grow / Shrink,
-# Duplicate and Group hotkeys leave what G repeats as it was.
-MENU_ONLY = frozenset({
-    "ALLSET_OT_grow_selection", "ALLSET_OT_shrink_selection", "ALLSET_OT_duplicate", "ALLSET_OT_group",
-})
+# Like Maya, a command's hotkey leaves what G repeats as it was (S, Ctrl+D, Ctrl+B, H ...): the menu item is repeated,
+# the key is not. The commands whose key G repeats as well:
+KEY_REPEATS = frozenset({"ALLSET_OT_extrude"})
+ITEM_KEYS = frozenset({"ALLSET_OT_component_command", "ALLSET_OT_menu_whole_mesh"})    # they run the menu item ``item``
+_read_inside = [False]       # the menu item that runs now has read a file
+_MENU_OPS = set()            # class names of the kit operators a Maya menu item runs
 
 
 def selects(idname):
@@ -127,12 +133,66 @@ def _recordable(action):
     return repeatable(namespace.upper() + "_OT_" + name)
 
 
+def _class_of(action):
+    """'ALLSET_OT_extrude' for the command ``action`` runs (item wrappers resolved), or None."""
+    target = _command(action)
+    if target is None or "." not in target:
+        return None
+    namespace, name = target.split(".", 1)
+    return namespace.upper() + "_OT_" + name
+
+
+def key_repeats(action):
+    """Does G repeat the command of ``action`` when its hotkey ran it?"""
+    return _class_of(action) in KEY_REPEATS
+
+
+# Commands of the Create menu that work on what is selected or change what the file has: not kept over a file read.
+NOT_ONLY_NEW = {
+    "allset.create_set": "holds the selection",
+    "allset.create_quick_select_set": "holds the selection",
+    "allset.sweep_mesh": "works on the selected curves",
+    "allset.dome_light": "replaces the World's image",
+    "allset.stereo_camera": "turns the scene's stereoscopy on",
+}
+
+
+def outlives_load(action, path=None):
+    """Does G still repeat the command ``action`` (its menu item ``path``) in the file read next? Only one of the
+    Create menu that makes something new: any other would work on what the file has selected, or write a file."""
+    from ..marking import modal
+    from ..ui import menu_map
+    item = (menu_map.normalize(action) or (None, None, {}))[2].get("item")       # an entry that runs a menu item
+    return (any(p is not None and p.startswith("Create/") for p in (path, item, modal.menu_item_of(action)))
+            and _command(action) not in NOT_ONLY_NEW)
+
+
+def _menu_command(idname):
+    """Does a Maya menu item run this kit operator (class name)?"""
+    if not _MENU_OPS:
+        from ..ui import menu_map
+        for action in menu_map.MAP.values():
+            try:
+                spec = menu_map.normalize(action)
+            except (TypeError, ValueError, IndexError, KeyError, AttributeError):
+                continue
+            if spec is not None and spec[0] in ("op", "v3d") and spec[1].startswith("allset."):
+                _MENU_OPS.add("ALLSET_OT_" + spec[1].split(".", 1)[1])
+    return idname in _MENU_OPS
+
+
 def _operator_repeatable(op):
-    """Would G repeat this operator of Blender's list (a key ran it)?"""
-    if op.bl_idname in MENU_ONLY or not repeatable(op.bl_idname):
+    """Would G repeat this operator of Blender's list? A menu command's operator is listed there when its key ran
+    it (a menu, shelf, marking menu or hotbox run is never registered), and a key is repeated only for the
+    commands of ``KEY_REPEATS``; or when a kit menu row or a button ran it and said so (``as_row``,
+    ``after_steps.RowEntry``), which is repeated like a menu item. Operators no menu item runs count as before."""
+    idname = op.bl_idname
+    if not repeatable(idname):
         return False
-    if op.bl_idname in {"ALLSET_OT_component_command", "ALLSET_OT_menu_whole_mesh"}:
-        return _recordable(("item", op.properties.item))
+    if idname in ITEM_KEYS:
+        return key_repeats(("item", op.properties.item))
+    if _menu_command(idname):
+        return idname in KEY_REPEATS or bool(getattr(op.properties, "as_row", False))
     return True
 
 
@@ -143,19 +203,28 @@ def _mark(context=None):
     return (len(ops), ops[-1].as_pointer()) if len(ops) else (0, 0)
 
 
-def record(label, action, path=None, context=None, operator=None):
-    """A Maya command finished or started a modal tool: remember it for G. ``operator``: the operator instance a key
-    ran for it, which Blender lists as registered when it returns: that entry is this record, not a newer command."""
-    if path in NO_RECORD or not _recordable(action):
+def record(label, action, path=None, context=None, operator=None, key=False):
+    """A Maya command finished or started a modal tool: remember it for G. ``operator``: the operator instance that
+    ran it as its own entry (a key, a kit menu row, a button), which Blender lists as registered when it returns:
+    that entry is this record, not a newer command. ``key``: its hotkey ran it: recorded only for the commands of
+    ``KEY_REPEATS``."""
+    read, _read_inside[0] = _read_inside[0], False
+    item = path
+    if item is None and isinstance(action, tuple) and len(action) == 2 and action[0] == "item":
+        item = action[1]                     # a shelf or marking menu entry that runs the menu item
+    if item in NO_RECORD or item in MENU_NO_RECORD or not _recordable(action):
+        return
+    if key and not key_repeats(action):
+        return
+    if read and not outlives_load(action, path):
+        HISTORY.clear()                      # File > New Scene from its menu item: it read the file itself
         return
     entry = {"label": label or "Maya Command", "action": action, "path": path, "mark": _mark(context)}
     if operator is not None:
         entry["mark"] += (operator.as_pointer(),)
     # A modal command registers only when it ends; G must replay its invocation, not its EXEC-only history entry.
     window = (context or bpy.context).window
-    target = _command(action)
-    namespace, name = target.split(".", 1)
-    idname = namespace.upper() + "_OT_" + name
+    idname = _class_of(action)
     if window is not None:
         from .. import live_refs
         entry["mark"] += tuple(op.as_pointer() for op in live_refs.running_modals(window) if op.bl_idname == idname)
@@ -317,15 +386,34 @@ classes = (ALLSET_OT_repeat_last, ALLSET_OT_repeat_item, ALLSET_MT_recent_comman
 
 
 @bpy.app.handlers.persistent
+def _before_load(*_args):
+    """G repeats a command of the Create menu in the file read next (``outlives_load``); after any other one, and after
+    an operator of Blender's list, which the read empties, there is nothing to repeat, not an older command."""
+    now = last(bpy.context)
+    kept = now is not None and now[0] == "kit" and outlives_load(now[1]["action"], now[1]["path"])
+    HISTORY[:] = [entry for entry in HISTORY if kept and outlives_load(entry["action"], entry["path"])]
+
+
+@bpy.app.handlers.persistent
 def _on_load(*_args):
-    HISTORY.clear()          # the records point at another file's data
+    """Like Maya, a new scene and an opened file leave what G repeats as it was; G runs the command in the new file
+    (but see ``outlives_load``)."""
+    from .. import undo_steps
+    _read_inside[0] = undo_steps.depth() > 0
+    mark = _mark()           # the operators listed before the file was read are gone
+    for entry in HISTORY:
+        entry["mark"] = mark
 
 
 def register_handlers():
+    bpy.app.handlers.load_pre.append(_before_load)
     bpy.app.handlers.load_post.append(_on_load)
 
 
 def unregister_handlers():
+    if _before_load in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(_before_load)
     if _on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_on_load)
+    _read_inside[0] = False
     HISTORY.clear()

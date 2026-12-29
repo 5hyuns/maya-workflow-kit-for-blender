@@ -241,6 +241,7 @@ class ALLSET_OT_frame_all_views(bpy.types.Operator):
     Ctrl+Shift+F)"""
     bl_idname = "allset.frame_all_views"
     bl_label = "Frame in All Views"
+    ui_only = True      # moves the views only: no undo step from the menu item either, like Maya
 
     # SKIP_SAVE: keymap items set only some of these; a remembered children=True from
     # Ctrl+Shift+F must not leak into the next Shift+F.

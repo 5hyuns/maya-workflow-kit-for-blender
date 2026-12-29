@@ -5,6 +5,229 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.35.3] — 2026-12-30
+
+### Changed
+- **Submenu Return Ring** (pull request #916 by @yonge123): with the option on, the ring at the centre a submenu
+  opened from is smaller and bolder (15 px, 3 px line), and the buttons of the menu it goes back to show under the
+  submenu while the pointer is inside the ring. The rest that goes back counts within 24 px of that centre and at
+  least 24 px from the submenu's own centre (both were 33 px). With the option off nothing changes.
+- **To Edge Ring and Split** (selection proposed in pull request #916 by @yonge123): only the edges of the new loop
+  stay selected, like Maya (every edge of the split ring did). With several edges selected only one ring is split and
+  a warning in the Help Line says so, like Maya (the rings of all of them were split); the kit takes the ring of the
+  lowest numbered edge. With every edge selected, as when the menu is opened on an object, every ring is still split.
+- **Key commands and grey or hidden channels**: a key command that names no channel takes only the keyable channels,
+  like Maya: a channel shown grey in the Channel Box or hidden from it keeps its keys and is not copied (these
+  commands took the keys of every channel). That is Key > Cut Keys, Delete Keys, Copy Keys and Snap Keys, the Time
+  Slider's Cut, Copy, Delete and Snap, Key > Scale Keys with Time scale 2 (its other options follow the same rule),
+  and the script commands `cutKey` and `keyframe` with only a node named or on the selection. Naming the channel
+  (`cutKey -at ty`, `-at translate`, `pCube1.ty`), or picking its Channel Box row and Delete Selected, still takes its
+  keys. Cut Keys puts only the keys it removed on the clipboard.
+- **Outliner Shift + click**: Shift + click and Ctrl + Shift + click on an Outliner row add the rows from the clicked
+  row to the nearest row already picked, like Maya (two picked rows equally near: the upper one). Rows picked before
+  stay picked, a second Shift + click takes nothing out, and with no row picked only the clicked row is picked. The
+  rows of the range go to the end of the selection order with the clicked row last, so the clicked object leads. The
+  range started at the active object's row and replaced the selection.
+- **Status Line input and the picked nodes**: the input changes every picked node, also one that is hidden while
+  picked: an Absolute or Relative Translate value and Rename, like Maya, and Rotate and Scale values by the same rule.
+  With hidden nodes picked, Status Line Rename keeps the order they were picked in, like Maya, and the script command
+  `rename` renames the first pick in that order.
+- **Status Line Rename with several nodes picked** follows the pick order: the first pick takes the typed name and each
+  next one the next free number (box, box1, box2), so the lead gets the highest, like Maya. Several joints of one
+  skeleton are numbered in the skeleton's order with the lead last.
+- **Status Line Rename and nodes under a parent**: a node or joint under a parent gets a number, like Maya: one cube
+  in a group renamed to box is box1, three are box1, box2, box3, and after a name that ends in a digit the number
+  follows an underscore (pCube7_1, pCube7_2). A top-level node picked with them takes the name as typed. One exception
+  is the kit's own: a node picked alone takes a free name that ends in a digit as typed (box5).
+- **Status Line Rename refuses what is not a name**: a name with `#` (box#, which numbered the nodes before) or a
+  character such as `-` renames nothing and shows an error, like Maya, and so does a name that starts with a digit; a
+  space still becomes an underscore. The Channel Box, the Attribute Editor, the Outliner and the script command
+  `rename` still make a name of it.
+- **Outliner rename of a joint**: a joint takes a name that only an object under another parent has (joint2 renamed to
+  pCube8), like Maya and like the other rename entries; it got the next number.
+- **Script command rename**: with no node named and several nodes picked it renames only the first pick, like Maya.
+- **Set Key on Translate and a nonkeyable channel**: Shift+W and Key > Set Key on Translate key Translate X, Y and Z
+  also when one of them is nonkeyable (grey in the Channel Box) or hidden, like Maya (they keyed the keyable ones
+  only), and so does the shelf button; with all three locked they key nothing and show no warning. Shift+E / Shift+R
+  and their items follow the same rule for Rotate and Scale, like Maya. S, Key > Set Key and `setKeyframe` on a node
+  still key the keyable channels only.
+- **Relative rotation turns the node**: `rotate -r`, `xform -r -ro` and a Relative value typed in the Status Line with
+  the Rotate tool turn the object or joint about the axes of the node above it, like Maya (the value was only added to
+  its channel). `-os` turns it about its own axes and `xform -r -ws -ro` about the world's. Of the ways to write the new
+  rotation the values are the ones nearest the old values plus the turn, so with `rotate -r`, `xform -r -ro` and the
+  Status Line a turn about one axis that changes no other value just adds, past any number of turns (0 0 0 turned by 0 0
+  270 reads 0 0 270); where two axes line up the last axis of the Rotate Order reads 0. A locked Rotate channel keeps
+  its value while the other two turn.
+- **xform -ws -ro**: the value is the node's world rotation, like Maya: under a turned parent the Rotate channels take
+  what is left of it after the parent's turn, on an object or a joint, and a joint's own Joint Orient comes off as well
+  (the values went into the channels as typed). With nothing turned above the node the values are written
+  within one turn, like Maya. Under a mirrored parent the node gets the world rotation asked
+  for as well. A parent's scale takes no part: a cube put under a scaled, turned parent with its world placement kept
+  reads the same Rotate as under that parent with no scale.
+- **Time moves are one undo entry, and Undo goes back in time**: Next / Previous Frame and Next / Previous Key, Play
+  Range Start / End, a click or a drag in the Time Slider, a frame typed in its current time field, Play / Stop and
+  `currentTime` typed in the Command Line that follow each other are one undo entry, named after the first of them, from
+  the keys, the menu items and the Time Slider's buttons, mixed as well: one Undo goes back to the time they started
+  from, and an edit in between starts a new entry, like Maya. A run that a Time Slider button or the current time field
+  starts is named after the command. Before, no Undo moved the time back, each press of a menu item was an undo step of
+  its own, and the keys' entry had no name in the "Undo:" text. Next / Previous Bookmark joins such a run but does not
+  start one: on its own, each press is its own undo entry. While playback runs, the frame and key steps, Play Range
+  Start, a click or a drag in the Time Slider and the Stop are one entry. Like Maya, Undo after a key (Alt+Shift+V,
+  Alt+.) goes back to the time at the first press, and to the time the playback started from when a click or a drag in
+  the Time Slider came first.
+- **A value given to a constrained channel that has keys**: with Auto Key on, a constrained Translate or Rotate channel
+  with a key made before the constraint gets a key with the value given at the current time, like Maya, when that value
+  differs from both its curve and the value the channel shows (typing the shown number, which added one, adds no key;
+  `setAttr` looks at the curve alone). The object stays where its constraint puts it (at weight 0 it rests at its own
+  value, so the keyed value moves it). By the same rule Scale channels, joints and weights below 1 get the key the same
+  way. `move`, `xform` and the Status Line key the value the channel would have (they counted from the value hidden
+  under the constraint), a world-space `xform -ro` keys the Rotate channels whose value it changes, and a channel they
+  do not move gets no key. A key at the current time takes any value given, so typing the shown number there corrects
+  it. A Quaternion or Axis Angle rotation is keyed whole. A constrained channel without keys, and any with Auto Key off,
+  takes the value as before.
+- **Relative edits of a constrained channel that has keys** start from the value the channel shows, like Maya: with Auto
+  Key on, `+=1` in the Channel Box and `xform -r` key that value plus the change (they counted from the value hidden
+  under the constraint). `rotate -r` on a Quaternion object an orient constraint holds turns it from the rotation it
+  shows, like Maya, and a relative rotation keys every Rotate channel that has keys, also one it leaves as it is. A
+  second edit goes on from the value just given until the frame changes, like Maya: `+=1` twice adds 2; after another
+  frame and back it starts from the constraint's value again. By the same rule `scale -r`, a Relative Scale in the
+  Status Line and a constrained joint's relative rotation start from the shown value too.
+- **Moving a node whose constraint turns it**: `move -r` and `move -a` along X on an object that had its keys before a
+  parent constraint held it to a turned locator key Translate X, like Maya (they keyed the move in the locator's turned
+  axes), and `move -r -os` moves it along the axes it shows. The Translate of an object that only an orient constraint
+  turns moves as on an unconstrained object turned as much, with keys or without, like Maya: `move -a` puts it where it
+  is typed and `move -r` moves it along the world's axes (it moved along the turned axes). The Status Line, a joint and
+  an object under a scale constraint follow the same rule. `xform -ws -ro` on an object a parent constraint holds to a
+  turned locator gives it the world rotation typed (the locator's turn was added), and `xform -r -ws -ro` turns it about
+  the world's axes (it turned about the locator's).
+- **Drags, Duplicate Values, Paste and Match Transformations on constrained channels**: with Auto Key on, a middle
+  drag in the view and a drag on an Attribute Editor field start from the value a constrained channel with keys shows
+  (they started from the value hidden under the constraint) and set the key when the button is let go; a drag on its
+  Channel Box field, which did nothing, does the same. Duplicate Values, Paste Selected Attribute Values and Match
+  Transformations no longer key the value the channel shows already. Duplicate Values and Copy Selected Attribute
+  Values take the value a constrained lead shows.
+- **`setAttr` on a constrained or Set Driven Key channel**: it writes the value and raises no error (it stopped with
+  "locked or connected"). A channel a connection drives still gives that error.
+- **G after a hotkey repeats the command before it**: a command run by its hotkey (S, Shift+W, Ctrl+B, H, P ...) is no
+  longer what G, Edit > Repeat and Recent Commands repeat; G runs the menu item, shelf button, hotbox entry, marking
+  menu item, Channel Box or Attribute Editor menu row or toolkit button that came before, like Maya (menu items that
+  only select or change the mode are still not repeated). Extrude is the exception: G after Ctrl+E extrudes again. The undo name and the echoed command of a hotkey stay those of its menu
+  item. (0.35.1 repeated the key's command, except for Grow, Shrink, Duplicate and Group.)
+- **The Time Slider's step, key and play buttons and the Tool Settings' pivot Reset button are not repeated by G**.
+  (0.35.1 repeated the step and key buttons.)
+- **Show Last Hidden and All Components are not repeated by G**, from the Display > Show menu or by their keys, like
+  Maya.
+- **G after opening a file or making a new scene** repeats a Create menu command that makes something new, run before
+  it: a sphere, like Maya. After any other command (also Set, Quick Select Set, Sweep Mesh, Dome Light and Stereo
+  Camera) there is nothing to repeat, as before, so G changes and overwrites nothing in that file.
+- **Esc while playing** stops on the frame the playback is on, like Maya, and one Undo goes back to the time it
+  started from. Before, Esc put the time back there.
+
+### Fixed
+- **Auto Key with several channels at once**: with several channels picked in the Channel Box, a value typed or
+  dragged on them sets a key on every one of them that already has keys. Only the first one was keyed, and the other
+  channels fell back to their old values at the next frame change. The same goes for several creation node, deformer
+  or shape rows, for several channels of a joint, and for several joints of one skeleton changed with the script
+  commands `move`, `rotate`, `scale` and `xform`. A middle drag in the view with several channels picked could lose
+  channels the same way when the button was let go quickly.
+- **Middle drag on Channel Box channels with Auto Key on**: the keys are set when the drag ends, so one Undo takes
+  back the whole drag and its keys, and a drag cancelled with Esc or the right button leaves no keys. Keys were set
+  while the mouse still moved, each with an Undo step of its own, and stayed after a cancelled drag.
+- **Auto Key on a channel with a driver**: on an object, a channel that has both keys and a working driver no longer
+  gets a key when another channel of the object changes, also in animation layers. A joint's channel still can. It
+  also gets none when that channel itself is given a value in the Attribute Editor, by pasting, by moving the object
+  in the view or with `move`, `rotate`, `scale` or `xform`; the driver keeps giving the value. A value typed on that
+  channel in the Channel Box still sets a key.
+- **Shift+double-click between two components** (#1044): it no longer freezes Blender on some meshes with a hole or an
+  open border (edges, vertices) or with an edge shared by three or more faces (faces). The walk along the loop could
+  go round without ever coming back to the first pick; now it ends there. Thanks to @Hsws9999 for the report, the
+  example and the fix.
+- **Offset Edge Loop**: clicking an edge no longer freezes Blender on some meshes with an edge shared by three or more
+  faces.
+- **Offset Curve**: a curve with Bevel, Extrude or a fill gives the same offset curve as without them. The copy
+  followed four points of the curve's surface, and on some closed curves Blender froze.
+- **Move and Rotate on a group with Locators hidden** (#1045): after a drag on one handle, a drag on another no longer
+  stops with an error, and it no longer keeps the axis or the orientation of the drag before it. Thanks to @TARIUM17
+  for the report.
+- **keyframe -timeChange on a Quaternion or Axis Angle rotation** moves the keys of all four rotation curves, once: it
+  moved one of the four, up to three times, so the turn between the keys changed. `-valueChange` is applied once too.
+- **keyframe -query and a locked channel**: `keyframe -q` leaves out the keys of a locked channel, also with the
+  channel named; the key count (`-kc`) does so like Maya. It counted them.
+- **Shift + click on a manipulator handle in component mode**: a Shift + click without a drag on a Move, Rotate or
+  Scale handle that lies over a vertex, edge or face changes neither the mesh nor the selection, like Maya. It picked
+  what lay under the handle and left a zero-length extrusion in the mesh. The same holds for quick double and triple
+  clicks.
+- **G after a button**: G after a Status Line button, a Graph Editor tangent button or a Script Editor Clear button
+  repeats the command before it; the menu items of the same commands are still repeated. This holds for all of these
+  buttons but New and Open. G after the Save button no longer writes the file again; for the New and Open buttons see "G
+  after opening a file" above.
+- **Delete after opening another file** no longer takes a hidden object along that has the name of one picked in the
+  file before; it could when objects of the same names were selected in both files.
+- **Outliner drag over rows**: a Shift drag adds the rows dragged over to the rows its press picked, a Ctrl drag flips
+  only the row it pressed, and a Ctrl + Shift drag adds only the rows up to the row it pressed, like Maya. After a
+  drag the picked rows are in list order and the lowest one leads. A Shift drag that comes back takes no row out, and
+  the rows it has left come before the rows of the range in the selection order. A Shift drag replaced the selection
+  and a Ctrl drag added every row dragged over.
+- **Outliner Shift + click and sets**: a Shift range over set rows picks each set in it as the set itself, together
+  with the object rows of the range, and the sets picked before stay picked, like Maya. A Ctrl + click on an object
+  row keeps the sets picked before. A set whose members are all picked no longer counts as a picked row, so the range
+  starts at the member's own row. A click that replaces the selection also drops the picked sets.
+- **Outliner member rows**: with a set expanded, a click on a member row lights that row alone, and a member row
+  starts or ends a Shift range like any other row, like Maya. An object picked in a view or by a script command lights
+  both of its rows, and the range starts at the lit row nearest the click. Ctrl + click on the unlit row of a picked
+  object lights it and keeps the object picked. The member row of a joint under a set now picks that joint (a click on
+  it cleared the selection), and of the joint's two rows only the clicked one lights, like Maya.
+- **Outliner Shift + click with a collapsed parent or a search text**: an object picked in a view while its row is
+  inside a collapsed row, or left out by the search text, is no longer picked after a Shift + click on another row,
+  like Maya. The same goes for an object whose row the Show menu's types leave out.
+- **Outliner click on empty space**: with Ctrl or Shift held it picks nothing too, like Maya. Such a click left the
+  selection as it was.
+- **A mesh command picked from the menu on a whole object is what G repeats**: Edit Mesh > Add Divisions, Collapse,
+  Merge, Poke, Mesh > Fill Hole, Quadrangulate and the other items that work on every face of a selected object, and
+  Edit > Delete / Cut / Group on components, left nothing for G and no line in Echo All Commands when picked from the
+  main menu; the same item from a marking menu or the shelf did.
+- **Spin Edge and Copy by their hotkeys**: Ctrl+Alt+Left / Right and Ctrl+C leave the same undo name and echoed
+  command as their menu items (they left Blender's operator name and no echo).
+- **No undo step for commands that change nothing in the scene**: Edit > Copy, Skin > Copy Vertex Weights and
+  Display > Frame All / Frame Selection / Frame Selection with Children in All Views leave no undo step from the menu,
+  shelf, marking menu or hotbox either, like Maya (their keys left none already).
+- **Channel Box and Attribute Editor on a joint an IK handle turns**: the Rotate rows always read the solved rotation,
+  like Maya, the same value `getAttr` returns. While a keyed handle played and after it stopped, after opening the
+  file again, and on joints that have Rotate keys, they kept showing an older value. Giving a joint the Rotate value it
+  already shows leaves the chain on its handle.
+- **Dope Sheet channel list**: Ctrl + Shift + click now does the same as Shift + click there. On a channel row it did
+  nothing. The range is Blender's: it runs from the row clicked last and replaces the rows picked before.
+- **A name used under the same parent**: a name that a node under the same parent already has gets the next number
+  whether that node is a joint or an object, like Maya in the script command, the Status Line and the Outliner (the
+  name fields follow the same rule): a root joint renamed to the name of a mesh next to it (pCube9) becomes pCube10, a
+  mesh renamed to a root joint's name (joint1) becomes joint4. In the Status Line input a joint below another joint
+  gets a name of its own when the name is used elsewhere (pCube9_1).
+- **World position on a hidden node**: a second `move -a` or `xform -ws -t` on a hidden node lands where it is typed,
+  like the first; it was off by the first move.
+- **Value right after a cut**: after `cutKey -time` or Delete / Cut Keys with a time range removed some keys of a curve,
+  the attribute reads what the curve now gives at once, like Maya. The node and its Channel Box row kept the removed
+  key's value until the next update, so the next command of a script saw the old value.
+- **Value set with no key, after another channel's keys went**: Translate Y set to 5 still reads 5 after Translate X's
+  keys were deleted or cut (Delete Keys and Cut Keys, their option windows, the Time Slider, the Channel Box's Delete
+  Selected and Cut Selected, `cutKey`) or pasted (the Time Slider, the Paste Keys option window), at one frame or in a
+  range, and goes back on its curve when the time changes or on Undo, like Maya; it went back on its curve at once, or
+  at the next update after `cutKey`. Auto Key sets no key on it. Delete and Cut in the Graph Editor and the Dope
+  Sheet, Keys > Remove Key, Key > Paste Keys, the Graph Editor's Paste and the Channel Box's Paste Selected leave it
+  too. (One copied curve pasted in the Dope Sheet still puts its keys on the object's other curves as well.)
+- **Time Slider Paste with a range picked**: the copied frames are stretched or squeezed onto the range and the keys of
+  that channel inside it are gone, like Maya. They went to the current time and the other keys stayed. Key > Paste Keys
+  still pastes at the current time.
+- **Copies and Insert of the Paste Keys option window after a Time Slider Copy or Cut**: the copied range counts all of
+  its frames, the last one too, like Maya, so the second copy starts one frame later than before and Insert moves the
+  later keys one frame further.
+- **Paste Keys options, Time range Start/End with Merge**: copied keys that would land after the End time are left
+  out, like Maya.
+- **Channel Box and Attribute Editor on a constrained joint**: Translate and Rotate of a joint a constraint drives show
+  the value the constraint gives it, the same value `getAttr` returns, in Pose mode and in Object Mode; Scale under a
+  scale constraint is read the same way. A joint's own Joint Orient comes off the Rotate shown, and a point-constrained
+  joint reads the target's place (they kept showing the joint's own values; `getAttr` already read the constrained
+  Rotate but not the Translate).
+
 ## [0.35.1] — 2026-12-27
 
 ### Fixed

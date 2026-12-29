@@ -64,7 +64,7 @@ class Params:
     # resting within ``anchor_r`` of it for ``return_dwell`` s goes back to that menu (``Session._dwell_back``); the
     # line from the centre to the pointer shows only near a centre.
     submenu_guides = False
-    anchor_r = 33.0
+    anchor_r = 24.0        # the ring's trigger: a few px outside the drawn ring (``dead`` * 1.25 = 15 px)
     return_dwell = 0.7
 
     SIZES = ("radius", "dead", "pick_dead", "item_h", "pad", "opt_w", "list_gap", "ring_h", "ring_pad", "ring_opt",

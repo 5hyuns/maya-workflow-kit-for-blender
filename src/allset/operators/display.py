@@ -9,6 +9,7 @@ us that area as ``context.space_data``.
 
 import bpy
 
+from .. import after_steps
 from .. import results
 
 MODES = (
@@ -355,7 +356,7 @@ COMPONENTS = (
 )
 
 
-class ALLSET_OT_component_mode(bpy.types.Operator):
+class ALLSET_OT_component_mode(after_steps.RowEntry, bpy.types.Operator):
     """Enter a mesh component mode (Maya F7/F9/F10/F11)"""
     bl_idname = "allset.component_mode"
     bl_label = "Component Mode"

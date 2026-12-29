@@ -285,6 +285,8 @@ from . import graph_sculpt  # noqa: E402  Graph Editor Sculpting Tools (Grab / S
 classes += graph_sculpt.classes
 from . import graph_bookmarks  # noqa: E402  Graph Editor List > Bookmarks
 classes += graph_bookmarks.classes
+from . import time_undo  # noqa: E402  the undo step of time steps that follow each other
+classes += time_undo.classes
 from . import fill_bridge  # noqa: E402  Mesh > Fill Hole / Edit Mesh > Bridge with Maya's selection rules (#337)
 classes += fill_bridge.classes
 from . import triangulate  # noqa: E402  Mesh > Triangulate on the selected faces like Maya (#778)
@@ -416,11 +418,13 @@ def register():
     playback_maya.register_handlers()
     graph_sculpt.register_props()
     bookmarks.register_props()         # Time Slider bookmark end / colour on timeline markers
+    time_undo.register_props()         # the run of time steps each undo step belongs to
 
 
 def unregister():
     face_marquee.unregister_draw()
     camera_nav_undo.unregister()
+    time_undo.unregister_props()
     bookmarks.unregister_props()
     connect_tool.unregister_handlers()
     graph_sculpt.unregister()

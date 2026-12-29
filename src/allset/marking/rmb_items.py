@@ -286,6 +286,43 @@ def _loops(ring):
     bpy.ops.allset.select_loops(ring=ring, border=not ring)       # the loop of Convert Selection > To Edge Loop
 
 
+def _edit_bmeshes(context):
+    return [(ob, bmesh.from_edit_mesh(ob.data)) for ob in context.objects_in_mode_unique_data if ob.type == 'MESH']
+
+
+ONE_RING = "Several edges are selected: only one edge ring was split."
+
+
+def ring_split(context):
+    """Split the ring of the picked edge in the middle; like Maya only the edges of the new loop stay selected, and
+    of several picked edges only one ring is split (in each mesh; the kit takes the lowest numbered edge's). With
+    every edge of a mesh picked, as when the menu was opened on the object, every ring is split. Returns whether only
+    one ring of several picked edges was split. Vertices or faces picked: the rings of all their edges are split and stay selected."""
+    if not context.tool_settings.mesh_select_mode[1]:
+        _loops(True)
+        bpy.ops.mesh.subdivide(number_cuts=1)
+        return False
+    from ..operators.loop_pick import set_edge_selection
+    several = False
+    for ob, bm in _edit_bmeshes(context):
+        bm.edges.index_update()
+        picked = [e.index for e in bm.edges if e.select]
+        if len(picked) > 1 and any(not e.select and not e.hide for e in bm.edges):
+            several = True
+            set_edge_selection(bm, picked[:1])
+            bmesh.update_edit_mesh(ob.data)
+    _loops(True)
+    for ob, bm in _edit_bmeshes(context):
+        res = bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.select], cuts=1, use_grid_fill=True)
+        cuts = {v for v in res["geom_inner"] if isinstance(v, bmesh.types.BMVert)}
+        bm.edges.index_update()
+        new = [e.index for e in bm.edges if all(v in cuts for v in e.verts)]
+        if new:      # an edge between two triangles has no ring to cut across: its halves stay selected
+            set_edge_selection(bm, new)
+        bmesh.update_edit_mesh(ob.data)
+    return several
+
+
 def vertex_perimeter(bm):
     """Vertices on the border of the selection: of a face selection, the verts of edges with one selected face
     (or an open edge); else selected verts with an unselected neighbour or on an open edge."""
@@ -371,8 +408,12 @@ class ALLSET_OT_mm_poly(bpy.types.Operator):
             bpy.ops.allset.offset_edge_loop('EXEC_DEFAULT')
             return {'FINISHED'}
         if kind == 'RING_SPLIT':
-            _loops(True)
-            bpy.ops.mesh.subdivide(number_cuts=1)
+            if ring_split(context):
+                # the menu runs this operator inside its own: a report would only reach the system console
+                from ..command_line import runner
+                from ..ui import notices
+                runner.message("WARNING", ONE_RING)
+                notices.show(ONE_RING)
             return {'FINISHED'}
         if kind == 'RING_COLLAPSE':
             _loops(True)

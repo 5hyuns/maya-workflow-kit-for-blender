@@ -25,7 +25,7 @@ import bpy
 from bpy.props import BoolProperty
 from mathutils import Matrix, Quaternion, Vector
 
-from .. import live_refs, results
+from .. import after_steps, live_refs, results
 from .. import update_summary
 from . import freeze
 from .manip_scale import TRANSFORM_MODALS
@@ -472,7 +472,7 @@ class ALLSET_OT_reset_pivot(_PivotOp, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_bake_pivot(_PivotOp, bpy.types.Operator):
+class ALLSET_OT_bake_pivot(after_steps.RowEntry, _PivotOp, bpy.types.Operator):
     """Put the custom pivot orientation into the object's rotation; the geometry stays
     (Maya Modify > Bake Pivot)"""
     bl_idname = "allset.bake_pivot"

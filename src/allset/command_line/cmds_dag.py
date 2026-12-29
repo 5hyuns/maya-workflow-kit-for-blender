@@ -147,7 +147,7 @@ def _rename_joint(joint, new):
         return joint.name
     from ..ui import outliner_tree_edit
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE' and o.data == joint.id_data and o.mode == 'EDIT')
-    return outliner_tree_edit.rename(('JOINT', arm.name, joint.name), str(new)) or joint.name
+    return outliner_tree_edit.rename(('JOINT', arm.name, joint.name), str(new), elsewhere='KEEP') or joint.name
 
 
 def _named_joint(name):
@@ -167,8 +167,8 @@ def _named_joint(name):
 
 def rename(*args, **kwargs):
     """``rename [object] newName``: Maya increments a taken name (hero -> hero1) and renames the shape with it
-    (pCube1 -> box10 gives boxShape10, -> hero gives heroShape). A joint (named, or the picked lead joint) is renamed
-    by the same rule. Returns the new name."""
+    (pCube1 -> box10 gives boxShape10, -> hero gives heroShape). A joint (named, or picked) is renamed by the same
+    rule. With no node named and several picked, only the first pick is renamed, like Maya. Returns the new name."""
     f = _Flags("rename", kwargs)
     ignore_shape = f.get("ignoreShape", "is", False)
     f.done()
@@ -177,11 +177,12 @@ def rename(*args, **kwargs):
         from ..ui import input_line
         joints = input_line.picked_joints(bpy.context)
         if joints:
-            return _rename_joint(joints[0], names[0])
-        sel = _selection()
+            return _rename_joint((joints[1:] + joints[:1])[0], names[0])     # (the lead comes first in that list)
+        _view_layer()
+        sel = input_line.rename_objects(bpy.context)
         if not sel:
             raise RuntimeError("rename: Nothing selected")
-        ob, new = sel[-1], names[0]
+        ob, new = sel[0], names[0]
     elif len(names) == 2:
         from ..operators import sets
         found = sets.get(str(names[0])) if bpy.data.objects.get(str(names[0])) is None else None

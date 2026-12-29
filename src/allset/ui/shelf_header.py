@@ -5,6 +5,7 @@
 
 import bpy
 
+from .. import after_steps
 from . import shelf_icons
 
 from .shelf_store import (USER_PREFIX, user_data, user_shelf, factory_extras, editable_buttons, shelves, all_buttons,
@@ -42,7 +43,7 @@ class ALLSET_MT_shelf_settings(bpy.types.Menu):
         layout = self.layout
         layout.operator_context = 'INVOKE_DEFAULT'
         layout.emboss = 'PULLDOWN_MENU'
-        layout.operator("allset.shelf_editor_open", icon='WINDOW', text="Shelf Editor...")
+        after_steps.mark_row(layout.operator("allset.shelf_editor_open", icon='WINDOW', text="Shelf Editor..."))
         layout.separator()
         layout.menu(ALLSET_MT_shelf_tabs.bl_idname, text="Navigate Shelves")
         layout.separator()

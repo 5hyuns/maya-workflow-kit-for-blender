@@ -26,10 +26,14 @@ LEAD = np.array([0x43, 0xff, 0xa3]) / 255.0
 C = {"views": [], "many": 0}
 BOX = [(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]
 # Pixels two redraws of the very same drawing may differ by: on Vulkan now and then a few neighbouring pixels of one
-# view change in one picture, one by one or instanced alike (up to 7 seen, most runs none). So every picture is taken
-# twice, a difference between the two drawings counts only where it shows in every pair of pictures, and the two
+# view change in one picture, one by one or instanced alike: in wire_solid the same 8 pixels, soft edge pixels of
+# Blender's own orange object wire, have one of two looks in each picture (most runs none change). So every picture is
+# taken twice, a difference between the two drawings counts only where it shows in every pair of pictures, and the two
 # pictures of one drawing may differ by this many pixels at most.
-REDRAW_NOISE = 7
+REDRAW_NOISE = 8
+# Both pictures of one drawing can have one look and both of the other drawing the other. While the pictures differ,
+# each drawing is taken again up to this many times: a real difference is there in every one of them.
+RETAKES = 6
 FACES = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
 
 
@@ -211,13 +215,22 @@ for _name, _persp, _rot, _dist, _shading, _xray in VIEWS:
     def _shot_new(name=_name):
         C["many"] = 0
         new = [shot(name + "_instanced"), shot(name + "_instanced_again")]
-        old = C["old"]
+        old, many = C["old"], C["many"]
+        for again in range(RETAKES):
+            if not differ(old, new).any():
+                break
+            print("VIEW", name, "taken again", again + 1, "differ", int(differ(old, new).sum()))
+            sw().INSTANCE_FROM = 10 ** 9
+            old.append(shot(f"{name}_one_by_one_retake{again}"))
+            sw().INSTANCE_FROM = C["default_from"]
+            new.append(shot(f"{name}_instanced_retake{again}"))
         diff = int(differ(old, new).sum())
-        still = max(int(differ(old[:1], old[1:]).sum()), int(differ(new[:1], new[1:]).sum()))
+        still = max(int(np.any([np.abs(p - drawing[0]).max(axis=-1) > 0 for p in drawing[1:]], axis=0).sum())
+                    for drawing in (old, new))
         lead = int((np.abs(new[0] - LEAD).max(axis=-1) < 0.02).sum())
         white = int((new[0].min(axis=-1) > 0.98).sum())
-        C["views"].append((name, diff, lead, white, C["old_many"], C["many"], still))
-        print("VIEW", name, "diff", diff, "lead px", lead, "white px", white, "many", C["old_many"], C["many"],
+        C["views"].append((name, diff, lead, white, C["old_many"], many, still))
+        print("VIEW", name, "diff", diff, "lead px", lead, "white px", white, "many", C["old_many"], many,
               "still", still, "first pictures", int(differ(old[:1], new[:1]).sum()), "noise at", noise_at(old + new))
     _old.__name__, _shot_old.__name__, _shot_new.__name__ = f"s_{_name}", f"s_{_name}_old", f"s_{_name}_new"
     step(_old)

@@ -116,7 +116,7 @@ def case(width, scale, frames=None):
         print(f"GUI INFO {tag}: window {win().width} px, header {hdr.width} px = {units:.1f} units, "
               f"right edge button {cmd!r}", flush=True)
         check(f"{tag}: the go-to-end button sits at the row's right edge ({cmd!r})",
-              "frame_jump" in (cmd or "") and "end=True" in (cmd or ""))
+              "range_jump" in (cmd or "") and "end=True" in (cmd or ""))
         bar = mod(".ui.range_bar")._bars.get(area.as_pointer())
         check(f"{tag}: the range bar is drawn in the row ({bar and (bar['x0'], bar['x1'])}, {hdr.width} px)",
               bar is not None and 0 <= bar["x0"] < bar["x1"] <= hdr.width)

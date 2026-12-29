@@ -18,8 +18,8 @@ from .cb_pane import (_filled, _hover, _is_cb_dock, _redraw, _unit, bar_drag, ba
 from .cb_keys import (HISTORY_PREFIX, MAIN_BY_KEY, is_hidden, is_history_key, is_input_key, is_locked, is_shape_key,
                       row_key)
 from .cb_inputs import constrained_keys
-from .cb_values import (_non_euler_rot, driver, entry_kind, get_value, has_channel, set_value,
-                        shape_owner, shape_paths)
+from .cb_values import (_non_euler_rot, driver, edited_as_shown, entry_kind, get_value, has_channel,
+                        held_in_drag, set_value, shape_owner, shape_paths, start_value, write_held)
 from .cb_selection import (cell_key, drawn_keys, entry_keys, redraw_selection, select_channel, select_range,
                            selected_channels, selection_column, set_selected_channels, set_selection_column)
 from .cb_slider import drag_limit
@@ -106,15 +106,20 @@ def _field_is_driven(ob, key):
                            for path, index in shape_paths(owner, key)))
 
 
+def _constraint_refuses(ob, key):
+    """A drag over the field leaves a constrained channel alone, except where Auto Key takes the value as a key."""
+    return key in constrained_keys(ob) and not edited_as_shown(ob, key)
+
+
 def field_drag_starts(context, key):
     """Snapshot editable scalar channels, using the same selection rule as text entry."""
     starts = {}
     for k in entry_keys(key, context):
         for ob in targets(context):
             if (not has_channel(ob, k) or is_locked(ob, k) or is_hidden(ob, k)
-                    or k in constrained_keys(ob) or _field_is_driven(ob, k)):
+                    or _constraint_refuses(ob, k) or _field_is_driven(ob, k)):
                 continue
-            value = get_value(ob, k)
+            value = start_value(ob, k)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 kind = entry_kind(ob, k)
                 if kind in {'LENGTH', 'ROTATION', 'NONE', 'INT', 'FLOAT'}:
@@ -141,6 +146,7 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
             return {'CANCELLED'}
         self._last_x = self.start_x
         self._drag_values = {pair: value for pair, (value, _kind) in self._starts.items()}
+        self._held = held_in_drag(self._drag_values)
         self._mode = None
         self._window = context.window
         self._scene = context.scene
@@ -168,7 +174,7 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
         if mode != self._mode or wheel:
             # Begin each sensitivity mode and each wheel notch at the actual value.
             # Neither a modifier change nor a notch should reveal a hidden fraction.
-            self._drag_values = {pair: get_value(*pair) for pair in self._starts}
+            self._drag_values = {pair: self._held.get(pair, get_value(*pair)) for pair in self._starts}
             self._mode = mode
         precision = (0.1 if event.shift else 1.0) * (0.01 if event.alt else 1.0)
         for (ob, key), (start, kind) in self._starts.items():
@@ -189,7 +195,9 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
                 # Symmetric nearest integer, independent of the sign of the starting value.
                 value = math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
             value = drag_limit(ob, key, value)
-            if get_value(ob, key) != value:
+            if (ob, key) in self._held:
+                self._held[(ob, key)] = value
+            elif get_value(ob, key) != value:
                 set_value(ob, key, value)
         try:
             _redraw(self._window)
@@ -199,7 +207,7 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
     def _restore(self):
         for (ob, key), (start, _kind) in self._starts.items():
             try:
-                if get_value(ob, key) != start:
+                if (ob, key) not in self._held and get_value(ob, key) != start:
                     set_value(ob, key, start)
             except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError):
                 pass  # A removed or no longer writable object cannot be restored.
@@ -212,8 +220,9 @@ class ALLSET_OT_cb_field_drag(bpy.types.Operator):
         if context.scene != self._scene or self._scene.frame_current != self._frame:
             self._restore()
             return {'CANCELLED'}
-        changed = [(ob, key) for (ob, key), (start, _kind) in self._starts.items()
-                   if get_value(ob, key) != start]
+        written = write_held(self._held, {pair: start for pair, (start, _kind) in self._starts.items()})
+        changed = [pair for pair, (start, _kind) in self._starts.items()
+                   if (pair in written if pair in self._held else get_value(*pair) != start)]
         if not changed:
             return {'CANCELLED'}
         histories = {}

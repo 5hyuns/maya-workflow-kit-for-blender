@@ -1,7 +1,7 @@
 """#301 marking menu options in a real UI (add-on preferences, off by default).
 Submenu Return Ring on: Shift+RMB on edges, drag onto Merge/Collapse Edges (its submenu opens in place, linked to the
-press point), rest near the press point beside the submenu's south box: after a moment the edge menu is there again
-without a mouse move. Quick Gestures on: RMB on the cube and one quick stroke east onto UV opens its submenu hidden
+press point), rest near the press point beside the submenu's south box (inside the ring: the edge menu's buttons are
+drawn under the submenu): after a moment the edge menu is there again without a mouse move. Quick Gestures on: RMB on the cube and one quick stroke east onto UV opens its submenu hidden
 (the route with its menu names is drawn instead); Esc closes it. Off again: the same stroke shows the
 submenu. The new drawings run without errors."""
 
@@ -68,7 +68,7 @@ def s_setup():
     p = prefs()
     check("both options are off after install", not p.mm_quick_gestures and not p.mm_submenu_guides)
     p.mm_submenu_guides = True
-    for name in ("_draw_anchors", "_draw_route", "_near_centre"):
+    for name in ("_draw_anchors", "_draw_route", "_near_centre", "_ring_parent"):
         watch(name)
     cube = bpy.data.objects["Cube"]
     bpy.context.view_layer.objects.active = cube
@@ -118,6 +118,15 @@ def s_resting():
     s = session()
     check(f"resting near the press point (off the south box): the ring fills ({s and s.dwell_progress(s.time + 0.2)})",
           s is not None and len(s.stack) == 2 and s._dwell is not None)
+    if s is not None and len(s.stack) == 2:
+        parent = draw()._ring_parent(s)
+        check("inside the ring the buttons of the menu it goes back to are drawn too, at the press point",
+              parent is not None and parent[0] is s.stack[0][0] and parent[1] == s.stack[0][1])
+        s.params.submenu_guides = False
+        try:
+            check("with the option off they are not", draw()._ring_parent(s) is None)
+        finally:
+            s.params.submenu_guides = True
 
 
 @step
@@ -125,8 +134,9 @@ def s_back():
     s = session()
     check("after a moment without a mouse move the edge menu is there again, still held",
           s is not None and len(s.stack) == 1 and s.mode == "PRESS")
-    check(f"the ring and the near-centre line drew without errors ({C['calls']})",
-          C["calls"].get("_draw_anchors", 0) > 0 and C["calls"].get("_near_centre", 0) > 0 and not C["errors"])
+    check(f"the ring, the near-centre line and the parent's buttons drew without errors ({C['calls']})",
+          C["calls"].get("_draw_anchors", 0) > 0 and C["calls"].get("_near_centre", 0) > 0
+          and C["calls"].get("_ring_parent", 0) > 0 and not C["errors"])
     ev('ESC', 'PRESS')
     ev('ESC', 'RELEASE')
     ev('RIGHTMOUSE', 'RELEASE', x=C["x"], y=C["y"])

@@ -12,6 +12,7 @@ this module opens the window and keeps the panel, its lists, the window-manager 
 import bpy
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
+from .. import after_steps
 from . import marked_window, shelf, shelf_editor_draft, window_places
 from . import shelf_editor_drag
 from .shelf_editor_buttons import (ALLSET_MT_shelf_editor_add_action, ALLSET_OT_shelf_editor_add_button,
@@ -69,7 +70,7 @@ def open_editor(context):
     return window
 
 
-class ALLSET_OT_shelf_editor_open(bpy.types.Operator):
+class ALLSET_OT_shelf_editor_open(after_steps.RowEntry, bpy.types.Operator):
     """Open the Maya-style floating Shelf Editor"""
     bl_idname = "allset.shelf_editor_open"
     bl_label = "Shelf Editor"
@@ -208,7 +209,7 @@ class ALLSET_PT_shelf_editor(bpy.types.Panel):
         layout.use_property_decorate = False
         if shelf_editor_draft._draft is None:
             layout.label(text="Shelf Editor session is not initialized", icon='ERROR')
-            layout.operator(ALLSET_OT_shelf_editor_open.bl_idname, text="Reopen Editor")
+            after_steps.mark_row(layout.operator(ALLSET_OT_shelf_editor_open.bl_idname, text="Reopen Editor"))
             return
 
         header = layout.row(align=True)

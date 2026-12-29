@@ -14,6 +14,7 @@ Clips themselves: operators/trax_clips.py.
 import bpy
 from bpy.props import IntProperty
 
+from .. import after_steps
 from . import editor_chrome, own_draw
 
 TX = "Trax Editor"
@@ -102,12 +103,12 @@ class ALLSET_PT_trax_library(bpy.types.Panel):
         row.enabled = trax_clips.is_source(act)
         name = act.name if act is not None else ""
         row.operator("allset.trax_insert_clip", text="Insert at Current Time").source = name
-        row.operator("allset.trax_delete_source", text="", icon='TRASH').source = name
+        after_steps.mark_row(row.operator("allset.trax_delete_source", text="", icon='TRASH')).source = name
         col = layout.column(align=True)
-        col.operator("allset.trax_create_clip", text="Create Clip", icon='ADD')
-        col.operator("allset.trax_clip_edit", text="Duplicate").action = 'DUPLICATE'
-        col.operator("allset.trax_clip_edit", text="Blend").action = 'BLEND'
-        col.operator("allset.trax_clip_edit", text="Delete Selected Clips").action = 'DELETE'
+        after_steps.mark_row(col.operator("allset.trax_create_clip", text="Create Clip", icon='ADD'))
+        after_steps.mark_row(col.operator("allset.trax_clip_edit", text="Duplicate")).action = 'DUPLICATE'
+        after_steps.mark_row(col.operator("allset.trax_clip_edit", text="Blend")).action = 'BLEND'
+        after_steps.mark_row(col.operator("allset.trax_clip_edit", text="Delete Selected Clips")).action = 'DELETE'
 
 
 classes = (ALLSET_MT_trax_insert_clip, ALLSET_UL_trax_clips, ALLSET_PT_trax_library)

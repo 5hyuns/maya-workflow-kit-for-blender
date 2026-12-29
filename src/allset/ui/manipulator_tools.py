@@ -7,6 +7,7 @@ drawn in the active tool panel (``draw_tool_settings``). Registered and re-expor
 
 import bpy
 
+from .. import after_steps
 from .manipulator_frame import SLOT, pivot_edit
 
 GROUP = "ALLSET_GGT_xform"
@@ -84,8 +85,8 @@ def draw_tool_settings(self, context):
         row = layout.row(align=True)
         row.operator("allset.pivot_toggle", text="Edit Pivot", icon='OBJECT_ORIGIN',
                      depress=ts.use_transform_data_origin)
-        row.operator("allset.reset_pivot", text="Reset")
-        row.operator("allset.bake_pivot", text="Bake")
+        after_steps.leave_repeat(row.operator("allset.reset_pivot", text="Reset"))
+        after_steps.mark_row(row.operator("allset.bake_pivot", text="Bake"))
 
 
 # --- tool widget swap ---------------------------------------------------------------------------

@@ -102,6 +102,30 @@ def test_extrude_kept_when_moved():
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def test_a_changed_selection_is_not_a_move():
+    """Two edges extruded in place, then one of them (or another edge) is toggled: nothing moved, so the extrusion is
+    taken back; moving the new edges still counts, also after such a change."""
+    for toggle in (0, 1, 5):
+        ob = _cube('EDGE', faces=(0, 1))
+        state = manip.start_extrude(bpy.context)
+        extruded = _counts(ob)
+        assert extruded[0] > 8, extruded
+        bm = bmesh.from_edit_mesh(ob.data)
+        bm.edges.ensure_lookup_table()
+        edge = [e for e in bm.edges if e.select][toggle] if toggle < 2 else next(e for e in bm.edges if not e.select)
+        edge.select_set(not edge.select)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(ob.data)
+        assert not manip.moved(state), toggle
+        for v in bm.verts:
+            v.co.z += 0.01
+        assert manip.moved(state), toggle
+        manip.revert(state)
+        assert _counts(ob) == (8, 12, 6), _counts(ob)
+        manip.cleanup(state)
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def test_extrude_edge_strip():
     ob = _cube('EDGE', faces=(0,))
     manip.cleanup(manip.start_extrude(bpy.context))

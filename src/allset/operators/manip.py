@@ -67,6 +67,12 @@ def _selected_coords(ob):
     return [v.co.copy() for v in bm.verts if v.select]
 
 
+def _picked_places(ob):
+    """(number of vertices, {vertex number: position} of the selected ones): what ``moved`` compares with later."""
+    bm = bmesh.from_edit_mesh(ob.data)
+    return len(bm.verts), {i: v.co.copy() for i, v in enumerate(bm.verts) if v.select}
+
+
 def kind(context):
     """'DUPLICATE', 'DUPLICATE_JOINTS', 'EXTRUDE' or None for a Shift+press on the manipulator."""
     if not from_xform_gizmo(context) or component_pivot_edit(context):
@@ -229,7 +235,7 @@ def start_extrude(context):
     else:
         _extrude_faces_edges(context, obs)
     return {"kind": 'EXTRUDE', "saved": saved,
-            "coords": {ob.name: _selected_coords(ob) for ob in obs}}
+            "coords": {ob.name: _picked_places(ob) for ob in obs}}
 
 
 def moved(state):
@@ -247,12 +253,16 @@ def moved(state):
                                       for a, b in zip(ra, rb)):
                 return True
         return False
-    for name, before in state["coords"].items():
+    # the vertices picked by the extrusion, whatever is selected now: a changed selection is not a move
+    for name, (count, before) in state["coords"].items():
         ob = bpy.data.objects.get(name)
         if ob is None or ob.mode != 'EDIT':
             return True    # left edit mode meanwhile: keep what is there
-        now = _selected_coords(ob)
-        if len(now) != len(before) or any((a - b).length > EPS for a, b in zip(now, before)):
+        bm = bmesh.from_edit_mesh(ob.data)
+        if len(bm.verts) != count:
+            return True
+        bm.verts.ensure_lookup_table()
+        if any((bm.verts[i].co - co).length > EPS for i, co in before.items()):
             return True
     return False
 
@@ -526,13 +536,32 @@ def announce(state, window, area, region_ptr):
         return view_message.show(bpy.context, text, 'TOP_CENTER')
 
 
+_EXTRUDED = []     # the Shift+press that extruded and whose drag has not been seen yet (``settle``)
+
+
+def settle():
+    """The last Shift+press that extruded is over (its click came, or the next press is here): take back an extrusion
+    that never moved now, not at ``watch``'s next look. A press that comes before that look would extrude the
+    extrusion, and neither would be taken back. Copies in object mode wait for ``watch``: a click there went on to
+    the selection, and the undo that takes both back can't run inside a press."""
+    for state in _EXTRUDED:
+        if not state.get("seen") and not state.get("done") and (moved(state) or _last_op() == state["last_op"]):
+            state["done"] = True
+            finish(state, None, None, None)
+    _EXTRUDED.clear()
+
+
 def watch(state, window, area, region):
     """Poll until the gizmo's transform ends, then ``finish``."""
     state["last_op"] = _last_op()
+    if state["kind"] == 'EXTRUDE':
+        _EXTRUDED[:] = [state]
     # pointers, looked up each tick: a Window / Area / Region kept after its window closed crashes (#36)
     win_ptr, area_ptr, region_ptr = live_refs.pointer(window), live_refs.pointer(area), live_refs.pointer(region)
 
     def tick():
+        if state.get("done"):       # ``settle`` was first
+            return None
         window = live_refs.window(win_ptr)
         try:
             if window is None:
@@ -576,6 +605,7 @@ class ALLSET_OT_manip_duplicate(bpy.types.Operator):
     def _start(context):
         """Duplicate / extrude and start watching the gizmo's transform; the state, or None. The event always
         goes on: the gizmo's own tweak transforms the selection."""
+        settle()
         what = kind(context)
         if what is None:
             return None
@@ -599,6 +629,7 @@ class ALLSET_OT_manip_press(bpy.types.Operator):
 
     def invoke(self, context, _event):
         from . import snap_align
+        settle()
         snap_align.apply_active(context)       # this tool's Step Snap Relative / Absolute
         if pick_uv_handle(context):
             return {'PASS_THROUGH'}
@@ -620,7 +651,14 @@ class ALLSET_OT_manip_click(bpy.types.Operator):
     bl_label = "Manipulator Click"
     bl_options = {'INTERNAL'}
 
-    def invoke(self, context, _event):
+    def invoke(self, context, event):
+        if event.shift:
+            # component mode: nothing is picked and what the press extruded goes; object mode: the pick under the
+            # handle is undone together with the copies (``finish``); joints: the click picks
+            if kind(context) != 'EXTRUDE':
+                return {'PASS_THROUGH'}
+            settle()
+            return {'FINISHED'}
         if uv_handle(context) is not None:
             return {'FINISHED'}
         if not from_xform_gizmo(context) or context.mode in JOINT_CLICK_MODES:

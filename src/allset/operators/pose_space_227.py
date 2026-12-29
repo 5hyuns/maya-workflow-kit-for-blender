@@ -31,6 +31,7 @@ weights for it.
 
 import bpy
 
+from .. import after_steps
 from .. import i18n
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Matrix, Vector
@@ -395,7 +396,7 @@ def _resolve(self, context):
 
 # --- operators ------------------------------------------------------------------------------------------------------
 
-class ALLSET_OT_pose_interpolator_create(bpy.types.Operator):
+class ALLSET_OT_pose_interpolator_create(after_steps.RowEntry, bpy.types.Operator):
     """Create a pose interpolator on the selected joint (Maya Deform > Pose Space Deformation > Create Pose
     Interpolator)"""
     bl_idname = "allset.pose_interpolator_create"

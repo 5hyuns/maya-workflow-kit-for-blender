@@ -42,6 +42,7 @@ inputs and their upkeep); this module keeps the window state, holding posed valu
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, PointerProperty, StringProperty
 
+from .. import after_steps
 from .. import results
 from ..ui import channel_box as cb
 from .driven_key_channels import (VAR, INPUT_PROP, SHAPE, WEIGHT, WEIGHT_PROP, HELPER, HELPER_NAME,  # noqa: F401
@@ -238,7 +239,7 @@ def _redraw(context):
 
 # --- operators -----------------------------------------------------------------------------------
 
-class ALLSET_OT_sdk_window(bpy.types.Operator):
+class ALLSET_OT_sdk_window(after_steps.RowEntry, bpy.types.Operator):
     """Maya Set Driven Key window: load a driver and driven channels, pose, Key (Key > Set Driven Key > Set...)"""
     bl_idname = "allset.sdk_window"
     bl_label = "Set Driven Key"

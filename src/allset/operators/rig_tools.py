@@ -18,6 +18,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 from mathutils import Vector
 
+from .. import after_steps
 from .. import i18n, results
 from ..ui import channel_box as cb
 from . import constrain_multi, constraint_nodes, maya_errors, picked_nodes, scene_axes
@@ -505,7 +506,7 @@ class _AttributeLimits:
         layout.prop(self, "default")
 
 
-class ALLSET_OT_add_attribute(_AttributeLimits, bpy.types.Operator):
+class ALLSET_OT_add_attribute(after_steps.RowEntry, _AttributeLimits, bpy.types.Operator):
     """Maya Add Attribute: a new keyable attribute on the selected objects / joints (a Channel Box channel)"""
     bl_idname = "allset.add_attribute"
     bl_label = "Add Attribute"
@@ -576,7 +577,7 @@ def _rename_driver_targets(id_data, old_path, new_path):
                         t.data_path = new_path
 
 
-class ALLSET_OT_edit_attribute(_AttributeLimits, bpy.types.Operator):
+class ALLSET_OT_edit_attribute(after_steps.RowEntry, _AttributeLimits, bpy.types.Operator):
     """Maya Edit Attribute: rename the attribute selected in the Channel Box and change its limits"""
     bl_idname = "allset.edit_attribute"
     bl_label = "Edit Attribute"
@@ -640,7 +641,7 @@ class ALLSET_OT_edit_attribute(_AttributeLimits, bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_delete_attribute(bpy.types.Operator):
+class ALLSET_OT_delete_attribute(after_steps.RowEntry, bpy.types.Operator):
     """Maya Delete Attribute: delete the attributes selected in the Channel Box (with their keys and drivers)"""
     bl_idname = "allset.delete_attribute"
     bl_label = "Delete Attribute"

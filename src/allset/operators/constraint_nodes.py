@@ -327,9 +327,10 @@ def aim_values(node):
 # --- making nodes ---------------------------------------------------------------------------------------------------
 
 def _raw_frame(ob):
-    if ob.parent is not None and ob.parent_type == 'OBJECT':
-        return ob.parent.matrix_world @ ob.matrix_parent_inverse
-    return Matrix.Identity(4)
+    """World matrix above ``ob``'s own values (``cb_nodes.above``); none for one that hangs on a joint or a vertex."""
+    from ..ui import cb_nodes
+    frame = cb_nodes.above(ob)
+    return Matrix.Identity(4) if frame is None else frame
 
 
 def _own_world(ob):

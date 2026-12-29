@@ -77,11 +77,11 @@ def test_status_line_rename_renames_the_picked_joint():
     input_line.rename(bpy.context, "elbow")
     names = [pb.name for pb in arm.pose.bones]
     assert arm.name == "skeleton1", arm.name
-    assert names == ["joint1", "elbow", "joint3"], names
+    assert names == ["joint1", "elbow1", "joint3"], names       # (a joint below a joint: numbered, like Maya)
     _pick(arm, "joint3")
     channel_box.rename_lead(cb_nodes.lead(bpy.context), "wrist")
     names = [pb.name for pb in arm.pose.bones]
-    assert names == ["joint1", "elbow", "wrist"], names
+    assert names == ["joint1", "elbow1", "wrist"], names
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
@@ -91,7 +91,8 @@ def test_status_line_rename_numbers_several_joints():
     _pick(arm, "joint3", "joint1")
     out = input_line.rename(bpy.context, "arm")
     assert out == ["arm", "arm1"], out
-    assert arm.pose.bones[2].name == "arm" and arm.pose.bones[0].name == "arm1", [pb.name for pb in arm.pose.bones]
+    # (joint3 is the lead: the joint before it takes the name, the lead the next number)
+    assert arm.pose.bones[0].name == "arm" and arm.pose.bones[2].name == "arm1", [pb.name for pb in arm.pose.bones]
     assert arm.name == "skeleton1", arm.name
     bpy.ops.object.mode_set(mode='OBJECT')
 

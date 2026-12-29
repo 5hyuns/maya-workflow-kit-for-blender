@@ -202,11 +202,11 @@ def _icon(it, n, cx, cy):
     gpu.matrix.pop()
 
 
-def _circle(cx, cy, r, color, segments=24):
+def _circle(cx, cy, r, color, segments=24, width=1.5):
     import math
     pts = [(cx + r * math.cos(2 * math.pi * i / segments), cy + r * math.sin(2 * math.pi * i / segments))
            for i in range(segments + 1)]
-    _line(pts, color, 1.5)
+    _line(pts, color, width)
 
 
 def _arc(cx, cy, r, progress, color, segments=48):
@@ -320,16 +320,17 @@ def _draw_route(s):
 def _draw_anchors(s, now):
     """Submenu Return Ring option, in-place radial submenus: a line back to the centre each opened from and a ring
     there. Resting on that centre goes back to its menu (``engine.Session._dwell_back``): the ring turns blue and
-    an arc fills clockwise until it does."""
+    an arc fills clockwise until it does. The ring is small and bold: it is the target of the way back, a few
+    pixels inside its trigger ``anchor_r``."""
     resting = s.dwell_progress(now)
-    r = s.params.dead * 1.75
+    r = s.params.dead * 1.25
     for (px, py), (qx, qy) in s.anchors():
         _line([(px, py), (qx, qy)], ANCHOR, 1.5)
         if resting is not None and resting[0] == (px, py):
-            _circle(px, py, r, RETURN, segments=32)
+            _circle(px, py, r, RETURN, segments=32, width=3.0)
             _arc(px, py, r + s.params.dead * 0.25, resting[1], RETURN)
         else:
-            _circle(px, py, r, LINE, segments=32)
+            _circle(px, py, r, LINE, segments=32, width=3.0)
 
 
 def _near_centre(s, cx, cy):
@@ -345,6 +346,20 @@ def _near_centre(s, cx, cy):
                for (px, py), (qx, qy) in anchors)
 
 
+def _ring_parent(s):
+    """Submenu Return Ring option: (layout, centre) of the menu the top radial submenu opened from while the pointer
+    is inside that menu's ring (within ``anchor_r`` of its centre), else None. Its buttons are drawn then, under
+    everything of the submenu (the ring, its centre circle, the lines, its buttons): they show what the rest there goes back to. Only drawn - picking stays with the submenu until
+    the rest closes it (``engine.Session._dwell_back``)."""
+    if not s.params.submenu_guides or len(s.stack) < 2 or s.openers[-1] is not None:
+        return None
+    import math
+    lay, (px, py) = s.stack[-2]
+    if math.hypot(s.pos[0] - px, s.pos[1] - py) > s.params.anchor_r:
+        return None
+    return lay, (px, py)
+
+
 def draw_session(s, now, shown=None):
     """``shown``: draw the menu (True) or a hidden mark's stroke / route (False) whatever ``s.visible`` says."""
     if _BOUNDS[0] is None and not _QUAD and any(it.icon is not None for lay, _c, _h in s.layers() for it in lay.items):
@@ -358,6 +373,9 @@ def draw_session(s, now, shown=None):
     layers = s.layers()   # a list row's open cascade is drawn over the menu it hangs from
     _lay, (cx, cy), _hover = layers[0]
     guides = s.params.submenu_guides
+    parent = _ring_parent(s)
+    if parent is not None:     # first, so the ring, the open submenu's centre, lines and buttons stay on top
+        _draw_layout(parent[0], *parent[1], (None, False))
     if guides:
         _draw_anchors(s, now)
     _circle(cx, cy, s.params.dead, LINE)

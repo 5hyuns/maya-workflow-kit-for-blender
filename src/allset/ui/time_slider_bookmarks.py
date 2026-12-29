@@ -22,6 +22,7 @@ rules: ``strip_zone``, ``tip_text``, ``drag_zone``, ``dragged``.
 
 import bpy
 
+from .. import after_steps
 from ..operators import bookmarks
 from ..operators.graph_move import drag_cancelled
 from .time_slider_view import _is_timeline
@@ -334,22 +335,22 @@ class ALLSET_MT_time_slider_bookmarks(bpy.types.Menu):
             f = context.scene.frame_current
 
         def at(idname, text="", **props):
-            op = lay.operator(idname, text=text)
+            op = after_steps.mark_row(lay.operator(idname, text=text))
             op.use_at_frame, op.at_frame = True, f
             for k, v in props.items():
                 setattr(op, k, v)
-        lay.operator("allset.bookmark_create", text="Create")
+        after_steps.mark_row(lay.operator("allset.bookmark_create", text="Create"))
         at("allset.bookmark_edit", text="Edit")
         at("allset.bookmark_go", text="Next Bookmark")
         at("allset.bookmark_go", text="Previous Bookmark", previous=True)
         at("allset.bookmark_frame", text="Frame Bookmark", which='CURRENT')
         at("allset.bookmark_frame", text="Frame Previous Bookmark", which='PREVIOUS')
         at("allset.bookmark_frame", text="Frame Next Bookmark", which='NEXT')
-        lay.operator("allset.playback_range_anim", text="Unframe")
+        after_steps.mark_row(lay.operator("allset.playback_range_anim", text="Unframe"))
         at("allset.bookmark_update", text="Update Bookmark with selection")
         at("allset.bookmark_delete", text="Delete")
         lay.separator()
-        lay.operator("allset.bookmark_manager", text="Bookmark Manager")
+        after_steps.mark_row(lay.operator("allset.bookmark_manager", text="Bookmark Manager"))
 
 
 def open_menu(context, event):

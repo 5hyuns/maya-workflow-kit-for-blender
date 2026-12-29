@@ -14,6 +14,7 @@ import bpy
 import gpu
 from gpu_extras.batch import batch_for_shader
 
+from .. import after_steps
 from .. import results
 from .. import update_summary
 from . import preselect, uv_tools
@@ -310,7 +311,7 @@ def _view3d_area(context):
     return None, None
 
 
-class ALLSET_OT_cut_sew_tool_set(bpy.types.Operator):
+class ALLSET_OT_cut_sew_tool_set(after_steps.RowEntry, bpy.types.Operator):
     """Edit the UVs on the model: drag along edges to cut, Ctrl+drag to sew (Maya 3D Cut and Sew UV Tool)"""
     bl_idname = "allset.cut_sew_tool_set"
     bl_label = "3D Cut and Sew UV Tool"

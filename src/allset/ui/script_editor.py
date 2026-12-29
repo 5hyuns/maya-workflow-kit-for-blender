@@ -20,6 +20,7 @@ Echo All Commands lines (``allset.script_echo``).
 import bpy
 from bpy.props import BoolProperty, StringProperty
 
+from .. import after_steps
 from .. import undo_steps
 from . import own_draw
 
@@ -128,7 +129,7 @@ def write_history(op, echo, res, lang="Python"):
 
 
 @undo_steps.no_redo_panel      # no Adjust Last Operation (Maya has none)
-class ALLSET_OT_script_run(bpy.types.Operator):
+class ALLSET_OT_script_run(after_steps.RowEntry, bpy.types.Operator):
     """Maya Script Editor: execute the selection, else the whole tab (Ctrl+Enter keeps the input, Execute / numpad
     Enter clears it)"""
     bl_idname = "allset.script_run"
@@ -204,7 +205,7 @@ class ALLSET_OT_script_clear(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_script_tab(bpy.types.Operator):
+class ALLSET_OT_script_tab(after_steps.RowEntry, bpy.types.Operator):
     """Maya Script Editor tab: show this script (or make a new Python tab)"""
     bl_idname = "allset.script_tab"
     bl_label = "Script Tab"
@@ -246,7 +247,9 @@ def draw_icons(layout):
             row = layout.row(align=True)
             continue
         icon, idname, props, _tip = it
-        op = row.operator(idname, text="", icon=icon)
+        # like Maya's Clear icons, a click on one leaves what G repeats as it was
+        say = after_steps.leave_repeat if idname == ALLSET_OT_script_clear.bl_idname else after_steps.mark_row
+        op = say(row.operator(idname, text="", icon=icon))
         for k, v in props.items():
             setattr(op, k, v)
 
@@ -272,12 +275,13 @@ def _text_header(self, context):
     layout.template_header()
     row = layout.row(align=True)
     for t in script_texts():
-        op = row.operator(ALLSET_OT_script_tab.bl_idname, text=t.name,
-                          icon='CONSOLE' if t.get(LANG_PROP) == "MEL" else 'SCRIPT', depress=space.text == t)
+        op = after_steps.mark_row(row.operator(
+            ALLSET_OT_script_tab.bl_idname, text=t.name, icon='CONSOLE' if t.get(LANG_PROP) == "MEL" else 'SCRIPT',
+            depress=space.text == t))
         op.name = t.name
-    row.operator(ALLSET_OT_script_tab.bl_idname, text="", icon='ADD').new = True
+    after_steps.mark_row(row.operator(ALLSET_OT_script_tab.bl_idname, text="", icon='ADD')).new = True
     layout.separator_spacer()
-    layout.operator(ALLSET_OT_script_run.bl_idname, text="Execute", icon='PLAY').clear = True
+    after_steps.mark_row(layout.operator(ALLSET_OT_script_run.bl_idname, text="Execute", icon='PLAY')).clear = True
 
 
 # --- the tabs survive File > New / Open (Maya keeps the Script Editor's input; ``cmds.file`` too) ----------

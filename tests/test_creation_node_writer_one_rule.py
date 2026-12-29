@@ -81,7 +81,7 @@ def _cb_slider(ob):
     start = cb.get_value(ob, KEY)
     for step in (2.0, 3.0):         # mouse moves: the shape follows, no key, no undo step
         cb.set_value(ob, KEY, _entry_value(ob, step))
-    op = SimpleNamespace(_finished=False, _nodes={}, _node_starts={}, _starts={(ob, KEY): start},
+    op = SimpleNamespace(_finished=False, _held={}, _nodes={}, _node_starts={}, _starts={(ob, KEY): start},
                          _header=lambda *_a: None, _window=bpy.context.window)
     cb_slider.ALLSET_OT_cb_virtual_slider._finish(op, bpy.context)
 
@@ -90,7 +90,7 @@ def _cb_row_drag(ob):
     start = cb.get_value(ob, KEY)
     for step in (2.0, 3.0):
         cb.set_value(ob, KEY, _entry_value(ob, step))
-    op = SimpleNamespace(_scene=bpy.context.scene, _frame=bpy.context.scene.frame_current,
+    op = SimpleNamespace(_held={}, _scene=bpy.context.scene, _frame=bpy.context.scene.frame_current,
                          _starts={(ob, KEY): (start, 'LENGTH')}, _restore=lambda: None)
     assert cb_drag.ALLSET_OT_cb_field_drag._confirm(op, bpy.context) == {'FINISHED'}
 

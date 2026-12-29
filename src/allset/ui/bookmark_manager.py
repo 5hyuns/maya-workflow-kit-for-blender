@@ -11,6 +11,7 @@ The rows edit the timeline markers themselves (``operators/bookmarks.py``): the 
 import bpy
 from bpy.props import FloatVectorProperty, StringProperty
 
+from .. import after_steps
 from .. import results
 from ..operators import bookmarks
 from . import marked_window
@@ -51,7 +52,7 @@ def first_place(context):
     return (window.x + area.x + WINDOW_MARGIN_PX, window.y + area.y + area.height - h - WINDOW_MARGIN_PX, w, h)
 
 
-class ALLSET_OT_bookmark_manager(bpy.types.Operator):
+class ALLSET_OT_bookmark_manager(after_steps.RowEntry, bpy.types.Operator):
     """Open the Bookmark Manager: every Time Slider bookmark to rename, recolour, retime, frame or delete"""
     bl_idname = "allset.bookmark_manager"
     bl_label = "Bookmark Manager"
@@ -92,7 +93,7 @@ class ALLSET_OT_bookmark_add_line(bpy.types.Operator):
 
 
 def _op(layout, idname, icon, **props):
-    op = layout.operator(idname, text="", icon=icon)
+    op = after_steps.mark_row(layout.operator(idname, text="", icon=icon))
     for k, v in props.items():
         setattr(op, k, v)
     return op

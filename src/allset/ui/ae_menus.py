@@ -6,6 +6,7 @@ Related: ``attribute_editor`` (registers the menus), ``ae_operators``."""
 
 import bpy
 
+from .. import after_steps
 from .ae_nodes import ae_node, current_tab, hidden_types, tabs
 
 
@@ -116,9 +117,9 @@ class ALLSET_MT_ae_attributes(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("allset.add_attribute", text="Add Attributes...")
-        layout.operator("allset.delete_attribute", text="Delete Attributes...")
-        layout.operator("allset.edit_attribute", text="Edit Attributes...")
+        after_steps.mark_row(layout.operator("allset.add_attribute", text="Add Attributes..."))
+        after_steps.mark_row(layout.operator("allset.delete_attribute", text="Delete Attributes..."))
+        after_steps.mark_row(layout.operator("allset.edit_attribute", text="Edit Attributes..."))
 
 
 class ALLSET_MT_ae_attribute_names(bpy.types.Menu):

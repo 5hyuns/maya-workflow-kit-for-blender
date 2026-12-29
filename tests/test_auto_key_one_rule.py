@@ -67,7 +67,7 @@ def _typed(ob, key, value):
 def _cb_drag(ob, key, value):
     start = cb.get_value(ob, key)
     _typed_raw(ob, key, value)
-    op = SimpleNamespace(_scene=bpy.context.scene, _frame=bpy.context.scene.frame_current,
+    op = SimpleNamespace(_held={}, _scene=bpy.context.scene, _frame=bpy.context.scene.frame_current,
                          _starts={(ob, key): (start, None)}, _restore=lambda: None)
     assert cb_drag.ALLSET_OT_cb_field_drag._confirm(op, bpy.context) == {'FINISHED'}
 
@@ -75,7 +75,7 @@ def _cb_drag(ob, key, value):
 def _cb_slider(ob, key, value):
     start = cb.get_value(ob, key)
     _typed_raw(ob, key, value)
-    op = SimpleNamespace(_finished=False, _nodes={}, _node_starts={}, _starts={(ob, key): start},
+    op = SimpleNamespace(_finished=False, _held={}, _nodes={}, _node_starts={}, _starts={(ob, key): start},
                          _header=lambda *_a: None, _window=bpy.context.window)
     cb_slider.ALLSET_OT_cb_virtual_slider._finish(op, bpy.context)
 

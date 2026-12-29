@@ -18,7 +18,9 @@ Auto Key is turned on and each time it looks at an object, and keys a channel on
 A value changed while Auto Key was off is not keyed by a later update that changes nothing (a selection change).
 A frame change shows what the curves give at the new frame, so the values noted before it are dropped then: at the
 new frame a channel is keyed once its value differs from its curve there, also when it goes back to a value it had at
-another frame (a constraint weight switched 1 -> 0 -> 1). A middle drag on the Time Slider keeps the channels at the
+another frame (a constraint weight switched 1 -> 0 -> 1). An entry that names the channels it wrote
+(``key_channels``) has only those looked at and noted: the others it wrote, or the other joints of the same skeleton,
+are still seen as changed when their turn comes. A middle drag on the Time Slider keeps the channels at the
 values they had (``time_hold``): like Maya, that keys nothing, and a channel changed afterwards is keyed there.
 
 Blender pushes a transform's undo step when the transform ends, before any Python code runs, so the keys go into a
@@ -29,6 +31,8 @@ In component mode (an object in edit mode) Auto Key works on points like Maya: m
 the points that already have keys, only on the axes that changed (``point_keys.key_changed_points``); points without
 keys are left unkeyed.
 """
+
+from contextlib import contextmanager
 
 import bpy
 from bpy.app.handlers import persistent
@@ -93,8 +97,9 @@ def _playing():
 
 
 # the kit's own drags that change channels or keys: Auto Key waits for them to end, like for Blender's transforms
-WAIT_FOR = frozenset({"ALLSET_OT_cb_field_drag", "ALLSET_OT_graph_key_drag", "ALLSET_OT_graph_axis_drag",
-                      "ALLSET_OT_graph_scale_box", "ALLSET_OT_dolly", "ALLSET_OT_attribute_field_drag"})
+WAIT_FOR = frozenset({"ALLSET_OT_cb_field_drag", "ALLSET_OT_cb_virtual_slider", "ALLSET_OT_graph_key_drag",
+                      "ALLSET_OT_graph_axis_drag", "ALLSET_OT_graph_scale_box", "ALLSET_OT_dolly",
+                      "ALLSET_OT_attribute_field_drag"})
 
 
 def waits_for(bl_idname):
@@ -214,17 +219,25 @@ def _channels(ob):
     return out
 
 
-def remember(ob):
-    """Note ``ob``'s channel values: Auto Key keys a channel only after its value moved from these."""
+def remember(ob, only=None):
+    """Note ``ob``'s channel values: Auto Key keys a channel only after its value moved from these. ``only``: a set of
+    (data path, index), the channels Auto Key looked at; the others keep what was noted before, so a value written
+    on one of them still counts as moved when Auto Key gets to it (several channels written by one entry)."""
     try:
-        _seen[_id(ob)] = _channels(ob)
+        now = _channels(ob)
+        if only is None:
+            _seen[_id(ob)] = now
+        else:
+            _seen.setdefault(_id(ob), {}).update((ch, v) for ch, v in now.items() if ch in only)
     except (ReferenceError, AttributeError):
         pass
 
 
 def remember_curves(ob, frame):
     """The curves of ``ob`` changed (keys set or edited): what they give at ``frame`` is what its channels are
-    compared with from now on (a value changed in the same update still counts as moved)."""
+    compared with from now on (a value changed in the same update still counts as moved). A channel whose value has not
+    moved since it was noted keeps that note: a value changed with Auto Key off, or held by a middle drag on the Time
+    Slider, is off its curve and stays without a key."""
     from . import anim_layers
     if anim_layers.has_layers(ob):
         _seen.pop(_id(ob), None)
@@ -232,7 +245,12 @@ def remember_curves(ob, frame):
     seen = _seen.setdefault(_id(ob), {})
     for fc in compat.id_fcurves(ob):
         if len(fc.keyframe_points):
-            seen[(fc.data_path, fc.array_index)] = playback_maya.curve_value(fc, frame)
+            ch = fc.data_path, fc.array_index
+            if ch in seen:
+                now = _value(ob, *ch)
+                if now is not None and abs(seen[ch] - now) <= EPS * max(1.0, abs(now)):
+                    continue
+            seen[ch] = playback_maya.curve_value(fc, frame)
 
 
 def remember_points(ob):
@@ -284,13 +302,38 @@ def keep_held(scene):
         remember(node)
 
 
-def moved(ob, path, index, value):
-    """The channel's value moved since Auto Key last looked at ``ob`` (unknown objects / channels count as moved)."""
-    seen = _seen.get(_id(ob))
-    if seen is None:
-        return True
-    old = seen.get((path, index))
-    return old is None or abs(old - value) > EPS * max(1.0, abs(value))
+@contextmanager
+def held(rows, but=()):
+    """Around a new reading of the curves that writes the values of the channels ``rows`` (``time_hold.curve_values``)
+    back: they are no edits. What each channel is compared with stays what it was, so a held value gets no key, and one
+    that waits for its key still gets it. ``but`` ((ID pointer, data path, index), looked at in the end): the channels
+    whose keys changed, compared with their curves from now on."""
+    notes = [(node.as_pointer(), _id(node), (path, index), _seen.get(_id(node), {}).get((path, index)))
+             for node, path, index, _value_ in rows]
+    try:
+        yield
+    finally:
+        for ptr, key, channel, value in notes:
+            if value is not None and (ptr, *channel) not in but:        # a node in animation layers lost its notes (``remember_curves``)
+                _seen.setdefault(key, {})[channel] = value
+
+
+def _driven(ob, path, index):
+    """A driver gives the channel its value (a muted driver, or one that fails, gives none)."""
+    drv = ob.animation_data.drivers.find(path, index=index)
+    return drv is not None and not drv.mute and drv.driver.is_valid
+
+
+def moved(ob, path, index, value, only=None):
+    """The user moved the channel: its value is another one than when Auto Key last looked at ``ob`` (unknown objects /
+    channels count as moved). ``only`` (a set of (data path, index)): the channels an entry wrote, no other one counts.
+    Without it, a channel a driver gives its value to was not moved by the user."""
+    if only is not None and (path, index) not in only:
+        return False
+    old = _seen.get(_id(ob), {}).get((path, index))
+    if old is not None and abs(old - value) <= EPS * max(1.0, abs(value)):
+        return False
+    return only is not None or not _driven(ob, path, index)
 
 
 def key_changed(ob, frame, keyed=None, only=None):
@@ -304,7 +347,7 @@ def key_changed(ob, frame, keyed=None, only=None):
         # Maya animation layers: solved onto the target layer like the kit's S key
         count = 0
         for path, index, value in changed_layer_channels(ob, frame):
-            if not moved(ob, path, index, value) or (only is not None and (path, index) not in only):
+            if not moved(ob, path, index, value, only):
                 continue
             if anim_layers.key(ob, path, index, frame, value):
                 count += 1
@@ -312,8 +355,7 @@ def key_changed(ob, frame, keyed=None, only=None):
                     keyed.append((path, index, value))
         return count
     changed = [(fc, value) for fc, value in changed_curves(ob, frame)
-               if moved(ob, fc.data_path, fc.array_index, value)
-               and (only is None or (fc.data_path, fc.array_index) in only)]
+               if moved(ob, fc.data_path, fc.array_index, value, only)]
     count = 0
     for curves, write in _channel_writes(ob, changed):
         try:
@@ -408,9 +450,9 @@ def key_now(nodes, scene=None, only=None):
                 continue
         except (ReferenceError, AttributeError):
             continue
-        count += key_changed(node, scene.frame_current,
-                             only=None if only is None else only.get(node.as_pointer(), set()))
-        remember(node)
+        looked_at = None if only is None else only.get(node.as_pointer(), set())
+        count += key_changed(node, scene.frame_current, only=looked_at)
+        remember(node, looked_at)
     return count
 
 

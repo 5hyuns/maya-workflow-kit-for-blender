@@ -214,10 +214,11 @@ def row_range(all_rows, picked, row):
     """The rows a Shift click on ``row`` adds, in list order: from ``row`` to the nearest other row whose id is in
     ``picked``, both included (two picked rows equally near: the upper one); only ``row`` when no other row is
     picked. Rows of other animation layers are left out."""
+    from .list_range import nearest_picked
     ids = [row_id(r) for r in all_rows]
     at = ids.index(row_id(row))
-    near = min((i for i, rid in enumerate(ids) if rid in picked and i != at),
-               key=lambda i: (abs(i - at), i), default=at)
+    near = nearest_picked((i for i, rid in enumerate(ids) if rid in picked), at)
+    near = at if near is None else near
     return [r for r in all_rows[min(at, near):max(at, near) + 1] if r[0] not in graph_layers.KINDS]
 
 

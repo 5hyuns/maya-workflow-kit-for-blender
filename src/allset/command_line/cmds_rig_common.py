@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared lookups of the maya.cmds rig commands: the ID property names, the channels something other than a
-constraint node drives (the nodes themselves: operators/constraint_nodes.py), Maya's Euler angles (``maya_euler``; the
+"""Shared lookups of the maya.cmds rig commands: the ID property names, the channels a connection drives
+(the constraint nodes themselves: operators/constraint_nodes.py), Maya's Euler angles (``maya_euler``; the
 value a constrained channel shows is ui/cb_values.channel_value) and the joint lookup (``find_joint``, ``joint_world``, ``joint_local``). Used by cmds_constraints.py, cmds_joints.py, cmds_connections.py and cmds_rig.py."""
 
 import types
@@ -52,14 +52,17 @@ def _keys_of(cons):
     return set(_cb().constrained_keys(types.SimpleNamespace(constraints=list(cons))))
 
 
-def _foreign_keys(ob, node=None):
-    """Channels of ``ob`` that something other than ``node`` (a constraint_nodes.Node) drives: other constraints,
-    connections / drivers."""
-    own = {c.name for c in node.cons} if node is not None else set()
-    keys = _keys_of(c for c in ob.constraints if c.name not in own)
+def _connected_keys(ob):
+    """Channels of ``ob`` a connection or an expression drives (a driver that is not a Set Driven Key): the ones
+    setAttr refuses, like Maya. A constrained, a keyed and a Set Driven Key channel take a value."""
+    from ..operators import driven_key_channels
     cb = _cb()
-    keys |= {k for k in MAIN_KEYS + ("v",) if cb.driver(ob, k) is not None}
-    return keys
+    out = set()
+    for k in MAIN_KEYS + ("v",):
+        fc = cb.driver(ob, k)
+        if fc is not None and not driven_key_channels.is_sdk(fc):
+            out.add(k)
+    return out
 
 
 def _raw_frame(ob):

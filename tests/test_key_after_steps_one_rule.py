@@ -1,7 +1,8 @@
-"""A command run by its key leaves the same after-steps as its menu item: the undo step's name (the "Undo: <name>"
-text), what G repeats (Edit > Repeat's label) and the echoed command (Echo All Commands). Every keymap item that runs
-a mapped menu command is run the way the keymap runs it (invoked at undo depth 0) and through its menu item, in the
-same scene, and the three are compared."""
+"""A command run by its key leaves the undo step's name (the "Undo: <name>" text) and the echoed command (Echo All
+Commands) of its menu item, and, like Maya, leaves what G repeats (Edit > Repeat's label) as it was: only Extrude's
+key is repeated by G. Every keymap item that runs a mapped menu command is run the way the keymap runs it (invoked at
+undo depth 0) and through its menu item, in the same scene: the name and the echo are compared, and G is checked
+after the key."""
 
 import json
 import os
@@ -47,31 +48,16 @@ NOT_RUN_HERE = {
     "Visualize/Time Slider Bookmarks/Frame Bookmark": "needs a bookmark at the current time",
     "Skin/Paste Vertex Weights": "needs copied weights and a skinned mesh",
 }
-# After-steps that still differ between the key and the menu item: path -> (what differs, why it is left).
-# The test fails when a row is no longer different (take it out) or a new one differs.
-_BLENDER_OP = "the key is bound to Blender's own operator, which the kit cannot name or record"
+# What G repeats after the key: nothing new (the record before the key stays), but for these paths.
+KEY_G = {"Edit Mesh/Extrude": 'Repeat "Extrude"'}
+# Keys that work only in the UV Editor follow the same rule (the kit's own choice there).
+G_KIT_RULE = ("UV/Cut UV Edges", "UV/Sew UV Edges")
+# After-steps that still differ: the undo name or the echo between the key and the menu item, G from the rule above.
+# path -> (what differs, why it is left). The test fails when a row is no longer different (take it out) or a new
+# one differs.
 _NO_STEP = ("the key's operator makes no undo step (it changes no scene data that Blender's undo holds); the menu "
             "item pushes one named after the item")
-_MENU_ONLY = "like Maya: this key leaves what G repeats as it was, the menu item is repeated"
 OPEN = {
-    "Edit Mesh/Spin Edge Backward": ({"undo", "G", "echo"}, _BLENDER_OP),
-    "Edit Mesh/Spin Edge Forward": ({"undo", "G", "echo"}, _BLENDER_OP),
-    "Edit/Copy": ({"undo", "G", "echo"}, _BLENDER_OP),
-    "Playback/Play Range Start": ({"undo", "echo"}, _BLENDER_OP),
-    "Display/Frame All in All Views": ({"undo"}, _NO_STEP),
-    "Display/Frame Selection in All Views": ({"undo"}, _NO_STEP),
-    "Display/Frame Selection with Children in All Views": ({"undo"}, _NO_STEP),
-    "Playback/Next Frame": ({"undo"}, _NO_STEP),
-    "Playback/Prev Frame": ({"undo"}, _NO_STEP),
-    "Playback/Next Key": ({"undo"}, _NO_STEP),
-    "Playback/Prev Key": ({"undo"}, _NO_STEP),
-    "Visualize/Time Slider Bookmarks/Next Bookmark": ({"undo"}, _NO_STEP),
-    "Visualize/Time Slider Bookmarks/Previous Bookmark": ({"undo"}, _NO_STEP),
-    "Edit/Duplicate": ({"G"}, _MENU_ONLY),
-    "Edit/Group": ({"G"}, _MENU_ONLY),
-    "Select/Grow": ({"G"}, _MENU_ONLY),
-    "Select/Shrink": ({"G"}, _MENU_ONLY),
-    "Skin/Copy Vertex Weights": ({"undo"}, _NO_STEP),
 }
 
 
@@ -106,7 +92,7 @@ def _shown_keys(items):
             continue
         ev = routes._event(text)
         for _km, kmi in items.get(ev, []) if ev else ():
-            if kmi.idname != "allset.menu_item" and routes._runs(kmi, path, s):
+            if routes._runs(kmi, path, s):         # a key bound to the item itself too
                 out.append((path, text, kmi.idname, routes._props(kmi)))
                 break
     return out
@@ -287,11 +273,14 @@ def test_every_menu_key_leaves_its_menu_items_after_steps():
         if r["scene"] is None:
             continue
         key, menu = r["key_steps"], r["menu_steps"]
-        what = {name for name, a, b in zip(("undo", "G", "echo"), key[1:], menu[1:]) if a != b}
+        what = {name for name, a, b in ((("undo", key[1], menu[1]), ("echo", key[3], menu[3]))) if a != b}
+        if key[2] != KEY_G.get(r["path"]):
+            what.add("G")
         if what:
             differ[r["path"]] = what
             print("DIFFERS", r["key"], r["path"], sorted(what), key[1:], menu[1:])
     assert differ == {path: what for path, (what, _why) in OPEN.items()}, differ
+    assert all(path in {r["path"] for r in table} for path in tuple(KEY_G) + G_KIT_RULE)
 
 
 def _shift_w():
@@ -303,7 +292,7 @@ def test_set_key_on_translate_by_its_key():
     res, name, g, echo = after_steps(scene_objects, _shift_w)
     assert res == ['FINISHED'], res
     assert name == "Set Key on Translate", name
-    assert g == 'Repeat "Set Key on Translate"', g
+    assert g is None, g                                # the key is not what G repeats
     assert echo == ["bpy.ops.allset.set_key(channels='TRANSLATE')"], echo
     bpy.ops.ed.undo()
     assert import_module(kit.MODULE + ".command_line")._result["text"] == "Undo: Set Key on Translate"
@@ -320,16 +309,90 @@ def test_names_of_keys_whose_operator_has_another_name():
         assert got[0] == ['FINISHED'] and got[1] == name, (idname, props, got)
 
 
-def test_g_after_the_key_runs_the_command_again():
-    """Shift+W at frame 5, then G at frame 7: a Translate key at 7 on both cubes and no other channel keyed there."""
-    after_steps(scene_objects, _shift_w)
+def _translate_keys(frame):
+    return {name: sorted((fc.data_path, fc.array_index) for fc in kit.fcurves(bpy.data.objects[name])
+                         if any(abs(k.co.x - frame) < 1e-6 for k in fc.keyframe_points))
+            for name in ("pCube1", "pCube2")}
+
+
+def test_g_after_the_key_repeats_the_menu_command_before_it():
+    """Create > Polygon Primitives > Sphere from the menu, Shift+W at frame 5, then G at frame 7: a second sphere,
+    and no key at 7 (the key was not what G repeats)."""
+    scene_objects()
+    repeat_maya.HISTORY.clear()
+    assert bpy.ops.allset.menu_item(item="Create/Polygon Primitives/Sphere", hotkey=True) == {'FINISHED'}
+    for ob in bpy.context.scene.objects:
+        ob.select_set(ob.name in ("pCube1", "pCube2"))
+    bpy.context.view_layer.objects.active = bpy.data.objects["pCube2"]
+    assert _shift_w() == {'FINISHED'}
+    assert _translate_keys(5.0)["pCube1"] == [("location", 0), ("location", 1), ("location", 2)]
     bpy.context.scene.frame_set(7)
-    assert repeat_maya.last(bpy.context)[0] == "kit"
+    assert repeat_maya.label(bpy.context) == 'Repeat "Sphere"', repeat_maya.label(bpy.context)
     assert 'FINISHED' in repeat_maya.repeat(bpy.context)
-    for name in ("pCube1", "pCube2"):
-        keyed = sorted((fc.data_path, fc.array_index) for fc in kit.fcurves(bpy.data.objects[name])
-                       if any(abs(k.co.x - 7.0) < 1e-6 for k in fc.keyframe_points))
-        assert keyed == [("location", 0), ("location", 1), ("location", 2)], (name, keyed)
+    spheres = [ob.name for ob in bpy.context.scene.objects if ob.name.startswith("pSphere")]
+    assert len(spheres) == 2, spheres
+    assert _translate_keys(7.0) == {"pCube1": [], "pCube2": []}, _translate_keys(7.0)
+
+
+def test_g_after_ctrl_e_extrudes_again():
+    """Sphere from the menu, then Ctrl+E on one face of a cube (6 faces -> 10), then G: 14 faces and one sphere."""
+    _clear()
+    repeat_maya.HISTORY.clear()
+    assert bpy.ops.allset.menu_item(item="Create/Polygon Primitives/Sphere", hotkey=True) == {'FINISHED'}
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    sphere = bpy.context.object.name
+    bpy.ops.mesh.primitive_cube_add(location=(5.0, 0.0, 0.0))
+    cube = bpy.context.object
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    cube.data.polygons[0].select = True
+    bpy.ops.object.mode_set(mode='EDIT')
+    with owner.as_key():
+        assert bpy.ops.allset.extrude('INVOKE_DEFAULT', True) == {'FINISHED'}
+    bpy.ops.object.mode_set(mode='OBJECT')
+    assert len(cube.data.polygons) == 10, len(cube.data.polygons)
+    bpy.ops.object.mode_set(mode='EDIT')
+    assert repeat_maya.label(bpy.context) == 'Repeat "Extrude"', repeat_maya.label(bpy.context)
+    assert 'FINISHED' in repeat_maya.repeat(bpy.context)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    assert len(cube.data.polygons) == 14, len(cube.data.polygons)
+    spheres = [ob.name for ob in bpy.context.scene.objects if ob.name.startswith("pSphere")]
+    assert spheres == [sphere], spheres
+
+
+def _item_key(path):
+    """A key bound to the menu item itself (Spin Edge, Copy, Play Range Start)."""
+    def run():
+        with owner.as_key():
+            return bpy.ops.allset.menu_item('INVOKE_DEFAULT', True, item=path, hotkey=True)
+    return run
+
+
+def test_keys_bound_to_their_menu_item():
+    """Ctrl+Alt+Right, Alt+Shift+V and Ctrl+C run their menu items: the item's step name and echo, nothing new for
+    G; Play Range Start is one step that Z takes back (frame 5 -> 1 -> 5), Copy makes no step by the key or the
+    menu."""
+    res, name, g, echo = after_steps(scene_edge, _item_key("Edit Mesh/Spin Edge Forward"))
+    assert (res, name, g) == (['FINISHED'], "Spin Edge Forward", None), (res, name, g)
+    assert echo == ["bpy.ops.mesh.edge_rotate(use_ccw=True)"], echo
+    def scene_range_from_1():
+        scene_objects()
+        bpy.context.scene.frame_start = bpy.context.scene.frame_preview_start = 1      # the playback range
+
+    res, name, g, echo = after_steps(scene_range_from_1, _item_key("Playback/Play Range Start"))
+    assert (res, name, g) == (['FINISHED'], "Play Range Start", None), (res, name, g)
+    assert echo == ["bpy.ops.allset.range_jump(end=False)"], echo
+    assert bpy.context.scene.frame_current == 1, bpy.context.scene.frame_current
+    bpy.ops.ed.undo()
+    assert bpy.context.scene.frame_current == 5, bpy.context.scene.frame_current
+    for run in (_item_key("Edit/Copy"), by_menu("Edit/Copy")):
+        res, name, _g, echo = after_steps(scene_objects, run)
+        assert (res, name) == (['FINISHED'], None), (res, name)
+        assert echo == ["bpy.ops.view3d.copybuffer()"], echo
+    assert after_steps(scene_objects, _item_key("Edit/Copy"))[2] is None
 
 
 def test_a_script_call_is_not_an_entry():
@@ -337,7 +400,7 @@ def test_a_script_call_is_not_an_entry():
     res, name, g, echo = after_steps(
         scene_objects, lambda: bpy.ops.allset.set_key('EXEC_DEFAULT', True, channels='TRANSLATE'))
     assert res == ['FINISHED'] and name == "Set Key" and echo == [], (res, name, echo)
-    assert g == 'Repeat "Set Key"', g                  # Blender's registered operator, by its own name
+    assert g is None, g
 
 
 def test_a_command_inside_a_menu_command_leaves_one_set():

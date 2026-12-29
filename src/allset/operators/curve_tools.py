@@ -161,12 +161,48 @@ def _select(context, obs):
 
 # --- Loft ---------------------------------------------------------------------------------------
 
+def _has_surface(data):
+    """The curve is drawn as a surface (a tube or band by Bevel or Extrude, a filled closed 2D curve), not as a line."""
+    if data.extrude or data.bevel_depth or (data.bevel_mode == 'OBJECT' and data.bevel_object):
+        return True
+    return data.dimensions == '2D' and data.fill_mode != 'NONE' and all(sp.use_cyclic_u for sp in data.splines)
+
+
+def _line_copy(context, ob):
+    """A copy of the curve object ``ob`` drawn as its line only, without Bevel, Extrude and fill (the caller removes
+    it)."""
+    data = ob.data.copy()
+    data.animation_data_clear()           # a keyed or driven Bevel / Extrude would come back
+    data.extrude = data.bevel_depth = 0.0
+    data.bevel_mode = 'ROUND'
+    data.bevel_object = None
+    if data.dimensions == '2D':
+        data.fill_mode = 'NONE'
+    tmp = ob.copy()
+    tmp.data = data
+    context.scene.collection.objects.link(tmp)
+    context.view_layer.update()
+    return tmp
+
+
 def curve_points(context, ob):
-    """World-space points along the first spline of a curve object as drawn, and whether it is closed."""
+    """World-space points along the first spline of a curve object, and whether it is closed (of a curve with
+    Bevel, Extrude or a fill: along the curve itself, not its surface)."""
+    line = _line_copy(context, ob) if _has_surface(ob.data) else None
+    try:
+        return _drawn_points(context, line or ob, ob.matrix_world)
+    finally:
+        if line is not None:
+            data = line.data
+            bpy.data.objects.remove(line)
+            bpy.data.curves.remove(data)
+
+
+def _drawn_points(context, ob, matrix):
     ev = ob.evaluated_get(context.evaluated_depsgraph_get())
     me = ev.to_mesh()
     try:
-        cos = [ob.matrix_world @ v.co for v in me.vertices]
+        cos = [matrix @ v.co for v in me.vertices]
         adj = {i: [] for i in range(len(cos))}
         for e in me.edges:
             a, b = e.vertices
@@ -177,11 +213,12 @@ def curve_points(context, ob):
     if not cos:
         return [], False
     start = next((i for i, n in adj.items() if len(n) == 1), 0)
-    path, prev, cur = [start], None, start
+    path, prev, cur, seen = [start], None, start, set()
     while True:
         nxt = next((n for n in adj[cur] if n != prev and n not in path[-2:]), None)
-        if nxt is None or nxt == start:
+        if nxt is None or nxt == start or (cur, nxt) in seen:     # seen: going round without meeting the start
             break
+        seen.add((cur, nxt))
         path.append(nxt)
         prev, cur = cur, nxt
     closed = len(adj[start]) == 2 and start in adj[path[-1]]

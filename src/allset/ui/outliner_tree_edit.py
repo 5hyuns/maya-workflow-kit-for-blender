@@ -20,6 +20,7 @@ visibility column and Delete.
 import bpy
 from bpy.props import StringProperty
 
+from .. import after_steps
 from . import outliner_tree as tree
 
 
@@ -49,8 +50,9 @@ def rename_target(row):
     return None
 
 
-def rename(row, text):
-    """Rename what ``row`` = (kind, ob, sub) shows; returns the new name, None when nothing changed."""
+def rename(row, text, elsewhere='KEEP'):
+    """Rename what ``row`` = (kind, ob, sub) shows; returns the new name, None when nothing changed. ``elsewhere``:
+    what a joint does with a name used under another parent (``naming.rename_joint``)."""
     from ..operators import naming
     from . import input_line
     target = rename_target(row)
@@ -73,11 +75,17 @@ def rename(row, text):
     taken = {o.name for o in bpy.data.objects}
     if kind == 'JOINT':
         taken |= {b.name for b in bpy.data.objects[row[1]].data.bones}
-    name = naming.free_name(input_line.number_hash(name, taken - {target.name}), taken - {target.name})
+    name = input_line.number_hash(name, taken - {target.name})
+    if kind != 'JOINT':
+        name = naming.free_name(name, taken - {target.name})
     if name == target.name:
         return None
     old = target.name
-    target.name = name
+    if kind == 'JOINT':
+        if naming.rename_joint(target, name, elsewhere) == old:
+            return None
+    else:
+        target.name = name
     if kind == 'JOINT':
         ob = bpy.data.objects.get(row[1])
         key = ('B', ob.session_uid, old)
@@ -704,9 +712,9 @@ class ALLSET_MT_outliner_tree_sets(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("allset.create_set", text="Create Set")
+        after_steps.mark_row(layout.operator("allset.create_set", text="Create Set"))
         layout.operator("allset.menu_unavailable", text="Create Partition").item = "Outliner/Sets"
-        layout.operator("allset.create_quick_select_set", text="Create Quick Select Set...")
+        after_steps.mark_row(layout.operator("allset.create_quick_select_set", text="Create Quick Select Set..."))
         layout.separator()
         layout.menu(ALLSET_MT_outliner_tree_add_set.__name__)
         layout.menu(ALLSET_MT_outliner_tree_remove_set.__name__)

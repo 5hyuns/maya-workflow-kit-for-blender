@@ -935,8 +935,8 @@ MODE_KEYMAPS = {'OBJECT': "Object Mode", 'EDIT_MESH': "Mesh", 'POSE': "Pose", 'E
                 'EDIT_CURVE': "Curve", 'EDIT_SURFACE': "Curve", 'EDIT_LATTICE': "Lattice"}
 FORWARD_SKIP = ("allset.hold", "allset.tap_hold", "allset.cb_virtual_slider", "transform.", "view3d.",
                 "wm.call_menu_pie")
-# 3D View items that act on the selection, not on the view
-VIEW_ITEMS = ("view3d.copybuffer",)
+# 3D View items that act on the selection, not on the view: the menu items their keys run (Ctrl+C = Edit > Copy)
+VIEW_ITEMS = ("Edit/Copy",)
 # the graph's own view history keys (Maya: [ / ] and Alt+Z / Alt+Y step through the Hypergraph's view changes)
 VIEW_HISTORY_KEYS = {('LEFT_BRACKET', False): 'UNDO', ('RIGHT_BRACKET', False): 'REDO', ('Z', True): 'UNDO',
                      ('Y', True): 'REDO'}
@@ -977,7 +977,7 @@ def forward_item(context, event):
             if not _matches(kmi, event):
                 continue
             if name == "3D View":
-                if kmi.idname in VIEW_ITEMS:
+                if kmi.idname == "allset.menu_item" and getattr(kmi.properties, "item", "") in VIEW_ITEMS:
                     return kmi
                 continue
             if kmi.idname == "allset.tap_hold":

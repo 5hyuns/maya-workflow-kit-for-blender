@@ -7,8 +7,26 @@ buttons (in the header, or in the sidebar panel ``ALLSET_PT_time_slider``). Entr
 
 import bpy
 
+from .. import after_steps
 from .. import compat, i18n
 from .time_slider_view import playback_range
+
+
+def current_time_get(_wm):
+    scene = bpy.context.scene
+    return scene.frame_current if scene is not None else 0
+
+
+def current_time_set(_wm, value):
+    """A frame typed in the current time field (or dragged on it): the scene's current time, with the undo entry of
+    a time move (``time_undo.field_moved``)."""
+    from ..operators import time_undo
+    scene = bpy.context.scene
+    if scene is None:
+        return
+    start = scene.frame_float
+    scene.frame_current = value
+    time_undo.field_moved(scene, start)
 
 
 def draw_transport(layout, context, field=4.5, icons=1.0):
@@ -17,23 +35,24 @@ def draw_transport(layout, context, field=4.5, icons=1.0):
     if field > 0:
         row = layout.row()
         row.ui_units_x = field    # current time field width 90 px
-        row.prop(scene, "frame_current", text="")
+        # the kit's own field: a frame typed here is a time move like every other (``current_time_set``)
+        row.prop(bpy.context.window_manager, "allset_current_time", text="")
     row = layout.row(align=True)
     row.scale_x = icons
-    row.operator("screen.frame_jump", text="", icon='REW').end = False
-    row.operator("allset.frame_step", text="", icon='TRIA_LEFT_BAR').next = False
-    row.operator("allset.key_jump", text="", icon='PREV_KEYFRAME').next = False
+    after_steps.leave_repeat(row.operator("allset.range_jump", text="", icon='REW')).end = False
+    after_steps.leave_repeat(row.operator("allset.frame_step", text="", icon='TRIA_LEFT_BAR')).next = False
+    after_steps.leave_repeat(row.operator("allset.key_jump", text="", icon='PREV_KEYFRAME')).next = False
     # allset.play: playback started from the viewport (ui/playback_redraw.py: the shelf isn't redrawn every frame)
     if screen.is_animation_playing:
         row.scale_x = 2 * icons
-        row.operator("allset.play", text="", icon='PAUSE')
+        after_steps.leave_repeat(row.operator("allset.play", text="", icon='PAUSE'))
         row.scale_x = icons
     else:
-        row.operator("allset.play", text="", icon='PLAY_REVERSE').reverse = True
-        row.operator("allset.play", text="", icon='PLAY')
-    row.operator("allset.key_jump", text="", icon='NEXT_KEYFRAME').next = True
-    row.operator("allset.frame_step", text="", icon='TRIA_RIGHT_BAR').next = True
-    row.operator("screen.frame_jump", text="", icon='FF').end = True
+        after_steps.leave_repeat(row.operator("allset.play", text="", icon='PLAY_REVERSE')).reverse = True
+        after_steps.leave_repeat(row.operator("allset.play", text="", icon='PLAY'))
+    after_steps.leave_repeat(row.operator("allset.key_jump", text="", icon='NEXT_KEYFRAME')).next = True
+    after_steps.leave_repeat(row.operator("allset.frame_step", text="", icon='TRIA_RIGHT_BAR')).next = True
+    after_steps.leave_repeat(row.operator("allset.range_jump", text="", icon='FF')).end = True
 
 
 def has_slider_panel(space, area=None):

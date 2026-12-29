@@ -323,7 +323,8 @@ def test_tool_keys_copy_and_space_over_the_graph():
         assert kmi is not None and kmi.idname == "allset.tap_hold" and kmi.properties.binding == binding, (
             key, kmi and kmi.idname)
     kmi = hg.forward_item(ctx, ev("C", ctrl=True))
-    assert kmi is not None and kmi.idname == "view3d.copybuffer", kmi and kmi.idname
+    assert kmi is not None and (kmi.idname, kmi.properties.item) == ("allset.menu_item", "Edit/Copy"), (
+        kmi and kmi.idname)
     kmi = hg.forward_item(ctx, ev("T", ctrl=True))           # Ctrl+T: the Universal Manipulator's tool
     assert kmi is not None and kmi.idname == "wm.tool_set_by_id", kmi and kmi.idname
     for key, mods in (("FOUR", {}), ("ONE", {"ctrl": True}), ("X", {}), ("LEFT_BRACKET", {})):

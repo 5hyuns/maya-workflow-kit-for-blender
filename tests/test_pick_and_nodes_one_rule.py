@@ -274,7 +274,8 @@ def test_keys_that_g_does_not_repeat():
     assert rep.label(bpy.context) == before
     assert menu("Edit/Group") == {'FINISHED'}
     assert rep.label(bpy.context) != before and "Group" in rep.label(bpy.context)
-    for idname in rep.MENU_ONLY:
+    for idname in ("ALLSET_OT_grow_selection", "ALLSET_OT_shrink_selection", "ALLSET_OT_duplicate",
+                   "ALLSET_OT_group"):
         assert rep.repeatable(idname), (idname, "from the menu it is a command")
 
 

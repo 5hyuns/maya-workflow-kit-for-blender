@@ -120,7 +120,7 @@ def s_shift_q_done():
     C["meshes"] = {o.name for o in bpy.data.objects if o.type == 'MESH'}
     area, region = view3d()
     with bpy.context.temp_override(window=win(), area=area, region=region):
-        bpy.ops.allset.create('EXEC_DEFAULT', True, kind='CUBE')   # registered, like a menu click
+        bpy.ops.allset.menu_item(item="Create/Polygon Primitives/Cube", clicked=True)   # a click on the menu row
     C["target"] = Vector((3.0, 2.0, 0.0))
     x, y = screen_xy(C["target"])
     ev('MOUSEMOVE', 'NOTHING', x=x, y=y)

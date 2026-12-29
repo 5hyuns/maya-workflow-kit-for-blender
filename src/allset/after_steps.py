@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""What a finished Maya command leaves behind, the same from every entry: the name of its undo step (Maya's
-"Undo: <command>"), the record G / Edit > Repeat / Recent Commands repeats, and its line for Echo All Commands.
+"""What a finished Maya command leaves behind: the name of its undo step (Maya's "Undo: <command>") and its line
+for Echo All Commands, the same from every entry, and the record G / Edit > Repeat / Recent Commands repeats, which
+a menu, shelf, marking menu or hotbox item leaves and a hotkey does not (``repeat_maya.KEY_REPEATS`` names the
+commands whose key G repeats too).
 
 A menu, shelf, marking menu or hotbox item runs through ``marking.modal.run_action``, which names the step after the
-menu item and calls ``finished``. A key (or a button) runs the command's operator itself: ``route`` wraps the kit
+menu item and calls ``finished``. A key bound to the menu item itself (``allset.menu_item``) runs it the same way,
+as a key's run (``key_item``). A key, a kit menu row or a button runs the command's operator itself (a row or a
+button marks its run, ``RowEntry``, and leaves the record like a menu item; the buttons of the Time Slider, the
+Status Line, the Graph Editor's tangent row, the Script Editor's Clear icons and the Tool Settings' pivot Reset button
+leave what G repeats as it was, ``leave_repeat``): ``route`` wraps the kit
 operators that a menu item runs, so a run from outside a Maya command (undo depth 0, invoked) that finishes is
 matched to its menu item (``item_of``) and leaves the item's after-steps: Blender's own undo step of the operator is
-named after the item, and ``finished`` makes the same record and echo. A script call (``bpy.ops.allset.x()``) is not
-an entry: like in Maya, a command run by a script is not recorded.
+named after the item, and ``finished`` makes the same echo (and the record, for a key G repeats). A script call
+(``bpy.ops.allset.x()``) is not an entry: like in Maya, a command run by a script is not recorded.
 
 A tool, a modal or a hold key is not a one-shot command: its operator ends later (or never returns FINISHED from
 the call), so it leaves what it left before.
@@ -24,6 +30,26 @@ _ITEMS = {}               # operator idname -> [(menu path, props)], and "keys" 
 _as_key = [0]             # ``as_key`` is open
 _modal = set()            # pointers of routed operators whose invoke went modal (they end later, on their own)
 _running = [0]            # inside a routed call (an invoke that calls execute: one command)
+_key_item = [0]           # inside a menu item that a key runs (``key_item``) or a button that leaves G
+
+
+class RowEntry:
+    """Mixin of the menu command operators that a kit menu row or a panel button runs themselves (a Channel Box menu
+    row, a toolkit button): the row sets ``as_row`` (``mark_row``), so the run is known to be a click on a row
+    or a button and not a hotkey. Like a menu item, a row's command is what G repeats next (like Maya's Channel
+    Box menus and toolkit buttons)."""
+    as_row: bpy.props.BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
+
+
+def mark_row(props):
+    """``props`` of a drawn operator row or button (``layout.operator(...)``), marked as a row's run where the
+    operator takes the mark (``RowEntry``)."""
+    try:
+        if "as_row" in props.bl_rna.properties:
+            props.as_row = True
+    except (AttributeError, TypeError, ReferenceError):
+        pass
+    return props
 
 
 def label_of(path):
@@ -32,10 +58,18 @@ def label_of(path):
     return _label(("item", path), path)
 
 
-def finished(context, label, action, path, res, option=False, operator=None):
+def leave_repeat(props):
+    """``props`` of a drawn button whose run, like a hotkey's and like Maya's Time Slider, Status Line, Graph Editor
+    tangent, Script Editor Clear and Tool Settings pivot Reset buttons, leaves what G repeats as it was: nothing to set, the
+    name says what the button is."""
+    return props
+
+
+def finished(context, label, action, path, res, option=False, operator=None, key=False):
     """The outermost run of a Maya command returned ``res``: echo it (Echo All Commands) and record it for G.
     ``option``: its option box was opened (no record: Apply records the command with its values). ``operator``: the
-    key's operator instance that ran it, which Blender lists as registered after it finishes."""
+    operator instance that ran it as its own entry, which Blender lists as registered after it finishes. ``key``: a
+    hotkey ran it; like Maya, a key's run is recorded only where G repeats that key (``repeat_maya.record``)."""
     if not isinstance(res, set):
         return
     if 'FINISHED' in res:
@@ -43,7 +77,7 @@ def finished(context, label, action, path, res, option=False, operator=None):
         runner.echo_action(action)
     if not option and res & {'FINISHED', 'RUNNING_MODAL'}:
         from .operators import repeat_maya        # Maya G / Recent Commands
-        repeat_maya.record(label, action, path, context, operator=operator)
+        repeat_maya.record(label, action, path, context, operator=operator, key=key or bool(_key_item[0]))
 
 
 # --- the menu item of an operator run --------------------------------------------------------------------------------
@@ -130,6 +164,17 @@ def item_of(op, area_type=None):
     return next((p for p in found if any(p.startswith(m + "/") for m in modal._ITEMS["main"])), None)
 
 
+@contextmanager
+def leaving_repeat():
+    """A drawn button whose operator runs its command inside (an icon row button that runs an action) leaves what G
+    repeats as it was, like ``leave_repeat``: the command's undo step name and echo, and no new record for G."""
+    _key_item[0] += 1
+    try:
+        yield
+    finally:
+        _key_item[0] -= 1
+
+
 # --- a key's run -----------------------------------------------------------------------------------------------------
 
 @contextmanager
@@ -143,18 +188,37 @@ def as_key():
         _as_key[0] -= 1
 
 
-def _entry(op):
-    """Is this call of ``op`` an entry of its own (a key, a button): invoked, not inside a Maya command, not a
-    repeat by Blender?"""
-    from . import undo_steps
-    if _running[0] or undo_steps.depth() > 0:
-        return False
+@contextmanager
+def key_item(op):
+    """``allset.menu_item`` runs its item inside. When a key is what ran it (a key bound to the item: invoked, not a
+    click on a menu row, not inside a Maya command), the command it runs is a key's run for ``finished``: the item's
+    undo step name and echo, and no new record for G unless G repeats that key."""
+    on = int(bool(op.hotkey) and not op.clicked and _entry(op))
+    _key_item[0] += on
+    try:
+        yield
+    finally:
+        _key_item[0] -= on
+
+
+def invoked(op):
+    """Was ``op`` run the way a key or a button runs it (invoked, not a repeat by Blender), not called by a
+    script?"""
     if _as_key[0]:
         return True
     try:
         return bool(op.options.is_invoke) and not op.options.is_repeat
     except (AttributeError, ReferenceError):
         return False
+
+
+def _entry(op):
+    """Is this call of ``op`` an entry of its own (a key, a button): invoked, not inside a Maya command, not a
+    repeat by Blender?"""
+    from . import undo_steps
+    if _running[0] or undo_steps.depth() > 0:
+        return False
+    return invoked(op)
 
 
 def _done(op, context, res):
@@ -172,11 +236,8 @@ def _done(op, context, res):
     from .command_line import undo_text
     label = label_of(path)
     undo_text.operator_step(op, label)            # the step Blender pushes when the operator returns
-    if _class_name(op) in repeat_maya.MENU_ONLY:     # like Maya, these keys leave what G repeats as it was
-        from .command_line import runner
-        runner.echo_action(menu_map.MAP[path])
-        return
-    finished(context, label, menu_map.MAP[path], path, res, operator=op)
+    # a key's run, unless a row or a button says it ran the operator (``RowEntry``)
+    finished(context, label, menu_map.MAP[path], path, res, operator=op, key=not getattr(op, "as_row", False))
 
 
 def _wrap_execute(fn):

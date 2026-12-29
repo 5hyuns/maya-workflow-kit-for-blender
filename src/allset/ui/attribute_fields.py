@@ -101,9 +101,10 @@ class NumericField:
 
 
 class ChannelField:
-    """A Channel Box channel of one node shown as an AE text field (a kit deformer's Maya attribute): the drag reads
-    and writes the channel the way typing in the field and the Channel Box do (``channel_box.write_channel``, Auto
-    Key on the changed channel)."""
+    """A Channel Box channel of one node shown as an AE text field (a kit deformer's Maya attribute, a Translate /
+    Rotate / Scale a constraint drives): the drag reads and writes the channel the way typing in the field and the
+    Channel Box do (``channel_box.write_channel``, Auto Key on the changed channel). The value of a channel a
+    constraint drives alone is held while the drag runs and given on release (``cb_values.held_in_drag``)."""
 
     def __init__(self, ob, key):
         from . import channel_box
@@ -113,14 +114,19 @@ class ChannelField:
         if self.kind not in {'NONE', 'INT', 'LENGTH', 'ROTATION'}:
             raise ValueError('The field is not an editable number')
         self.owner, self.key = ob, key
+        from . import cb_values
+        self.starts = {(ob, key): cb_values.start_value(ob, key)}
+        self.held = cb_values.held_in_drag(self.starts)
 
     def read(self):
         from . import channel_box
+        if self.held:
+            return self.held[(self.owner, self.key)]
         return channel_box.get_value(self.owner, self.key)
 
     def writable(self):
         from . import channel_box
-        return (self.owner.is_editable and channel_box.has_channel(self.owner, self.key)
+        return (self.owner.id_data.is_editable and channel_box.has_channel(self.owner, self.key)
                 and not channel_box.is_locked(self.owner, self.key)
                 and channel_box.driver(self.owner, self.key) is None)
 
@@ -130,10 +136,16 @@ class ChannelField:
 
     def write(self, value):
         from . import channel_box
-        channel_box.write_channel(self.owner, self.key, value)
+        if self.held:
+            self.held[(self.owner, self.key)] = value
+        else:
+            channel_box.write_channel(self.owner, self.key, value)
 
     def confirm(self, context):
+        from . import cb_values
         from ..operators import auto_key
+        if self.held and not cb_values.write_held(self.held, self.starts):
+            return
         auto_key.key_channels(self.owner, [self.key], context.scene)
 
     def undoable(self):
@@ -177,7 +189,7 @@ def under_pointer(context):
         return None
     root, path, index = prop
     # Existing Channel Box fields own range selection and their field gestures.
-    from . import channel_box, maya_dock
+    from . import cb_values, channel_box, maya_dock
     role = maya_dock.area_role(context)
     channel_box_area = role == 'CHANNEL_BOX' or (role == 'STACK' and context.window_manager.allset_dock == 'CHANNEL_BOX')
     cell = channel_box.cell_key(path, root) if isinstance(root, bpy.types.Scene) else None
@@ -191,7 +203,8 @@ def under_pointer(context):
             if ob is not None and kind in {'LOC', 'ROT', 'SCALE'}:
                 if channel_box.is_locked(ob, key) or channel_box._non_euler_rot(ob, kind):
                     return None
-                return NumericField(ob, data_path, component)
+                return (ChannelField(ob, key) if cb_values.edited_as_shown(ob, key)
+                        else NumericField(ob, data_path, component))
     from .ae_rows import input_field_key, node_field_key
     if isinstance(root, bpy.types.Object):
         key = input_field_key(root, path)
@@ -203,7 +216,8 @@ def under_pointer(context):
         data_path, component, kind = channel_box.channel_path(key)
         if channel_box.is_locked(node, key) or channel_box._non_euler_rot(node, kind):
             return None
-        return NumericField(node, data_path, component)
+        return (ChannelField(node, key) if cb_values.edited_as_shown(node, key)
+                else NumericField(node, data_path, component))
     if path.startswith(('allset_history.', 'allset_creation.')) and path.endswith('_text'):
         return NodeField(context, path.rsplit('.', 1)[1][:-5])
     return NumericField(root, path, index)

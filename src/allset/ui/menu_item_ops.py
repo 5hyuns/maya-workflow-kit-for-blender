@@ -157,6 +157,11 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
         return text
 
     def execute(self, context):
+        from .. import after_steps
+        with after_steps.key_item(self):          # a key bound to this item: the command is a key's run
+            return self._run(context)
+
+    def _run(self, context):
         action = menu_map.MAP.get(self.item)
         if action is None:
             results.result(self, f"Maya: {self.item} has no Blender equivalent in Maya Workflow Kit yet")
@@ -169,8 +174,7 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             return bpy.ops.allset.menu_option_box('INVOKE_DEFAULT', True, item=self.item)    # a click on ❒
         if context.mode == 'EDIT_MESH' and self.item in menu_map.EDIT_MODE:     # component mode
             try:
-                return undo_steps.command(       # one undo step named after the item, like every entry
-                    _step_name(self.item), lambda: bpy.ops.allset.component_command('EXEC_DEFAULT', item=self.item))
+                return self._by_rule(context, lambda: bpy.ops.allset.component_command('EXEC_DEFAULT', item=self.item))
             except RuntimeError as ex:      # Blender's own refusal (Select > Similar with nothing selected ...)
                 from ..operators import maya_errors
                 maya_errors.report_nested(self, ex)
@@ -180,8 +184,7 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             self.report({'WARNING'}, rule)
             return {'CANCELLED'}
         if rule:
-            return undo_steps.command(
-                _step_name(self.item), lambda: bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', item=self.item))
+            return self._by_rule(context, lambda: bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', item=self.item))
         s = menu_map.spec(self.item)
         if s[0] == "op" and not op_polls(s[1]):
             self.report({'WARNING'}, maya_warning(self.item, s[1]))
@@ -194,6 +197,18 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             maya_errors.report_nested(self, ex)       # a Maya Error stays an Error (#152)
             return {'CANCELLED'}
         return {'FINISHED'}
+
+    def _by_rule(self, context, run):
+        """The item's command by its component-mode or whole-object rule: one undo step named after the item, like
+        every entry, and, when this is the outermost run (a click on the menu row, a key bound to the item), the
+        echo and the G record that a marking menu or shelf entry of the item leaves."""
+        outer = undo_steps.depth() == 0
+        label = _step_name(self.item)
+        res = undo_steps.command(label, run)
+        if outer:
+            from .. import after_steps
+            after_steps.finished(context, label, ("item", self.item), self.item, res)
+        return res
 
 
 def _step_name(path):

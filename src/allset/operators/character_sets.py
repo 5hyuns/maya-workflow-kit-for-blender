@@ -22,6 +22,7 @@ picked (6).
 import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
+from .. import after_steps
 from .. import results
 from .naming import next_number
 
@@ -285,7 +286,7 @@ def key_current(context, keytype='KEYFRAME'):
 
 # --- operators ---------------------------------------------------------------------------------------
 
-class ALLSET_OT_character_create(bpy.types.Operator):
+class ALLSET_OT_character_create(after_steps.RowEntry, bpy.types.Operator):
     """Make a character set of the selected objects' keyable channels (not Scale / Visibility) and make it current"""
     bl_idname = "allset.character_create"
     bl_label = "Create Character Set"
@@ -340,7 +341,7 @@ class ALLSET_OT_character_create(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class ALLSET_OT_character_edit(bpy.types.Operator):
+class ALLSET_OT_character_edit(after_steps.RowEntry, bpy.types.Operator):
     """Add the Channel Box's selected channels to (or remove them from) the current character set"""
     bl_idname = "allset.character_edit"
     bl_label = "Edit Character Set"
@@ -534,7 +535,7 @@ class ALLSET_PT_character_editor(bpy.types.Panel):
                               depress=ks == cur)
             op.name = ks.bl_label
         row = lay.row(align=True)
-        row.operator(ALLSET_OT_character_create.bl_idname, text="Create Character Set")
+        after_steps.mark_row(row.operator(ALLSET_OT_character_create.bl_idname, text="Create Character Set"))
         if cur is None:
             return
         box = lay.box()
@@ -548,8 +549,8 @@ class ALLSET_PT_character_editor(bpy.types.Panel):
         if not cur.paths:
             mcol.label(text="(no attributes)")
         r = box.row(align=True)
-        r.operator(ALLSET_OT_character_edit.bl_idname, text="Add Selected").add = True
-        r.operator(ALLSET_OT_character_edit.bl_idname, text="Remove Selected").add = False
+        after_steps.mark_row(r.operator(ALLSET_OT_character_edit.bl_idname, text="Add Selected")).add = True
+        after_steps.mark_row(r.operator(ALLSET_OT_character_edit.bl_idname, text="Remove Selected")).add = False
 
 
 class ALLSET_OT_character_editor(bpy.types.Operator):

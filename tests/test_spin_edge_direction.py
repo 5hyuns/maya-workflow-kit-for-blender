@@ -62,9 +62,9 @@ def test_keys_and_marking_menu_match_the_menu():
     back = mm["Edit Mesh/Spin Edge Backward"][1]["use_ccw"]
     assert fwd is True and back is False
     km = kit.maya_kc().keymaps["Mesh"]
-    keys = {it.type: it.properties.use_ccw for it in km.keymap_items
-            if it.idname == "mesh.edge_rotate" and it.ctrl and it.alt and not it.shift}
-    assert keys == {'RIGHT_ARROW': fwd, 'LEFT_ARROW': back}, keys
+    keys = {it.type: it.properties.item for it in km.keymap_items          # the keys run the menu items
+            if it.idname == "allset.menu_item" and it.ctrl and it.alt and not it.shift}
+    assert keys == {'RIGHT_ARROW': "Edit Mesh/Spin Edge Forward", 'LEFT_ARROW': "Edit Mesh/Spin Edge Backward"}, keys
     menus = import_module(kit.MODULE + ".marking.menus")
     found = {}
 

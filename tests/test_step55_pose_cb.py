@@ -322,7 +322,7 @@ def test_outliner_joint_rows_and_click():
     assert tree.active_row(bpy.context, rs) == 1
     tree.select_row(bpy.context, rs, 2, 'TOGGLE')
     assert [pb.name for pb in cb.targets()] == ["joint3", "joint2"]
-    tree.select_row(bpy.context, rs, 0, 'RANGE', anchor=tree.active_row(bpy.context, rs))
+    tree.press_row(bpy.context, rs, 0, shift=True)           # Shift: joint1 is added to the picked joint2, joint3
     assert {pb.name for pb in cb.targets()} == {"joint1", "joint2", "joint3"}
     assert tree_edit.rename(('JOINT', arm.name, "joint3"), "wrist") == "wrist"     # rename = bone name
     assert "wrist" in arm.data.bones

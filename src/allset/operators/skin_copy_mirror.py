@@ -389,6 +389,7 @@ class ALLSET_OT_copy_vertex_weights(bpy.types.Operator):
     """Maya Copy Vertex Weights: remember the active vertex's joint weights"""
     bl_idname = "allset.copy_vertex_weights"
     bl_label = "Copy Vertex Weights"
+    ui_only = True      # changes no scene data: no undo step from the menu item either, like Maya
 
     @classmethod
     def poll(cls, context):
