@@ -25,6 +25,7 @@ the modifier its Hook's rest matrix (after it changes: a new base, Freeze Transf
 import bpy
 
 from .. import compat
+from .frame_state import now, tag
 
 GROUP = ".Allset ffd Inside"        # leading dot: hidden in node menus
 VERSION_PROP = "allset_ffd_inside_version"
@@ -85,7 +86,7 @@ def follow(ob):
         if b is None:                       # made before the base was kept: where its Hook puts it now
             set_base(md.object, ob.matrix_world @ hk.matrix_inverse.inverted_safe())
             continue
-        want = b.inverted_safe() @ ob.matrix_world
+        want = b.inverted_safe() @ now(ob).matrix_world
         if not _close(hk.matrix_inverse, want):
             from .. import update_summary
             update_summary.wrote()
@@ -93,7 +94,7 @@ def follow(ob):
             done = True
     if done:
         sync(ob)
-        ob.update_tag()
+        tag(ob)
     return done
 
 
@@ -237,7 +238,7 @@ def _write(gn, hk, group):
             compat.gn_input_set(gn, key, value)
             done = True
     if done:
-        gn.id_data.update_tag()
+        tag(gn.id_data)
     return done
 
 

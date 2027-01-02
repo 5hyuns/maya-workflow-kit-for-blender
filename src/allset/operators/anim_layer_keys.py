@@ -9,6 +9,7 @@ anim_layer_tracks and anim_layer_members.
 import bpy
 
 from .. import compat
+from . import key_scope
 from .anim_layer_members import bone_path, target_layer
 from .anim_layer_tracks import BASE, _evaluate, _fcurve, is_scale, layers, _leaf, MARK, _slot, _strip, strip_weight, tracks
 
@@ -157,6 +158,7 @@ def below_value(ob, path, index, frame, ev=None):
     return default if v is None else v
 
 
+@key_scope.selection_kept()
 def key(ob, path, index, frame=None, value=None, scene=None, layer=None):
     """Key channel (``path``, ``index``) of ``ob`` on the selected layer (or ``layer``) so the result is ``value``
     (default: the displayed value). A quaternion (``rotation_quaternion``) is keyed whole whatever ``index``.
@@ -238,6 +240,7 @@ def compose_quaternion(steps, start):
     return acc
 
 
+@key_scope.selection_kept()
 def key_quaternion(ob, path, frame, value=None, scene=None, layer=None):
     """Key a quaternion channel (all four curves) on ``layer`` (default: the selected one) so the result is ``value``
     (default: the displayed rotation)."""

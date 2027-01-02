@@ -51,9 +51,11 @@ class _ChannelAction:
     def execute(self, context):
         count = 0
         nodes = key_targets(context, make=self.keys == 'SET') if self.keys else targets(context)
-        for ob in nodes:
-            for key in self.channel_keys(context, ob):
-                count += bool(self.act(context, ob, key))
+        from ..operators import key_scope
+        with key_scope.selection_kept(nodes):
+            for ob in nodes:
+                for key in self.channel_keys(context, ob):
+                    count += bool(self.act(context, ob, key))
         results.result(self, f"{self.bl_label}: {count} channel(s)")
         return {'FINISHED'}
 

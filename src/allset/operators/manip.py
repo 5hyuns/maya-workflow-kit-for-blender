@@ -58,6 +58,13 @@ def move_pivot(axes, button):
     return {'FINISHED'} if res & {'RUNNING_MODAL', 'FINISHED'} else {'CANCELLED'}
 
 
+def handle_pivot_edit(context):
+    """D / Insert edit the pivot of a deformer's handle: a middle drag runs as the kit's own pivot drag, which keeps
+    the deformed points in place at every step (Blender's move takes them along until the drag ends)."""
+    from . import freeze, pivot
+    return pivot.pivot_mode(context) and any(freeze.handle_hooks(ob) for ob in context.selected_objects)
+
+
 def _edit_meshes(context):
     return [ob for ob in context.objects_in_mode_unique_data if ob.type == 'MESH']
 
@@ -725,6 +732,9 @@ class ALLSET_OT_manip_mmb(bpy.types.Operator):
             # Maya: a middle drag while the pivot is edited moves the pivot along the active handle (any tool)
             handle = HANDLES.get('TRANSLATE') or {}
             return move_pivot(handle.get("constraint_axis", (False, False, False)), 'MIDDLEMOUSE')
+        if self.mode == 'TRANSLATE' and handle_pivot_edit(context):
+            handle = HANDLES.get('TRANSLATE') or {}
+            return move_pivot(handle.get("constraint_axis", (False, False, False)), 'MIDDLEMOUSE')
         from . import snap_align
         snap_align.apply_tool(context.scene.tool_settings, self.mode)   # per-tool Step Snap
         kwargs = {"release_confirm": True}
@@ -1265,7 +1275,7 @@ class ALLSET_OT_manip_mmb_auto(bpy.types.Operator):
         return context.area is not None and context.area.type == 'VIEW_3D' and context.region_data is not None
 
     def invoke(self, context, event):
-        self._pivot = component_pivot_edit(context)
+        self._pivot = component_pivot_edit(context) or (self.mode == 'TRANSLATE' and handle_pivot_edit(context))
         dirs, otype = axis_dirs(context, 'TRANSLATE' if self._pivot else self.mode)
         if dirs is None:
             return {'PASS_THROUGH'}

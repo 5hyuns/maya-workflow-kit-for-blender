@@ -364,11 +364,13 @@ def run_pending(key, refs=(0, 0, 0)):
     area = live_refs.area(refs[1], win) if win is not None else None
     region = live_refs.region(area, refs[2])
     override = {k: v for k, v in (("window", win), ("area", area), ("region", region)) if v is not None}
+    from ..operators import command_warnings
     try:
-        with bpy.context.temp_override(**override):
+        with bpy.context.temp_override(**override), command_warnings.heard():
             bpy.ops.allset.shelf_button(shelf=shelf, index=index)
-    except RuntimeError as ex:
-        print(f"Shelf button: {ex}")
+    except RuntimeError as ex:        # the button's own error report: a timer's call raises it instead of showing it
+        from ..operators import maya_errors
+        command_warnings.show(maya_errors.error_texts(ex) or [str(ex).strip()], 'ERROR')
 
 
 class ALLSET_OT_shelf_button(bpy.types.Operator):

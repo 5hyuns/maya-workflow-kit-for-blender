@@ -364,8 +364,9 @@ def _polyline_points(curve, space):
     """[[point, ...] per spline] of ``curve``'s evaluated points in the space ``space`` (a matrix: curve object ->
     that space), uniform in parameter like the node group's Resample Curve (Evaluated)."""
     from . import curves_maya, curves_math
+    from .frame_state import now
     out = []
-    for sp in curve.data.splines:
+    for sp in now(curve.data).splines:
         mc = curves_maya.read_spline(sp, space)
         if sp.type == 'POLY':
             out.append([Vector(p) for p in mc.cvs])
@@ -391,11 +392,13 @@ def moved_points(ob, md, pts, weights):
     curve, base = get(md, "Wire"), get(md, "Base Wire")
     if curve is None or base is None or curve.type != 'CURVE' or base.type != 'CURVE':
         return list(pts)
-    inv = ob.matrix_world.inverted_safe()
-    be = _edges(_polyline_points(base, inv @ base.matrix_world))
-    we = _edges(_polyline_points(curve, inv @ curve.matrix_world))
+    from .frame_state import modifier, now
+    inv = now(ob).matrix_world.inverted_safe()
+    be = _edges(_polyline_points(base, inv @ now(base).matrix_world))
+    we = _edges(_polyline_points(curve, inv @ now(curve).matrix_world))
     if not be or len(be) != len(we):
         return list(pts)
+    md = modifier(md)
     dropoff0 = float(get(md, "Dropoff Distance"))
     rotation, envelope = float(get(md, "Rotation")), float(get(md, "Envelope"))
     knots = [0.0] + [float(get(md, f"Locator {i} Param")) for i in range(1, LOCATOR_SLOTS + 1)] + [1.0]

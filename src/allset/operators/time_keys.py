@@ -21,7 +21,7 @@ from .. import after_steps
 from .. import results
 from .. import undo_steps
 from .. import i18n
-from . import saved_options, time_undo
+from . import key_scope, saved_options, time_undo
 from .key_nodes import (_cb, editable, _in, keys_in, may_edit, _move, node_fcurves, nodes, prefix, slider_fcurves,  # noqa: F401
                         slider_times, time_range, without_deformer_curves)
 from .key_scope import (_CLIPBOARD, copy_scope, CurveRef, delete_scope, drop_empty, EPS, KeyScope,  # noqa: F401
@@ -244,10 +244,12 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
     if animated_only:
         cb = _cb()
         count = 0
-        for node in shape_key_nodes(context, True):
-            for key in selection_keys(node, context, shape=True):
-                if cb.is_keyable(node, key) and animated(node, key):
-                    count += bool(cb.keyframe(node, key, keytype))
+        targets = shape_key_nodes(context, True)
+        with key_scope.selection_kept(targets):
+            for node in targets:
+                for key in selection_keys(node, context, shape=True):
+                    if cb.is_keyable(node, key) and animated(node, key):
+                        count += bool(cb.keyframe(node, key, keytype))
         return count
     if not channels and scene.keying_sets.active is not None:
         # Maya: with a current character set, S, Key > Set Key and Set Breakdown Key key that character's attributes
@@ -266,33 +268,37 @@ def set_key(context, breakdown=False, channels="", animated_only=False):
         # a deformer node picked by name: its keyable attributes; it has no translate / rotate / scale
         ob, keys = led
         cb = _cb()
-        return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for k in keys)
+        with key_scope.selection_kept([ob]):
+            return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for k in keys)
     from . import creation_keys
     alone = creation_keys.lead_keys(context)
     if alone:
         # a creation node picked by name (select polyCube1): its keyable attributes, its object's channels not
         cb = _cb()
-        return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for ob, keys in alone for k in keys)
+        with key_scope.selection_kept([ob for ob, _keys in alone]):
+            return 0 if channels else sum(bool(cb.keyframe(ob, k, keytype)) for ob, keys in alone for k in keys)
     only = CHANNEL_SETS.get(channels)
     from ..ui import cb_channels
     cb = _cb()
     count = 0
-    for node in shape_key_nodes(context, True):
-        # Channel Box Sync Selection in Graph Editor on: S keys the selected channels (as in Maya)
-        synced = None if only is not None else cb_channels.synced_keys(context, node)
-        if synced is not None:
-            keys = synced
-        elif only is not None:
-            # the group's channels by name, whatever their keyable flag (setKeyframe -attribute translate)
-            keys = [k for k in only if cb.has_channel(node, k)]
-        else:
-            # the attributes of the deformer and blendShape nodes open in the Channel Box (#339) and of the nodes picked
-            # beside it, on every node that has the same deformer (like a typed value); Set Breakdown Key also keys
-            # the shape's keyable attributes (Maya -shape 1: a camera's Focal Length), S and Set Key don't
-            keys = selection_keys(node, context, shape=breakdown)
-        for key in keys:
-            if only is not None or cb.is_keyable(node, key):
-                count += bool(cb.keyframe(node, key, keytype))      # a locked channel takes no key (cb_values)
+    targets = shape_key_nodes(context, True)
+    with key_scope.selection_kept(targets):
+        for node in targets:
+            # Channel Box Sync Selection in Graph Editor on: S keys the selected channels (as in Maya)
+            synced = None if only is not None else cb_channels.synced_keys(context, node)
+            if synced is not None:
+                keys = synced
+            elif only is not None:
+                # the group's channels by name, whatever their keyable flag (setKeyframe -attribute translate)
+                keys = [k for k in only if cb.has_channel(node, k)]
+            else:
+                # the attributes of the deformer and blendShape nodes open in the Channel Box (#339) and of the nodes
+                # picked beside it, on every node that has the same deformer (like a typed value); Set Breakdown Key
+                # also keys the shape's keyable attributes (Maya -shape 1: a camera's Focal Length), S and Set Key don't
+                keys = selection_keys(node, context, shape=breakdown)
+            for key in keys:
+                if only is not None or cb.is_keyable(node, key):
+                    count += bool(cb.keyframe(node, key, keytype))      # a locked channel takes no key (cb_values)
     return count
 
 
@@ -327,10 +333,11 @@ def paste_keys(context, frame, span=None):
     order. ``span`` (first, last frame of the range picked in the Time Slider): the keys take the place of the keys in
     the range's frame cells (``_in``), what was copied stretched or squeezed onto the range's times
     (``slider_times``), like Maya; a pasted key can land between two frames."""
-    if span is None:
-        return paste_scope(context, frame=frame)
-    start, end = slider_times(*span)
-    return paste_scope(context, time_range="Start/End", start=start, end=end, method="Replace", picked=True)
+    with key_scope.selection_kept(nodes(context)):
+        if span is None:
+            return paste_scope(context, frame=frame)
+        start, end = slider_times(*span)
+        return paste_scope(context, time_range="Start/End", start=start, end=end, method="Replace", picked=True)
 
 
 def _find_curve(node, path, index):
@@ -516,9 +523,10 @@ class ALLSET_OT_time_keys(after_steps.RowEntry, bpy.types.Operator):
         elif act == "CUT":
             n = copy_keys(context, a, b)
             delete_keys(context, a, b)
+        elif act == "PASTE" and self.time_range == 'ALL':
+            n = key_scope.paste_menu(context)       # at the current time, whatever range is picked
         elif act == "PASTE":
-            # the Key menu's Paste Keys: at the current time, whatever range is picked
-            n = paste_keys(context, frame, (a, b) if b > a and self.time_range == 'SLIDER' else None)
+            n = paste_keys(context, frame, (a, b) if b > a else None)
         elif act == "DELETE":
             n = delete_keys(context, a, b)
             context.window_manager.allset_time_range_on = False     # Maya: the highlight goes with the keys

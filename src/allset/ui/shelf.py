@@ -157,7 +157,13 @@ class ALLSET_OT_shelf_slot(bpy.types.Operator):
         cur, b = slot_button(context, self.slot)
         if b is None:
             return {'CANCELLED'}
-        return bpy.ops.allset.shelf_button('INVOKE_DEFAULT', shelf=cur, index=b[0])
+        from ..operators import command_warnings, maya_errors
+        try:
+            with command_warnings.heard():
+                return bpy.ops.allset.shelf_button('INVOKE_DEFAULT', shelf=cur, index=b[0])
+        except RuntimeError as ex:      # the button's own Error
+            maya_errors.report_nested(self, ex)
+            return {'CANCELLED'}
 
 
 def _space_of(region):

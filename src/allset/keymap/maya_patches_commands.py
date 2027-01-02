@@ -5,15 +5,9 @@ render. Run by ``maya_patches.apply`` in ``PATCHES`` order; shared state: ``maya
 line of ``$S\\presets\\keyconfig\\keymap_data\\industry_compatible_data.py``.
 """
 
+from . import global_keys
 from .patch import make_event
 from .maya_patches_base import PICK_WALK_KEYS, UV_KM, VIEW3_SHADOWS, _add
-
-
-# Editors / modes whose own Ctrl+G, P or Shift+P run before the Screen copies of Group / Parent / Unparent (they keep
-# them).
-GLOBAL_GROUP_SHADOWS = ("Object Mode", "Outliner", "Pose", "Armature", "Node Editor", "Dopesheet", "NLA Editor",
-                        "Text Generic", "Sequencer", "Animation Channels", "Grease Pencil Edit Mode", "Clip",
-                        "Mask Editing")
 
 
 # --- 3. Ctrl+G group --------------------------------------------------------
@@ -31,9 +25,8 @@ def patch_group(kd):
     # Component mode: Ctrl+G runs Edit > Group there (the menu item's component-mode rule)
     _add(kd, "Mesh", "allset.component_command", make_event("G", ctrl=True), {"item": "Edit/Group"},
          shadows=("Screen",))
-    # Maya's Ctrl+G works wherever the mouse is (a view's menu bar or tool bar, the Channel Box, the Shelf): the same
-    # item in Screen, run where no editor binds Ctrl+G itself (#681)
-    _add(kd, "Screen", "allset.group", make_event("G", ctrl=True), shadows=GLOBAL_GROUP_SHADOWS + ("Mesh",))
+    # Maya's Ctrl+G works wherever the mouse is (a view's menu bar or tool bar, the Channel Box, the Shelf)
+    global_keys.add(kd, "Group")
 
 
 # --- 8. Arrow-key pick-walk (object mode) -----------------------------------
@@ -107,9 +100,8 @@ def patch_concepts(kd):
     _add(kd, "Mesh", "allset.component_command", make_event("P"), {"item": "Edit/Parent"}, shadows=("Screen",))
     _add(kd, "Mesh", "allset.component_command", make_event("P", shift=True), {"item": "Edit/Unparent"},
          shadows=("Screen",))
-    # ... and like Ctrl+G with the mouse anywhere else, where no editor binds P / Shift+P itself (#681)
-    _add(kd, "Screen", "allset.parent", make_event("P"), shadows=GLOBAL_GROUP_SHADOWS + ("Mesh",))
-    _add(kd, "Screen", "allset.unparent", make_event("P", shift=True), shadows=GLOBAL_GROUP_SHADOWS + ("Mesh",))
+    # ... and like Ctrl+G with the mouse anywhere else
+    global_keys.add(kd, "Parent", "Unparent")
     # Ctrl+D: Maya Duplicate = in place, subtree, Maya names; IC
     # duplicate_move would name the copy pCube1.001 and start a move.
     kd.remove("Object Mode", "object.duplicate_move", type="D", ctrl=True)
@@ -451,7 +443,7 @@ def patch_repeat(kd):
 def patch_blender_render(kd):
     _add(kd, "Screen", "render.render", make_event("F12"), {"use_viewport": True},
          shadows=("Object Mode", "Mesh", UV_KM, "Image"))   # Maya's F12 UV mask wins in the 3D View / UV Editor
-    # the UV Editor's F12 itself: keymap/maya_patches_mesh.py UV_EDITOR_COMPONENT_KEYS
+    # the UV Editor's F12 itself: keymap/global_keys.py
     _add(kd, "Screen", "render.render", make_event("F12", ctrl=True), {"animation": True, "use_viewport": True})
 
 

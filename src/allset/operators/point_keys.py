@@ -23,7 +23,7 @@ import bmesh
 import bpy
 from bpy.app.handlers import persistent
 
-from . import playback_maya, point_key_guard
+from . import key_scope, playback_maya, point_key_guard
 
 COMPONENT_MODES = {'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'}
 TYPES = {'MESH', 'CURVE', 'SURFACE', 'LATTICE'}
@@ -95,27 +95,29 @@ def key_points(context, keytype='KEYFRAME'):
     from . import graph_key_menu
     frame = context.scene.frame_current
     count = 0
-    for ob in component_objects(context):
-        paths = point_paths(ob)
-        if not paths:
-            continue
-        if ob.type == 'MESH':
-            ob.update_from_editmode()       # the edit copy -> the mesh, so the keys read the shown positions
-            point_key_guard.before_keying(ob.data)
-        data = ob.data
-        keyed = []
-        for path, index in paths:
-            try:
-                ok = data.keyframe_insert(path, index=index, frame=frame, keytype=keytype)
-            except (TypeError, RuntimeError):
-                ok = False
-            if ok:
-                keyed.append((path, index))
-                count += 3 if index < 0 else 1
-        if keyed:
-            graph_key_menu.after_inserts(data, keyed, frame)
-        if ob.type == 'MESH':
-            point_key_guard.after_keying(data)
+    objects = component_objects(context)
+    with key_scope.selection_kept(objects):
+        for ob in objects:
+            paths = point_paths(ob)
+            if not paths:
+                continue
+            if ob.type == 'MESH':
+                ob.update_from_editmode()       # the edit copy -> the mesh, so the keys read the shown positions
+                point_key_guard.before_keying(ob.data)
+            data = ob.data
+            keyed = []
+            for path, index in paths:
+                try:
+                    ok = data.keyframe_insert(path, index=index, frame=frame, keytype=keytype)
+                except (TypeError, RuntimeError):
+                    ok = False
+                if ok:
+                    keyed.append((path, index))
+                    count += 3 if index < 0 else 1
+            if keyed:
+                graph_key_menu.after_inserts(data, keyed, frame)
+            if ob.type == 'MESH':
+                point_key_guard.after_keying(data)
     return count
 
 
@@ -197,13 +199,14 @@ def key_changed_points(ob, frame, moved, eps=1e-5):
         ob.update_from_editmode()       # the edit copy -> the mesh, so the keys read the shown positions
     data = ob.data
     done = []
-    for path, index, v in todo:
-        try:
-            ok = data.keyframe_insert(path, index=index, frame=frame)
-        except (TypeError, RuntimeError):
-            ok = False
-        if ok:
-            done.append((path, index, v))
+    with key_scope.selection_kept([ob]):
+        for path, index, v in todo:
+            try:
+                ok = data.keyframe_insert(path, index=index, frame=frame)
+            except (TypeError, RuntimeError):
+                ok = False
+            if ok:
+                done.append((path, index, v))
     if done:
         graph_key_menu.after_inserts(data, [(path, index) for path, index, _v in done], frame)
     return done

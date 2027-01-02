@@ -9,6 +9,8 @@ mixed motion, and ``make_curves`` turns it into F-curves. ``point_key_guard`` de
 
 import numpy as np
 
+from . import key_scope
+
 NAME = ".allset_point_key"          # attributes: NAME.<key>, NAME.<key>l and NAME.<key>r (value, left, right handle)
 TIMES = "allset_point_key_times"    # on the mesh: the key times the attributes are for
 SAME_FRAME = 1e-3
@@ -54,6 +56,7 @@ def copy_curve(fc, target, path):
                      "handle_right_type", "handle_left", "handle_right"):
             setattr(b, name, getattr(a, name))
     new.update()
+    key_scope.select_picks(new, None)
     return new
 
 
@@ -172,5 +175,6 @@ def make_curves(me, bm, numbers, curves, collection):
                         setattr(kp, name, v)
                     kp.handle_left, kp.handle_right = (look.left[0], left), (look.right[0], right)
             fc.update()
+            key_scope.select_picks(fc, None)
             made.append((fc, like))
     return out

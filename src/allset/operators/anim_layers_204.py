@@ -30,6 +30,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, StringProperty
 
 from . import anim_layers as al
+from . import key_scope
 from .. import i18n
 
 EXTRACT = "_extract"
@@ -205,6 +206,7 @@ def static(ob, act, path, index, frame, value):
     kp = fc.keyframe_points.insert(frame, value, options={'FAST'})
     kp.interpolation = 'CONSTANT'
     fc.update()
+    key_scope.select_picks(fc, None)
     return fc
 
 
@@ -220,6 +222,7 @@ def _copy_keys(src, dst):
         a.easing = b.easing
     dst.extrapolation = src.extrapolation
     dst.update()
+    key_scope.select_picks(dst, None)
 
 
 def copy_base(scene):
@@ -483,7 +486,8 @@ class ALLSET_OT_anim_layer_key_weight(bpy.types.Operator):
 
     def execute(self, context):
         # Maya: no layer selected = nothing; the kit always has a selected layer
-        key_weight(context.scene, _names(context.scene, self.layer), None if self.current else self.weight)
+        with key_scope.selection_kept():
+            key_weight(context.scene, _names(context.scene, self.layer), None if self.current else self.weight)
         return {'FINISHED'}
 
 

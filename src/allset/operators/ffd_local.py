@@ -27,6 +27,8 @@ import math
 
 import bpy
 
+from . import frame_state
+
 MARK = "allset_ffd_local"          # on the lattice data: the kit keeps its interpolation to these values
 VERSION = 1
 LIMITS = (2, 30)
@@ -106,14 +108,14 @@ def apply(lob):
         lat[MARK] = VERSION
     for axis in AXES:
         try:
-            n = clamp(lob.get(prop(axis), DEFAULT))
+            n = clamp(frame_state.now(lob).get(prop(axis), DEFAULT))
         except (TypeError, ValueError):
             n = DEFAULT
         want = interpolation(n, getattr(lat, _POINTS[axis]))
         if getattr(lat, _INTERP[axis]) != want:
             update_summary.wrote()
             setattr(lat, _INTERP[axis], want)
-            lob.update_tag()
+            frame_state.tag(lob)
 
 
 def adopt(lob):
@@ -171,8 +173,10 @@ def upgrade():
 
 
 @bpy.app.handlers.persistent
-def _on_update(*_args):
-    sync_all()
+def _on_update(_scene=None, depsgraph=None):
+    if not frame_state.waits(depsgraph):
+        with frame_state.reading(depsgraph):
+            sync_all()
 
 
 @bpy.app.handlers.persistent
@@ -188,6 +192,7 @@ def register_handlers():
         lst = getattr(bpy.app.handlers, attr)
         if fn not in lst:
             lst.append(fn)
+    frame_state.follow(sync_all)
 
 
 def unregister_handlers():
@@ -195,3 +200,4 @@ def unregister_handlers():
         lst = getattr(bpy.app.handlers, attr)
         if fn in lst:
             lst.remove(fn)
+    frame_state.leave(sync_all)

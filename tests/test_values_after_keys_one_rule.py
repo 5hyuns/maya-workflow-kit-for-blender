@@ -165,8 +165,6 @@ OPEN = {
     "the value set by a script": "a value set with setAttr stays after a cut, like one typed in the Channel Box",
     "one key left by a cut": "a range cut down to one key of Translate Y, a value typed without a key, then a "
                              "paste into Translate Y's curve as well: a channel whose keys changed reads its curve",
-    "Dope Sheet Paste": "one copied curve pasted in the Dope Sheet goes to the object's other curves as well, so "
-                        "Translate Y gets a key too and reads it",
     "hidden, Visibility without a key": "Blender reads a hidden object's curves only when its visibility is animated: "
                                         "Translate X goes on reading the value it had after its key went",
     "Paste Keys Options, Start/End, Replace and Insert": "keys that land after the End time are pasted too",
@@ -373,10 +371,9 @@ def test_a_paste_at_one_frame_leaves_the_other_channel_s_value():
             _auto_looks()
             bpy.context.scene.allset_auto_key = False
             got = (_x_keys(), _x(), _y(), _y_keys())
-            y, keys = (1.0, [1.0, 10.0, 20.0]) if name in OPEN else (KEPT, [1.0, 20.0])
             # the Channel Box's Paste joins the pasted key to the curve: it takes the curve's 2 there
             x = 2.0 if name == "Channel Box Paste Selected" else 1.0
-            if got != ([(1.0, 1.0), (10.0, x), (20.0, 3.0)], [x], [y], [keys]):
+            if got != ([(1.0, 1.0), (10.0, x), (20.0, 3.0)], [x], [KEPT], [[1.0, 20.0]]):
                 bad.append((name, auto, got))
     hs.reset()
     assert not bad, bad

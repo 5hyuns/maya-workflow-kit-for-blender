@@ -167,9 +167,16 @@ class ALLSET_OT_menu_option_box(bpy.types.Operator):
         kind = option_kind(props.item)
         if kind == "tool":
             return f"{label}: the tool and its Tool Settings"
+        if menu_map.is_switch(props.item):
+            return f"{label} Options"
         return f"{label} Options: run, then its settings (Adjust Last Operation)"
 
     def execute(self, context):
+        from ..operators import command_warnings
+        with command_warnings.heard():
+            return self._run(context)
+
+    def _run(self, context):
         action = menu_map.MAP.get(self.item)
         if action is None:
             results.result(self, f"Maya: {self.item} has no Blender equivalent in Maya Workflow Kit yet")
@@ -220,6 +227,8 @@ def option_kind(path):
         return "tool"
     if kind in ("menu", "pie"):
         return "menu"
+    if menu_map.is_switch(path):
+        return "generic"          # nothing to adjust, and a run would turn the setting back
     if target in ("render.render", "allset.render"):
         return "generic"          # Blender's render reads Render Settings; it has no options of its own to adjust
     mod, name = target.split(".")

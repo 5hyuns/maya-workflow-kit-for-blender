@@ -479,10 +479,13 @@ class Channel:
         """The key at the frame (inserted on the first real move when the curve has none there)."""
         kp = self._key()
         if kp is None:
+            from . import key_scope
+            picked = key_scope.key_picks(self.fc)
             value = self.fc.evaluate(self.frame)
             self.fc.keyframe_points.insert(self.frame, value)
             self.inserted = True
             self.fc.update()
+            key_scope.select_picks(self.fc, picked)
             kp = self._key()
         if self.base is None:
             self.base = (kp.co.y, kp.handle_left.y, kp.handle_right.y)

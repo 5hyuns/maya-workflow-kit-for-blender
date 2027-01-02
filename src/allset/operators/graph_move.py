@@ -313,6 +313,12 @@ def _graph_window(context):
             and region is not None and region.type == 'WINDOW')
 
 
+def _say_nothing_picked(op, context):
+    """A drag or a key tool of the key editors with nothing selected does nothing: the Help Line says so."""
+    from . import graph_key_edits
+    return graph_key_edits.say_nothing_picked(op, context)
+
+
 def near_selected_key(context, x, y):
     """True when region pixel (x, y) is within Blender's key pick distance of a selected key's control point."""
     region = context.region
@@ -364,6 +370,8 @@ class ALLSET_OT_graph_axis_drag(bpy.types.Operator):
                 return {'CANCELLED'}                # locked keys stay
             if self.button == 'LEFT':
                 return {'PASS_THROUGH'}
+            if _say_nothing_picked(self, context):
+                return {'CANCELLED'}
             return self._drag_tangents(context)
         self._region = region
         self._press = (px, py)
@@ -522,7 +530,9 @@ class ALLSET_OT_graph_key_drag(bpy.types.Operator):
         if not self._keys:
             if self._keys.held:
                 return {'CANCELLED'}        # locked keys stay
-            return {'PASS_THROUGH'}         # nothing to drag: Blender's own drag (selected handles) still runs
+            # nothing to drag: Blender's own drag (selected handles) still runs, and the press may be on a scroll bar;
+            # ``ALLSET_OT_graph_move_snap`` says so when a drag follows
+            return {'PASS_THROUGH'}
         region = self._region = context.region
         self._press = (event.mouse_x - region.x, event.mouse_y - region.y)
         self._tool = key_tool(context)
@@ -832,23 +842,35 @@ class ALLSET_OT_graph_move_snap(bpy.types.Operator):
     bl_label = "Maya Time Snap"
     bl_options = {'INTERNAL'}
 
+    scale: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})        # a key scale: its times stay as they are
+
     def invoke(self, context, event):
-        watch_move(context)
+        # a left drag selects the key under the mouse and moves it
+        if event.type != 'LEFTMOUSE' and _say_nothing_picked(self, context):
+            return {'CANCELLED'}
+        if not self.scale:
+            watch_move(context)
         return {'PASS_THROUGH'}
 
 
 class ALLSET_OT_dope_move_keys(bpy.types.Operator):
-    """Move the selected keys in time by whole frames"""
+    """Move the selected keys in time by whole frames, or scale their times"""
     bl_idname = "allset.dope_move_keys"
     bl_label = "Move Keys"
     bl_options = {'INTERNAL'}
 
+    scale: BoolProperty(name="Scale", options={'SKIP_SAVE', 'HIDDEN'})
+
     def invoke(self, context, event):
         from . import key_nodes
+        if _say_nothing_picked(self, context):
+            return {'CANCELLED'}
         with key_nodes.locks_held('KEYS'):
-            watch_move(context)
+            if not self.scale:
+                watch_move(context)
             try:
-                return bpy.ops.transform.transform('INVOKE_DEFAULT', mode='TIME_TRANSLATE')
+                return bpy.ops.transform.transform('INVOKE_DEFAULT', mode='TIME_SCALE' if self.scale
+                                                   else 'TIME_TRANSLATE')
             except RuntimeError:
                 return {'CANCELLED'}
 

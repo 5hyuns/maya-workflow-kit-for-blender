@@ -48,7 +48,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty
 
 from .. import compat, results, undo_steps
-from . import curves_maya, naming
+from . import curves_maya, key_scope, naming
 from . import curves_math as cm
 
 PROP = "allset_motion_path"          # object ID prop: {"constraint", "parametric", "keys" (parametric: f, u, ...)}
@@ -225,6 +225,7 @@ def offset_curve(ob, c):
     return next((fc for fc in compat.id_fcurves(ob) if fc.data_path == path), None)
 
 
+@key_scope.selection_kept()
 def _key(ob, c, frame, value):
     c.offset_factor = min(max(value, 0.0), 1.0)
     ob.keyframe_insert(offset_path(c), frame=frame)
@@ -365,6 +366,7 @@ def time_keys(scene, time_range, start, end, last):
     return [(float(start), 0.0), (float(end), last)]
 
 
+@key_scope.selection_kept()
 def attach(context, objects, cob, time_range='TIME_SLIDER', start=1.0, end=30.0, parametric=False, follow=True,
            front="X", up="Z", inverse_front=False, inverse_up=False):
     """Attach ``objects`` to curve object ``cob``; the constraints made."""

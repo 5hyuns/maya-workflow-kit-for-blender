@@ -298,10 +298,10 @@ def open_floating(context, kind, remember=False):
 
 # --- tear off / dock -----------------------------------------------------------------------------------------------
 # Issue #4: Blender has no API to size or place a window, and ``screen.area_dupli`` opens a window of the copied
-# area's size. So the source area is first split (``area_split`` HORIZONTAL, factor > 0.5 = the new area on top,
-# 1 - factor tall) to the content height computed by ``layout_measure``; that top piece is
-# copied a tick later (a split area has no size before the screen refreshed: a copy in the same call opened a
-# default-size window) and closed again, which gives the source its height back.
+# area's size. So the source area is first split at the content height computed by ``layout_measure``; the top part
+# (the new area or the source itself, ``window_places.split``) is copied a tick later (a split area has no size before
+# the screen refreshed: a copy in the same call opened a default-size window), and the new area is joined back into
+# the source, which gives it its height back.
 
 MIN_ROWS = 6                 # a torn-off window is never shorter than this ...
 PAD_ROWS = 1.5               # ... and gets the region's top / bottom margins on top of its content
@@ -315,12 +315,59 @@ def content_height(context, n_rows, limit):
     return min(layout_measure.px(rows, context), limit)
 
 
+_tearing = {}                # window pointer -> the timer that copies the split part and joins the column again
+
+
+def is_split(win_ptr):
+    """True while the areas of the window ``win_ptr`` are split for a new window (a tear-off, a carved place)."""
+    from . import window_places
+    # asked of the timer itself: Blender drops it when a file is opened
+    tick = _tearing.get(win_ptr)
+    return (tick is not None and bpy.app.timers.is_registered(tick)) or window_places.carving(win_ptr)
+
+
+def when_whole(window, call, tries=50):
+    """``call(window)`` once nothing splits ``window`` any more and its areas are laid out again. ``tries``: ticks a
+    folded four view is waited for at most."""
+    from . import four_view
+    win_ptr = window.as_pointer()
+    seen, left = [None], [tries]
+
+    def later():
+        win = live_refs.window(win_ptr)
+        if win is None:
+            return None
+        split = is_split(win_ptr)
+        if not split and four_view.busy(win) and left[0] > 0:
+            left[0] -= 1
+            return 0.02
+        rects = None if split else [(a.x, a.y, a.width, a.height) for a in win.screen.areas]
+        if rects is None or rects != seen[0]:
+            seen[0] = rects
+            return 0.02
+        call(win)
+        return None
+    bpy.app.timers.register(later, first_interval=0.02)
+
+
 def sized_window(context, window, area, height, then, tries=20):
     """Open a window copying ``area`` about ``height`` px tall (the area's full height when it isn't taller), then
-    call ``then(new_window)`` (now or from a timer). Returns True when a window is (being) made."""
+    call ``then(new_window)`` (now or from a timer). Returns True when a window is (being) made. A second one asked
+    for while the column is split waits for the first: a column split twice can't be joined back."""
     from ..operators.menu_extras import open_window
+    from . import window_places
     if bpy.app.background or area is None:
         return False
+    win_ptr = window.as_pointer()
+    if is_split(win_ptr):
+        area_ptr = area.as_pointer()
+
+        def again(win):
+            source = next((a for a in win.screen.areas if a.as_pointer() == area_ptr), None)
+            if source is not None:
+                sized_window(bpy.context, win, source, height, then)
+        when_whole(window, again)
+        return True
     full = area.height
     if height >= full - MIN_KEEP_PX:
         with context.temp_override(window=window):
@@ -329,17 +376,12 @@ def sized_window(context, window, area, height, then, tries=20):
             return False
         then(new)
         return True
-    screen = window.screen
-    before = {a.as_pointer() for a in screen.areas}
-    factor = 1.0 - height / max(full, 1)
-    with context.temp_override(window=window, screen=screen, area=area):
-        if bpy.ops.screen.area_split(direction='HORIZONTAL', factor=factor) != {'FINISHED'}:
-            return False
-    piece_ptr = next((a.as_pointer() for a in screen.areas if a.as_pointer() not in before), None)
-    if piece_ptr is None:
+    parts = window_places.split(window, area, 'HORIZONTAL', 1.0 - height / max(full, 1))
+    if parts is None:
         return False
+    _bottom, top, new_area = parts
+    piece_ptr, joins = top.as_pointer(), [(area.as_pointer(), new_area.as_pointer())]
     state = {"n": tries}
-    win_ptr = window.as_pointer()
 
     def tick():
         try:
@@ -350,17 +392,18 @@ def sized_window(context, window, area, height, then, tries=20):
             piece = next((a for a in win.screen.areas if a.as_pointer() == piece_ptr), None)
             if piece is None:
                 return None
-            if piece.height <= 1 and state["n"] > 0:    # the screen hasn't refreshed the split yet
+            if (piece.height <= 1 or piece.height == full) and state["n"] > 0:    # the screen hasn't refreshed the split yet
                 state["n"] -= 1
                 return 0.02
             with bpy.context.temp_override(window=win):
                 new = open_window(bpy.context, piece)
-            close_area(bpy.context, win, piece)          # the source gets its height back
+            window_places._join_back(win, joins)         # the source gets its height back
             if new is not None:
                 then(new)
         except ReferenceError:
             pass
         return None
+    _tearing[win_ptr] = tick
     bpy.app.timers.register(tick, first_interval=0.02)
     return True
 

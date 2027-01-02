@@ -26,7 +26,7 @@ from mathutils import Matrix, Vector
 
 from .. import after_steps
 from .. import i18n, results
-from . import point_key_move
+from . import maya_errors, point_key_move
 
 # Object types whose data can absorb a matrix (``ID.transform``).
 BAKE_TYPES = {'MESH', 'CURVE', 'SURFACE', 'LATTICE', 'META'}
@@ -153,8 +153,74 @@ def carry_hooks(ob, matrix):
             md.falloff_radius *= abs(matrix.to_3x3().determinant()) ** (1 / 3)
         md.matrix_inverse = rest
     if back is not None:
-        from . import ffd_inside
+        from . import ffd_inside, hook_envelope
+        for md in ob.modifiers:
+            hook_envelope.rest_changed(md)
         ffd_inside.sync(ob)                     # a lattice's box: its Base's new rest matrix
+
+
+def handle_hooks(ob):
+    """The Hooks whose points ``ob`` moves: it is the handle of a Cluster or Soft Modification, or the object of a Hook
+    made in Blender. The Base Hook of a lattice or wrap is none of them."""
+    from . import deformers, hook_envelope
+    return [md for o in bpy.data.objects for md in o.modifiers
+            if (md.type == 'HOOK' and md.object is ob and not md.subtarget
+                and (hook_envelope.is_part(md) or not deformers.is_base(md)))]
+
+
+# What pivot edits have taken out of what an object carries, for Reset Transformations to give back
+OFFSET_PROP = "allset_pivot_offset"     # (its points and children: a move in its own space, ``delta_location`` then)
+HANDLE_PROP = "allset_pivot_hooks"      # a deformer handle's Hooks: the matrix of all its pivot edits
+
+
+def pivot_offset(ob):
+    """How far the pivot edits took ``ob``'s points and children back, in its own space. (``delta_location`` holds the
+    pivot turned and scaled the way ``ob`` was when it moved; with none kept, or changed since: that, unturned.)"""
+    kept = ob.get(OFFSET_PROP)
+    d = Vector(ob.delta_location)
+    if kept is not None and (Vector(kept[3:]) - d).length < EPS:
+        return Vector(kept[:3])
+    return d
+
+
+def keep_offset(ob, c):
+    """``ob``'s pivot edits took its points and children back by ``c`` in all (its ``delta_location`` is set)."""
+    if Vector(c).length > EPS:
+        ob[OFFSET_PROP] = (*c, *ob.delta_location)
+    elif OFFSET_PROP in ob:
+        del ob[OFFSET_PROP]
+
+
+def restore_handle(ob):
+    """The Hooks of handle ``ob`` get back what its pivot edits took out (``carry_handle``): with the handle at 0 / 0 /
+    1 the points are at rest."""
+    if HANDLE_PROP not in ob:
+        return
+    from . import hook_envelope
+    v = ob[HANDLE_PROP]
+    back = Matrix([v[i:i + 4] for i in range(0, 16, 4)]).inverted_safe()
+    del ob[HANDLE_PROP]
+    for md in handle_hooks(ob):
+        md.matrix_inverse = back @ md.matrix_inverse
+        hook_envelope.rest_changed(md)
+
+
+def carry_handle(ob, back):
+    """``ob``'s origin moved or turned with nothing else (a pivot edit): the points it moves (``handle_hooks``) stay
+    where they are, and a turn or scale of ``ob`` goes about the new pivot from now on. ``back``: the new basis of
+    ``ob`` inverted x the old one."""
+    if _is_identity(back):
+        return
+    from . import hook_envelope
+    hooks = handle_hooks(ob)
+    if not hooks:
+        return
+    v = ob.get(HANDLE_PROP)
+    total = back @ Matrix([v[i:i + 4] for i in range(0, 16, 4)]) if v is not None else back
+    ob[HANDLE_PROP] = [x for row in total for x in row]
+    for md in hooks:
+        md.matrix_inverse = back @ md.matrix_inverse
+        hook_envelope.rest_changed(md)
 
 
 def bake_into_data(ob, matrix):
@@ -214,6 +280,8 @@ def freeze(objects, translate=True, rotate=True, scale=True, refuse=()):
         bake = ob.type in BAKE_TYPES and ob.data is not None
         full = bake or (ob.type in FREEZE_TYPES and plain_empty(ob))
         t, q, s = b_eff.decompose()
+        if OFFSET_PROP in ob:                  # the points as they are now are the new rest
+            del ob[OFFSET_PROP]
 
         if translate:
             ob.location = (0.0, 0.0, 0.0)
@@ -266,13 +334,16 @@ def reset(objects, translate=True, rotate=True, scale=True):
     to the frame origin too (the geometry and the children stay; the geometry is then where the last freeze left
     it)."""
     for ob in parents_first(objects):
-        d = Vector(ob.delta_location)
-        if translate and d.length > EPS:
+        d = pivot_offset(ob)
+        if translate:
+            restore_handle(ob)
+        if translate and max(d.length, Vector(ob.delta_location).length) > EPS:
             # the pivot offset goes into the data (its place in the frame, as the last freeze left it) and out of
             # the children's parent inverse, so they keep their values in the frame
             if ob.type in BAKE_TYPES and ob.data is not None:
                 bake_into_data(ob, Matrix.Translation(d))
             ob.delta_location = (0.0, 0.0, 0.0)
+            keep_offset(ob, (0.0, 0.0, 0.0))
             for ch in ob.children:
                 if ch.parent_type == 'OBJECT':
                     ch.matrix_parent_inverse = Matrix.Translation(d) @ ch.matrix_parent_inverse
@@ -337,9 +408,12 @@ def shift_pivot(ob, c):
     for ch in ob.children:
         w_old[ch] = ch.matrix_world.copy()
     lin = ob.matrix_basis.to_3x3()
+    offset = pivot_offset(ob) + Vector(c)
     ob.delta_location = Vector(ob.delta_location) + lin @ c
+    keep_offset(ob, offset)
     if ob.type in BAKE_TYPES and ob.data is not None:
         bake_into_data(ob, Matrix.Translation(-c))
+    carry_handle(ob, Matrix.Translation(-c))
     w_new = {ob: w_old[ob] @ Matrix.Translation(c)}
     for ch in ob.children:
         if ch.parent_type == 'OBJECT':
@@ -365,6 +439,7 @@ def center_pivot(context, objects):
 
 class _SelectedObjectsOp:
     bl_options = {'REGISTER', 'UNDO'}
+    nothing = ({'WARNING'}, "Nothing selected")          # what the command says with nothing selected (None: nothing)
 
     @classmethod
     def poll(cls, context):
@@ -375,8 +450,8 @@ class _SelectedObjectsOp:
         View hides by its Locators filter), the same nodes the script commands xform / makeIdentity take."""
         from . import dag
         obs = dag.picked(context)
-        if not obs:
-            self.report({'WARNING'}, "Nothing selected")
+        if not obs and self.nothing is not None:
+            self.report(*self.nothing)
         return obs
 
 
@@ -402,6 +477,7 @@ class ALLSET_OT_freeze_transform(after_steps.RowEntry, _SelectedObjectsOp, bpy.t
     pivot stays in place (Maya Modify > Freeze Transformations)"""
     bl_idname = "allset.freeze_transform"
     bl_label = "Freeze Transformations"
+    nothing = ({'ERROR'}, maya_errors.NEEDS_AN_ARGUMENT)
 
     translate: BoolProperty(name="Translate", default=True)
     rotate: BoolProperty(name="Rotate", default=True)
@@ -502,6 +578,7 @@ class ALLSET_OT_center_pivot(_SelectedObjectsOp, bpy.types.Operator):
     # In component mode the box is the selected components' (center_pivot_components).
     bl_idname = "allset.center_pivot"
     bl_label = "Center Pivot"
+    nothing = None                # like Maya: no message
     # the undo step is pushed by the command itself (in component mode before going back into it)
     bl_options = {'REGISTER'}
 
@@ -511,10 +588,7 @@ class ALLSET_OT_center_pivot(_SelectedObjectsOp, bpy.types.Operator):
 
     def execute(self, context):
         if context.mode in COMPONENT_MODES:
-            if not center_pivot_components(context):
-                self.report({'WARNING'}, "Nothing selected")
-                return {'CANCELLED'}
-            return {'FINISHED'}
+            return {'FINISHED'} if center_pivot_components(context) else {'CANCELLED'}
         obs = self.objects(context)
         if not obs:
             return {'CANCELLED'}

@@ -300,6 +300,8 @@ def gather(context, hierarchy=True, subcharacters=True):
 
 
 def _copy_curve(src, dst):
+    """The keys of ``src`` in the new action of a clip: no key editor shows them before the clip itself is edited, so
+    they take no part in the key selection."""
     pts = src.keyframe_points
     dst.keyframe_points.add(len(pts))
     for a, b in zip(dst.keyframe_points, pts):

@@ -259,8 +259,12 @@ class SelectAllBinding(TapHoldBinding):
 
     def tap(self, context):
         from . import view   # Maya fit (fit factor 0.95, sidebar excluded)
+        from .focus_view import key_view
         area, region = context.area, context.region
         if area is not None and area.type == 'VIEW_3D' and region is not None and region.type == 'WINDOW':
+            _window, area, region = key_view(context)
+            if area is None:
+                return
             view.frame_region(context, area, region, selected=False)
         else:
             bpy.ops.view3d.view_all(center=False)

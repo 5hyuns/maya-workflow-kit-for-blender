@@ -1045,15 +1045,17 @@ class ALLSET_OT_hg_key(bpy.types.Operator):
         if area is None:
             return {'PASS_THROUGH'}
         mod, name = kmi.idname.split(".", 1)
+        from ..operators import command_warnings, maya_errors
         try:
-            with context.temp_override(window=window, screen=window.screen, area=area, region=region):
+            with command_warnings.heard(), context.temp_override(window=window, screen=window.screen, area=area,
+                                                                 region=region):
                 if kmi.idname == "allset.tap_hold":
                     from ..operators import taphold
                     taphold.get_binding(kmi.properties.binding).tap(bpy.context)
                 else:
                     getattr(getattr(bpy.ops, mod), name)('INVOKE_DEFAULT', True, **_item_props(kmi))
         except (RuntimeError, AttributeError, TypeError) as ex:
-            self.report({'WARNING'}, str(ex).strip().splitlines()[-1] if str(ex).strip() else kmi.idname)
+            maya_errors.report_nested(self, ex)
             return {'CANCELLED'}
         redraw_all(context)
         return {'FINISHED'}

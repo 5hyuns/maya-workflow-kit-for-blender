@@ -90,6 +90,11 @@ def has_layers(ob):
     return bool(tracks(ob))
 
 
+def adds(ob, action):
+    """True when ``action`` is the one of an additive animation layer of ``ob``: its curves hold a change."""
+    return any(_strip(tr).action == action and _strip(tr).blend_type == 'COMBINE' for tr in tracks(ob).values())
+
+
 def _new_action(ob, layer):
     """An empty action with a slot for ``ob`` (Blender 4.4+ makes the slot when the action is assigned)."""
     act = bpy.data.actions.new(f"{layer}_{ob.name}")

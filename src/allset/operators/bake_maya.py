@@ -27,6 +27,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty
 
 from .. import compat, results
+from . import key_scope
 
 # Blender channels the bake writes (nla.bake channel types LOCATION / ROTATION / SCALE; PROPS = '["..."]' paths)
 _TRANSFORM = ("location", "rotation_euler", "rotation_quaternion", "rotation_axis_angle", "scale")
@@ -174,6 +175,7 @@ def _ik_chain(pb, con):
     return chain
 
 
+@key_scope.selection_kept()
 def bake(context, objects=None, bones=None, start=1, end=10, step=1, keep_unbaked=True, disable_implicit=True):
     """Bake ``objects`` (object mode) or ``bones`` (pose bones, pose mode) the Maya way; returns a summary dict.
 

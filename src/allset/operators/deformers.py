@@ -20,6 +20,7 @@ import bpy
 from mathutils import Vector
 
 from . import units
+from .frame_state import now, tag
 from .. import i18n
 
 # --- names / node types --------------------------------------------------------------------------------
@@ -70,6 +71,10 @@ def is_base(md):
     if md.type == 'NODES':
         from . import ffd_inside, hook_envelope
         return hook_envelope.is_part(md) or ffd_inside.is_part(md)
+    if md.type == 'HOOK':
+        from . import hook_envelope
+        if hook_envelope.is_part(md):
+            return True
     if md.type == 'SURFACE_DEFORM':
         return re.match(r"^wrap\d+Influence\d+$", md.name) is not None
     return md.type == 'HOOK' and re.match(r"^((ffd|wrap|proximityWrap)\d+|wrap\d+Influence\d+)Base$",
@@ -191,7 +196,7 @@ def _soft_mod_radius():
 
 
 def _hook_rows(md, base):
-    """cluster / softMod rows of Hook ``md``: Envelope -2..2 on a mesh (hook_envelope), held where ``md`` keeps it."""
+    """cluster / softMod rows of Hook ``md``: Envelope -2..2 (hook_envelope), held where ``md`` keeps it."""
     from . import hook_envelope
     env = Attr("envelope", "Envelope", "NONE", hook_envelope.get, hook_envelope.set_,
                ((hook_envelope.path(md), -1),))
@@ -254,12 +259,13 @@ SD_WRITTEN = {}     # (object pointer, modifier name) -> (angle, limits) as last
 
 def _sd_points(ob):
     """The local points a Simple Deform reads on ``ob``."""
+    data = now(ob.data)
     if ob.type == 'MESH':
-        return [v.co for v in ob.data.vertices]
+        return [v.co for v in data.vertices]
     if ob.type == 'LATTICE':
-        return [p.co_deform for p in ob.data.points]
+        return [p.co_deform for p in data.points]
     pts = []
-    for sp in getattr(ob.data, "splines", ()):
+    for sp in getattr(data, "splines", ()):
         pts += [p.co for p in sp.bezier_points] if sp.type == 'BEZIER' else [p.co.xyz for p in sp.points]
     return pts or [Vector(c) for c in ob.bound_box]
 
@@ -269,7 +275,7 @@ def _sd_extent(md):
     h = md.origin
     if h is None:
         return None
-    m = h.matrix_world.inverted_safe() @ md.id_data.matrix_world
+    m = now(h).matrix_world.inverted_safe() @ now(md.id_data).matrix_world
     zs = [(m @ p).z for p in _sd_points(md.id_data)]
     return (min(zs), max(zs)) if zs else None
 
@@ -285,7 +291,7 @@ def _sd_range(md):
 
 def _held(md):
     """The Maya values kept on the bend's handle, or None (no handle, or a bend made without them)."""
-    h = md.origin
+    h = now(md.origin)
     if h is None or any(k not in h for k in SD_PROPS):
         return None
     try:
@@ -302,11 +308,12 @@ def sd_bend_values(md):
 
 def sd_bend_adopt(md):
     """Keep the Maya values that the modifier's own angle / limits give now (an edit made in Blender's modifier
-    panel), so the handle doesn't put the old ones back."""
-    h = md.origin
+    panel), so the handle doesn't put the old ones back. Returns them."""
+    h, vals = md.origin, sd_bend_from_fields(md)
     if h is not None:
-        for k, v in zip(SD_PROPS, sd_bend_from_fields(md)):
+        for k, v in zip(SD_PROPS, vals):
             h[k] = v
+    return vals
 
 
 def sd_bend_from_fields(md):
@@ -318,12 +325,12 @@ def sd_bend_from_fields(md):
     return (md.angle / (b - a) if b - a > 1e-9 else 0.0), min(a, 0.0), max(b, 0.0)
 
 
-def sd_bend_apply(md):
-    """Work out the Simple Deform's angle and limits from the Maya values and where the points are in the handle's
+def sd_bend_apply(md, values=None):
+    """Work out the Simple Deform's angle and limits from the Maya values (``values``: just set) and where the points are in the handle's
     space now. Writes only what changed (a depsgraph handler calls this, and says so to the update round before it
     writes); True when something was written."""
     from .. import update_summary
-    c, lo, hi = sd_bend_values(md)
+    c, lo, hi = values or sd_bend_values(md)
     r = _sd_range(md)
     if r is None or r[1] <= 1e-9:
         want_limits, want_angle = tuple(md.limits), 0.0
@@ -342,6 +349,8 @@ def sd_bend_apply(md):
         update_summary.wrote()
         md.angle = want_angle
         done = True
+    if done:
+        tag(md.id_data)
     SD_WRITTEN[(md.id_data.as_pointer(), md.name)] = (md.angle, tuple(md.limits))
     return done
 
@@ -353,6 +362,9 @@ def sd_bend_set(md, curvature=None, low=None, high=None):
             hi0 if high is None else max(0.0, float(high)))
     h = md.origin
     if h is not None:
+        if SD_PROPS[0] not in h:
+            from . import bend_deformer
+            bend_deformer.forget_bends()           # a bend just made: it follows its handle from now on
         for k, v in zip(SD_PROPS, vals):
             h[k] = v
         h.update_tag()

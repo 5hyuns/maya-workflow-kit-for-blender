@@ -441,9 +441,11 @@ class ALLSET_OT_shape_key(after_steps.RowEntry, _TargetOp, bpy.types.Operator):
         if not picked:
             self.report({'WARNING'}, "Select targets to key")
             return {'CANCELLED'}
+        from ..operators.key_scope import selection_kept
         from .cb_values import insert_key
-        for key, i in picked:
-            insert_key(key.key_blocks[i], "value", -1)
+        with selection_kept():
+            for key, i in picked:
+                insert_key(key.key_blocks[i], "value", -1)
         redraw(context)
         return {'FINISHED'}
 

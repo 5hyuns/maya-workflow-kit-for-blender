@@ -190,8 +190,7 @@ def make_cluster(context, envelope=1.0):
     from . import deformer_order, hook_envelope
     for ob, _cos, idx in members:
         md = _hook(ob, name, handle, idx)
-        if not hook_envelope.add_parts(md, envelope):
-            md.strength = max(0.0, min(1.0, envelope))     # a lattice / curve / surface: the Hook's strength
+        hook_envelope.add_parts(md, envelope)
         deformer_order.place_new(ob, name)               # Maya: after the deformers made before it
     handle.empty_display_type = 'SPHERE'
     _select_handle(context, handle)       # Maya: the new handle is selected

@@ -830,10 +830,11 @@ def _idle_writer(key, scene, count):
         from ..operators import constrain_interp
         return not constrain_interp._state["armed"]
     if key == "operators.bend_deformer:_on_update":
-        # lattice / surface bends follow their handle (and write) on a frame change too
+        # lattice / surface bends, deformers on CVs and clusters on them follow their handle (and write) then too
         from .outliner import objects_version
-        from ..operators import bend_deformer
-        return bend_deformer._SD["version"] == objects_version() and not bend_deformer._SD["items"]
+        from ..operators import bend_deformer, hook_envelope, nonlinear_math
+        return (bend_deformer._SD["version"] == objects_version() and not bend_deformer._SD["items"]
+                and not hook_envelope._objects() and not any(nonlinear_math.KEY_PROP in k for k in bpy.data.shape_keys))
     if not count:
         count.append(len(bpy.data.objects))
     if key == "operators.ik_rp:_on_frame":

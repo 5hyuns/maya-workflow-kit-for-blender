@@ -37,6 +37,8 @@ from bpy.app.handlers import persistent
 from mathutils import Quaternion, Vector
 
 from .. import update_summary
+from . import frame_state
+from .frame_state import now
 
 NO_FLIP, AVERAGE, SHORTEST, LONGEST, CACHE = range(5)
 NAMES = ("No Flip", "Average", "Shortest", "Longest", "Cache")
@@ -184,6 +186,7 @@ def _axes(node):
 
 
 def _own_blender(node):
+    node = now(node)
     mode = node.rotation_mode
     if mode == 'QUATERNION':
         q = qnorm(q_tuple(node.rotation_quaternion))
@@ -211,6 +214,7 @@ def own_maya(node):
 
 
 def world_rotation(node):
+    node = now(node)
     if isinstance(node, bpy.types.PoseBone):
         m = node.id_data.matrix_world @ node.matrix
     else:
@@ -226,6 +230,7 @@ def frame(node):
 def parent_frame(node):
     """Maya constraint parent frame of the owner (its parent's Maya frame; a root joint's = the armature's)."""
     from .joints import MAYA_WORLD
+    node = now(node)
     if isinstance(node, bpy.types.PoseBone):
         arm = node.id_data
         if node.parent is not None:
@@ -307,7 +312,8 @@ def _real_target(con):
 
 def _weights(owner, group):
     from . import constrain_multi
-    return [float(owner.get(prop, 1.0)) for prop, _label in constrain_multi.weights(owner, group)]
+    at = now(owner)
+    return [float(at.get(prop, 1.0)) for prop, _label in constrain_multi.weights(owner, group)]
 
 
 def _offset_quat(owner, node, offset):
@@ -398,10 +404,11 @@ def write_helper(owner, group, r):
     if h is None:
         return False
     want = (parent_frame(owner) @ q_matrix(r) @ _axes(owner).inverted()).to_4x4()
-    cur = h.matrix_world.to_3x3().normalized()
+    cur = h.matrix_basis.to_3x3().normalized()      # it has no parent; what was written last, in every graph
     if max(abs(cur[i][j] - want[i][j]) for i in range(3) for j in range(3)) < 1e-9:
         return False
     h.matrix_world = want
+    frame_state.tag(h)
     return True
 
 
@@ -497,7 +504,13 @@ _state = {"armed": False}
 
 
 @persistent
-def _on_update(*_args):
+def _on_update(_scene=None, depsgraph=None):
+    if _state["armed"] and not _busy and not frame_state.waits(depsgraph):
+        with frame_state.reading(depsgraph):
+            _update_all()
+
+
+def _update_all():
     if _busy or not _state["armed"]:
         return
     _busy.append(1)
@@ -525,9 +538,11 @@ def register_handlers():
     if _on_load not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(_on_load)
     _state["armed"] = bool(blend_helpers())
+    frame_state.follow(_update_all)
 
 
 def unregister_handlers():
+    frame_state.leave(_update_all)
     for hs in (bpy.app.handlers.depsgraph_update_post, bpy.app.handlers.frame_change_post):
         if _on_update in hs:
             hs.remove(_on_update)

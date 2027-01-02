@@ -779,8 +779,6 @@ MAP.update({
     # Display
     # Blender's playback frame rate display is a preference (#43): open it, don't write it
     "Display/Heads Up Display/Frame Rate": ("screen.userpref_show", {"section": 'VIEWPORT'}),
-    "Display/Heads Up Display/Object Details": _hud("space_data.overlay.show_stats"),
-    "Display/Heads Up Display/Select Details": _hud("space_data.overlay.show_stats"),
     "Display/Toggle Show/Hide": ("allset.visibility", {"action": 'TOGGLE'}),
     "Display/Object Display/Template": ("allset.object_display", {"kind": 'TEMPLATE'}),
     "Display/Object Display/Untemplate": ("allset.object_display", {"kind": 'UNTEMPLATE'}),
@@ -1344,6 +1342,28 @@ def is_submenu(path, kids):
 def spec(path):
     """Normalised (kind, target, props) for a label path, or None if unmapped."""
     return normalize(MAP.get(path))
+
+
+# The Display menu's items Maya draws with a check box (True), and those that are a setting in the kit but plain
+# commands in Maya's menu, drawn without one (False). The one table of ``is_switch`` and of the drawing.
+CHECK_ITEMS = {
+    "Display/Grid": True,
+    **{f"Display/Heads Up Display/{item}": True for item in (
+        "Animation Details", "Cache", "Camera Names", "Caps Lock", "Current Asset", "Current Frame", "Evaluation",
+        "Focal Length", "Frame Rate", "HIK Details", "Material Loading Details", "Object Details", "Origin Axis",
+        "Particle Count", "Poly Count", "Scene Timecode", "Select Details", "Symmetry", "View Axis", "ViewCube",
+        "Viewport Renderer", "In-view Messages", "In-View Editors")},
+    **{f"Display/Polygons/{item}": True for item in (
+        "Culling Options/Keep Wire", "Culling Options/Keep Hard Edges", "Culling Options/Keep Vertices",
+        "Metadata/Visualize Metadata", "Limit to Selected")},
+    **{f"Display/Polygons/{item}": False for item in (
+        "Backface Culling", "Crease Edges", "Texture Border Edges", "Face Centers")},
+}
+
+
+def is_switch(path):
+    """True for an item with a check box in Maya's Display menu (Grid, Poly Count, Limit to Selected ...)."""
+    return CHECK_ITEMS.get(path, False)
 
 
 def normalize(value):

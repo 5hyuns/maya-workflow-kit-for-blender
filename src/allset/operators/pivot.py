@@ -123,11 +123,15 @@ def rewrite(ob, snap):
     world_axes = (frame @ b1).to_3x3().normalized() if turned else None
 
     _restore_channels(ob, snap)
+    ob.delta_location = snap["delta_location"]
+    offset = freeze.pivot_offset(ob)
     ob.delta_location = snap["delta_location"] + (b1.translation - b0.translation)
     b_final = ob.matrix_basis.copy()
+    freeze.keep_offset(ob, offset - (b_final.inverted_safe() @ b0).translation)
     d = b_final.inverted_safe() @ b1
     if ob.type in freeze.BAKE_TYPES and ob.data is not None and not _close(d, Matrix.Identity(4)):
         freeze.bake_into_data(ob, d)
+    freeze.carry_handle(ob, b_final.inverted_safe() @ b0)
     if not _close(b_final, b1) or snap.get("children"):
         _keep_children(ob, w_old, frame @ b_final, snap.get("children"))
     if world_axes is not None:
@@ -164,12 +168,15 @@ def bake_pivot(ob):
         w_old[ch] = ch.matrix_world.copy()
     b_old = ob.matrix_basis.copy()
     frame = w_old[ob] @ b_old.inverted_safe()
+    offset = freeze.pivot_offset(ob)
     t, r, s = b_old.decompose()
     freeze.set_rotation(ob, r @ q)
     ob.location = t - Vector(ob.delta_location)
     b_new = ob.matrix_basis.copy()
     if ob.type in freeze.BAKE_TYPES and ob.data is not None:
         freeze.bake_into_data(ob, b_new.inverted_safe() @ b_old)
+    freeze.keep_offset(ob, (b_new.inverted_safe() @ b_old).to_3x3() @ offset)
+    freeze.carry_handle(ob, b_new.inverted_safe() @ b_old)
     _keep_children(ob, w_old, frame @ b_new)
     return True
 

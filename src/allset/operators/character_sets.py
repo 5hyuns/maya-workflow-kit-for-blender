@@ -24,6 +24,7 @@ from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from .. import after_steps
 from .. import results
+from . import key_scope
 from .naming import next_number
 
 PARENT = "allset_character_parent"
@@ -252,6 +253,7 @@ def targets(context):
     return [cur] if cur is not None else []
 
 
+@key_scope.selection_kept()
 def key_current(context, keytype='KEYFRAME'):
     """Set Key on the current character: every member path, through the kit keyframe for object channels
     (Maya tangents, animation layers). Count of channels keyed."""

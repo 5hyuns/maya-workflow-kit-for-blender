@@ -336,7 +336,9 @@ def run(window, context, values):
     try:
         res = window.run(context, v)
     except RuntimeError as ex:
-        return str(ex).strip().splitlines()[-1]
+        from . import maya_errors
+        text = str(ex).strip()
+        return text if maya_errors.error_texts(text) and "Traceback" not in text else text.splitlines()[-1]
     return res
 
 
@@ -388,7 +390,8 @@ def _apply_update(window):
         self.apply_now = False
         if isinstance(res, str):
             from ..ui import notices
-            notices.show(f"{window.title}: {res}")
+            from . import maya_errors
+            notices.show(f"{window.title}: {' '.join(maya_errors.error_texts(res)) or res}")
     return update
 
 
@@ -458,7 +461,8 @@ def _make(window):
         store(window.key, values)        # Maya keeps the option values of a command that ran
         res = run(window, context, values)
         if isinstance(res, str):
-            self.report({'WARNING'}, res)
+            from . import maya_errors
+            maya_errors.report_nested(self, RuntimeError(res))
             return {'CANCELLED'}
         _record(window, context, res)
         return {'FINISHED'} if res is None or 'FINISHED' in res else {'CANCELLED'}
@@ -531,6 +535,9 @@ def generic_label(item):
     return menu_tree.label_of(item).rstrip(".")
 
 
+NO_SETTINGS = i18n.mark("Blender has no settings for this display.")
+
+
 class ALLSET_OT_option_generic(bpy.types.Operator):
     """Option box of a Maya command whose settings Blender has no equivalent for: the window says so and runs
     the command (Maya: every option box opens a window)"""
@@ -542,16 +549,23 @@ class ALLSET_OT_option_generic(bpy.types.Operator):
 
     def invoke(self, context, event):
         from .option_windows_render import no_options_text
+        from ..ui import menu_map
         text = no_options_text(self.item, context.scene)
         if text:                    # Maya opens no window for these: its Help Line warning
             self.report({'WARNING'}, text)
             return {'CANCELLED'}
         label = generic_label(self.item)
+        if menu_map.is_switch(self.item):
+            return context.window_manager.invoke_props_dialog(self, width=400, title=f"{label} Options",
+                                                              confirm_text="Close")
         return context.window_manager.invoke_props_dialog(self, width=400, title=f"{label} Options",
                                                           confirm_text=label)
 
     def draw(self, context):
-        from ..ui import chrome, notices
+        from ..ui import chrome, menu_map, notices
+        if menu_map.is_switch(self.item):
+            chrome.paragraph(self.layout, context, NO_SETTINGS, width=380)
+            return
         n = notices.notice(self.item)
         text = ("Maya's settings for this command have no Blender equivalent: it runs with Blender's own."
                 + (f" {n[1]}" if n else ""))
@@ -560,6 +574,8 @@ class ALLSET_OT_option_generic(bpy.types.Operator):
     def execute(self, context):
         from ..ui import menu_map
         from ..marking.modal import run_action
+        if menu_map.is_switch(self.item):         # only the window: a click on the item turns the setting on or off
+            return {'FINISHED'}
         action = menu_map.MAP.get(self.item)
         if action is None:
             return {'CANCELLED'}

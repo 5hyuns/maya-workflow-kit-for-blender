@@ -148,11 +148,13 @@ def _op(idname, *args, **props):
 
 
 def _kmi(km_name, key, ctrl=False, shift=False, alt=False):
-    """The add-on key item that wins for ``key`` in keymap ``km_name`` (the effective order)."""
+    """The add-on key item that wins for ``key`` in keymap ``km_name`` (the effective order). A global hotkey's item for
+    the parts of the window that are no editor (allset.global_key) passes in the editor itself."""
     km = kit.maya_kc().keymaps[km_name]
     for k in km.keymap_items:
         if (k.active and k.type == key and k.value in ('PRESS', 'CLICK') and bool(k.ctrl) == ctrl
-                and bool(k.shift) == shift and bool(k.alt) == alt and not k.oskey):
+                and bool(k.shift) == shift and bool(k.alt) == alt and not k.oskey
+                and k.idname != "allset.global_key"):
             return k
     raise AssertionError(f"no {km_name} key {key} ctrl={ctrl} shift={shift} alt={alt}")
 
@@ -3255,7 +3257,11 @@ def test_envelope_range():
     """cluster1 / softMod1 Envelope is written by hook_envelope.set_ and softMod1 Falloff Radius by
     hook_envelope.radius_set, from the Channel Box row, the Attribute Editor field and setAttr."""
     import test_deformer_rows_more_one_rule as more
+    import test_cluster_envelope_points_one_rule as points
     import test_envelope_range_one_rule as env
+
+    def curve_cluster():
+        return points._cluster("curve")[:2]
 
     def entries(node, key, short, value):
         return {how: (lambda s, run=run: run(*s, value)) for how, run in more._entries(node, key, short).items()}
@@ -3264,6 +3270,8 @@ def test_envelope_range():
     with bpy.context.temp_override(window=win, screen=win.screen):
         run_rows([
             ("cluster Envelope", "operators.hook_envelope.set_", env._cluster,
+             entries("cluster1", "envelope", "en", 1.5)),
+            ("cluster Envelope on a curve", "operators.hook_envelope.set_", curve_cluster,
              entries("cluster1", "envelope", "en", 1.5)),
             ("softMod Envelope", "operators.hook_envelope.set_", env._soft_mod,
              entries("softMod1", "envelope", "en", -0.5)),

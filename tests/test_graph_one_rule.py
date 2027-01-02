@@ -203,7 +203,8 @@ def test_select_next_previous_key_takes_driven_key_curves():
 
 def _key_entry(km_name, key, *names):
     item = next(k for k in kit.maya_kc().keymaps[km_name].keymap_items
-                if k.type == key and k.active and not (k.shift or k.ctrl or k.alt))
+                if k.type == key and k.active and not (k.shift or k.ctrl or k.alt)
+                and k.idname != "allset.global_key")        # Maya's global hotkey: over the Time Slider only
     return item.idname, {n: getattr(item.properties, n) for n in names}
 
 

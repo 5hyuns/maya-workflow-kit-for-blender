@@ -125,9 +125,9 @@ def execute(op, context, path):
     """The run with saved values that ``invoke`` asked for, or None: the operator then runs itself."""
     if not op.use_saved:
         return None
-    from . import maya_errors
+    from . import command_warnings, maya_errors
     try:
-        with undo_steps.nested():        # the operator is the undo step
+        with command_warnings.heard(), undo_steps.nested():        # the operator is the undo step
             return run(context, path=path)
     except RuntimeError as ex:
         maya_errors.report_nested(op, ex)

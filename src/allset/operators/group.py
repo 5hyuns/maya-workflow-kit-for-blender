@@ -36,6 +36,12 @@ def hidden_groups(context):
 
 
 def selected_objects(context):
+    """The selected objects of the 3D View the command is for, the groups its Locators filter hides too."""
+    from .maya_errors import view_over_tool_box
+    main = view_over_tool_box(context)
+    if main is not None:
+        with context.temp_override(area=main[0], region=main[1]):
+            return bpy.context.selected_objects + hidden_groups(bpy.context)
     return context.selected_objects + hidden_groups(context)
 
 

@@ -18,7 +18,7 @@ from bpy.props import BoolProperty, EnumProperty, IntProperty
 
 from .. import results
 from .. import undo_steps
-from . import key_nodes, time_keys, time_range
+from . import key_nodes, key_scope, time_keys, time_range
 from .graph_keys import _driven_curves
 from .. import i18n
 
@@ -69,10 +69,12 @@ def _at(fc, x):
 
 
 def insert_keep_shape(fc, frame):
-    """Insert a key at ``frame`` on its current curve value without changing the curve. Returns True if added."""
+    """Insert a key at ``frame`` on its current curve value without changing the curve; it is not selected.
+    Returns True if added."""
     pts = fc.keyframe_points
     if _at(fc, frame) is not None:
         return False
+    picked = key_scope.key_picks(fc)
     value = fc.evaluate(frame)
     before = [kp for kp in pts if kp.co.x < frame]
     after = [kp for kp in pts if kp.co.x > frame]
@@ -113,6 +115,7 @@ def insert_keep_shape(fc, frame):
             first = _at(fc, ref[1])
             first.handle_left = (first.co.x - dr, first.co.y)
     fc.update()
+    key_scope.select_picks(fc, picked)
     return True
 
 

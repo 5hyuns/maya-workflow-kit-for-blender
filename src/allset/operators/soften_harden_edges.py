@@ -20,12 +20,24 @@ from .. import undo_steps
 
 # --- Mesh Display > Soften/Harden Edges -------------------------------------------------------
 
+COS_SLACK = 1.004e-5    # slack on the cosine: an edge this little below the angle is hard too
+
+
+def edge_hard(e, angle):
+    """Is edge ``e`` hard at ``angle`` degrees: bent by the angle or more, with ``COS_SLACK`` to spare on the cosine
+    (flat edges at a very small angle, a full fold at 180). An open edge is always hard; one with three or more faces
+    counts as flat."""
+    if len(e.link_faces) == 1:
+        return True
+    # the bend as an angle and then its cosine: a cosine straight from the normals is too coarse near 0 and 180
+    return math.cos(e.calc_face_angle(0.0)) <= math.cos(math.radians(angle)) + COS_SLACK
+
+
 def soften_harden(bm, angle, edges=None):
-    """Maya polySoftEdge: an edge whose faces meet at less than ``angle`` degrees is soft, the rest hard;
-    the faces shade smooth (Soften/Harden on an object = every edge, angle 30)."""
-    limit = math.radians(angle) + 1e-6
+    """Maya polySoftEdge: the edges bent by ``angle`` degrees or more hard, the others soft (``edge_hard``); the faces
+    shade smooth. Harden Edge is angle 0, Soften Edge 180, Soften/Harden Edges 30; on an object every edge."""
     for e in (bm.edges if edges is None else edges):
-        e.smooth = len(e.link_faces) != 2 or e.calc_face_angle(0.0) <= limit
+        e.smooth = not edge_hard(e, angle)
     for e in (bm.edges if edges is None else edges):
         for f in e.link_faces:
             f.smooth = True
@@ -126,7 +138,8 @@ def giving_way(ob, bm, angle, edges=None, method='ANGLE'):
     if not mods:
         return []
     bm.edges.index_update()
-    targets = [e.index for e in (bm.edges if edges is None else edges)]
+    # an open edge looks the same soft and hard: no reason to give way
+    targets = [e.index for e in (bm.edges if edges is None else edges) if len(e.link_faces) == 2]
     before = _flags(bm)
     apply(bm, angle, edges, method)
     want = _flags(bm)
@@ -177,6 +190,8 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
     option_box: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     # Quad Draw's options menu: every edge of the edited mesh, then nothing stays selected
     whole: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    # the Attribute Editor's buttons: its node only, not the hidden objects picked with it (ui/ae_operators.run_on_node)
+    node_only: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -203,7 +218,7 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
     def execute(self, context):
         from . import op_option_windows
         op_option_windows.remember(self)
-        obs = _meshes(context)
+        obs = _meshes(context, self.node_only)
         edit = [ob for ob in obs if ob.mode == 'EDIT']
         if any(self._gives_way(ob) for ob in edit):
             if self._through_object_mode(context, edit):
@@ -283,7 +298,11 @@ class ALLSET_OT_soften_harden(bpy.types.Operator):
         return pushed
 
 
-def _meshes(context):
+def _meshes(context, node_only=False):
+    """The meshes the command acts on: the edited ones in component mode, else every picked one, a hidden one too
+    (``dag.picked``), like Maya; ``node_only``: only what the context names."""
+    from . import dag
     if context.mode == 'EDIT_MESH':
         return [ob for ob in context.objects_in_mode if ob.type == 'MESH']
-    return [ob for ob in context.selected_objects if ob.type == 'MESH']
+    obs = dag.picked(context) if context.mode == 'OBJECT' and not node_only else context.selected_objects
+    return [ob for ob in obs if ob.type == 'MESH']

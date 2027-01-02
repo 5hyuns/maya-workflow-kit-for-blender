@@ -61,8 +61,10 @@ def _signature(fc):
 
 
 def _copy(src, dst):
-    """``dst`` gets ``src``'s keys and curve settings (its own key selection kept while the key count is the same)."""
+    """``dst`` gets ``src``'s keys and curve settings (its own key selection stays)."""
+    from . import key_scope
     update_summary.wrote()
+    own = key_scope.key_picks(dst)
     pts, out = src.keyframe_points, dst.keyframe_points
     if len(out) != len(pts):
         out.clear()
@@ -72,6 +74,7 @@ def _copy(src, dst):
         b.co, b.handle_left, b.handle_right = a.co, a.handle_left, a.handle_right
         b.interpolation, b.easing, b.type = a.interpolation, a.easing, a.type
         b.back, b.amplitude, b.period = a.back, a.amplitude, a.period
+    key_scope.select_picks(dst, own)
     dst.mute, dst.extrapolation = src.mute, src.extrapolation       # no update(): the handles stay ``src``'s
     want = [m for m in src.modifiers if m.type == 'CYCLES']
     have = [m for m in dst.modifiers if m.type == 'CYCLES']
@@ -89,6 +92,7 @@ def _make(ob, path, index, src):
     if not len(src.keyframe_points):
         return None
     frame = src.keyframe_points[0].co.x
+    from . import key_scope
     update_summary.wrote()
     try:
         try:
@@ -102,6 +106,7 @@ def _make(ob, path, index, src):
     fc = _find(ob, path, index)
     if fc is not None:
         _copy(src, fc)
+        key_scope.select_picks(fc, None)
     return fc
 
 

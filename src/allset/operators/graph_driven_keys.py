@@ -593,7 +593,7 @@ def copy_selected(context, native=None):
     return n
 
 
-def _targets(context):
+def paste_targets(context):
     """[(target curve, channel curve, clip curve)] a paste fills."""
     shown = _gd().editable(context)
     clips = _CLIP["curves"]
@@ -613,10 +613,12 @@ def _targets(context):
     return []
 
 
-def paste(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
-    """Paste the kit clipboard's driven keys (Maya Graph Editor paste). Returns how many keys were pasted."""
+def paste(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge",
+          targets=None):
+    """Paste the kit clipboard's driven keys (Maya Graph Editor paste) onto ``targets`` (``paste_targets``). Returns how
+    many keys were pasted."""
     from . import time_keys
-    targets = _targets(context)
+    targets = paste_targets(context) if targets is None else targets
     if not targets:
         return 0
     scene = context.scene
@@ -683,7 +685,12 @@ class ALLSET_OT_graph_driven_copy(bpy.types.Operator):
 
     def invoke(self, context, event):
         from . import graph_key_edits
-        if not _key_window(context) or not graph_key_edits.copy_selected(context):
+        if not _key_window(context):
+            return {'PASS_THROUGH'}
+        if graph_key_edits.say_nothing_picked(self, context):
+            return {'CANCELLED'}                # the last copy stays the one that is pasted
+        if not graph_key_edits.copy_selected(context):
+            graph_key_edits.note_own_copy()     # Blender's own copy (Grease Pencil frames), and its own paste
             return {'PASS_THROUGH'}
         return {'FINISHED'}
 
@@ -707,19 +714,14 @@ class ALLSET_OT_graph_driven_paste(bpy.types.Operator):
             n = graph_key_edits.paste_editor_native(context, flipped=True)
             _redraw(context)
             return {'FINISHED'} if n else {'CANCELLED'}
-        if graph_key_edits.kit_clipboard():         # keys copied outside the key editors: that copy is the last one
+        if not (has_clip() and graph_move._graph_window(context)):
+            if graph_key_edits.frames_only(context) or not graph_key_edits.any_copy():
+                return {'PASS_THROUGH'}         # Blender's own frames, or its own buffer
             if not graph_key_edits.paste_editor(context):
-                self.report({'WARNING'}, "Nothing keyable selected")
+                self.report({'WARNING'}, graph_key_edits.nothing_pasted(context))
                 return {'CANCELLED'}
             _redraw(context)
             return {'FINISHED'}
-        if not (has_clip() and graph_move._graph_window(context)):
-            from . import key_nodes
-            if not key_nodes.has_held_curves(context):
-                return {'PASS_THROUGH'}         # Blender's own paste (it knows no layer and Channel Box locks)
-            n = graph_key_edits.paste_editor(context)
-            _redraw(context)
-            return {'FINISHED'} if n else {'CANCELLED'}
         if not graph_key_edits.paste_editor(context):
             self.report({'WARNING'}, "No driven-key curve to paste into: select one of its keys")
             return {'CANCELLED'}
@@ -737,6 +739,8 @@ class ALLSET_OT_graph_driven_delete(bpy.types.Operator):
         from . import graph_key_edits
         if not _key_window(context):
             return {'PASS_THROUGH'}
+        if graph_key_edits.say_nothing_picked(self, context):
+            return {'CANCELLED'}
         if not _gd().has_selection(context) and not graph_key_edits.has_selected_keys(context):
             return {'PASS_THROUGH'}             # no animation curve key picked (Grease Pencil frames): Blender's own
         return self.execute(context)
@@ -753,5 +757,7 @@ classes = (ALLSET_OT_graph_driven_click, ALLSET_OT_graph_driven_box, ALLSET_OT_g
 
 
 def unregister_timers():
+    from . import key_scope
     clear_clip()
+    key_scope.forget_notes()
     _PRESS.clear()

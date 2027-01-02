@@ -154,15 +154,27 @@ def test_display_keys():
 
 # --- Ctrl+G -----------------------------------------------------------------
 
+def _global_keys():
+    """Without a window they are not made by themselves."""
+    import_module(kit.MODULE + ".keymap").place_global_keys()
+    bpy.context.window_manager.keyconfigs.update()
+
+
 def test_group_keys():
+    _global_keys()
     for km in ("Object Mode", "Outliner"):
-        assert _any_event(km, "G", ctrl=True) == ["allset.group"], km
+        # typed_text: passes the key on, except in a window for writing
+        found = [idname for idname in _any_event(km, "G", ctrl=True) if idname != "allset.typed_text"]
+        assert found == ["allset.group"], km
 
 
 # --- Space free, playback on Alt+V ------------------------------------------
 
 def test_space_is_free_for_hotbox():
-    for km in ("Window", "Screen", "Frames", "3D View Generic", "Object Mode",
+    _global_keys()
+    # over the parts of the window that are no panel
+    assert _any_event("Window", "SPACE") == ["allset.global_key"], _any_event("Window", "SPACE")
+    for km in ("Screen", "Frames", "3D View Generic", "Object Mode",
                "Object Non-modal", "Mesh"):
         assert _any_event(km, "SPACE") == [], (km, _any_event(km, "SPACE"))
     # Space = hotbox (tap = four views / maximize) in 3D View and the panel editors.

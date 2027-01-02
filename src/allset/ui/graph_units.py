@@ -176,6 +176,18 @@ def curve_units(fcurves):
     return out
 
 
+def curve_value(fc):
+    """The value now of the property F-curve ``fc`` animates (its component), None if it doesn't resolve."""
+    idb = fc.id_data
+    for owner in _owners().get(idb.as_pointer(), []) if isinstance(idb, bpy.types.Action) else [idb]:
+        try:
+            value = owner.path_resolve(fc.data_path)
+            return value if isinstance(value, (bool, int, float, str)) else value[fc.array_index]
+        except (ValueError, AttributeError, TypeError, IndexError, KeyError):
+            continue
+    return None
+
+
 _UNIT_OF = {}         # (Action / ID pointer, data path) -> RNA unit, for curves whose owner resolved
 
 

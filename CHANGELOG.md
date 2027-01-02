@@ -5,6 +5,172 @@ All notable changes to Maya Workflow Kit (earlier versions were called Allset fo
 
 ## [Unreleased]
 
+## [0.36.0] — 2027-01-01
+
+### Changed
+- **Torn-off menus and panels** (#1049): a window torn off by a menu's dotted line or a panel's `:::::` handle is as
+  tall as its content also when that is more than half of the column it is taken from (it opened short, with only some
+  of the items), up to the height of that column. Menus such as Display > Heads Up Display and the Channel Box and
+  Modeling Toolkit panels show whole.
+- **Heads Up Display** (#1050): Object Details and Select Details are grey and say why (they turned on the same
+  statistics as Poly Count). The option box of Poly Count opens a window that says Blender has no settings for it and
+  leaves the display as it is (it turned it on or off). The items of the menu (but XGen Info) and Display > Grid show
+  a check box, on or off, like Maya; in Display > Polygons, Backface Culling, Crease Edges, Texture Border Edges and
+  Face Centers show none, like Maya, and still turn on and off.
+- **Marking menu submenus at 45 degrees** (found while looking at pull request #916 by @yonge123): a rest exactly on the
+  lower left, upper right or upper left diagonal opens the submenu there, like Maya (nothing opened). Exactly on the
+  lower right diagonal nothing opens, also like Maya.
+- **Harden Edge** (#1047): every edge it acts on turns hard, like Maya, also an edge whose two faces are flat to each
+  other and an open edge (they stayed soft). On an object that is every edge of the mesh.
+- **Soften/Harden Edges**: an edge bent by exactly the angle turns hard, like Maya (it stayed soft). At the starting
+  angle of 30 the sides of a 12-sided cylinder now turn hard; set the angle a little higher (30.01) to keep them soft.
+  At 90 the edges of a cube are hard. Up to an angle of 0.25 flat edges turn hard too, and Soften Edge leaves an edge
+  hard whose two faces lie folded onto each other.
+- **Open edges** (the border of a plane) stay hard at every angle, also after Soften Edge, like Maya. Two borders
+  merged into one edge afterwards give a hard edge: run Soften Edge once more to soften it.
+- **Soften Edge, Harden Edge and Soften/Harden Edges** act on a hidden object that is selected too, like Maya (it was
+  left out). The Attribute Editor's buttons still act on the node it shows only.
+- **Torn-off menus open at the menu** (#1049): a menu torn off by its dotted line opens where the menu is, a little
+  wider, instead of over a side column. Tearing the same menu off again leaves one window, at the menu's place, also
+  when it was moved or closed before. Blender opens a window only over one of its editors: a menu of the menu bar opens
+  just below the shelf, or beside the menu where the editor under it is too small. The window's title stays Blender's.
+- **Option windows and Tool Settings in four views**: they open at their full size from a view of the four view layout
+  (they were cut down to the size of that view).
+- **Warnings of commands**: a command that can't run (Reset Transformations with nothing selected, Parent with one
+  object ...) shows its warning in the Help Line and the Script Editor's history also when a menu, a
+  marking menu, the hotbox, the shelf, a view's panel menu, an option box or G ran it, with the same text as from its
+  key (only the key showed it; from the others nothing happened and nothing was said). A key of a command whose option
+  box has saved values (Parent, Duplicate Special, Group, Bevel ...) shows it too.
+- **Errors of commands**: with Blender's reports translated (Japanese, Chinese, Korean ...), an Error of a command run
+  from a menu, a marking menu, the shelf or an option box is shown as an Error with its own text, like in English
+  (it was a warning that began with the translated word for "Error"). In every language an option box shows it as an
+  Error too. An Error of a kit command (Bind Skin, Remesh ...) no longer opens Blender's "Report: Error" box at the
+  pointer, which took the next keys and clicks: it is a red line in the Help Line, and the next key works.
+- **Script Editor and Command Line errors**: with Blender's reports translated, the error of a Python line is shown
+  (it was a line that named a file of the kit).
+- **Freeze Transformations and Center Pivot with nothing selected**: Freeze Transformations is refused with an Error,
+  like in Maya, instead of a warning; Center Pivot says nothing, like in Maya. A script or a Python shelf button that
+  runs Freeze Transformations (`bpy.ops.allset.freeze_transform()`) with nothing selected now stops at that line with
+  the Error.
+- **Pasting a joint's keys** (#1028): keys copied from a joint paste with the Translate, Rotate and Scale values the
+  Channel Box shows, like Maya, onto an object, onto another joint and back (Rotate 10 20 30 of a script joint chain off
+  the world axes or of a Mirror Joints copy made with Orientation arrived as other numbers, and so did the Translate of
+  every joint). Ctrl+C / Ctrl+V in the Graph Editor and the Dope Sheet go by channel as well. Rotate keys also paste
+  between a node in Quaternion mode and one with a Rotate Order. The keys outside the pasted times stay as they are.
+  One exception: Paste Selected on one or two Rotate or Translate rows of a joint off the world axes moves only those
+  rows' later keys, and as its curves hold the three rows together, each of them gets a key at those times.
+- **Pasting keys in an animation layer**: keys pasted onto an object or joint whose selected layer has no curve yet go
+  onto that layer (nothing was pasted); a paste in the Graph Editor or the Dope Sheet goes onto BaseAnimation when only
+  that has the curve, like Maya.
+- **Pasting keys onto a locked channel**: a locked channel without keys takes none from any paste, and one with keys
+  none from Paste Selected with its row picked, like Maya. Key > Paste Keys and the Time Slider's Paste still paste into
+  the keys of a locked channel.
+- **Channel Box Paste Selected**: each picked row takes the copied channel of its own name and the rows without one take
+  the copied channels in order, like Maya (with as many rows as copied channels they went in order whatever their name).
+  With no row picked nothing is pasted (every copied channel was).
+- **Graph Editor and Dope Sheet Paste** make the curves of an object without keys, like Maya (nothing was pasted).
+- **Pasting the keys of several nodes**: pasted onto the nodes they were copied from, from every entry, each node takes
+  its own keys (with several joints or objects the active one could swap them). Pasted onto other nodes they follow the
+  pick order, like Maya: with Key > Paste Keys, the Time Slider's Paste and Paste Selected the first node picked takes
+  the keys of the first one copied (the active node took the first), and a node copied without keys keeps its place, so
+  the node picked at that place gets none. Picking the copied nodes again in another order does not swap their keys, as
+  it does in Maya: an Undo or a file opened again brings a selection back without its order. The joints of one skeleton
+  go in the skeleton's order whichever is active: Blender keeps no pick order among them.
+- **Pasting in the Graph Editor and the Dope Sheet**: copied or cut keys go back onto the same channels of the nodes
+  they came from or, when you picked other nodes since, onto the same channels of those; a channel without keys gets
+  them too. When you clicked, boxed or dragged keys of other curves since the copy, exactly the curves with selected
+  keys take the pasted ones, whichever nodes are picked, like Maya: each the keys of its own channel, else the copied
+  curves one after another in the order of the list (Maya: the order you picked them in), with the number the Channel
+  Box shows (Rotate 10 becomes Translate 10, and Visibility is on for 0.5 or more and for -0.5 or less, else off). The
+  keys a paste leaves selected don't count as your choice until you select others, and the marks of the curves in the
+  channel list stay as they were. Keys copied in the Time Slider, the Channel Box or from the Key menu go onto the
+  picked nodes' channels of the same name also when other keys are selected. With nothing picked, the Dope Sheet and a
+  Graph Editor that shows only picked nodes paste nothing and say "No objects selected to paste keys". Grease Pencil
+  frames copied in a Dope Sheet are pasted along with the keys. In its Grease Pencil and Mask modes Copy and Paste are
+  Blender's own; Cut copies the frames and leaves them in place, since Blender pastes none into a layer that has no
+  frame left.
+- **The key selection after a key command**: Set Key (S, Shift+W / E / R), Auto Key, setKeyframe, Set Breakdown Key, Key
+  > Insert Key, Bake Simulation, a motion path, a rigid body key, the Time Slider's Paste and Paste Selected keep the
+  keys you had selected selected, like Maya (the new keys were selected too). Delete, a tangent or a drag right after S
+  therefore acts on the keys you selected, not on the new ones. Key > Paste Keys, a paste in the Graph Editor or the
+  Dope Sheet, the Insert Key tool and the Add Key tool select the new keys and no others, on the curves of a world, a
+  scene, a light or a node group and on driven-key curves too; Bake Channel and Merge Layers leave no key selected.
+- **Graph Editor and Dope Sheet with no key selected**: Delete, Backspace, Cut, Copy (Ctrl+C) and the middle mouse drags
+  that move, scale or turn keys say "No keys selected" in the Help Line. The option windows of Delete, Cut, Copy and
+  Scale Keys opened there act on every key of the selected nodes in their Time Range when no key is selected; right
+  after S that was the new keys alone.
+- **Key windows with Channels: From Channel Box** (#1059): Delete Keys and Cut Keys with no channel picked in the Channel
+  Box delete nothing and say "No channels selected in Channel Box", like Maya (every key of the selected nodes went).
+  Copy, Scale and Snap Keys go by the same rule. With several nodes selected, one that lacks the picked channel keeps
+  its keys too, and a picked shape or creation node channel or blend shape weight takes its own keys only.
+- **Pasted keys** keep their easing (ease in, back, bounce and elastic settings), also from Key > Copy Keys, the Time
+  Slider and the Channel Box.
+- **Global hotkeys** (#1048): Object/Component (F8), the component keys (F7, F9 - F11), Duplicate (Ctrl+D), Group
+  (Ctrl+G), Set Key (S), the visibility keys (H, Ctrl+H, Alt+H, Shift+H, Ctrl+Shift+H) and the menu set keys work
+  wherever the mouse is, like Maya: over the Tool Box, the Outliner, the Channel Box, the Time Slider, the Shelf and
+  the menu bars, and over an editor that has no hotkey of its own on that key. The tool keys (Q, W, E, R), the smooth
+  preview keys (1, 2, 3), the held keys X, C, V and D, the hotbox (Space) and Delete work over the parts of the window
+  without hotkeys of their own; the Graph, Node and UV Editors keep theirs. A key you give them in the Hotkey Editor
+  works the same way. An editor's own hotkey comes first in that editor, unless you gave the key to the global one:
+  then that wins over the Graph Editor and the Dope Sheet (with Object/Component on A, A switches the mode there too).
+  Delete with the mouse over the Channel Box or the Shelf now deletes the selected objects. Over the Outliner, E is now
+  the Rotate tool (it took a collection out of the view layer). The view keys A, 4, 5, 6 and 7 pressed over the Channel
+  Box, the Shelf or the bars act on the 3D View you last clicked in; over the Outliner they change no view.
+- **Envelope of a turned Cluster** (#948): Envelope and the painted weights scale the angle of the handle's turn, like
+  Maya, so the points go round the handle; they went part of the way on a straight line. A cluster on a mesh saved in
+  an earlier version keeps its shape.
+
+### Fixed
+- **Paste Keys Options in the Graph Editor and the Dope Sheet**: Time Offset and Value Offset move the pasted keys only,
+  like Maya; they moved every key of the curve, the old ones too. Copies puts the copies one after another (one copy
+  was left, at a later time), and Insert moves the later keys right.
+- **Vertex keys after an undo** (#798): in Blender 5.3, deleting or merging vertices of a mesh with vertex keys in a file
+  just opened and then pressing Ctrl+Z left the keys on other vertices, and playing broke the mesh. Undo and redo now
+  put every key back on its own vertex, also when a vertex went and another one came.
+- **Vertex keys and changes made in Blender mode** (#798): when vertices of a mesh with vertex keys were deleted, merged
+  or added while the kit was switched to Blender, switching to Maya mode puts the keys back on their own vertices and new
+  vertices made from keyed ones get keys (playing broke the mesh). Undo still brings back the vertices and their keys.
+  Play the animation only after switching: what was played in Blender mode in between can already have moved vertices.
+  A vertex extruded in Blender mode moves as keyed, but can go back by the extruded distance when the animation plays.
+- **Vertex keys and keys on the object** (#798): with keys on both the vertices and the object of a mesh, deleting or
+  merging vertices and then undoing a few steps lost the vertex keys or closed Blender. Undo brings both back.
+- **Two meshes that play the same vertex keys** (#798; Duplicate Special with Input Connections makes such a pair): when
+  the vertices of one of them change, its vertex keys go off with a line in the Command Line and the other mesh plays on.
+  Undo brings them back, also when both were changed or the undo was done in Blender mode. Keying the changed mesh again
+  gives it keys of its own and leaves the other mesh's alone. Changed the same way in one step, both keep their keys.
+  (Before, the changed mesh got a copy of the keys, and an undo could lose them or close Blender.) An Action you then
+  detach from the changed mesh yourself can come back with a later Undo.
+- **Vertex keys pasted onto a mesh that already had some** (#798): when vertices were deleted afterwards, the pasted
+  motion moved to neighbouring vertices.
+- **Script Editor**: letters typed with the mouse over the history no longer run hotkeys (S set a key, P parented), and
+  the same goes for a window with a Text Editor, a Python Console or a File Browser and for Preferences: Z, P, Ctrl+G,
+  Shift+W and Shift+E pressed there no longer reach the scene. Ctrl+Z still undoes.
+- **Hotkey Editor**: giving Object/Component the key A no longer takes Frame All (A) away from the UV Editor (it did
+  not come back with F8 either), and a new key for Duplicate, Group, Parent, Unparent, Set Key or a visibility command
+  also moves the command's key in the Outliner and in Edit Mode.
+- **Cluster on a NURBS curve, surface or lattice** (#948): Envelope takes -2 to 2 and moves the points that far, like a
+  cluster on a mesh; values above 1 and below 0 were silently held to 0..1.
+  On these three, with Envelope below 0, above 1, or not 1 while the handle is turned, the points need Maya mode on:
+  with Maya mode off, or in Blender without the kit, turning the handle takes them the whole turn, until the mode is
+  on again. A file of this version opened in 0.35.3 shows a second node there, cluster1Envelope, and Envelope does
+  nothing.
+- **Moving the pivot of a Cluster or Soft Modification handle** leaves the points where they are, like Maya, and the
+  handle then turns and scales them about the new pivot; the points moved with the pivot. With Envelope or a weight
+  other than 1 they still move when the handle was already turned or scaled (in Maya too, by another amount) or when its
+  group is turned (not in Maya).
+- **Animation renders and Alembic / USD exports of kit deformers** started from another frame have each frame's own
+  shape: Twist, Bend, Squash, Flare, Sine and Wave on a NURBS surface or a lattice, any deformer on some CVs of a curve,
+  Wire and Sculpt on a curve, a Lattice whose object moves, Local Influence keys, and the Interp Type of an Orient or
+  Parent constraint with several targets. They kept the shape of the frame the scene was at. The view goes back to its
+  own frame's shape after every render, also a cancelled one. While a still render runs, a value not keyed yet on an
+  object with such a deformer shows as its key's value, and S then keys that value; it comes back when the render ends.
+- **Auto Key** made a key of a value changed by hand while it was off after a render or an Alembic / USD export; it
+  makes none now.
+- **Lattice on a curve or surface that moves**: the view was one frame behind. **Bend on a surface or lattice** could
+  stay as it was made when its handle moved, until an object was added or deleted.
+- **Reset Transformations** after an object was turned or scaled and its pivot moved then: the points go back to where
+  they were, like Maya, also those of a Cluster and a Soft Modification; they stayed off by the turned pivot move.
+
 ## [0.35.3] — 2026-12-30
 
 ### Changed

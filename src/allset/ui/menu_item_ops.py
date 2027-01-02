@@ -158,7 +158,9 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
 
     def execute(self, context):
         from .. import after_steps
-        with after_steps.key_item(self):          # a key bound to this item: the command is a key's run
+        from ..operators import command_warnings
+        # a key bound to this item: the command is a key's run
+        with after_steps.key_item(self), command_warnings.heard():
             return self._run(context)
 
     def _run(self, context):
@@ -184,7 +186,12 @@ class ALLSET_OT_menu_item(ClickModifiers, bpy.types.Operator):
             self.report({'WARNING'}, rule)
             return {'CANCELLED'}
         if rule:
-            return self._by_rule(context, lambda: bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', item=self.item))
+            try:
+                return self._by_rule(context, lambda: bpy.ops.allset.menu_whole_mesh('EXEC_DEFAULT', item=self.item))
+            except RuntimeError as ex:      # an Error of the command on the whole mesh
+                from ..operators import maya_errors
+                maya_errors.report_nested(self, ex)
+                return {'CANCELLED'}
         s = menu_map.spec(self.item)
         if s[0] == "op" and not op_polls(s[1]):
             self.report({'WARNING'}, maya_warning(self.item, s[1]))
@@ -275,21 +282,21 @@ def run_whole_mesh(op_self, context, item, settings=None):
         view_layer.objects.active = meshes[0]
     mod, name = s[1].split(".")
     props = {**s[2], **WHOLE_MESH_PROPS.get(item, {}), **(settings or {})}
-    from ..operators import saved_options
+    from ..operators import maya_errors, saved_options
     from ..operators.uv_projection import whole_mesh
     if s[1] in TAKES_OBJECTS:
         props["use_saved"] = settings is None and saved_options.window_for(context, path=item) is not None
         try:
             return getattr(getattr(bpy.ops, mod), name)('EXEC_DEFAULT', **props)
         except RuntimeError as ex:
-            op_self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+            maya_errors.report_nested(op_self, ex)
             return {'CANCELLED'}
     if settings is None:
         try:
             with whole_mesh():
                 res = saved_options.run(context, path=item)      # the window's command takes an object selection itself
         except RuntimeError as ex:
-            op_self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+            maya_errors.report_nested(op_self, ex)
             return {'CANCELLED'}
         if res is not None:
             return res
@@ -310,7 +317,7 @@ def run_whole_mesh(op_self, context, item, settings=None):
             else:
                 op('EXEC_DEFAULT', **props)
     except (RuntimeError, TypeError) as ex:
-        op_self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+        maya_errors.report_nested(op_self, ex)
         return {'CANCELLED'}
     finally:
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -561,6 +568,15 @@ def _view3d(context):
         if k == 0 and best[1] is not None:
             break
     return best
+
+
+def item_view(context):
+    """(window, area, WINDOW region) of the 3D View a Maya menu item runs in: the one its menu was opened over, else
+    (menu bar, another editor, a torn-off menu) the largest (``_view3d``)."""
+    area = context.area
+    if area is not None and area.type == 'VIEW_3D':
+        return context.window, area, next((r for r in area.regions if r.type == 'WINDOW'), None)
+    return _view3d(context)
 
 
 class ALLSET_OT_menu_run(ClickModifiers, bpy.types.Operator):

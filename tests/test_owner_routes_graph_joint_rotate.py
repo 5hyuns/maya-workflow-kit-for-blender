@@ -41,7 +41,7 @@ def _cb_copy(_s):
 
 
 def _cb_paste(_s):
-    gj.cb.set_selected_channels([])
+    gj.cb.set_selected_channels(["rx", "ry", "rz"])
     assert bpy.ops.allset.cb_clipboard(action="PASTE") == {'FINISHED'}
 
 

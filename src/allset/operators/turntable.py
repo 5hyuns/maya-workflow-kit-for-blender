@@ -24,6 +24,7 @@ from bpy.props import EnumProperty, IntProperty
 from mathutils import Vector
 
 from .. import i18n, results
+from . import key_scope
 
 NOTHING_SELECTED = i18n.mark("Turntable: select one or more objects first.")
 NO_VIEW = i18n.mark("Turntable: run it from a 3D View.")
@@ -97,10 +98,11 @@ def create_turntable(context, objects, frames=24, direction='COUNTERCLOCKWISE'):
 
     from . import graph_key_menu
     grp.rotation_mode = 'XYZ'
-    for frame, degrees in turn_keys(frames, direction):
-        grp.rotation_euler[2] = math.radians(degrees)
-        grp.keyframe_insert("rotation_euler", index=2, frame=frame)
-        graph_key_menu.after_insert(grp, "rotation_euler", 2, frame)
+    with key_scope.selection_kept([grp]):
+        for frame, degrees in turn_keys(frames, direction):
+            grp.rotation_euler[2] = math.radians(degrees)
+            grp.keyframe_insert("rotation_euler", index=2, frame=frame)
+            graph_key_menu.after_insert(grp, "rotation_euler", 2, frame)
     grp.rotation_euler[2] = 0.0
     context.scene.frame_set(context.scene.frame_current)     # the group back to the current frame's turn
 

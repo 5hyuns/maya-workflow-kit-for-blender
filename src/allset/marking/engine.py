@@ -24,18 +24,18 @@ from .hotbox_engine import (MENU_DRAG, RELEASE_GRACE, TAP_TIME, UP_TIME, HoldKey
                             is_tap, menu_drag, restart_too_soon)
 
 
-def _segment_meets(rect, dx, dy):
-    """The segment from (0, 0) to (dx, dy) runs through the rectangle (x0, y0, x1, y1): a segment that only grazes
-    a corner does not count (the point itself on the box is ``_inside``)."""
+def _segment_meets(rect, dx, dy, touch=1e-6):
+    """The segment from (0, 0) to (dx, dy) meets the rectangle (x0, y0, x1, y1); touching a side or a corner counts
+    (``touch`` px of rounding)."""
     lo, hi = 0.0, 1.0
-    for d, a, b in ((dx, rect[0], rect[2]), (dy, rect[1], rect[3])):
+    for d, a, b in ((dx, rect[0] - touch, rect[2] + touch), (dy, rect[1] - touch, rect[3] + touch)):
         if abs(d) < 1e-12:
-            if not a < 0.0 < b:
+            if not a <= 0.0 <= b:
                 return False
             continue
         t0, t1 = sorted((a / d, b / d))
         lo, hi = max(lo, t0), min(hi, t1)
-    return hi - lo > 1e-9
+    return hi >= lo
 
 
 class Session:
@@ -218,12 +218,16 @@ class Session:
         self.move(*self.pos, t)
         return True
 
-    @staticmethod
-    def _may_open(item, dx, dy):
+    def _may_open(self, item, dx, dy):
         """The pointer is where a rest opens the highlighted radial ``item``'s submenu, like Maya: its box lies on the
         straight line from the menu centre to the pointer (on the box, or beyond it seen from the centre - also
-        beside the list under the ring - but not short of it or off its far corner)."""
-        return _inside(item.rect, dx, dy) or _segment_meets(item.rect, dx, dy)
+        beside the list under the ring - but not short of it or off its far corner). The line runs ``line_off`` px
+        left of and below the centre and the pointer. That decides the 45 degree lines, which lead exactly to the
+        corners of the diagonal boxes: SW and NE touch the corner and NW crosses it (they open), SE passes outside
+        its corner (nothing opens)."""
+        o = self.params.line_off
+        x0, y0, x1, y1 = item.rect
+        return _inside(item.rect, dx, dy) or _segment_meets((x0 + o, y0 + o, x1 + o, y1 + o), dx, dy)
 
     def _keep_rest(self, item, x, y, t):
         """Note the pointer resting on radial submenu ``item`` (None: on nothing that opens); a move farther than

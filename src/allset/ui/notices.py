@@ -23,6 +23,10 @@ from .help_line import (SHOW_SECONDS, ALLSET_OT_tip, _current, _expire, _redraw_
 METRE_SCENES = ("Blender simulates one unit as one metre: FX works in metre scenes (in the centimetre layout 100 "
                 "units are 1 m).")
 
+# The line on Object Details and Select Details of Display > Heads Up Display
+HUD_NOT_DRAWN = ("Maya Workflow Kit does not draw these lines yet: Poly Count shows Blender's Statistics overlay with "
+                 "the object and selection counts.")
+
 # path: (substitute in Blender, one line). Paths with an action in menu_map.MAP run that substitute.
 NOTICES = {
     # Renderer menu items Blender makes another way
@@ -269,7 +273,7 @@ NOTICES.update({
         "Apply the preview", "Blender applies the smooth preview Subsurf to the base mesh: deformers before it (skin, "
         "lattice) keep working on the denser mesh."),
     **{f"Display/Heads Up Display/{item} Details": (
-        "Statistics overlay", "Blender's Statistics overlay shows the object and selection counts.")
+        "none", HUD_NOT_DRAWN)
        for item in ("Object", "Select")},        # Maya 2026 label "Select Details"
     # Display > Polygons: Blender draws polygon display as each 3D View's edit-mode overlays
     "Display/Polygons/Vertex Size...": (

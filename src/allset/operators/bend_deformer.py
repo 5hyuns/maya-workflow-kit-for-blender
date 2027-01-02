@@ -228,6 +228,11 @@ def _sd_items():
     return _SD["items"]
 
 
+def forget_bends():
+    """The bends are looked up again at the next update."""
+    _SD["version"] = None
+
+
 def sync_simple_deforms():
     """Work the Simple Deform bends' angle / limits out again (only what changed is written). An angle / limits that
     differ from what was last worked out were edited in Blender's modifier panel: they become the Maya values.
@@ -251,12 +256,13 @@ def sync_simple_deforms():
             if md is None:
                 continue
             now = (md.angle, tuple(md.limits))
+            values = None
             last = deformers.SD_WRITTEN.get((ob.as_pointer(), name))
             if last is not None and (abs(now[0] - last[0]) > 1e-6
                                      or any(abs(a - b) > 1e-6 for a, b in zip(now[1], last[1]))):
                 update_summary.wrote()
-                deformers.sd_bend_adopt(md)
-            deformers.sd_bend_apply(md)
+                values = deformers.sd_bend_adopt(md)
+            deformers.sd_bend_apply(md, values)
     except ReferenceError:              # an object removed before the next update: look again then
         _SD["version"] = None
     finally:
@@ -264,10 +270,25 @@ def sync_simple_deforms():
 
 
 @bpy.app.handlers.persistent
-def _on_update(_scene, _depsgraph=None):
+def _on_update(_scene, depsgraph=None):
+    from . import frame_state
+    if not frame_state.waits(depsgraph):
+        with frame_state.reading(depsgraph):
+            _sync()
+
+
+def _sync():
+    from . import hook_envelope, nonlinear_math
     sync_simple_deforms()
-    from . import nonlinear_math
-    nonlinear_math.sync_all()          # Twist / Squash / Flare / Sine / Wave on a lattice / surface
+    hook_envelope.sync_all()           # a cluster on a curve / surface / lattice: its Envelope
+    nonlinear_math.sync_all()          # Twist / Squash / Flare / Sine / Wave on a lattice / surface, some CVs
+
+
+def _sync_now():
+    """The handlers start again, or a render that wrote its own frames ended: everything follows at once."""
+    from . import hook_envelope
+    hook_envelope.forget()
+    _sync()
 
 
 @bpy.app.handlers.persistent
@@ -286,6 +307,8 @@ def register_handlers():
         lst = getattr(bpy.app.handlers, attr)
         if fn not in lst:
             lst.append(fn)
+    from . import frame_state
+    frame_state.follow(_sync_now)
 
 
 def unregister_handlers():
@@ -293,4 +316,6 @@ def unregister_handlers():
         lst = getattr(bpy.app.handlers, attr)
         if fn in lst:
             lst.remove(fn)
+    from . import frame_state
+    frame_state.leave(_sync_now)
     _on_load()

@@ -104,6 +104,12 @@ def _depth(cls, by_id):
     return depth
 
 
+def own_operators(prefixes):
+    """The kit's Operator classes defined in the modules and packages ``prefixes`` ("package." each)."""
+    import bpy
+    return [c for c in _subclasses(bpy.types.Operator) if (c.__module__ + ".").startswith(prefixes)]
+
+
 def own_panels(prefixes):
     """The kit's Panel classes defined in the modules under ``prefixes``, parents before children."""
     import bpy

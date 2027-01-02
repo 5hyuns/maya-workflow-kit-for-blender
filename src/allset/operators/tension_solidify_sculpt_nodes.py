@@ -426,11 +426,13 @@ def sculpt_points(ob, md, pts, weights):
     import math
     from mathutils import Vector
     get = wire_deformer.get
-    sculptor, origin = get(md, "Sculptor"), get(md, "Stretch Origin")
+    from .frame_state import modifier, now
+    sculptor, origin = now(get(md, "Sculptor")), now(get(md, "Stretch Origin"))
+    md = modifier(md)
     envelope = float(get(md, "Envelope"))
     if sculptor is None or envelope == 0.0:
         return [Vector(p) for p in pts]
-    inv = ob.matrix_world.inverted_safe()
+    inv = now(ob).matrix_world.inverted_safe()
     M = inv @ sculptor.matrix_world
     Minv = M.inverted_safe()
     M3 = M.to_3x3()

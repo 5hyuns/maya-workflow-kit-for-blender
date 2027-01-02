@@ -362,7 +362,8 @@ class ALLSET_OT_repeat_item(bpy.types.Operator):
             else:
                 res = run_blender(context, self.index)
         except RuntimeError as ex:
-            self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+            from . import maya_errors
+            maya_errors.report_nested(self, ex)       # a Maya Error stays an Error
             return {'CANCELLED'}
         return {'FINISHED'} if isinstance(res, set) and 'FINISHED' in res else {'CANCELLED'}
 

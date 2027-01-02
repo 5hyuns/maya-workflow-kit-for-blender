@@ -14,7 +14,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty
 
 from .. import results
 from .. import undo_steps
-from . import graph_key_menu, graph_move, key_nodes, keystate, taphold, time_keys
+from . import graph_key_menu, graph_move, key_nodes, key_scope, keystate, taphold, time_keys
 from .. import i18n
 
 KEY_ACTIONS = [(k, l, d) for k, l, d in time_keys.ACTIONS if k != "TANGENT"]
@@ -145,12 +145,19 @@ class ALLSET_OT_key_edit(bpy.types.Operator):
 
     def execute(self, context):
         act = self.action
+        if act in {"CUT", "COPY", "DELETE"} and graph_key_menu.say_nothing_picked(self, context):
+            return {'CANCELLED'}
         if in_dope_sheet(context) and act in {"CUT", "COPY", "PASTE", "DELETE"}:
             # the Dope Sheet's own clipboard ops (Maya Dope Sheet Edit menu); Delete = the Graph Editor's owner
-            copied = graph_key_menu.copy_selected(context) if act in {"CUT", "COPY"} else 0
+            if act == "COPY":
+                graph_key_menu.copy_selected(context)
+            elif act == "CUT":
+                if graph_key_menu.cut_selected(context) and graph_key_menu.frames_only(context):
+                    self.report({'WARNING'}, graph_key_menu.FRAMES_STAY)
             if act == "PASTE":
-                graph_key_menu.paste_editor(context)
-            elif act == "DELETE" or (act == "CUT" and copied):
+                if not graph_key_menu.paste_editor(context):
+                    self.report({'WARNING'}, graph_key_menu.nothing_pasted(context))
+            elif act == "DELETE":
                 graph_key_menu.delete_selected(context)
             _redraw(context)
             return {'FINISHED'}
@@ -489,13 +496,12 @@ def insert_on(curves, frame):
     """Insert a shape-keeping key at ``frame`` on each curve; afterwards only the new keys are selected (Maya).
     Returns the curves that got a key."""
     from .key_insert import _at, insert_keep_shape
-    done = [fc for fc in curves if insert_keep_shape(fc, frame)]
-    for fc in curves:
-        for kp in fc.keyframe_points:
-            kp.select_control_point = kp.select_left_handle = kp.select_right_handle = False
-        kp = _at(fc, frame)
-        if kp is not None:
-            kp.select_control_point = True
+    with key_scope.new_keys_selected():
+        done = [fc for fc in curves if insert_keep_shape(fc, frame)]
+        for fc in curves:
+            kp = _at(fc, frame)
+            if kp is not None:
+                kp.select_control_point = True
     return done
 
 

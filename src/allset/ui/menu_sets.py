@@ -136,7 +136,7 @@ def _menu_class(idname, label, prefix, items, submenus, top_label=None):
         "bl_idname": idname, "bl_label": label, "draw": draw,
         # the tooltip: the menu's name (a composed "Maya menu: path" would stay English: Blender translates
         # a menu's description from its tables, and a path is in none); the docstring keeps the path
-        "bl_description": label,
+        "bl_description": label, "maya_path": prefix,
         "__doc__": f"Maya menu: {prefix}"})
 
 

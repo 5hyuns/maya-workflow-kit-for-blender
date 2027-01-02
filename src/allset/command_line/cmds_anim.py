@@ -446,20 +446,22 @@ def setKeyframe(*args, **kwargs):
     scene = bpy.context.scene
     times = _times(t) or [scene.frame_current + scene.frame_subframe]
     cb = _cb()
-    from ..operators import time_keys
+    from ..operators import key_scope, time_keys
     count, touched = 0, []
-    for ob, keys in _targets(args, at, "keyable", bool(shape)):
-        for key in keys:
-            if cb.is_locked(ob, key):
-                continue                 # Maya skips locked attributes
-            if animated and not time_keys.animated(ob, key):
-                continue
-            for frame in times:
-                count += bool(insert_key(ob, key, frame, None if v is None else float(v), bd))
-            # Maya leaves the attribute alone when a key at another time goes onto an existing curve (until the time
-            # changes); Blender's next depsgraph update writes every animated
-            # property from its curve anyway, so the script sees that value right away (a kit difference)
-            touched.append((ob, key))
+    targets = _targets(args, at, "keyable", bool(shape))
+    with key_scope.selection_kept([ob for ob, _keys in targets]):
+        for ob, keys in targets:
+            for key in keys:
+                if cb.is_locked(ob, key):
+                    continue                 # Maya skips locked attributes
+                if animated and not time_keys.animated(ob, key):
+                    continue
+                for frame in times:
+                    count += bool(insert_key(ob, key, frame, None if v is None else float(v), bd))
+                # Maya leaves the attribute alone when a key at another time goes onto an existing curve (until the
+                # time changes); Blender's next depsgraph update writes every animated
+                # property from its curve anyway, so the script sees that value right away (a kit difference)
+                touched.append((ob, key))
     refresh(touched)
     return count
 
@@ -497,11 +499,13 @@ def cutKey(*args, **kwargs):
     from ..operators import key_scope, node_curves
     channels = [(ob, key, _one_copy(cb.channel_fcurves(ob, key))) for ob, keys in _targets(args, at, "animated keyable")
                 for key in keys]
-    per_node = {}
-    for ob, _key, curves in channels:
+    per_node, named = {}, {}
+    for ob, key, curves in channels:
         per_node.setdefault(ob.as_pointer(), (ob, []))[1].extend(curves)
+        named.setdefault(ob.as_pointer(), []).append(key)
     ptrs = [[fc.as_pointer() for fc in curves] for _ob, _key, curves in channels]     # read before the cut
-    cut = key_scope.cut_channels(bpy.context, list(per_node.values()), a, b, clipboard=not clear)
+    cut = key_scope.cut_channels(bpy.context, list(per_node.values()), a, b, clipboard=not clear,
+                                 channels=named)
     node_curves.sync([ob for ob, _c in per_node.values()])       # a deformer node's curve: its other copies follow
     curves = sum(1 for p in ptrs if cut.intersection(p))
     # like Maya, an attribute whose curve still has keys reads the curve's value at once (``time_hold.values_kept``);
@@ -543,11 +547,13 @@ def _set_joint_keys(ob, key, curves, times, vc, relative):
     (``cb_values.joint_location_at``): every bone curve the channel reads (``curves``) takes its component of the bone
     values that give it, and a curve without a key at such a time gets one (the type of the channel's key there), so
     the channel holds the value like Maya's one curve. Every time's values are found before any key changes."""
+    from ..operators import key_scope
     cb = _cb()
     plan = []
     for x in times:
         want = to_internal(key, float(vc)) + (cb.joint_value_at(ob, key, x) if relative else 0.0)
         plan.append((x, cb.joint_location_at(ob, key, x, want)))
+    picked = [key_scope.key_picks(c) for c in curves]
     for x, loc in plan:
         keytype = next((kp.type for c in curves for kp in [_point_at(c, x)] if kp is not None), 'KEYFRAME')
         for c in curves:
@@ -556,8 +562,9 @@ def _set_joint_keys(ob, key, curves, times, vc, relative):
                 c.keyframe_points.insert(x, loc[c.array_index], options={'FAST'}, keyframe_type=keytype)
             else:
                 _move_value(kp, loc[c.array_index])
-    for c in curves:
+    for c, own in zip(curves, picked):
         c.update()
+        key_scope.select_picks(c, own)
 
 
 def _one_turn(ob, key):

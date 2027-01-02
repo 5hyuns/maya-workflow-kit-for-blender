@@ -154,6 +154,8 @@ def _error_line(message):
 
 
 _FRAME = re.compile(r'^\s*File "(.*)", line (\d+)(?:, in (.*))?$')
+# the last line of the report, in Blender's language ("Location: <file that called Run Script>:<line>")
+_LOCATION = re.compile(r"[\\/](?:runner|ops)\.py:\d+$")
 _KIT_DIR = __file__.replace("\\", "/").rsplit("/", 2)[0]        # the extension package folder
 
 
@@ -164,10 +166,13 @@ def _parse_error(message, text_name=None):
     in <module>`` / ... / ``ZeroDivisionError: division by zero`` / ``Location: ...bpy/ops.py:109``).
     Frames of the entry Text become Maya's ``<maya console>`` with the line of the entry (the prepared source has one line in
     front); frames inside the kit (the ``cmds`` look-alike) are dropped: Maya's commands are C++ and leave none."""
-    lines = [ln for ln in message.splitlines() if ln.strip() and not ln.startswith("Location:")]
-    for prefix in ("Error: Python: ", "Error: "):
-        if lines and lines[0].startswith(prefix):
-            lines[0] = lines[0][len(prefix):]
+    lines = [ln for ln in message.splitlines() if ln.strip()]
+    if len(lines) > 1 and _LOCATION.search(lines[-1]):
+        lines.pop()
+    from ..operators import maya_errors
+    head = maya_errors.error_texts(lines[0]) if lines else []       # the kind of report, in Blender's language
+    if head:
+        lines[0] = head[0].removeprefix("Python: ")
     last = lines[-1].strip() if lines else message.strip()
     lineno, trace, keep = None, [], True
     for ln in lines[:-1]:

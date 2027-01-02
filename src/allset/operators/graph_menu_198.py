@@ -20,6 +20,7 @@ import bpy
 from bpy.props import FloatVectorProperty, IntProperty, StringProperty
 
 from .. import live_refs, preferences, results
+from . import key_scope
 from .graph_keys import in_dope_sheet, in_graph_editor, insert_curves, remember_selection
 
 SNAP_TOL = 1e-4
@@ -318,11 +319,10 @@ class ALLSET_OT_add_key_tool(bpy.types.Operator):
                 curves = insert_curves(list(getattr(bpy.context, "visible_fcurves", None) or ()))
                 # the value axis is in display units (degrees, the scene's length unit): back to stored values
                 scales = graph_move._value_scales(bpy.context, curves) if curves else []
-                for fc, scale in zip(curves, scales):
-                    for kp in fc.keyframe_points:
-                        kp.select_control_point = kp.select_left_handle = kp.select_right_handle = False
-                    stored = value * scale - graph_move._offset(bpy.context, fc)
-                    add_key(fc, float(round(frame)), stored).select_control_point = True
+                with key_scope.new_keys_selected():
+                    for fc, scale in zip(curves, scales):
+                        stored = value * scale - graph_move._offset(bpy.context, fc)
+                        add_key(fc, float(round(frame)), stored)
             if curves:
                 bpy.ops.ed.undo_push(message="Add Key")
                 area.tag_redraw()

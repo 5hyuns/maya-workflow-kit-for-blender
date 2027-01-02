@@ -28,13 +28,14 @@ Window = a ``marked_window`` kind "HOTKEY_EDITOR" (Properties Tool tab in its ow
 WindowManager collection rebuilt by the search / category updates and the edit operators, never in ``draw``.
 """
 
+import functools
 import json
 
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
 
 from . import marked_window
-from ..keymap import hotkey_import, hotkey_rows, mapping
+from ..keymap import global_keys, hotkey_import, hotkey_rows, mapping
 
 KIND = "HOTKEY_EDITOR"
 TITLE = "Hotkey Editor"
@@ -52,23 +53,8 @@ _SHARED = frozenset(mapping.CONTEXT_KEYMAPS["global"]) | {"Animation"}
 _MAP_TYPES = {'KEYBOARD', 'MOUSE', 'NDOF', 'TEXTINPUT'}
 # Kit items that are the same Maya hotkey in another editor: a new key for the row moves them too (Maya: one command,
 # X snaps to the grid in the viewport and in the UV Editor)
-_LINKED = {
-    ("3D View", "allset.hold", (("name", "'grid'"),)): (("UV Editor", "allset.hold", {"name": "uv_grid"}),),
-    ("3D View", "allset.hold", (("name", "'point'"),)): (("UV Editor", "allset.hold", {"name": "uv_point"}),),
-    ("3D View", "allset.hold", (("name", "'step'"),)): (("UV Editor", "allset.hold", {"name": "uv_step"}),),
-    # F8 over the UV Editor (keymap/maya_patches_view.py patch_display)
-    ("Object Non-modal", "allset.toggle_sel_mode", ()): tuple((name, "allset.toggle_sel_mode", {})
-                                                              for name in ("UV Editor", "Image")),
-    # F9 - F12 / Alt+F12 over the UV Editor (keymap/maya_patches_mesh.py UV_EDITOR_COMPONENT_KEYS)
-    **{(km, op, ((prop, repr(value)),)): tuple((name, "allset.uv_component", {"mode": comp})
-                                                for name in ("UV Editor", "Image"))
-       for km, op, prop, value, comp in (
-           ("Object Non-modal", "allset.component_mode", "type", "VERT", 'VERTEX'),
-           ("Object Non-modal", "allset.component_mode", "type", "EDGE", 'EDGE'),
-           ("Object Non-modal", "allset.component_mode", "type", "FACE", 'FACE'),
-           ("Object Mode", "allset.uv_component", "mode", "UV", 'UV'),
-           ("Object Mode", "allset.uv_component", "mode", "SHELL", 'SHELL'))},
-}
+_LINKED = {(km, op, tuple((k, repr(v)) for k, v in props.items())): tuple(places)
+           for (km, op, props), places in global_keys.linked()}
 _ROWS = []            # hotkey_rows.build_rows(), built once
 _BY_INDEX = {}
 _SIBLINGS = {}        # check signature -> [row]
@@ -103,6 +89,13 @@ def rows():
             if r["command"]:
                 _SAME_COMMAND.setdefault((r["command"], r["context"]), []).append(r)
     return _ROWS
+
+
+def row_for(command, check):
+    """The editable row of Maya ``command`` whose own kit item is ``check`` (keymap, operator, properties)."""
+    rows()
+    want = _sig(check)
+    return next((r for r in _SIBLINGS.get(want, ()) if r["editable"] and r["command"] == command), None)
 
 
 def row_of(index):
@@ -330,6 +323,21 @@ def find_item(context, row, index=None):
     return (kms.get(row["check"][0]) if kms is not None and row and row["check"] else None), None
 
 
+def live_event(context, row):
+    """The event of ``row``'s own item now: the user's key; the kit's while the user keyconfig isn't built; None when
+    the item is switched off or removed."""
+    km_name, idname, props = row["check"]
+    kms, key = _user_keymaps(context), hotkey_rows.event_key(row["event"])
+    ukm = kms.get(km_name) if kms is not None else None
+    if ukm is None or not len(ukm.keymap_items):
+        return dict(row["event"])
+    for akm, a in _addon_candidates(context, km_name, idname, None):
+        if hotkey_rows.event_key(item_event(a)) == key and _props_match(a, props):
+            u = ukm.keymap_items.find_match(akm, a)
+            return item_event(u) if u is not None and has_key(u) else None
+    return None
+
+
 def editable_item(context, row, index=None):
     return find_item(context, row, index)
 
@@ -394,6 +402,29 @@ def scope(row, own=()):
     return names
 
 
+def _editor_keys(row, items):
+    """(keymap name, KeyMapItem) -> bool: an editor's own hotkey that a global hotkey may share its key with. Like in
+    Maya the two live side by side: where the global hotkey has an item in the editor's keymap that runs first, the
+    editor's key stays as it is, ready for the places where the global one passes and for the day the user gives the
+    global hotkey another key. The items of another global hotkey there are no editor's own."""
+    if row["context"] != "global" or not row["check"]:
+        return lambda name, k: False
+    shared = set(mapping.CONTEXT_KEYMAPS["global"]) | MODE_KEYMAPS
+    everywhere = any(home == row["check"] for _command, home, _places in global_keys.EVERYWHERE)
+    first = {}
+    for km, kmi in items:
+        if km.name not in shared:
+            order = [k.as_pointer() for k in km.keymap_items]
+            first[km.name] = set(order[order.index(kmi.as_pointer()) + 1:])
+    twins = [place for entry in _LINKED.values() for place in entry]
+
+    def kept(name, k):
+        if name not in first or not (k.as_pointer() in first[name] or (everywhere and name == "Outliner")):
+            return False
+        return not any(km == name and op == k.idname and _props_match(k, props) for km, op, props in twins)
+    return kept
+
+
 def clashes(context, row, event, items=None, exclude=None):
     """[(keymap name, user KeyMapItem)] of the active items in ``scope`` that a press of ``event`` also runs, the
     row's own items (``items``, found when None) and ``exclude`` left out."""
@@ -403,6 +434,7 @@ def clashes(context, row, event, items=None, exclude=None):
     if items is None:
         items = row_items(context, row)
     own = {k.as_pointer() for _km, k in items}
+    kept = _editor_keys(row, items)
     if exclude is not None:
         own.add(exclude.as_pointer())
     ev = dict(event, value=event.get("value", "PRESS"))
@@ -413,6 +445,7 @@ def clashes(context, row, event, items=None, exclude=None):
             continue
         out.extend((name, k) for k in km.keymap_items
                    if has_key(k) and k.map_type in _MAP_TYPES and k.as_pointer() not in own
+                   and k.idname not in (global_keys.OPERATOR, "allset.typed_text") and not kept(name, k)
                    and hotkey_rows.same_event(item_event(k), ev))
     return out
 
@@ -489,6 +522,19 @@ def take(context, row, event, items=None, changed_only=False):
     return taken
 
 
+def _then_sync(change):
+    """The items of the global hotkeys outside the 3D View follow a key change at once (``global_keys.sync``)."""
+    @functools.wraps(change)
+    def run(context, *args):
+        from .. import keymap as kit_keymap
+        out = change(context, *args)
+        if kit_keymap.is_applied():
+            global_keys.sync(context)
+        return out
+    return run
+
+
+@_then_sync
 def assign(context, row, event):
     """Bind ``row``'s kit items to ``event`` (type + modifiers) in the user keyconfig; the kit items of the row's
     Maya context that used it lose it (``take``). Returns (ok, [(keymap name, command)] that lost it).
@@ -535,6 +581,7 @@ def _assign_command(context, row, event):
     return True, taken
 
 
+@_then_sync
 def unbind(context, row):
     """Remove ``row``'s key (its kit items left without one). True if the row has kit items."""
     if hotkey_rows.is_command(row):
@@ -576,6 +623,7 @@ def _bring_back(context, row):
     return True
 
 
+@_then_sync
 def restore(context, row):
     """Give ``row``'s kit items their Maya key back (Blender's Restore Item; a key switched off or removed in
     Preferences > Keymap too); a key the user gave another command moves back here. A menu item command has no Maya
@@ -616,6 +664,7 @@ def changed_rows(context):
                   or row_gone(context, row, index)))]
 
 
+@_then_sync
 def restore_all(context):
     """Give every Maya key the kit's key again (changed, removed or taken by another key; the user's edits of
     other items stay; the keys given to menu item commands go). Returns how many items were restored."""
@@ -1163,10 +1212,11 @@ class ALLSET_OT_hotkey_command(bpy.types.Operator):
         op = getattr(getattr(bpy.ops, mod), name)
         if not op.poll():
             return {'PASS_THROUGH'}
+        from ..operators import command_warnings, maya_errors
         try:
-            return op('EXEC_DEFAULT', True, **values)
+            with command_warnings.heard():
+                return op('EXEC_DEFAULT', True, **values)
         except RuntimeError as ex:
-            from ..operators import maya_errors
             maya_errors.report_nested(self, ex)
             return {'CANCELLED'}
 

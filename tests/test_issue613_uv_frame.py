@@ -15,7 +15,8 @@ editor_menu_map = import_module(kit.MODULE + ".ui.editor_menu_map")
 
 def _item(key):
     km = kit.maya_kc().keymaps["Image"]
-    return next(k for k in km.keymap_items if k.type == key and not (k.shift or k.ctrl or k.alt or k.oskey))
+    return next(k for k in km.keymap_items if k.type == key and not (k.shift or k.ctrl or k.alt or k.oskey)
+                and k.idname != "allset.global_key")        # Maya's global hotkey: over the Shelf only
 
 
 def test_a_and_f_run_the_kit_frame():

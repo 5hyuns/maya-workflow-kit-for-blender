@@ -11,11 +11,49 @@ import bpy
 from .. import after_steps
 from . import draw_safe, menu_map
 from .menu_item_ops import (ALLSET_OT_menu_item, ALLSET_OT_menu_run, ALLSET_OT_menu_set_value, ALLSET_OT_menu_tool,
-                            ALLSET_OT_menu_unavailable, op_polls, prop_owner)
+                            ALLSET_OT_menu_unavailable, item_view, op_polls, prop_owner)
 from .menu_option_box import ALLSET_MT_option_box
 
 
 # --- items ---------------------------------------------------------------------
+
+def switch_on(path):
+    """Whether what a check item shows or hides (``menu_map.is_switch``) is on now, read in the 3D View the item's
+    run changes (``item_view``); a greyed item is off: the kit doesn't show it. None for any other item, or without a
+    3D View."""
+    if not menu_map.is_switch(path):
+        return None
+    s = menu_map.spec(path)
+    if s is None:
+        return False
+    kind, target, props = s
+    if target == "allset.toggle_grid":
+        from . import maya_grid
+        return not maya_grid.all_hidden()
+    if target == "screen.userpref_show":        # Frame Rate: Blender's own display, turned on in its Preferences
+        return bpy.context.preferences.view.show_playback_fps
+    if kind == "prop":
+        owner, attr = prop_owner(bpy.context, target)
+        return None if owner is None else bool(getattr(owner, attr))
+    owner, data_path = bpy.context, props["data_path"]
+    if kind == "v3d":
+        area = item_view(bpy.context)[1]
+        if area is None:
+            return None
+        owner, data_path = area.spaces.active, data_path.removeprefix("space_data.")
+    try:
+        return bool(owner.path_resolve(data_path))
+    except ValueError:
+        return None
+
+
+def _picture(path, icon_value):
+    """The picture left of an item: the check mark of an on/off item, else its kit icon."""
+    on = switch_on(path)
+    if on is None:
+        return {"icon_value": icon_value}
+    return {"icon": 'CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT'}
+
 
 def draw_item(layout, path, label, icon_value=0, translate=True):
     """Draw one Maya menu item: its Blender action, or greyed out. An item with a "not in Blender" notice and an
@@ -33,11 +71,11 @@ def draw_item(layout, path, label, icon_value=0, translate=True):
     if s is not None and s[0] in ("op", "v3d", "tool"):
         # every command and tool item runs through ``allset.menu_item`` -> ``marking.modal.run_action``, like the
         # marking menus, hotbox and shelf: one undo step named after the item, Repeat Last, the Script Editor echo
-        op = draw_safe.op(layout, ALLSET_OT_menu_item.bl_idname, text=label, icon_value=icon_value,
-                          translate=translate)
+        op = draw_safe.op(layout, ALLSET_OT_menu_item.bl_idname, text=label, translate=translate,
+                          **_picture(path, icon_value))
         op.item, op.clicked = path, True
         return
-    draw_spec(layout, label, s, path, icon_value=icon_value, translate=translate)
+    draw_spec(layout, label, s, path, translate=translate, **_picture(path, icon_value))
 
 
 def draw_spec(layout, label, s, path, icon='NONE', icon_value=0, translate=True):
@@ -94,10 +132,11 @@ def draw_prop(layout, label, target, props, path="", translate=True):
     if "value" not in props:
         from . import maya_dock
         current = getattr(owner, attr)
-        if target.startswith("view3d.") and isinstance(current, bool):
+        plain = menu_map.CHECK_ITEMS.get(path) is False       # a command in Maya's menu, without a check box
+        if plain or (target.startswith("view3d.") and isinstance(current, bool)):
             # Display > Polygons: the click sets every 3D View (menu_item_ops.set_prop, #731), not only this one
-            op = draw_safe.op(layout, ALLSET_OT_menu_set_value.bl_idname, text=label, **tr,
-                              icon='CHECKBOX_HLT' if current else 'CHECKBOX_DEHLT')
+            box = {} if plain else {"icon": 'CHECKBOX_HLT' if current else 'CHECKBOX_DEHLT'}
+            op = draw_safe.op(layout, ALLSET_OT_menu_set_value.bl_idname, text=label, **tr, **box)
             op.target, op.value = target, repr(not current)
             return
         if maya_dock.drawing_torn() and isinstance(current, bool):
@@ -124,10 +163,10 @@ def _draw_boxed(layout, path, text, icon_value=0):
     interface language."""
     s = menu_map.spec(path)
     if s is None or s[0] in ("menu", "pie"):
-        draw_spec(layout, text, s, path, icon_value=icon_value, translate=False)
+        draw_spec(layout, text, s, path, translate=False, **_picture(path, icon_value))
         return
-    op = draw_safe.op_hold(layout, ALLSET_OT_menu_item.bl_idname, text=text, icon_value=icon_value, translate=False,
-                           menu=ALLSET_MT_option_box.bl_idname)
+    op = draw_safe.op_hold(layout, ALLSET_OT_menu_item.bl_idname, text=text, translate=False,
+                           menu=ALLSET_MT_option_box.bl_idname, **_picture(path, icon_value))
     op.item, op.clicked = path, True
 
 

@@ -153,6 +153,7 @@ def _key_matrices(ob, frames, mats):
     """Keys on location / rotation / scale at ``frames`` holding the local matrices ``mats``."""
     rot_path = {'QUATERNION': "rotation_quaternion", 'AXIS_ANGLE': "rotation_axis_angle"}.get(
         ob.rotation_mode, "rotation_euler")
+    # the objects are new and so are their keys: no key selection of the user is on them
     prev = None
     for f, m in zip(frames, mats):
         loc, quat, scl = m.decompose()

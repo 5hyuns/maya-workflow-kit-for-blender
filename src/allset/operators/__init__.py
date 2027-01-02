@@ -14,11 +14,13 @@ from . import (auto_key, undo_pairs, bookmarks, ik_fk, component, create, curve_
 from . import poly_draw, quad_draw  # Create Polygon / Append to Polygon / Quad Draw (#30)
 from . import snap_together  # Modify > Snap Together Tool
 from . import edge_loops  # Insert / Offset Edge Loop, Slide Edge (#31)
+from . import command_warnings  # a command's warnings show whichever entry ran it
 from . import connect_tool  # Mesh Tools > Connect tool (#322)
 from . import move_component  # Edit Mesh > Transform (Transform Component)
 from . import duplicate_face  # Edit Mesh > Duplicate (polyChipOff)
 from . import poly_nodes  # Merge / Wedge / Edit Edge Flow / Circularize / Chamfer / Extract history nodes
 from . import window_toggle  # Hotkey Editor: Custom Scripts > Windows toggles (#541)
+from . import focus_view, global_key, typed_text  # Maya hotkeys outside the 3D View (#1048)
 from . import extrude_curve  # Edit Mesh > Extrude of faces along a selected curve
 from . import ik_rp  # #162: Maya ikRPsolver pole vector / twist
 from . import joint_free  # noqa: E402  #979: a child joint's Translate is free (connected bones disconnected)
@@ -45,7 +47,7 @@ from . import pick_order  # the order the selected objects were picked in (Match
 from . import universal_manip  # Universal Manipulator drags (#318)
 from . import transfer_attributes  # Mesh > Transfer Attributes (#554)
 
-classes = (*display.classes, *group.classes, *hold.classes, *taphold.classes,
+classes = (*command_warnings.classes, *display.classes, *group.classes, *hold.classes, *taphold.classes,
            *pivot_pick.classes,
            *pivot_rotate.classes,
            *pivot_translate.classes, *smart_extrude.classes, *smart_bevel.classes, *component_scale.classes, *xform_constraint.classes, *component_local.classes, *live.classes, *live_translate.classes,
@@ -62,7 +64,7 @@ classes = (*display.classes, *group.classes, *hold.classes, *taphold.classes,
            *poly_maya.classes, *rig_maya.classes, *loop_pick.classes,
            *select_convert.classes, *select_similar.classes, *poly_draw.classes, *quad_draw.classes,
            *edge_loops.classes, *connect_tool.classes, *move_component.classes, *duplicate_face.classes, *poly_nodes.classes, *window_toggle.classes,
-           *extrude_curve.classes, *transfer_attributes.classes)
+           *extrude_curve.classes, *global_key.classes, *focus_view.classes, *typed_text.classes, *transfer_attributes.classes)
 
 from . import deformers  # noqa: E402  Maya Deform menu deformers + Paint Weights (#34)
 
@@ -401,8 +403,8 @@ def register():
     constrain_199.register_handlers()
     graph_curves_203.register_handlers()
     pins_205.register_handlers()
+    ffd_local.register_handlers()              # before the deformers worked out from a lattice's rest matrix
     bend_deformer.register_handlers()
-    ffd_local.register_handlers()
     node_curves.register_handlers()
     skin_follow.register_handlers()
     deformers_205b.register_handlers()
@@ -422,6 +424,7 @@ def register():
 
 
 def unregister():
+    command_warnings.unregister()
     face_marquee.unregister_draw()
     camera_nav_undo.unregister()
     time_undo.unregister_props()

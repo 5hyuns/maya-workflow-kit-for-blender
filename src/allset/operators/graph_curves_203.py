@@ -37,6 +37,7 @@ from bpy.props import EnumProperty
 from .. import compat, live_refs, results, undo_steps
 from .. import update_summary
 from .. import i18n
+from . import key_scope
 
 EPS = 1e-4
 PROP = "allset_rot_interp"          # owner custom property: mode key of the kit Change Rotation Interp
@@ -485,6 +486,7 @@ def build_quaternion(ob, prefix, owner, curves, kind):
     owner[SNAP] = json.dumps(snap)
 
 
+@key_scope.selection_kept()
 def change_rotation_interp(ob, prefix, mode):
     """Maya rotationInterpolation -c on one node (object or pose bone). Returns True when anything changed."""
     owner = _owner(ob, prefix)
@@ -695,6 +697,7 @@ def _on_depsgraph(_scene, depsgraph):
 
 # --- Key Sync / Peak Removal on curves ----------------------------------------------------------------------
 
+@key_scope.selection_kept()
 def key_sync(curves):
     """Maya Key Sync Filter on ``curves`` (range = their selected keys). Count of keys added."""
     sel = [kp.co.x for fc in curves for kp in fc.keyframe_points if kp.select_control_point]

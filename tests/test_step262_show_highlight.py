@@ -65,7 +65,7 @@ class _Screen(dict):
 def _ctx(outline=False):
     """bpy.context with a stand-in 3D View (no real view in -b); a Maya Workflow Kit view has Blender's outline off."""
     space = SimpleNamespace(type='VIEW_3D', overlay=SimpleNamespace(show_outline_selected=outline),
-                            shading=None)
+                            shading=None, show_region_toolbar=False)
     c = bpy.context
     return SimpleNamespace(space_data=space, screen=_Screen(space), view_layer=c.view_layer,
                            selected_objects=c.selected_objects, scene=c.scene)

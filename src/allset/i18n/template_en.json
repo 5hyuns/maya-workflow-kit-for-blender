@@ -5470,6 +5470,7 @@
    "Mantaflow fluid": "Mantaflow fluid",
    "Material Blend Setting": "Material Blend Setting",
    "Material Preview": "Material Preview",
+   "Maya Workflow Kit does not draw these lines yet: Poly Count shows Blender's Statistics overlay with the object and selection counts.": "Maya Workflow Kit does not draw these lines yet: Poly Count shows Blender's Statistics overlay with the object and selection counts.",
    "Maya Workflow Kit project": "Maya Workflow Kit project",
    "Maya lists the scene's bake sets here; Blender bakes from Render Properties > Bake (Cycles).": "Maya lists the scene's bake sets here; Blender bakes from Render Properties > Bake (Cycles).",
    "Measure tool": "Measure tool",
@@ -5907,6 +5908,9 @@
    "Select Shared Instances": "Select Shared Instances",
    "Set Keyframe for Vertex Color": "Set Keyframe for Vertex Color",
    "Value": "Value"
+  },
+  "Labels/operators/command_warnings": {
+   "Command Warnings": "Command Warnings"
   },
   "Labels/operators/component": {
    "A corner where three or more bevelled edges meet becomes quads (off: one polygon)": "A corner where three or more bevelled edges meet becomes quads (off: one polygon)",
@@ -6415,6 +6419,9 @@
    "Side": "Side",
    "Up": "Up"
   },
+  "Labels/operators/focus_view": {
+   "Focus View": "Focus View"
+  },
   "Labels/operators/freeze": {
    "Center Pivot": "Center Pivot",
    "Freeze Transformations": "Freeze Transformations",
@@ -6517,6 +6524,9 @@
    "Triangulate": "Triangulate",
    "Up Axis": "Up Axis"
   },
+  "Labels/operators/global_key": {
+   "Global Hotkey": "Global Hotkey"
+  },
   "Labels/operators/global_keys4": {
    "Action": "Action",
    "Cut": "Cut",
@@ -6577,8 +6587,13 @@
    "Graph Editor Hover Drop": "Graph Editor Hover Drop",
    "Hover Leave": "Hover Leave"
   },
+  "Labels/operators/graph_key_edits": {
+   "Cut copied the frames and left them in place": "Cut copied the frames and left them in place",
+   "No objects selected to paste keys": "No objects selected to paste keys"
+  },
   "Labels/operators/graph_key_menu": {
    "Add Inbetween": "Add Inbetween",
+   "Bake Channel": "Bake Channel",
    "Clamp": "Clamp",
    "Clamp Curves": "Clamp Curves",
    "Curve Command": "Curve Command",
@@ -6656,6 +6671,7 @@
    "Middle": "Middle",
    "Move Keys": "Move Keys",
    "Move Keys (Axis Lock)": "Move Keys (Axis Lock)",
+   "Scale": "Scale",
    "Shift Press on Keys": "Shift Press on Keys",
    "Tool": "Tool",
    "What a middle-mouse drag does to the selected keys in the Graph Editor": "What a middle-mouse drag does to the selected keys in the Graph Editor"
@@ -7223,6 +7239,7 @@
   "Labels/operators/option_windows": {
    "Apply": "Apply",
    "Back to the default settings (like Maya's Edit > Reset Settings)": "Back to the default settings (like Maya's Edit > Reset Settings)",
+   "Blender has no settings for this display.": "Blender has no settings for this display.",
    "Edit Taper Curve": "Edit Taper Curve",
    "Keep these settings for next time (Maya Edit > Save Settings)": "Keep these settings for next time (Maya Edit > Save Settings)",
    "Not in Blender:": "Not in Blender:",
@@ -7543,6 +7560,9 @@
    "Time Slider": "Time Slider",
    "View": "View",
    "Write the movie to the file below instead of the temporary folder": "Write the movie to the file below instead of the temporary folder"
+  },
+  "Labels/operators/point_key_guard": {
+   "Vertex keys are off: vertices of {mesh} changed. Key them again or undo.": "Vertex keys are off: vertices of {mesh} changed. Key them again or undo."
   },
   "Labels/operators/poly_attribute_nodes": {
    "Add Divisions": "Add Divisions",
@@ -8405,6 +8425,9 @@
    "Pick Character": "Pick Character",
    "Reset Character": "Reset Character",
    "Type Manipulator": "Type Manipulator"
+  },
+  "Labels/operators/typed_text": {
+   "Typed Text": "Typed Text"
   },
   "Labels/operators/universal_manip": {
    "Box Size": "Box Size",
@@ -13100,6 +13123,9 @@
    "Select the other instances of the selected mesh (objects sharing its mesh data) (Maya Mesh Display > Per\nInstance Sharing > Select Shared Instances)": "Select the other instances of the selected mesh (objects sharing its mesh data) (Maya Mesh Display > Per\nInstance Sharing > Select Shared Instances)",
    "Set keys on the colours of the selected vertices / faces (or meshes) in the current colour set (Maya Mesh\nDisplay > Set Keyframe for Vertex Color)": "Set keys on the colours of the selected vertices / faces (or meshes) in the current colour set (Maya Mesh\nDisplay > Set Keyframe for Vertex Color)"
   },
+  "Tooltips/operators/command_warnings": {
+   "Show the warnings of the command that just ran": "Show the warnings of the command that just ran"
+  },
   "Tooltips/operators/component": {
    "Bevel the selection now (Maya Ctrl+B, polyBevel3): change Fraction, Segments, Depth in the In-View Editor or\nChannel Box INPUTS; in vertex mode Chamfer Vertex": "Bevel the selection now (Maya Ctrl+B, polyBevel3): change Fraction, Segments, Depth in the In-View Editor or\nChannel Box INPUTS; in vertex mode Chamfer Vertex",
    "Change the last bevel (Maya: edit the polyBevel node). Blender keeps no edit-mode history, so only the last\none can be changed": "Change the last bevel (Maya: edit the polyBevel node). Blender keeps no edit-mode history, so only the last\none can be changed",
@@ -13307,6 +13333,9 @@
   "Tooltips/operators/flow_path_228": {
    "Make a lattice around each selected object that bends along its motion path (Maya Constrain > Motion Paths >\nFlow Path Object)": "Make a lattice around each selected object that bends along its motion path (Maya Constrain > Motion Paths >\nFlow Path Object)"
   },
+  "Tooltips/operators/focus_view": {
+   "A click in a 3D View gives it the focus": "A click in a 3D View gives it the focus"
+  },
   "Tooltips/operators/freeze": {
    "Bake translate/rotate/scale into the geometry: the channels read 0/0/1 and the\npivot stays in place (Maya Modify > Freeze Transformations)": "Bake translate/rotate/scale into the geometry: the channels read 0/0/1 and the\npivot stays in place (Maya Modify > Freeze Transformations)",
    "Move the pivot (origin) to the centre of the bounding box without moving the\ngeometry or changing translate (Maya Modify > Center Pivot)": "Move the pivot (origin) to the centre of the bounding box without moving the\ngeometry or changing translate (Maya Modify > Center Pivot)",
@@ -13343,6 +13372,9 @@
    "Rename the export preset": "Rename the export preset",
    "Save preset file to disk": "Save preset file to disk",
    "Show this preset's settings": "Show this preset's settings"
+  },
+  "Tooltips/operators/global_key": {
+   "Run a hotkey of the 3D View with the mouse over another part of the window": "Run a hotkey of the 3D View with the mouse over another part of the window"
   },
   "Tooltips/operators/global_keys4": {
    "Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back.\nIn mesh edit mode: copy the mesh, then delete the selected faces / edges / vertices like the Delete key": "Cut the selected objects (Maya Ctrl+X): copy them to the clipboard, then delete them. Ctrl+V pastes them back.\nIn mesh edit mode: copy the mesh, then delete the selected faces / edges / vertices like the Delete key",
@@ -13391,7 +13423,8 @@
    "Delete keys by time: unsnapped, before / after the current frame, outside the selected keys' range, or a ripple\ndelete of that range (Maya Keys > Remove Key)": "Delete keys by time: unsnapped, before / after the current frame, outside the selected keys' range, or a ripple\ndelete of that range (Maya Keys > Remove Key)",
    "Move the selected keys (all keys of the shown curves when none is selected) in time, like Maya's\nCurves > Offset Curves": "Move the selected keys (all keys of the shown curves when none is selected) in time, like Maya's\nCurves > Offset Curves",
    "Mute the selected keys: the curve holds the key's value until the next unmuted key (Maya Keys > Mute Key;\nBlender has no per-key mute: a Stepped modifier named \"Maya mute\" holds the value)": "Mute the selected keys: the curve holds the key's value until the next unmuted key (Maya Keys > Mute Key;\nBlender has no per-key mute: a Stepped modifier named \"Maya mute\" holds the value)",
-   "Run this Graph Editor curve command on the curves of the selected keys (Maya Dope Sheet > Curves)": "Run this Graph Editor curve command on the curves of the selected keys (Maya Dope Sheet > Curves)"
+   "Run this Graph Editor curve command on the curves of the selected keys (Maya Dope Sheet > Curves)": "Run this Graph Editor curve command on the curves of the selected keys (Maya Dope Sheet > Curves)",
+   "Set a key on every frame between the selected keys of the Graph Editor or the Dope Sheet; no key is selected\nafter it (Maya Bake Channel)": "Set a key on every frame between the selected keys of the Graph Editor or the Dope Sheet; no key is selected\nafter it (Maya Bake Channel)"
   },
   "Tooltips/operators/graph_keys": {
    "Absolute / Stacked / Normalized curve view (Maya Graph Editor 1 / 2 / 3)": "Absolute / Stacked / Normalized curve view (Maya Graph Editor 1 / 2 / 3)",
@@ -13418,7 +13451,7 @@
    "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)": "Maya Shift+drag in the Graph Editor: move the selected keys along time or value only (the first 3 px of the\ndrag pick the axis)",
    "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames": "Maya time snap for Blender's key moves: after the move, the moved keys land on whole frames",
    "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press": "Middle-mouse drag in the Graph Editor: move / turn / scale the selected keys with the current key tool,\ncounted from the press",
-   "Move the selected keys in time by whole frames": "Move the selected keys in time by whole frames",
+   "Move the selected keys in time by whole frames, or scale their times": "Move the selected keys in time by whole frames, or scale their times",
    "Pick what a middle-mouse drag does to the selected keys: move, turn their tangents or scale them\n(w / e / r in the Graph Editor, like Maya)": "Pick what a middle-mouse drag does to the selected keys: move, turn their tangents or scale them\n(w / e / r in the Graph Editor, like Maya)",
    "Shift+press on a selected key: remember the key selection for a Shift+drag that moves the keys": "Shift+press on a selected key: remember the key selection for a Shift+drag that moves the keys"
   },
@@ -14005,6 +14038,9 @@
    "Pick a character of a type whose Type Manipulator is on": "Pick a character of a type whose Type Manipulator is on",
    "Put the picked character back (all characters with Reset All)": "Put the picked character back (all characters with Reset All)",
    "Turn the Type Manipulator on or off: click a character of the type, then move, rotate or scale it": "Turn the Type Manipulator on or off: click a character of the type, then move, rotate or scale it"
+  },
+  "Tooltips/operators/typed_text": {
+   "Keep typed letters from running hotkeys where text is written": "Keep typed letters from running hotkeys where text is written"
   },
   "Tooltips/operators/universal_manip": {
    "Put the Universal Manipulator's settings back (Transform space World, Rotate around Pivot)": "Put the Universal Manipulator's settings back (Transform space World, Rotate around Pivot)",

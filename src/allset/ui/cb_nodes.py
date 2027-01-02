@@ -156,13 +156,14 @@ def joint_axis_map(pb):
     return pairs, all(abs(a[best[i]][i]) > 1.0 - AXIS_TOL for i in range(3))
 
 
-def joint_rotate(pb, euler=None):
+def joint_rotate(pb, euler=None, near=None):
     """Maya Rotate X / Y / Z of joint ``pb`` (radians), the number the Channel Box, the Attribute Editor and getAttr
     show. When its Maya axes lie on the bone's axes (``joint_axis_map``) each Rotate is one bone Euler component
     (Rotate X of a joint whose X runs down the bone = the turn about the bone), so keys stay one curve per channel
     and turns past 180 keep their number; otherwise the bone's turn read about the joint's axes, in its Rotate Order.
     A Quaternion / Axis Angle joint shows its turn about the joint's axes (``rotation_display.shown_euler``).
-    ``euler``: the bone Euler values to read (a key's) instead of the ones now."""
+    ``euler``: the bone Euler values to read (a key's) instead of the ones now; ``near``: Rotate values to read the
+    turn nearest to (the key's before), where the joint's axes lie off the bone's."""
     from mathutils import Euler, Vector
     if pb.rotation_mode not in MAYA_ROTATE_ORDERS:
         from .. import rotation_display
@@ -172,7 +173,9 @@ def joint_rotate(pb, euler=None):
     if aligned:
         return Vector([s * e[j] for j, s in pairs])
     a = joint_axes(pb)
-    return Vector((a.transposed() @ Euler(e, pb.rotation_mode).to_matrix() @ a).to_euler(joint_rotate_order(pb)))
+    order = joint_rotate_order(pb)
+    turn = a.transposed() @ Euler(e, pb.rotation_mode).to_matrix() @ a
+    return Vector(turn.to_euler(order) if near is None else turn.to_euler(order, Euler(near, order)))
 
 
 def joint_rotation(pb, r, current=None):
@@ -249,40 +252,78 @@ def joint_channel_sign(pb, kind, axis):
 
 
 # --- a curve as a Maya channel: the animation clipboard copies and pastes channels, like Maya (rotateX onto rotateX)
-# A joint's Rotate / Scale curve is the bone component its channel lies on (``joint_channel_index``), its values the
-# channel's turned by ``joint_channel_sign``; any other curve is its own channel. A joint whose axes don't lie on its
-# bone's (``joint_axis_map`` not aligned) mixes its Rotate over three curves: they stay bone curves.
+# A joint's Translate / Rotate / Scale curve is the bone component its channel lies on (``joint_channel_index``); its
+# values become the channel's by a turn (factor, offset): the direction of the component for Rotate, the way to the
+# parent for Translate. Any other curve is its own channel. Where a channel reads several curves (``curves_mixed``) no
+# one of them is a channel: their keys are read and written together (``cb_channel_groups``).
 
-_CURVE_KINDS = {"rotation_euler": "ROT", "scale": "SCALE"}
+_CURVE_KINDS = {"location": "LOC", "rotation_euler": "ROT", "scale": "SCALE"}
+SAME = (1.0, 0.0)           # the turn that changes nothing
 
 
 def _channel_kind(node, path, index):
     kind = _CURVE_KINDS.get(path.rsplit(".", 1)[-1])
-    if kind is None or not is_bone(node) or not 0 <= index < 3:
+    if kind is None or not is_bone(node) or not 0 <= index < 3 or curves_mixed(node, path):
         return None
-    if kind == "ROT" and (node.rotation_mode not in MAYA_ROTATE_ORDERS or not joint_axis_map(node)[1]):
+    if kind == "ROT" and node.rotation_mode not in MAYA_ROTATE_ORDERS:
         return None
     return kind
 
 
-def curve_channel(node, path, index):
-    """(channel axis, sign) of component ``index`` of ``node``'s curve ``path`` ("rotation_euler", or ending so): a
-    joint's Rotate / Scale curve gives the Maya axis it keys and the sign that turns its values into that channel's
-    values; any other curve (index, 1.0)."""
+def curves_mixed(node, path):
+    """True for a joint whose three bone curves ``path`` ("location" / "rotation_euler", or ending so) hold its three
+    channels together: its Translate axes lie off its bone's axes (``joint_location_indices``), or it turns in an Euler
+    mode and its Maya axes lie off them (``joint_axis_map`` not aligned)."""
+    if not is_bone(node):
+        return False
+    leaf = path.rsplit(".", 1)[-1]
+    if leaf == "location":
+        return any(len(joint_location_indices(node, axis)) > 1 for axis in range(3))
+    return (leaf == "rotation_euler" and node.rotation_mode in MAYA_ROTATE_ORDERS
+            and not joint_axis_map(node)[1])
+
+
+def _channel_turn(node, kind, axis, adds):
+    """(factor, offset) of joint ``node``: channel ``kind`` ``axis`` = factor x its bone component + offset."""
+    if kind != "LOC":
+        return joint_channel_sign(node, kind, axis), 0.0
+    from mathutils import Vector
+    factor = joint_translate_axes(node)[axis][joint_lock_index(node, axis)]
+    if abs(factor) < 1e-9:          # a skeleton scaled to nothing
+        return SAME
+    return factor, 0.0 if adds else joint_translate(node, Vector((0.0, 0.0, 0.0)))[axis]
+
+
+def curves_are_channels(node, path, axes):
+    """True when ``node``'s curves ``path`` ("location" / "rotation_euler" / "scale", or ending so) hold the values of
+    its channels ``axes`` as they are, whatever component each lies on: an object, a joint whose axes run along its
+    bone's (Translate: that lies at its parent too)."""
+    if curves_mixed(node, path):
+        return False
+    return all(abs(factor - 1.0) < 1e-5 and abs(offset) < 1e-6
+               for axis in axes for _index, (factor, offset) in [channel_curve(node, path, axis)])
+
+
+def curve_channel(node, path, index, adds=False):
+    """(channel axis, turn) of component ``index`` of ``node``'s curve ``path`` ("rotation_euler", or ending so): a
+    joint's Translate / Rotate / Scale curve gives the Maya axis it keys and the (factor, offset) that turns its values
+    into that channel's (Translate: Blender length); any other curve (index, ``SAME``). ``adds``: the curve is on an
+    additive animation layer, its Translate a move from the one below it."""
     kind = _channel_kind(node, path, index)
     if kind is None:
-        return index, 1.0
+        return index, SAME
     axis = joint_curve_axis(node, kind, index)
-    return axis, joint_channel_sign(node, kind, axis)
+    return axis, _channel_turn(node, kind, axis, adds)
 
 
-def channel_curve(node, path, axis):
-    """(component index, sign) of ``node``'s curve ``path`` that keys channel ``axis`` (the inverse of
-    ``curve_channel``)."""
+def channel_curve(node, path, axis, adds=False):
+    """(component index, turn) of ``node``'s curve ``path`` that keys channel ``axis``: the inverse of
+    ``curve_channel``, the turn makes the channel's values the curve's."""
     kind = _channel_kind(node, path, axis)
     if kind is None:
-        return axis, 1.0
-    return joint_channel_index(node, kind, axis), joint_channel_sign(node, kind, axis)
+        return axis, SAME
+    factor, offset = _channel_turn(node, kind, axis, adds)
+    return joint_channel_index(node, kind, axis), (1.0 / factor, -offset / factor)
 
 
 # --- Rotate Order: one owner for the Channel Box and Attribute Editor menus, setAttr / getAttr .rotateOrder, Reorder
@@ -938,6 +979,51 @@ def channel_prop(node, path):
     store hidden = 1, so a key value of 1 on the Visibility channel (Maya: shown) is 0 on the curve. Every other
     path is the property itself. The one rule for which property every Visibility entry keys, reads and writes."""
     return compat.BONE_HIDE if path == VISIBILITY_PATH and is_bone(node) else path
+
+
+_SHOWN_KINDS = {"location": "LENGTH", "delta_location": "LENGTH",
+                "rotation_euler": "ROTATION", "delta_rotation_euler": "ROTATION"}
+
+
+def shown_turn(path, curve=None):
+    """(factor, offset) that turns the values the F-curve of a channel holds into the numbers the Channel Box shows for
+    that channel: Visibility is kept hidden = 1 (``channel_prop``) and shown on = 1, a length is shown in the scene's
+    length unit, an angle in degrees, whatever else (an on / off attribute, a choice's number) as it is kept. ``path``:
+    the channel's data path; ``curve``: its F-curve, which says the unit of an attribute that is not a transform's."""
+    from . import cb_entry, graph_units
+    leaf = path.rsplit(".", 1)[-1]
+    if leaf in (VISIBILITY_PATH, compat.BONE_HIDE):
+        return -1.0, 1.0
+    kind = _SHOWN_KINDS.get(leaf)
+    if kind is None:
+        plain = curve is None or leaf in ("scale", "delta_scale") or leaf.endswith("]")
+        kind = "NONE" if plain else graph_units.curve_unit(curve)
+    return cb_entry.to_display(1.0, kind, bpy.context.scene), 0.0
+
+
+def same_number(source, target):
+    """The turn that makes the values of a channel with ``shown_turn`` ``source`` those of one with ``target`` that
+    shows the same numbers."""
+    return source[0] / target[0], (source[1] - target[1]) / target[0]
+
+
+def on_off(path, curve=None):
+    """True for a channel that is on or off: Visibility, a checkbox of the object or its data. ``path``, ``curve``: see
+    ``shown_turn``."""
+    leaf = path.rsplit(".", 1)[-1]
+    if leaf in (VISIBILITY_PATH, compat.BONE_HIDE):
+        return True
+    if curve is None or leaf in _SHOWN_KINDS or leaf in ("scale", "delta_scale"):
+        return False
+    from . import graph_units
+    return isinstance(graph_units.curve_value(curve), bool)
+
+
+def on_off_value(path, number):
+    """What the F-curve of the ``on_off`` channel ``path`` holds to show ``number`` the way Maya does: on from 0.5 up
+    and from -0.5 down, off in between."""
+    factor, offset = shown_turn(path)
+    return (float(abs(number) >= 0.5 - 1e-5) - offset) / factor
 
 
 def full_path(node, path):

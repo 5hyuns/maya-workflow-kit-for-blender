@@ -17,6 +17,7 @@ Rotate Order uses; its Rotate keys, and the Translate keys of a joint whose Tran
 from mathutils import Vector
 
 from .. import compat
+from . import key_scope
 
 PATHS = {"LOC": "location", "ROT": "rotation_euler", "SCALE": "scale"}
 TOL = 1e-6
@@ -176,6 +177,7 @@ def _rekey_rotate(pb, curves, path, before):
         e = [fc.evaluate(t) if fc is not None and len(fc.keyframe_points) else rest[i] for i, fc in enumerate(fcs)]
         values.append(_old_rotate(before, e))
     group = next((fc.group.name for fc in fcs if fc is not None and fc.group is not None), pb.name)
+    picked = [None if fc is None else key_scope.key_picks(fc) for fc in fcs]
     for i in range(3):
         if fcs[i] is None:
             ensure = getattr(curves, "ensure", None)
@@ -185,8 +187,9 @@ def _rekey_rotate(pb, curves, path, before):
         current = cb_nodes.joint_rotation(pb, r, current)
         for i, fc in enumerate(fcs):
             fc.keyframe_points.insert(t, current[i], options={'FAST'})
-    for fc in fcs:
+    for fc, own in zip(fcs, picked):
         fc.update()
+        key_scope.select_picks(fc, own)
     return True
 
 
@@ -220,6 +223,7 @@ def _rekey_translate(pb, curves, path, before, after, adds):
                       for i, fc in enumerate(fcs)])
         values.append(back @ (a_old @ loc + c_old - c_new))
     group = next((fc.group.name for fc in fcs if fc is not None and fc.group is not None), pb.name)
+    picked = [None if fc is None else key_scope.key_picks(fc) for fc in fcs]
     for i in range(3):
         if fcs[i] is None:
             ensure = getattr(curves, "ensure", None)
@@ -227,8 +231,9 @@ def _rekey_translate(pb, curves, path, before, after, adds):
     for t, v in zip(times, values):
         for i, fc in enumerate(fcs):
             fc.keyframe_points.insert(t, v[i], options={'FAST'})
-    for fc in fcs:
+    for fc, own in zip(fcs, picked):
         fc.update()
+        key_scope.select_picks(fc, own)
     return True
 
 

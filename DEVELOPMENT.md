@@ -33,7 +33,7 @@ entry  ->  tables  ->  owner  ->  Blender data
 | Part | What it is | Where |
 |---|---|---|
 | Entry | A way into a command: menu item, hotkey, marking menu or hotbox item, shelf button, Channel Box row, Attribute Editor field, Status Line input, script command | `ui/`, `keymap/`, `marking/`, `command_line/` |
-| Tables | What each entry runs. Menu path to operator: `ui/menu_map.py`. Menus and shelves: `ui/menu_data.py`, `ui/shelf_data.py` (generated, never edited by hand). Keys: `keymap/maya_patches_<area>.py`, listed in `keymap/maya_patches.py`. Marking menus and hotbox: `marking/menus.py` | `ui/`, `keymap/`, `marking/` |
+| Tables | What each entry runs. Menu path to operator: `ui/menu_map.py`. Menus and shelves: `ui/menu_data.py`, `ui/shelf_data.py` (generated, never edited by hand). Keys: `keymap/maya_patches_<area>.py`, listed in `keymap/maya_patches.py`; a Maya global hotkey outside the 3D View: `keymap/global_keys.py`. Marking menus and hotbox: `marking/menus.py` | `ui/`, `keymap/`, `marking/` |
 | Owner | The one function or module that decides a Maya behaviour: which nodes, which one leads, which attribute, which unit, where in the world | mostly `operators/`; the Maya attribute model (channel read, write, key) is `ui/cb_*.py` |
 | Blender data | What the owner writes: objects, bones, F-curves, mesh data | Blender |
 

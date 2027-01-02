@@ -208,7 +208,7 @@ def _entries():
 
     def cb_paste(context):
         context.scene.frame_set(1)
-        cb.set_selected_channels([])
+        cb.set_selected_channels(["rx", "ry", "rz"])
         assert bpy.ops.allset.cb_clipboard(action="PASTE") == {'FINISHED'}
 
     def cut_key(context):

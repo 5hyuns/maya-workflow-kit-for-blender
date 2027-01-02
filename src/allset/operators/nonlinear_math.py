@@ -19,6 +19,7 @@ import math
 import bpy
 
 from . import nonlinear_nodes as nl
+from .frame_state import modifier, now, tag
 
 KIND_PROP = "allset_nl_kind"      # on the handle: the node type its Maya values are for
 MASK_PROP = "allset_cv_points"    # on a curve / surface: {node name: places of the CVs it takes}
@@ -202,7 +203,7 @@ def _node_kind(md):
 def values(md):
     """{Maya attribute: value} of such a node, read from its handle (angles in radians)."""
     kind = kind_of(md)
-    h = handle(md)
+    h = now(handle(md))
     out = defaults(kind)
     for n in out:
         try:
@@ -355,8 +356,8 @@ def _hook_matrix(ob, md):
     hk = ob.modifiers.get(md.name + "Base")
     if hk is None or hk.type != 'HOOK' or hk.object is None or not hk.show_viewport:
         return Matrix.Identity(4)
-    m = ob.matrix_world.inverted_safe() @ hk.object.matrix_world @ hk.matrix_inverse
-    s = hk.strength
+    m = now(ob).matrix_world.inverted_safe() @ now(hk.object).matrix_world @ hk.matrix_inverse
+    s = modifier(hk).strength
     eye = Matrix.Identity(4)
     return Matrix([[eye[r][c] + (m[r][c] - eye[r][c]) * s for c in range(4)] for r in range(4)])
 
@@ -369,14 +370,14 @@ def _lattice_shape(ob, md, pts, w, env):
     lat = md.object
     if lat is None or lat.type != 'LATTICE':
         return pts
-    ld = lat.data
+    ld = lat.data                               # its size and interpolation; the points as the frame has them
     nu, nv, nw = ld.points_u, ld.points_v, ld.points_w
-    lp = ld.points
+    lp = now(ld).points
     if len(lp) != nu * nv * nw:
         return pts
     hook = _hook_matrix(ob, md)
     unhook = hook.inverted_safe()
-    latmat = lat.matrix_world.inverted_safe() @ ob.matrix_world
+    latmat = now(lat).matrix_world.inverted_safe() @ now(ob).matrix_world
     rot = latmat.inverted_safe().to_3x3()
     off = [rot @ (Vector(p.co_deform) - Vector(p.co)) for p in lp]
     f0 = Vector(lp[0].co)
@@ -442,7 +443,7 @@ def _shape(ob, md, kind, pts):
     w = _weights(ob, md, len(pts))
     if kind == "ffd":
         return _lattice_shape(ob, md, pts, w, env)
-    to_h = h.matrix_world.inverted_safe() @ ob.matrix_world
+    to_h = now(h).matrix_world.inverted_safe() @ now(ob).matrix_world
     back = to_h.inverted_safe()
     out = []
     from mathutils import Vector
@@ -534,9 +535,10 @@ def sync(ob):
         update_summary.wrote()
         key[KEY_PROP] = names_
     basis = blocks[0]
-    rest = _co_list(basis)
+    basis_now = now(key).key_blocks[0]                       # the points can have keys of their own
+    rest = _co_list(basis_now)
     pts = rest
-    hs = _handles(basis) if ob.type == 'CURVE' else None
+    hs = _handles(basis_now) if ob.type == 'CURVE' else None
     order = []
     for md, kind in nodes:
         kb = blocks.get(md.name)
@@ -560,13 +562,13 @@ def sync(ob):
         if any(abs(a - b) > 1e-7 for a, b in zip(want, have)):
             update_summary.wrote()
             kb.data.foreach_set("co", want)
-            ob.data.update_tag()
+            tag(ob.data)
             done = True
         if hs is not None:
             new = _moved_handles(ob, md, kind, hs, pts, moved)
             if _carry_handles(basis, kb, hs, new):
                 update_summary.wrote()
-                ob.data.update_tag()
+                tag(ob.data)
                 done = True
             hs = new
         pts = moved

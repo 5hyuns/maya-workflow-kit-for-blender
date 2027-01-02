@@ -395,6 +395,7 @@ def _watch():
         _give_maya_edits()
     if _state["link_pending"]:
         _sync_linked()
+    _sync_global_keys()
     return WATCH_INTERVAL
 
 
@@ -498,6 +499,25 @@ def _sync_linked():
         _user_keys_failed(ex)
 
 
+def _sync_global_keys():
+    """Not without a window: no key is pressed there, and once the user keyconfig is filled Blender 5.2 crashes in a
+    script's edge or vertex slide (it draws the icons of the slide's keys)."""
+    if not bpy.app.background:
+        place_global_keys()
+
+
+def place_global_keys():
+    """The items of Maya's global hotkeys outside the 3D View follow the key each hotkey has now (``global_keys``)."""
+    from . import global_keys
+    from ..operators import typed_text
+    try:
+        if not overlay_items(typed_text.OWNER):
+            set_overlay(typed_text.OWNER, typed_text.overlay())
+        global_keys.sync(bpy.context)
+    except Exception as ex:          # never stop the Maya keys for this
+        _user_keys_failed(ex)
+
+
 # --- public ----------------------------------------------------------------------------------------------------
 
 def is_applied():
@@ -524,6 +544,7 @@ def activate():
     _give_maya_edits()
     _state["link_pending"] = True
     _sync_linked()
+    _sync_global_keys()
     if not bpy.app.timers.is_registered(_watch):
         bpy.app.timers.register(_watch, first_interval=0.0, persistent=True)
 
@@ -617,6 +638,10 @@ def unregister():
         deactivate()
     except (ReferenceError, RuntimeError):
         pass  # Keyconfigs already freed (Blender quitting): nothing outlives the session anyway.
+    from . import global_keys
+    from ..operators import typed_text
+    global_keys.clear()
+    set_overlay(typed_text.OWNER, [])
     for km, kmi in reversed(_addon_keymaps):
         try:
             km.keymap_items.remove(kmi)

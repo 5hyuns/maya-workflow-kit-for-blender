@@ -278,6 +278,7 @@ def _new_fcurve(arm, path, index, group):
     coll = compat.id_fcurve_collection(arm)
     fc = coll.find(path, index=index) if coll is not None else None
     if fc is None:
+        # the skeleton is new and so are its keys: no key selection of the user is on it
         arm.keyframe_insert(path, index=index, group=group)
         fc = next(c for c in compat.id_fcurves(arm) if c.data_path == path and c.array_index == index)
     return fc

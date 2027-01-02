@@ -5,8 +5,9 @@ emulated 3-button tumble. Run by ``maya_patches.apply`` in ``PATCHES`` order; sh
 ``IC:<line>`` = a line of ``$S\\presets\\keyconfig\\keymap_data\\industry_compatible_data.py``.
 """
 
+from . import global_keys
 from .patch import make_event
-from .maya_patches_base import _PAINT_MODES, SLIDER_TOOL_KEYMAPS, UV_KM, VIEW3_SHADOWS, _add
+from .maya_patches_base import _PAINT_MODES, SLIDER_TOOL_KEYMAPS, VIEW3_SHADOWS, _add
 
 
 # --- 2. 4/5/6/7 display modes ---------------------------------------------
@@ -18,6 +19,10 @@ DISPLAY_KEYS = (("FOUR", "WIREFRAME"), ("FIVE", "SHADED"),
 
 
 def patch_display(kd):
+    # a click gives the view the focus: 4 - 7 and A pressed outside the panels act on it. The first keymap of a view.
+    for button in ("LEFTMOUSE", "MIDDLEMOUSE", "RIGHTMOUSE"):
+        _add(kd, "Object Non-modal", "allset.focus_view", make_event(button, any=True), first=True,
+             shadows=("3D View",))
     # IC:3458-3459 "Object Non-modal": 4 = object mode, 5 = mode pie.
     kd.remove("Object Non-modal", "object.mode_set", type="FOUR")
     kd.remove("Object Non-modal", "wm.call_menu_pie", type="FIVE")
@@ -27,12 +32,7 @@ def patch_display(kd):
     # toggles object <-> last component mode.
     # allset.toggle_sel_mode = editmode_toggle + Maya's in-view message.
     _add(kd, "Object Non-modal", "allset.toggle_sel_mode", make_event("F8"))
-    # #730: F8 with the mouse over the UV Editor too ("Image": the UV Editor's own keymap works only in Edit Mode).
-    # First in both, so a key the user gives it in the Hotkey Editor wins over the UV Editor's own key there, like a
-    # Maya hotkey.
-    for km in (UV_KM, "Image"):
-        _add(kd, km, "allset.toggle_sel_mode", make_event("F8"), {"editor_only": True}, first=True,
-             shadows=(UV_KM, "Image"))
+    global_keys.add(kd, "SelectToggleMode")
 
 
 # --- 4. Space reserved for the hotbox ---------------------------------------
@@ -190,12 +190,7 @@ def patch_view_keys(kd):
                        (make_event("MINUS"), 0.5), (make_event("NUMPAD_PLUS"), 2.0),
                        (make_event("NUMPAD_MINUS"), 0.5)):
         _add(kd, "3D View", "allset.manip_size", ev, {"factor": factor})
-    # #675: the same keys over the UV Editor, like Maya (they are global keys there; the UV manipulator has the size
-    # of the 3D one). The numpad keys keep Blender's zoom there: the Image keymap also serves the Image Editor that
-    # shows renders.
-    for ev, factor in ((make_event("EQUAL"), 2.0), (make_event("EQUAL", shift=True), 2.0),
-                       (make_event("MINUS"), 0.5)):
-        _add(kd, "Image", "allset.manip_size", ev, {"factor": factor})
+    global_keys.add(kd, "IncreaseManipulatorSize", "DecreaseManipulatorSize")
     # Text edit mode keeps Home = line start (Font keymap runs first).
     _add(kd, "3D View", "allset.view_home", make_event("HOME"), shadows=("Font",))
     _add(kd, "3D View", "wm.context_toggle", make_event("FIVE", alt=True),

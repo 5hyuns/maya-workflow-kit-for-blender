@@ -254,7 +254,8 @@ class ALLSET_OT_editor_icon(bpy.types.Operator):
             else:
                 run_action(context, it[2])
         except RuntimeError as ex:
-            self.report({'WARNING'}, str(ex).strip().splitlines()[-1])
+            from ..operators import maya_errors
+            maya_errors.report_nested(self, ex)
             return {'CANCELLED'}
         return {'FINISHED'}
 

@@ -43,10 +43,12 @@ def _tk():
 
 
 def _scope(context, v):
-    tk = _tk()
-    scope = tk.KeyScope.of(v)
-    if not tk.scope_nodes(context, scope):
+    from . import key_scope
+    scope = key_scope.KeyScope.of(v)
+    if not key_scope.scope_nodes(context, scope):
         raise RuntimeError("Nothing selected.")
+    if scope.channels == "From Channel Box" and not key_scope.picked_channels(context, scope):
+        raise RuntimeError("No channels selected in Channel Box.")
     return scope
 
 
@@ -105,9 +107,10 @@ def _run_paste(context, v):
         raise RuntimeError("The animation clipboard is empty: copy or cut keys first.")
     if not tk.nodes(context):
         raise RuntimeError("Nothing selected.")
-    tk.paste_scope(context, time_range=v["time_range"], start=v["start"], end=v["end"], time_offset=v["time_offset"],
-                   value_offset=v["value_offset"], copies=v["copies"], method=v["method"],
-                   replace_region=v["replace_region"])
+    from . import key_scope
+    key_scope.paste_menu(context, time_range=v["time_range"], start=v["start"], end=v["end"],
+                         time_offset=v["time_offset"], value_offset=v["value_offset"], copies=v["copies"],
+                         method=v["method"], replace_region=v["replace_region"])
     return _done(context)
 
 

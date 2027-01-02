@@ -14,14 +14,15 @@ Like Maya, editing the curves themselves (dragging keys in the Graph Editor, tan
 an object updated together with one of its Actions is not noted, so no key appears at the current time.
 
 Like Maya, only a value that changes while Auto Key is on is keyed: the kit remembers the keyed channels' values when
-Auto Key is turned on and each time it looks at an object, and keys a channel only when its value moved since then.
-A value changed while Auto Key was off is not keyed by a later update that changes nothing (a selection change).
-A frame change shows what the curves give at the new frame, so the values noted before it are dropped then: at the
-new frame a channel is keyed once its value differs from its curve there, also when it goes back to a value it had at
-another frame (a constraint weight switched 1 -> 0 -> 1). An entry that names the channels it wrote
-(``key_channels``) has only those looked at and noted: the others it wrote, or the other joints of the same skeleton,
-are still seen as changed when their turn comes. A middle drag on the Time Slider keeps the channels at the
-values they had (``time_hold``): like Maya, that keys nothing, and a channel changed afterwards is keyed there.
+Auto Key is turned on and each time it looks at an object, and keys a channel only when its value moved since then. A
+value changed while Auto Key was off is not keyed by a later update that changes nothing (a selection change). A frame
+change of the view shows what the curves give at the new frame, so the values noted before it are dropped then (the
+frames of a render or an export are none of the view's): at the new frame a channel is keyed once its value differs
+from its curve there, also when it goes back to a value it had at another frame (a constraint weight switched 1 -> 0
+-> 1). An entry that names the channels it wrote (``key_channels``) has only those looked at and noted: the others it
+wrote, or the other joints of the same skeleton, are still seen as changed when their turn comes. A middle drag on the
+Time Slider keeps the channels at the values they had (``time_hold``): like Maya, that keys nothing, and a channel
+changed afterwards is keyed there.
 
 Blender pushes a transform's undo step when the transform ends, before any Python code runs, so the keys go into a
 step of their own ("Auto Key") right after it. Like Maya, one Undo takes back the change and its keys together and one
@@ -39,7 +40,7 @@ from bpy.app.handlers import persistent
 
 from .. import compat, live_refs
 from .. import update_summary
-from . import playback_maya
+from . import frame_state, playback_maya
 
 EPS = 1e-5
 _pending = {}       # node key (``_node_key``) -> frame the change was seen at
@@ -443,16 +444,19 @@ def key_now(nodes, scene=None, only=None):
     scene = scene if scene is not None else bpy.context.scene
     if not enabled(scene):
         return 0
-    count = 0
+    from . import key_scope
+    animated, count = [], 0
     for node in dict.fromkeys(n for n in nodes if n is not None):
         try:
-            if node.animation_data is None:
-                continue
+            if node.animation_data is not None:
+                animated.append(node)
         except (ReferenceError, AttributeError):
             continue
-        looked_at = None if only is None else only.get(node.as_pointer(), set())
-        count += key_changed(node, scene.frame_current, only=looked_at)
-        remember(node, looked_at)
+    with key_scope.selection_kept(animated):
+        for node in animated:
+            looked_at = None if only is None else only.get(node.as_pointer(), set())
+            count += key_changed(node, scene.frame_current, only=looked_at)
+            remember(node, looked_at)
     return count
 
 
@@ -496,9 +500,21 @@ def _flush():
     scene = bpy.context.scene
     if not enabled(scene) or _playing():
         return None
-    count = 0
     keyed = {}
     points = {}
+    from . import key_scope
+    noted = [_node_of(scene, name) for name, _frame in items] + [scene.objects.get(name) for name, _f in point_items]
+    with key_scope.selection_kept([node for node in noted if node is not None]):
+        count = _key_pending(scene, items, point_items, keyed, points)
+    if count:
+        _push(scene, keyed, points)
+    return None
+
+
+def _key_pending(scene, items, point_items, keyed, points):
+    """Key what changed on the noted nodes ``items`` and point objects ``point_items``; ``keyed`` / ``points`` get the
+    values keyed. How many channels."""
+    count = 0
     from . import point_keys
     for name, frame in point_items:
         ob = scene.objects.get(name)
@@ -519,9 +535,7 @@ def _flush():
                 keyed[name] = tuple(values)
         if ob is not None:
             remember(ob)
-    if count:
-        _push(scene, keyed, points)
-    return None
+    return count
 
 
 def _push(scene, keyed, points=None):
@@ -614,9 +628,12 @@ def _on_depsgraph(scene, depsgraph):
 
 
 @persistent
-def _on_frame(*_args):
+def _on_frame(_scene=None, depsgraph=None):
     """The channels now show their curves at the new frame: that is what a change is compared with (``moved``: an
-    object not looked at since counts as moved, and ``changed_curves`` keeps only values off their curve)."""
+    object not looked at since counts as moved, and ``changed_curves`` keeps only values off their curve). A frame of a
+    render or an export is not the view's: the channels keep their values, and what is noted of them stays."""
+    if depsgraph is not None and not frame_state.is_view(depsgraph):
+        return
     _seen.clear()
 
 

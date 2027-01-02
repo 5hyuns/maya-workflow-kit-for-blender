@@ -435,6 +435,45 @@ def _undo(cut):
     assert all((v.co - co).length < 1e-4 for v, co in zip(bm.verts, shape)), "playing moved other vertices"
 
 
+def _undone_mesh_only(numbers):
+    """Delete, then an undo that gives back the mesh with its notes and leaves the Action as the delete made it."""
+    ob = _sloped()
+    if not numbers:
+        _object_mode()
+        _without_numbers(ob.data)
+    _pick(lambda v: v.index < 8)
+    guard.give_notes(ob.data)
+    notes = {name: guard._plain(ob.data[name]) for name in (*guard.NOTES, guard.SEAL) if name in ob.data}
+    bpy.ops.ed.undo_push(message="picked")
+    bpy.ops.mesh.delete(type='VERT')
+    bpy.context.view_layer.update()
+    bpy.ops.ed.undo_push(message="cut")
+    guard.unregister_handlers()
+    try:
+        bpy.ops.ed.undo()
+        me = bpy.data.objects["cloth"].data
+        for name in (*guard.NOTES, guard.SEAL):
+            if name in me:
+                del me[name]
+        for name, value in notes.items():
+            me[name] = value
+    finally:
+        guard.register_handlers()
+    assert me[guard.COUNT] == guard.vertex_count(me) == 49
+    guard._on_undo()
+    bpy.context.view_layer.update()
+    curves = guard.vertex_curves(me)
+    assert len(curves) == 147 and not any(fc.mute for fc in curves), (numbers, len(curves))
+    _object_mode()
+    _right(_slopes(bpy.data.objects["cloth"]), 49)
+
+
+def test_undo_that_leaves_the_action():
+    """The number of vertices the mesh notes fits again, its curves are still those of the cut mesh."""
+    _undone_mesh_only(True)
+    _undone_mesh_only(False)
+
+
 def test_undoing_set_key_in_edit_mode():
     """Whatever curves that undo leaves still stay with their vertices."""
     _sloped(lambda v: v.index in (30, 31))
@@ -482,3 +521,143 @@ def test_handlers_go_with_maya_mode():
         assert not any(getattr(h, "__module__", "").endswith("point_key_guard")
                        for h in getattr(bpy.app.handlers, name)), name
     kit.enable()
+
+
+def _switch(on):
+    import_module(kit.MODULE + ".switch").set_mode(on, layout=False)
+
+
+def _in_blender(change):
+    """``change()`` while the kit is switched to Blender, then Maya mode on."""
+    _switch(False)
+    try:
+        change()
+        bpy.context.view_layer.update()
+    finally:
+        _switch(True)
+
+
+def test_cut_in_blender_mode():
+    for change, count in ((_cut(lambda v: v.index < 8), 41), (_cut(lambda v: v.index in (0, 9, 20, 48)), 45)):
+        for in_edit in (True, False):
+            ob = _sloped()
+            _in_blender(change if in_edit else lambda: (change(), _object_mode()))
+            assert not any(fc.mute for fc in guard.vertex_curves(ob.data))
+            _object_mode()
+            _right(_slopes(ob), count)
+
+
+def test_merged_in_blender_mode_right_after_keying():
+    ob = _sloped()
+    guard._dirty.add(ob.data.session_uid)       # its motion isn't stored yet
+
+    def merge():
+        _pick(lambda v: v.index in (14, 15))
+        bpy.ops.mesh.merge(type='CENTER')
+    _in_blender(merge)
+    _object_mode()
+    _right(_slopes(ob), 48)
+
+
+def test_as_many_vertices_as_before_in_blender_mode():
+    """One goes and one comes: extruded from a keyed one it is keyed, new and loose it isn't."""
+    def swap(new):
+        def change():
+            _cut(lambda v: v.index == 3)()
+            _object_mode()
+            _pick(lambda v: v.index == 47)
+            if new:
+                bm = bmesh.from_edit_mesh(bpy.context.edit_object.data)
+                bm.verts.new((3, 3, 0))
+                bmesh.update_edit_mesh(bpy.context.edit_object.data)
+            else:
+                bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={"value": (0, 0.3, 0)})
+            _object_mode()
+        return change
+    for saved in (False, True):                 # or saved there and opened in Maya mode
+        for new in (False, True):
+            _sloped()
+            if saved:
+                _switch(False)
+                try:
+                    swap(new)()
+                    path = os.path.join(tempfile.mkdtemp(), "swapped.blend")
+                    bpy.ops.wm.save_as_mainfile(filepath=path)
+                finally:
+                    bpy.ops.wm.read_homefile(use_empty=True)
+                    _switch(True)
+                bpy.ops.wm.open_mainfile(filepath=path)
+            else:
+                _in_blender(swap(new))
+            ups = _slopes(bpy.data.objects["cloth"])
+            assert len(ups) == 49 and [z for x, z in ups if x > 2] == ([0.0] if new else []), (saved, new)
+            _right([(x, z) for x, z in ups if x < 2], 48 if new else 49)
+
+
+def test_set_key_undone_in_blender_mode():
+    """That undo leaves the curves: they play on, as in Maya mode."""
+    _sloped(lambda v: v.index in (30, 31))
+    bpy.ops.ed.undo_push(message="keyed")
+    _pick(lambda v: v.index in (40, 41))
+    bpy.ops.ed.undo_push(message="picked")
+    assert bpy.ops.allset.set_key() == {'FINISHED'}
+    bpy.ops.ed.undo_push(message="keyed two more")
+    was = len(guard.vertex_curves(bpy.data.objects["cloth"].data))
+    _in_blender(bpy.ops.ed.undo)
+    curves = guard.vertex_curves(bpy.data.objects["cloth"].data)
+    assert len(curves) == was and not any(fc.mute for fc in curves), (was, len(curves))
+
+
+def test_keys_made_and_cut_in_blender_mode():
+    """Without own numbers it can't be told whose keys they are: they go off, undo brings them back."""
+    for cut, count in ((lambda v: v.index < 8, 41), (lambda v: v.index == 48, 48)):
+        _fresh()
+        ob = _grid()
+        _switch(False)
+        try:
+            for frame, up in ((1, 0.0), (10, 1.0)):
+                for i, v in enumerate(ob.data.vertices):
+                    v.co.z = up
+                    ob.data.keyframe_insert(f"vertices[{i}].co", frame=frame)
+            bpy.context.scene.frame_set(1)
+            _pick(cut)
+            bpy.ops.ed.undo_push(message="picked")
+            bpy.ops.mesh.delete(type='VERT')
+            bpy.context.view_layer.update()
+            bpy.ops.ed.undo_push(message="cut")
+        finally:
+            _switch(True)
+        ob = bpy.data.objects["cloth"]
+        assert guard.vertex_count(ob.data) == count and all(fc.mute for fc in guard.vertex_curves(ob.data))
+        bpy.ops.ed.undo()
+        bpy.context.view_layer.update()
+        ob = bpy.data.objects["cloth"]
+        curves = guard.vertex_curves(ob.data)
+        assert guard.vertex_count(ob.data) == 49 and len(curves) == 147 and not any(fc.mute for fc in curves)
+        bpy.context.scene.frame_set(10)
+        assert all(abs(v.co.z - 1) < 1e-4 for v in bmesh.from_edit_mesh(ob.data).verts)
+        bpy.context.scene.frame_set(1)
+
+
+def _all_of(me):
+    curves = compat.id_fcurves(me) if me.animation_data else []
+    return (sorted((k, str(guard._plain(v))) for k, v in me.items()), sorted(a.name for a in me.attributes),
+            [tuple(v.co) for v in me.vertices],
+            [(fc.data_path, fc.array_index, fc.mute, [tuple(kp.co) for kp in fc.keyframe_points]) for fc in curves])
+
+
+def test_other_meshes_stay_as_they_are():
+    ob = _keyed()
+    _object_mode()
+    plain, by_blender = _grid("plain"), _grid("by_blender")
+    plain.keyframe_insert("location", frame=1)
+    _switch(False)
+    try:
+        for i in range(3):
+            by_blender.data.keyframe_insert(f"vertices[{i}].co", frame=1)
+        bpy.context.view_layer.update()
+        was = [_all_of(o.data) for o in (ob, plain, by_blender)]
+        import_module(kit.MODULE + ".operators.point_key_guard").maya_mode_on()
+        assert [_all_of(o.data) for o in (ob, plain, by_blender)] == was
+    finally:
+        _switch(True)

@@ -147,8 +147,11 @@ def run_on_node(context, op, args=None):
         return {'CANCELLED'}
     ob = node.id_data if channel_box.is_bone(node) else node
     mod, name = op.split(".", 1)
+    run, args = getattr(getattr(bpy.ops, mod), name), dict(args or {})
+    if "node_only" in run.get_rna_type().properties:      # it takes the picked hidden objects too, unless told not to
+        args["node_only"] = True
     with context.temp_override(active_object=ob, object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
-        return getattr(getattr(bpy.ops, mod), name)('EXEC_DEFAULT', True, **(args or {}))
+        return run('EXEC_DEFAULT', True, **args)
 
 
 def node_button(layout, text, op, depress=False, **args):

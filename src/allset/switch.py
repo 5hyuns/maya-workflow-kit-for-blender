@@ -368,6 +368,8 @@ def register_mode():
         unregister_mode()
     safe_reg.release_panels(_mode_panels())
     safe_reg.register_all(_mode_modules(), _mode_done)
+    from .operators import command_warnings
+    command_warnings.set_reports(_mode_prefixes())
     _load_handlers_on()
     _panels_on[:] = [cls for cls in _mode_panels() if cls.is_registered]
     _registered[0] = True
@@ -379,9 +381,13 @@ def register_mode():
 _panels_on = []
 
 
+def _mode_prefixes():
+    return tuple(m.__name__ + "." for m in _mode_modules())
+
+
 def _mode_panels():
     from . import safe_reg
-    return safe_reg.own_panels(tuple(m.__name__ + "." for m in _mode_modules()))
+    return safe_reg.own_panels(_mode_prefixes())
 
 
 def unregister_mode():
@@ -390,6 +396,8 @@ def unregister_mode():
     from . import safe_reg
     safe_reg.restore_panels(_panels_on)
     _panels_on.clear()
+    from .operators import command_warnings
+    command_warnings.clear_reports(_mode_prefixes())
     failed = safe_reg.unregister_all(_mode_done)
     _registered[0] = False
     return failed
@@ -471,6 +479,8 @@ def set_mode(on, layout=True):
                 _report_failure(ex)
                 _redraw()
                 return False
+            from .operators import point_key_guard
+            point_key_guard.maya_mode_on()
         last_error[0] = None
         prefs.maya_mode = True
         from . import keymap

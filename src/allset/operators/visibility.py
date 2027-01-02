@@ -26,6 +26,7 @@ from bpy.props import EnumProperty
 from .. import undo_steps
 from .. import i18n
 from . import joint_visibility
+from .maya_errors import visible_test
 
 TOGGLE_KEY = "toggle_show_hide"   # option window key (operators/option_windows_display.py)
 KEPT = "allset_kept"              # hidden by h while selected: h / Shift+H bring it back
@@ -137,7 +138,8 @@ def _hidden(ob):
 def _signature(view_layer):
     """The visible selection as text: a kept (hidden but selected) object belongs to the selection only
     while the visible selection is still the one left when it was hidden."""
-    return "\n".join(sorted(ob.name for ob in view_layer.objects if ob.visible_get() and ob.select_get()))
+    visible = visible_test()
+    return "\n".join(sorted(ob.name for ob in view_layer.objects if visible(ob) and ob.select_get()))
 
 
 def _kept(ob, signature):
@@ -225,7 +227,8 @@ def toggle(context, dependent=False):
     order = dag.picked_in_order(context) if context.mode == 'OBJECT' else []
     members = _outliner_pick(context, vl)
     if members is None:
-        selected = [ob for ob in objs if ob.visible_get() and ob.select_get()]
+        visible = visible_test(context)
+        selected = [ob for ob in objs if visible(ob) and ob.select_get()]
         signature = _signature(vl)
         kept = [ob for ob in objs if ob.hide_viewport and _kept(ob, signature)]
         members = selected + [ob for ob in kept if ob not in selected]
@@ -269,7 +272,8 @@ def apply(context, action, dependent=None, kind='NONE'):
         return _apply_joints(context, action, kind)
     vl = context.view_layer
     objs = list(vl.objects)
-    selected = [ob for ob in objs if ob.visible_get() and ob.select_get()]
+    visible = visible_test(context)
+    selected = [ob for ob in objs if visible(ob) and ob.select_get()]
     hidden = [ob for ob in objs if ob.hide_viewport]
     if action == 'TOGGLE':
         return toggle(context, toggle_dependent() if dependent is None else dependent)
@@ -285,7 +289,7 @@ def apply(context, action, dependent=None, kind='NONE'):
             while p is not None:
                 keep.add(p.session_uid)
                 p = p.parent
-        return _hide([ob for ob in objs if ob.visible_get() and not ob.select_get() and ob.session_uid not in keep
+        return _hide([ob for ob in objs if visible(ob) and not ob.select_get() and ob.session_uid not in keep
                       and not _hidden(ob)], objs)
     if action == 'SHOW_SELECTED':
         act = vl.objects.active
@@ -335,14 +339,15 @@ def _apply_joints(context, action, kind):
         return joint_visibility.hide(context, action)
     if action == 'HIDE_UNSELECTED':
         from .dag import hierarchy
-        selected = [ob for ob in objs if ob.visible_get() and ob.select_get()]
+        visible = visible_test(context)
+        selected = [ob for ob in objs if visible(ob) and ob.select_get()]
         keep = {o.session_uid for o in hierarchy(selected)} | editing
         for ob in selected:
             p = ob.parent
             while p is not None:
                 keep.add(p.session_uid)
                 p = p.parent
-        n = _hide([ob for ob in others if ob.visible_get() and not ob.select_get() and ob.session_uid not in keep],
+        n = _hide([ob for ob in others if visible(ob) and not ob.select_get() and ob.session_uid not in keep],
                   objs)
         return n + joint_visibility.hide(context, action)
     if action == 'HIDE_ALL':
@@ -387,7 +392,8 @@ class ALLSET_OT_visibility(bpy.types.Operator):
         if context.mode in joint_visibility.JOINT_MODES:
             had_selection = joint_visibility.selection_count(context) > 0
         else:
-            had_selection = any(ob.visible_get() and ob.select_get() for ob in vl.objects)
+            visible = visible_test(context)
+            had_selection = any(visible(ob) and ob.select_get() for ob in vl.objects)
         changed = apply(context, self.action,
                         None if self.behaviour == 'SAVED' else self.behaviour == 'DEPENDENT', self.kind)
         from ..ui import layer_joints

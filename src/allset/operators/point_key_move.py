@@ -10,6 +10,7 @@ vertex keys of every mesh it was made of (``bring``).
 from mathutils import Vector
 
 from .. import compat
+from . import key_scope
 from . import point_key_guard as guard
 from .point_key_motion import SAME_FRAME, Key
 
@@ -69,7 +70,7 @@ def _mix(collection, path, curves, matrix, rest):
         if fc is None:
             fc = collection.new(path, index=axis)
             fc.mute, fc.extrapolation = template.mute, template.extrapolation
-        have = fc.keyframe_points
+        have, picked = fc.keyframe_points, key_scope.key_picks(fc)
         if len(have) != len(rows):
             have.clear()
             have.add(len(rows))
@@ -80,6 +81,7 @@ def _mix(collection, path, curves, matrix, rest):
             kp.co = (t, v[axis])
             kp.handle_left, kp.handle_right = (lt, lv[axis]), (rt, rv[axis])
         fc.update()
+        key_scope.select_picks(fc, picked)
 
 
 def transform(data, matrix):
@@ -119,8 +121,10 @@ def bring(lead, others):
     """The mesh objects ``others`` are about to be joined into ``lead``: their vertex keys go with them. They wait on
     the mesh of ``lead`` like the curves of vertices that are gone, until the vertices are there."""
     if lead.data.library is None and not guard.stale(lead.data) and guard.vertex_curves(lead.data):
+        guard.own_action(lead.data)             # another mesh that plays it keeps its curves
         guard.number_vertices(lead.data)        # keyed by one of Blender's own commands: no numbers yet
         lead.data[guard.COUNT] = guard.vertex_count(lead.data)
+        guard.give_notes(lead.data)
     for ob in others:
         me = ob.data
         if me is lead.data or me.library is not None or guard.stale(me) or not guard.vertex_curves(me):

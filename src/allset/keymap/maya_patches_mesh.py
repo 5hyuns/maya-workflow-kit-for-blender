@@ -5,7 +5,7 @@ sculpt). Run by ``maya_patches.apply`` in ``PATCHES`` order; shared state: ``may
 line of ``$S\\presets\\keyconfig\\keymap_data\\industry_compatible_data.py``.
 """
 
-from . import patch
+from . import global_keys, patch
 from .patch import make_event
 from .maya_patches_base import PICK_WALK_KEYS, UV_KM, VIEW3_SHADOWS, _add
 
@@ -16,22 +16,10 @@ from .maya_patches_base import PICK_WALK_KEYS, UV_KM, VIEW3_SHADOWS, _add
 COMPONENT_KEYS = (("F9", "VERT"), ("F10", "EDGE"), ("F11", "FACE"), ("F7", "MULTI"))
 
 
-# #698 #699 #700: the same keys with the mouse over the UV Editor do what its marking menu does (Vertex / Edge / Face
-# with UV Sync Selection on, UV / UV Shell), from Object Mode too ("Image": the UV Editor's own keymap works only in
-# Edit Mode). In the UV Editor's keymap they go first: a key the user gives them in the Hotkey Editor (1 / 2 / 3)
-# wins over Blender's select-mode keys there, like a Maya hotkey.
-UV_EDITOR_COMPONENT_KEYS = ((make_event("F9"), 'VERTEX'), (make_event("F10"), 'EDGE'), (make_event("F11"), 'FACE'),
-                            (make_event("F12"), 'UV'), (make_event("F12", alt=True), 'SHELL'))
-
-
 def patch_component_keys(kd):
     for key, comp in COMPONENT_KEYS:
         _add(kd, "Object Non-modal", "allset.component_mode", make_event(key), {"type": comp})
-    for event, comp in UV_EDITOR_COMPONENT_KEYS:
-        for km in (UV_KM, "Image"):
-            # the UV Editor's and the Image Editor's items are one key; Screen's F12 render runs where they pass
-            _add(kd, km, "allset.uv_component", event, {"mode": comp, "editor_only": True}, first=km == UV_KM,
-                 shadows=("Screen", UV_KM, "Image"))
+    global_keys.add(kd, "SelectVertexMask", "SelectEdgeMask", "SelectFacetMask", "SelectUVMask", "SelectMeshUVShell")
 
 
 # --- 19. Mesh component keys --------------------------------------------------
@@ -355,9 +343,7 @@ def patch_key_batch_3(kd):
     # #611: X / V / J over the UV Editor snap UVs while held (grid / UV points / step) like Maya; IC's X toggled the
     # 3D View's snapping there
     kd.remove("UV Editor", "wm.context_toggle", type="X")
-    for key, name in (("X", "uv_grid"), ("V", "uv_point"), ("J", "uv_step")):
-        _add(kd, "UV Editor", "allset.hold", make_event(key), {"name": name},
-             shadows=("Image",) if key == "J" else ())      # the Image Editor's J (render slots) outside edit mode
+    global_keys.add(kd, "SnapToGridPress", "SnapToPointPress", "MoveRotateScaleToolToggleSnapMode")
     # #634: the middle drag of the UV Move / Rotate / Scale tools is the kit's UV drag, like their handles: X / V / J
     # pressed or released during it snap (Blender's transform took the keys as axis keys)
     for tool, kind, idname in (("Move", 'TRANSLATE', "transform.translate"), ("Rotate", 'ROTATE', "transform.rotate"),

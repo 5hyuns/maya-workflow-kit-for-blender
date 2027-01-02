@@ -321,16 +321,18 @@ class ALLSET_OT_fx_rigid_key(bpy.types.Operator):
         return any(o.rigid_body is not None for o in context.selected_objects)
 
     def execute(self, context):
+        from . import key_scope
         frame = context.scene.frame_current
-        for ob in context.selected_objects:
-            rb = ob.rigid_body
-            if rb is None:
-                continue
-            rb.kinematic = self.passive
-            ob.keyframe_insert("rigid_body.kinematic", frame=frame)
-            if self.passive:
-                ob.keyframe_insert("location", frame=frame)
-                ob.keyframe_insert("rotation_euler", frame=frame)
+        with key_scope.selection_kept(context.selected_objects):
+            for ob in context.selected_objects:
+                rb = ob.rigid_body
+                if rb is None:
+                    continue
+                rb.kinematic = self.passive
+                ob.keyframe_insert("rigid_body.kinematic", frame=frame)
+                if self.passive:
+                    ob.keyframe_insert("location", frame=frame)
+                    ob.keyframe_insert("rotation_euler", frame=frame)
         return {'FINISHED'}
 
 

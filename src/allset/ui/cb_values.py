@@ -992,15 +992,16 @@ def insert_key(struct, name, index, keytype='KEYFRAME', frame=None, group=None):
     """Key property ``name`` of ``struct`` (an ID or a struct inside one) at the current frame (``frame``: at that
     time, with the property's value now) with the default tangents (``group``: a new curve's channel group). True
     when a key was set."""
-    from ..operators import graph_key_menu, references
+    from ..operators import graph_key_menu, key_scope, references
     references.editable_action(struct.id_data)     # a referenced node animated in its file (#745)
     at = bpy.context.scene.frame_current if frame is None else frame
     when = {} if frame is None else {"frame": frame}
     if group:
         when["group"] = group
     try:
-        if not struct.keyframe_insert(name, index=index, keytype=keytype, **when):
-            return False
+        with key_scope.selection_kept([struct]):
+            if not struct.keyframe_insert(name, index=index, keytype=keytype, **when):
+                return False
     except (TypeError, RuntimeError, ValueError):
         return False
     graph_key_menu.after_insert(struct, name, index, at)
@@ -1079,12 +1080,13 @@ def key_blend_weight(kb, keytype='KEYFRAME'):
     layers (solved like Translate), else on the Key datablock with the default tangents. True when a key was set."""
     key = kb.id_data
     path = blend_path(kb.name)
-    from ..operators import anim_layers, references
+    from ..operators import anim_layers, key_scope, references
     references.editable_action(key)
     if anim_layers.has_layers(key):
         return anim_layers.key(key, path, -1)
     try:
-        ok = key.keyframe_insert(path, keytype=keytype)
+        with key_scope.selection_kept([key]):
+            ok = key.keyframe_insert(path, keytype=keytype)
     except (TypeError, RuntimeError):
         return False
     if ok:
@@ -1096,14 +1098,15 @@ def key_blend_weight(kb, keytype='KEYFRAME'):
 def keyframe_index(ob, path, idx, keytype='KEYFRAME'):
     """Key ``path`` / ``idx`` of a node or joint ``ob`` at the current frame: on the selected animation layer when it
     has layers, with the default tangents."""
-    from ..operators import anim_layers
+    from ..operators import anim_layers, key_scope
     if isinstance(ob, bpy.types.Object) and anim_layers.has_layers(ob):
         # Maya animation layers: the key goes to the selected layer, solved so the result is the value
         return anim_layers.key(ob, path, idx)
     if is_bone(ob) and anim_layers.has_layers(ob.id_data):
         # a joint of a layered armature (Blender's keying refuses NLA-stacked data)
         return anim_layers.key_pose_bone(ob, path, idx)
-    ok = ob.keyframe_insert(path, index=idx, keytype=keytype)
+    with key_scope.selection_kept([ob]):
+        ok = ob.keyframe_insert(path, index=idx, keytype=keytype)
     if ok and path == "location" and is_bone(ob):
         from ..operators import joint_free
         joint_free.request(ob)      # a keyed child joint's Translate moves it, like Maya

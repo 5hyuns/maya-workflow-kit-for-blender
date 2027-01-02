@@ -64,7 +64,7 @@ PASS_THROUGH_FIRST = ("allset.pivot_pick", "allset.camera_wheel_note", "allset.t
                       "allset.graph_hover_drop")
 PASS_THROUGH_FIRST += ('allset.attribute_field_hover', 'allset.option_editor_key')
 PASS_THROUGH_FIRST += OUTLINER_TREE_ITEMS
-PASS_THROUGH_FIRST += ('allset.circle_stroke',)
+PASS_THROUGH_FIRST += ('allset.circle_stroke', 'allset.global_key', 'allset.focus_view')
 
 
 # --- Numpad digits = the top row (#283) -----------------------------------------------------------------------

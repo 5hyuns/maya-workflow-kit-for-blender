@@ -213,7 +213,8 @@ class ALLSET_OT_option_editor_action(bpy.types.Operator):
                 self.report({'WARNING'}, 'The editor that opened these options is no longer available')
                 return {'CANCELLED'}
             values = option_windows.values_of(spec, holder)
-            with context.temp_override(window=window, area=area, region=region):
+            from ..operators import command_warnings, maya_errors
+            with command_warnings.heard(), context.temp_override(window=window, area=area, region=region):
                 apply_run = getattr(spec, 'apply_run', None) if self.action == 'APPLY' else None
                 if getattr(spec, 'op_window', False):
                     # a command operator's own options: the operator with the window's values; nothing it works on
@@ -224,20 +225,26 @@ class ALLSET_OT_option_editor_action(bpy.types.Operator):
                     try:
                         result = undo_steps.command(spec.title, lambda: spec.run(bpy.context, values))
                     except RuntimeError as ex:
-                        text = str(ex).strip()
-                        self.report({'WARNING'}, maya_warning('', spec.op_id, label=spec.cls.bl_label) if "poll()" in text else text)
+                        if "poll()" in str(ex):
+                            self.report({'WARNING'}, maya_warning('', spec.op_id, label=spec.cls.bl_label))
+                        else:
+                            maya_errors.report_nested(self, ex)
                         return {'CANCELLED'}
                 elif apply_run is None:
                     # a Python operator call pushes no undo step: one step named after the command
-                    result = undo_steps.command(
-                        spec.title, lambda: getattr(bpy.ops.allset, 'opt_'+spec.key)(
-                            'EXEC_DEFAULT', **{k: option_windows.shown(spec, k, v) for k, v in values.items()}))
+                    try:
+                        result = undo_steps.command(
+                            spec.title, lambda: getattr(bpy.ops.allset, 'opt_'+spec.key)(
+                                'EXEC_DEFAULT', **{k: option_windows.shown(spec, k, v) for k, v in values.items()}))
+                    except RuntimeError as ex:
+                        maya_errors.report_nested(self, ex)
+                        return {'CANCELLED'}
                 else:
                     def apply_command():
                         res = apply_run(bpy.context, values)
                         option_windows.store(spec.key, values)
                         if isinstance(res, str):
-                            self.report({'WARNING'}, res)
+                            maya_errors.report_nested(self, RuntimeError(res))
                             return {'CANCELLED'}
                         return {'FINISHED'} if res is None else res
                     result = undo_steps.command(spec.title, apply_command)
@@ -263,7 +270,7 @@ class ALLSET_OT_option_editor_key(bpy.types.Operator):
         return marked_window.context_kind(context) == KIND and session(context) is not None
 
     def execute(self, context):
-        return bpy.ops.allset.option_editor_action(action=self.action)
+        return ALLSET_OT_option_editor_action.execute(self, context)      # its reports are this operator's own
 
 
 class ALLSET_PT_command_options(bpy.types.Panel):

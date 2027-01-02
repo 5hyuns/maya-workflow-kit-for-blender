@@ -82,14 +82,20 @@ def note_draw(context, top_label):
 
 def _items_of(path):
     """(items, prefix, top label) of the Maya menu at ``path`` ("Create" or "Create/Polygon Primitives")."""
-    from . import menu_sets, menu_tree
+    from . import editor_menu_data, menu_sets, menu_tree
     top = path.split("/")[0]
     entry = next((m for m in menu_tree.MENUS.values() if m[0] == top), None)
-    if entry is None:
-        return None
-    items = entry[3]
-    if path == top:
-        return items, top, top
+    if entry is None:                       # a menu of an editor's menu bar ("UV Editor/Textures/...")
+        top, items = next(((f"{editor}/{title}", got) for editor, menus in editor_menu_data.EDITORS.items()
+                           for title, got in menus if f"{path}/".startswith(f"{editor}/{title}/")), (None, None))
+        if top is None:
+            return None
+        if path == top:
+            return items, top, None
+    else:
+        items = entry[3]
+        if path == top:
+            return items, top, top
     try:
         node = menu_sets._find(items, top, path)
     except KeyError:
@@ -181,6 +187,47 @@ def _top_menu(context, label, u, size):
     return min(left, win_w - w), w, 0
 
 
+def _open_menu(context, path, u, size):
+    """(left, width, text inset) in window px of the Maya menu at ``path`` as it is open now, or None."""
+    parts = path.split("/")
+    got = _top_menu(context, parts[0], u, size)
+    if got is None:
+        return None
+    left, w, inset = got
+    win_w = context.window.width
+    for k in range(2, len(parts) + 1):      # submenus: against the parent's right edge, else its left
+        sw = width("/".join(parts[:k]), u, size)
+        if sw is None:
+            return None
+        left = left + w if left + w + sw <= win_w else left - sw
+        w, inset = sw, 0
+    return left, w, inset
+
+
+def menu_place(context, path):
+    """(left, top, width) in window px of the Maya menu at ``path``, whose first line was just clicked. A menu of the
+    Maya menu bar starts at the bar's lower edge; the top of any other is known to half a line, from the click. A menu
+    the kit doesn't know the left edge of (an editor's menu bar) is taken as clicked in the middle of the line."""
+    from . import maya_dock, menu_sets, status_line
+    u = _unit(context)
+    size = menu_sets.font_size(context)
+    at = _latest_click()
+    got = _open_menu(context, path, u, size)
+    w = width(path, u, size) or int(POPUP_MIN_UNITS * u)
+    if at is None:
+        return None
+    x, y = at[0], at[1] + u // 2
+    if got is None:
+        return int(x - TEXT_UNITS * u - menu_sets.text_width(maya_dock.TEAR_LINE, size) / 2), y, w
+    entry = _OPEN.get(context.window.as_pointer(), {}).get(path)
+    if entry is not None and entry[0] == "BAR":
+        top = status_line._top_bars.get(context.window.as_pointer())
+        bar = next((r for r in top.regions if r.type == 'HEADER'), None) if top is not None else None
+        if bar is not None:
+            y = bar.y
+    return int(got[0]), y, w
+
+
 def box_zone(context, path):
     """(zone x0, zone x1, menu left, menu right) in window px for the ❒ of menu item ``path``, or None."""
     from . import menu_sets
@@ -189,18 +236,10 @@ def box_zone(context, path):
         return None
     u = _unit(context)
     size = menu_sets.font_size(context)
-    got = _top_menu(context, parts[0], u, size)
+    got = _open_menu(context, "/".join(parts[:-1]), u, size)
     if got is None:
         return None
     left, w, inset = got
-    win_w = context.window.width
-    for k in range(2, len(parts)):          # submenus: against the parent's right edge, else its left
-        sub = "/".join(parts[:k])
-        sw = width(sub, u, size)
-        if sw is None:
-            return None
-        left = left + w if left + w + sw <= win_w else left - sw
-        w, inset = sw, 0
     got = rows("/".join(parts[:-1]))
     if got is None or path not in got[1]:
         return None
@@ -227,6 +266,16 @@ class ALLSET_OT_click_point(bpy.types.Operator):
         return {'CANCELLED'}
 
 
+def _latest_click():
+    """(x, y, event type) of the window's latest event, or None."""
+    _CLICK.clear()
+    try:
+        bpy.ops.allset.click_point('INVOKE_DEFAULT')
+    except RuntimeError:
+        return None
+    return _CLICK.get("at")
+
+
 def latest_modifiers():
     """Ctrl / Shift / Alt of the window's latest event ({"ctrl", "shift", "alt"}; {} without a window). A popup menu
     called at the pointer (the hotbox's Maya menus) runs its items with EXEC, without an event: this is what Blender
@@ -250,12 +299,7 @@ def on_box(context, path):
     zone = box_zone(context, path)
     if zone is None:
         return False
-    _CLICK.clear()
-    try:
-        bpy.ops.allset.click_point('INVOKE_DEFAULT')
-    except RuntimeError:
-        return False
-    at = _CLICK.get("at")
+    at = _latest_click()
     if at is None or at[2] != 'LEFTMOUSE':
         return False
     x0, x1, left, right = zone

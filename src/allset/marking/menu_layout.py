@@ -54,6 +54,7 @@ class Params:
     # other side of the ring stay reachable. The kit's rest: ``open_dwell`` s, moving less than ``rest_slop`` px.
     open_dwell = 0.1
     rest_slop = 2.0
+    line_off = 0.01        # px left and down of the line from the centre to a resting pointer (Session._may_open)
     # Options (add-on preferences, both off by default; marking/modal.py copies them in):
     # quick_gestures (mm_quick_gestures): the menu stays hidden while the pointer keeps moving and shows after a
     # pause of ``show_delay`` (then stays); a radial submenu entered by a hidden mark stays hidden too; a hidden mark
@@ -68,7 +69,7 @@ class Params:
     return_dwell = 0.7
 
     SIZES = ("radius", "dead", "pick_dead", "item_h", "pad", "opt_w", "list_gap", "ring_h", "ring_pad", "ring_opt",
-             "ring_list_gap", "anchor_r", "rest_slop", "icon", "icon_pad", "list_icon_pad", "icon_gap")
+             "ring_list_gap", "anchor_r", "rest_slop", "line_off", "icon", "icon_pad", "list_icon_pad", "icon_gap")
     FLAGS = ("show_delay", "click_time", "mark_time", "quick_none_time", "return_dwell", "quick_gestures",
              "submenu_guides", "open_dwell")
 

@@ -15,6 +15,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 
 from .. import results, undo_steps
+from . import point_key_guard
 
 NEW_SET = "colorSet1"          # Apply Color on a mesh without a set
 UNSET = (1.0, 1.0, 1.0, 1.0)
@@ -346,6 +347,7 @@ class ALLSET_OT_color_keyframe(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
+        from . import key_scope
         picked = _Picked(context)
         keys = 0
         try:
@@ -356,9 +358,11 @@ class ALLSET_OT_color_keyframe(bpy.types.Operator):
                 if attr is None:
                     continue
                 index = sorted({me.loops[c].vertex_index for c in corners}) if attr.domain == 'POINT' else corners
-                for i in index:   # element-level keyframe_insert can't make a path to attribute data
-                    me.keyframe_insert(f'attributes["{attr.name}"].data[{i}].color', frame=frame, group=attr.name)
-                    keys += 1
+                with key_scope.selection_kept([ob]):
+                    point_key_guard.ready(me)
+                    for i in index:   # element-level keyframe_insert can't make a path to attribute data
+                        me.keyframe_insert(f'attributes["{attr.name}"].data[{i}].color', frame=frame, group=attr.name)
+                        keys += 1
         finally:
             picked.close()
         if not keys:

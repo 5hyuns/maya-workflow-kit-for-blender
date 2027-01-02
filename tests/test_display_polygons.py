@@ -340,8 +340,25 @@ def test_custom_polygon_display_is_the_overlay_popover():
 
 
 def test_torn_off_check_items_keep_their_check_mark():
-    # the 3D View check items are a button that sets every 3D View (#731), its check mark the icon: the same in a
-    # torn-off menu (menu emboss in a panel, where Blender drops a check box)
+    # menu emboss in a panel, where Blender drops a check box: the check mark is the icon
+    maya_dock = import_module(kit.MODULE + ".ui.maya_dock")
+    prefs = preferences.get(bpy.context)
+    kept = prefs.poly_display_limit_selected
+    maya_dock._drawing_torn[0] = True
+    try:
+        for on in (True, False):
+            prefs.poly_display_limit_selected = on
+            lay = _Layout()
+            menu_sets.draw_item(lay, f"{POLYGONS}/Limit to Selected", "Limit to Selected")
+            assert lay.log[0][0] == "prop" and lay.log[0][2:] == ("poly_display_limit_selected", "Limit to Selected")
+            assert lay.icons == ['CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT'], lay.icons
+    finally:
+        maya_dock._drawing_torn[0] = False
+        prefs.poly_display_limit_selected = kept
+
+
+def test_plain_items_set_every_view_without_a_check_mark():
+    # a button that sets every 3D View (#731), without a check box like Maya's, also in a torn-off menu
     maya_dock = import_module(kit.MODULE + ".ui.maya_dock")
     overlay = _view().overlay
     for torn in (False, True):
@@ -356,7 +373,7 @@ def test_torn_off_check_items_keep_their_check_mark():
             assert lay.log[0][:3] == ("op", "allset.menu_set_value", "Face Centers"), lay.log
             props = lay.log[0][3]
             assert (props.target, props.value) == ("view3d.overlay.show_face_center", repr(not on)), props
-            assert lay.icons == ['CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT'], lay.icons
+            assert lay.icons == [], lay.icons
     overlay.show_face_center = False
 
 

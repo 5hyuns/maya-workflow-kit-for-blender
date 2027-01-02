@@ -64,7 +64,8 @@ def patch_tap_hold_and_pivot(kd):
     items[:] = [it for it in items if not any(it is a for a in annotate_d)]
     # Pivot picking precedes normal/cursor selection only during custom pivot edit.
     for km in ("3D View", "3D View Tool: Cursor"):
-        _add(kd, km, "allset.pivot_pick", make_event("LEFTMOUSE", any=True), first=True)
+        _add(kd, km, "allset.pivot_pick", make_event("LEFTMOUSE", any=True), first=True,
+             shadows=("Object Non-modal",))        # allset.focus_view passes the click on
 
 
 # --- 21. Shift+drag a manipulator = Smart Duplicate -----------------------------------

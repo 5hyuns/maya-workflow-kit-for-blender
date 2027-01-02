@@ -53,7 +53,11 @@ class ALLSET_OT_display_mode(bpy.types.Operator):
         return context.space_data is not None and context.space_data.type == 'VIEW_3D'
 
     def execute(self, context):
-        apply_display_mode(context.space_data.shading, self.mode)
+        from .focus_view import key_view
+        _window, area, _region = key_view(context)
+        if area is None:
+            return {'CANCELLED'}
+        apply_display_mode(area.spaces.active.shading, self.mode)
         return {'FINISHED'}
 
 

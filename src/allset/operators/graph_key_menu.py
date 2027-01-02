@@ -23,14 +23,15 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty
 
 from .. import undo_steps
 from .. import update_summary
-from . import time_keys
+from . import key_scope, time_keys
 from .. import i18n
 from .graph_key_edits import (_clip, _curve_keys, _END_GAP, _ensure_key, _FAR, _key_at, _remove,  # noqa: F401
                               _remove_at, _space, clamp_keys, copy_selected, cut_selected, delete_selected,
-                              editor_clipboard, editor_curves, EPS, has_selected_keys, in_key_editor, inbetween,
-                              mute_modifiers, MUTE_NAME, mute_selected, muted_times, note_kit_copy, offset_keys,
-                              paste_editor, remove_keys, RIPPLE_GAP, scale_selected, selected_keys, selected_range,
-                              set_muted, snap_selected)
+                              editor_clipboard, editor_curves, EPS, FRAMES_STAY, frames_only, has_selected_keys,
+                              in_key_editor, inbetween, mute_modifiers, MUTE_NAME, mute_selected, muted_times,
+                              NO_KEYS, note_kit_copy, nothing_pasted, offset_keys,
+                              paste_editor, remove_keys, RIPPLE_GAP, say_nothing_picked,
+                              scale_selected, selected_keys, selected_range, set_muted, snap_selected)
 from .graph_select_masks import (_curves, _flags, _graph_open, _mask, _mask_reset, _mask_tick, _prefs,  # noqa: F401
                                  _signature, MASK_POLL, mask_step, MASKS, masks, remember_masks)
 
@@ -219,6 +220,7 @@ def _keys_depsgraph(scene, depsgraph):
         fresh = op is not None and op.as_pointer() != _insert["op"] and op.bl_idname in BLENDER_KEY_OPS
         if op is not None and fresh:
             _insert["op"] = op.as_pointer()
+        made = False
         for update in update_summary.updates(depsgraph, _keys_depsgraph):
             idd = update.id
             if not isinstance(idd, bpy.types.Action):
@@ -227,7 +229,10 @@ def _keys_depsgraph(scene, depsgraph):
             if fresh and action.library is None and action.override_library is None:
                 update_summary.wrote()
                 tangent_blender_keys(action)
+                made = True
             _frames[action.name] = _curve_frames(action)
+        if made:
+            key_scope.note_keys(bpy.context)        # Blender selected its new keys, not the user
     except Exception as exc:        # a handler must never raise
         print("allset graph_key_menu:", exc)
 
@@ -266,6 +271,31 @@ class ALLSET_OT_mute_key(bpy.types.Operator):
             return {'CANCELLED'}
         _redraw(context)
         return {'FINISHED'}
+
+
+@undo_steps.no_redo_panel
+class ALLSET_OT_bake_channel(bpy.types.Operator):
+    """Set a key on every frame between the selected keys of the Graph Editor or the Dope Sheet; no key is selected
+    after it (Maya Bake Channel)"""
+    bl_idname = "allset.bake_channel"
+    bl_label = "Bake Channel"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return in_key_editor(context)
+
+    def execute(self, context):
+        if not has_selected_keys(context):      # a tangent handle alone is nothing to bake
+            self.report({'WARNING'}, NO_KEYS)
+            return {'CANCELLED'}
+        ops = bpy.ops.graph if _space(context).type == 'GRAPH_EDITOR' else bpy.ops.action
+        try:
+            with key_scope.selection_emptied():
+                return ops.bake_keys()
+        except RuntimeError as exc:         # only driven keys are selected: Blender bakes none
+            self.report({'WARNING'}, str(exc))
+            return {'CANCELLED'}
 
 
 @undo_steps.no_redo_panel
@@ -478,8 +508,8 @@ class ALLSET_OT_dope_graph_op(bpy.types.Operator):
         return res
 
 
-classes = (ALLSET_OT_mute_key, ALLSET_OT_graph_inbetween, ALLSET_OT_remove_keys, ALLSET_OT_clamp_curves,
-           ALLSET_OT_offset_curves, ALLSET_OT_graph_select_type, ALLSET_OT_dope_graph_op)
+classes = (ALLSET_OT_mute_key, ALLSET_OT_bake_channel, ALLSET_OT_graph_inbetween, ALLSET_OT_remove_keys,
+           ALLSET_OT_clamp_curves, ALLSET_OT_offset_curves, ALLSET_OT_graph_select_type, ALLSET_OT_dope_graph_op)
 
 
 def register_bindings():

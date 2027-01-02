@@ -135,14 +135,16 @@ class ALLSET_OT_panel_run(bpy.types.Operator):
         def call():
             with context.temp_override(window=context.window, area=area, region=main_region(area)):
                 return op('INVOKE_DEFAULT', **json.loads(self.props))
+        from ..operators import command_warnings, maya_errors
         try:
-            if self.op in UNDO_RUNS:
-                from .. import undo_steps
-                undo_steps.command(op.get_rna_type().name, call)
-            else:
-                call()
+            with command_warnings.heard():
+                if self.op in UNDO_RUNS:
+                    from .. import undo_steps
+                    undo_steps.command(op.get_rna_type().name, call)
+                else:
+                    call()
         except RuntimeError as ex:  # poll failed etc.
-            self.report({'WARNING'}, str(ex).strip())
+            maya_errors.report_nested(self, ex)
             return {'CANCELLED'}
         return {'FINISHED'}
 

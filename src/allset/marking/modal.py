@@ -133,7 +133,13 @@ def run_action(context, action, option=False, path=None, label=None):
     (``operators/option_windows``) opens it as the option box, and a plain run uses its saved values (a Maya
     menu item runs with its option values); ``path`` = the Maya menu path, for windows tied to a path. A finished
     command is one undo step named after the item (``undo_steps.command``); ``label`` = the item's name where there is
-    no menu path (a marking menu item)."""
+    no menu path (a marking menu item). Its warnings show as when a key runs it (``command_warnings``)."""
+    from ..operators import command_warnings
+    with command_warnings.heard():
+        return _run_command(context, action, option, path, label)
+
+
+def _run_command(context, action, option, path, label):
     from .. import undo_steps
     action = for_this_blender(action)
     if path is None and not _is_item(action):
@@ -241,6 +247,13 @@ def _label(action, path):
         return target
 
 
+def _runs_elsewhere(context):
+    """The 3D View an item runs in is not the area it was started from (or there is none: ``menu_run`` says so)."""
+    from ..ui.menu_item_ops import item_view
+    area = item_view(context)[1]
+    return area is None or area != context.area
+
+
 def _run_action(context, action, option, path):
     if _is_item(action):
         # The main-menu item itself (allset.menu_item: component / object mode rules, Maya warnings); its option box
@@ -280,7 +293,7 @@ def _run_action(context, action, option, path):
         if option:  # tool + its settings (Tool Settings window)
             bpy.ops.allset.editor_toggle(editor='TOOL_SETTINGS', show=True)
         return res
-    if kind == "v3d" and (context.area is None or context.area.type != 'VIEW_3D'):
+    if kind == "v3d" and _runs_elsewhere(context):
         return bpy.ops.allset.menu_run(op=target, props=json.dumps(props))
     if target == "wm.tool_set_by_id" and props.get("space_type") == 'IMAGE_EDITOR':
         # a UV Editor tool picked over another editor (main UV menu over the 3D View): set it in the UV Editor
@@ -597,6 +610,9 @@ class ALLSET_OT_hotbox(bpy.types.Operator):
     bl_label = "Hotbox"
     bl_options = {'INTERNAL'}
 
+    # off: a tap does nothing (the pointer is over a part of the window that is no pane)
+    tap: bpy.props.BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+
     def invoke(self, context, event):
         region = context.region
         if event.is_repeat or region is None or region.type != 'WINDOW' or draw.ACTIVE:
@@ -669,7 +685,7 @@ class ALLSET_OT_hotbox(bpy.types.Operator):
     def _release(self, context):
         end = self._hold.end if self._hold.end is not None else time.monotonic()
         self._cleanup(context)
-        if engine.is_tap(self._t0, end, self._clicked):
+        if self.tap and engine.is_tap(self._t0, end, self._clicked):
             pane_tap_later(context)
         return {'FINISHED'}
 

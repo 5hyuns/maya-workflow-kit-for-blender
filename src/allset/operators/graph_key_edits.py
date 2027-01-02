@@ -5,8 +5,12 @@ Cut / Copy / Paste / Delete / Scale / Snap Keys on them (``*_selected``, ``paste
 Curves (``clamp_keys``, ``offset_keys``). The operators that run them are in graph_key_menu, which re-exports them.
 """
 
+import itertools
+from contextlib import contextmanager
+
 import bpy
 
+from .. import i18n
 from . import key_nodes, key_scope, time_hold, time_keys
 
 MUTE_NAME = "Maya mute"
@@ -64,6 +68,51 @@ def has_selected_keys(context):
     return bool(selected_keys(context))
 
 
+NO_KEYS = "No keys selected"
+
+
+def nothing_picked(context):
+    """True in a key editor with no key and no tangent handle selected, on a locked curve or in a folded row neither: a
+    command on the selected keys does nothing there. False where Blender's own command can have something to do that
+    the kit does not look at: Grease Pencil and mask frames, the Graph Editor's Drivers mode."""
+    space = _space(context)
+    if space is None or frames_only(context) or getattr(space, "mode", "") == 'DRIVERS':
+        return False
+    graph = space.type == 'GRAPH_EDITOR'
+    if has_selected_keys(context) or not graph and _frames_picked():
+        return False
+    return not any(key_scope._flags(fc).any() for fc in _all_shown(context, space, graph))
+
+
+def _all_shown(context, space, graph):
+    """Every F-curve the key editor stands for, locked ones too. A Dope Sheet's folded rows are not among the visible
+    curves, but Blender's commands reach them: the curves of the picked nodes, or of the scene."""
+    from ..ui import graph_driven
+    yield from editor_curves(context)
+    yield from getattr(context, "visible_fcurves", None) or ()
+    if graph:
+        try:
+            yield from [fc for fc, _chan in graph_driven.driven_curves(context, space)]
+        except (AttributeError, ReferenceError, TypeError):     # as ``graph_driven.editable``
+            pass
+        return
+    owners = None
+    if getattr(getattr(space, "dopesheet", None), "show_only_selected", False):
+        owners = {node.id_data for node in key_nodes.nodes(context)} | {context.scene, context.scene.world} - {None}
+    for name, fc in key_scope._scene_curves(context, owners):
+        if name[1] != key_scope.DRIVEN:
+            yield fc
+
+
+def say_nothing_picked(op, context):
+    """The one place that says ``NO_KEYS``: True when nothing is picked. The operator then returns CANCELLED, for the
+    Help Line shows no report of one that passes the event on, and Blender's own command would find nothing either."""
+    if not nothing_picked(context):
+        return False
+    op.report({'WARNING'}, NO_KEYS)
+    return True
+
+
 # --- selected-key versions of the key windows ---------------------------------------------------------------
 
 def _remove(fc, pts):
@@ -91,8 +140,9 @@ def delete_selected(context):
 
 
 # Where the last copy was made: "editor" (a key editor: Blender's key buffer, and the kit's clipboard for a paste
-# outside the editor) or "kit" (the Time Slider, the Key menu: the kit's clipboard). Every paste gives the last copy.
-_clip = {"from": None}
+# outside the editor), "kit" (the Time Slider, the Key menu: the kit's clipboard) or None (Blender's buffer alone, e.g.
+# Grease Pencil frames). Every paste gives the last copy. "frames": Grease Pencil frames were copied along
+_clip = {"from": None, "frames": False}
 
 
 def _picked_curves(context):
@@ -106,6 +156,27 @@ def _picked_curves(context):
     return [(fc, pts) for fc, pts in picked if pts]
 
 
+def frames_only(context):
+    """True in a Dope Sheet's Grease Pencil and Mask modes: they show frames and no curves, and Copy, Cut and Paste
+    are Blender's own there."""
+    space = _space(context)
+    return space is not None and space.type == 'DOPESHEET_EDITOR' and space.mode in {'GPENCIL', 'MASK'}
+
+
+def _frames_picked():
+    """True when Grease Pencil or annotation frames are selected."""
+    return any(frame.select for name in ("grease_pencils", "annotations") for data in getattr(bpy.data, name, ())
+               for layer in data.layers for frame in layer.frames)
+
+
+def _own_command(name, **options):
+    """Run the Dope Sheet's own Copy / Paste / Delete; 1 when it did something."""
+    try:
+        return int('FINISHED' in getattr(bpy.ops.action, name)(**options))
+    except RuntimeError:
+        return 0
+
+
 def copy_selected(context):
     """Copy Keys from a key editor: the selected keys to the editor's own key buffer and to the kit's clipboard; in
     the Graph Editor the selected driven keys go to theirs (``graph_driven_keys``) along. Count of keys."""
@@ -113,8 +184,16 @@ def copy_selected(context):
     if space is None:
         return 0
     from . import graph_driven_keys
+    if frames_only(context):
+        graph_driven_keys.clear_clip()
+        note_own_copy()
+        return _own_command("copy")
     graph = space.type == 'GRAPH_EDITOR'
     picked = _picked_curves(context)
+    if not picked and not graph and _frames_picked():       # frames alone
+        graph_driven_keys.clear_clip()
+        _clip.update({"from": None, "frames": True})
+        return _own_command("copy")
     if not picked and not (graph and has_selected_keys(context)):
         return 0
     if picked:
@@ -130,23 +209,35 @@ def copy_selected(context):
     if not (n or picked):
         return 0
     key_scope.copy_picked(context, picked)
-    _clip["from"] = "editor"
+    _clip.update({"from": "editor", "frames": not graph and _frames_picked()})
     return n + sum(len(pts) for _fc, pts in picked)
 
 
 def cut_selected(context):
+    """Copy, then delete the selected keys. Grease Pencil and mask frames stay where they are: Blender pastes none into
+    a layer that has no frame left, the drawings would be lost."""
     n = copy_selected(context)
-    if n:
+    if n and editor_clipboard():
         delete_selected(context)
+        key_scope.note_keys(context)
     return n
 
 
+def note_own_copy():
+    _clip.update({"from": None, "frames": False})
+
+
 def note_kit_copy():
-    _clip["from"] = "kit"
+    _clip.update({"from": "kit", "frames": False})
 
 
 def editor_clipboard():
     return _clip["from"] == "editor"
+
+
+def any_copy():
+    """True when the kit knows what was copied last."""
+    return kit_clipboard() or editor_clipboard() or _clip["frames"]
 
 
 def kit_clipboard():
@@ -154,25 +245,235 @@ def kit_clipboard():
     return _clip["from"] == "kit" and bool(key_scope._CLIPBOARD["nodes"])
 
 
+def paste_plan(context):
+    """([(node, index of the copied node it takes, the curves alone it may change or None)], [(F-curve, key records,
+    turn of their values)], the curves on which the user selected keys) for the paste of a key editor
+    (``key_scope.paste_scope``), like Maya. The nodes are ``key_scope.editor_targets``', which takes
+    which copied node ``key_scope.node_pairs``'. The curves:
+
+    A. A copied channel goes onto the same channel, which is made where it has no keys.
+    B. The user selected keys since the copy (``key_scope.chosen_curves``): the keys go onto those curves alone,
+       whichever nodes are picked, and each of them gets some (``_onto_chosen``)."""
+    view = _view(context)
+    targets, home = key_scope.editor_targets(context, view)
+    if kit_clipboard():
+        return [(node, k, None) for node, k in key_scope.node_pairs(context, targets)], [], set()
+    if not targets and not home:
+        return [], [], set()
+    pairs, mine = _pairs(context, targets, view), _curves_of(targets)
+    others = _other_keys([fc for fc in view.shown if home or fc.as_pointer() in mine], home)
+    # a Dope Sheet's folded rows are not among the shown curves
+    there = {fc.as_pointer(): fc for fc in view.shown}
+    there.update((r.fc.as_pointer(), r.fc) for r in key_scope.scope_curves(context, key_scope.KeyScope(), targets))
+    chosen, known = key_scope.chosen_curves(context, there.values())
+    if not known:
+        chosen &= _copied_channels(pairs) | {fc.as_pointer() for fc, _recs, _turn in others}
+    if chosen:
+        return (*_onto_chosen(context, view, targets, [fc for p, fc in there.items() if p in chosen]), chosen)
+    return [(node, k, None) for node, k in pairs], others, chosen
+
+
+def _onto_chosen(context, view, targets, curves):
+    """(pairs, others) of ``paste_plan`` for the ``curves`` alone on which the user selected keys. Each takes, the
+    first there is, like Maya:
+
+    1. The copied curve of its own node and channel.
+    2. The copied curve of the same channel of another node: the one its node takes (``key_scope.node_pairs``), else
+       the first.
+    3. The copied curves in the order of the editor's list, one after another over the curves that come to this rule
+       and from the first again; the number the Channel Box shows stays."""
+    from ..ui import cb_nodes
+    nodes = [{(part, rel.lstrip("."), axis): recs for (part, rel, axis), recs in node.items()}
+             for node in key_scope._CLIPBOARD["nodes"]]
+    copied = [(rel, recs) for node in nodes for (_part, rel, _axis), recs in node.items()]
+    copied += [(path, recs) for (_action, path, _i), recs in key_scope._CLIPBOARD["others"].items()]
+    queue = itertools.cycle(copied)
+
+    def next_copied(path, fc):
+        rel, recs = next(queue)
+        return key_scope.onto_another(recs, rel, path, fc)
+
+    refs = key_scope.curve_refs(context, curves)
+    on = {ref.node.as_pointer(): ref.node for ref in refs.values()}
+    # among the targets each keeps the copied node it takes there
+    on = targets if set(on) <= {node.as_pointer() for node in targets} else list(on.values())
+    takes = {node.as_pointer(): k for node, k in _pairs(context, on, view)}
+    named = {fc.as_pointer(): recs for fc, recs, _turn in _other_keys(curves)}
+    groups, others = {}, []
+    for fc in curves:
+        ref = refs.get(fc.as_pointer())
+        if ref is None:
+            others.append((fc, named.get(fc.as_pointer()) or next_copied(fc.data_path, fc), cb_nodes.SAME))
+            continue
+        node, (group, part, rel, axes, turn) = ref.node, key_scope.curve_channels(ref)
+        order = sorted(range(len(nodes)), key=lambda k: k != takes.get(node.as_pointer()))
+        k = next((k for k in order if any((part, rel.lstrip("."), axis) in nodes[k] for axis in axes)), None)
+        keys = {axis: (part, rel.lstrip("."), axis) for axis in axes}
+        if group is None:
+            if part != "node" or not key_scope._locked(node, rel, axes[0]):
+                others.append((fc, next_copied(rel, fc) if k is None else nodes[k][keys[axes[0]]], turn))
+            continue
+        _node, items, came, only = groups.setdefault((node.as_pointer(), group.rel), (node, {}, set(), set()))
+        only.add(fc.as_pointer())
+        for axis, key in keys.items():
+            if (part, rel, axis) not in items and (k is None or key in nodes[k]):
+                items[(part, rel, axis)] = next_copied(rel, fc) if k is None else nodes[k][key]
+                came.add(k)
+    # all three channels from one copied node: its curves as they are (``key_scope.clip_onto``)
+    return [(node, came.pop() if len(items) == 3 and len(came) == 1 and None not in came else items, only)
+            for node, items, came, only in groups.values()], others
+
+
+def _pairs(context, targets, view):
+    return key_scope.node_pairs(context, targets, view) if key_scope._CLIPBOARD["nodes"] else []
+
+
+def _copied_channels(pairs):
+    """The pointers of the curves the copied channels of ``pairs`` have on their nodes."""
+    return {fc.as_pointer() for node, k in pairs for fc in key_scope.copied_curves(node, k, 'CHANNEL')
+            if fc is not None}
+
+
+def _buffer_does(context, pairs, others):
+    """True when Blender's own key buffer pastes the same as ``paste_plan``'s ``pairs`` and ``others``, only faster:
+    all the keys go back onto the curves they came from and the editor shows no other node's. (It pastes a single
+    copied curve into every one shown, and the first of several into a single one.)"""
+    came, shown = key_scope._CLIPBOARD["from"], {fc.as_pointer() for fc in editor_curves(context)}
+    if (not editor_clipboard() or len(pairs) != len(came) or len(others) != len(key_scope._CLIPBOARD["others"])
+            or any(only is not None or tuple(came[k][:3]) != key_scope._name(node) for node, k, only in pairs)):
+        return False
+    curves = [fc for node, k, _only in pairs for fc in key_scope.copied_curves(node, k, 'CHANNEL')]
+    if None in curves:
+        return False
+    back = {fc.as_pointer() for fc in curves} | {fc.as_pointer() for fc, _recs, _turn in others}
+    return (back <= shown and shown <= back | _curves_of([node for node, _k, _only in pairs])
+            and (len(shown) == 1) == (len(back) == 1))
+
+
+def _view(context):
+    """The ``key_scope.EditorView`` of the key editor."""
+    space = _space(context)
+    dopesheet = getattr(space, "dopesheet", None)
+    return key_scope.EditorView(editor_curves(context), space.type == 'DOPESHEET_EDITOR',
+                                not getattr(dopesheet, "show_only_selected", True))
+
+
+def _curves_of(nodes):
+    """The pointers of all the curves of ``nodes``: their own, their object data's, shape keys' and materials'."""
+    from .. import compat
+    out = {fc.as_pointer() for node in nodes for part in ("node", "data", "shape")
+           for fc in key_scope.part_curves(node, part)}
+    for node in nodes:
+        for slot in getattr(node, "material_slots", ()):
+            mat = slot.material
+            for owner in (mat, getattr(mat, "node_tree", None)):
+                if owner is not None:
+                    out |= {fc.as_pointer() for fc in compat.id_fcurves(owner)}
+    return out
+
+
+def _other_keys(curves, own=False):
+    """[(one of ``curves``, copied key records, turn of their values)] of the copied curves no node of the animation
+    clipboard has (a material's): each goes onto its own curve, else, without ``own``, onto one of the same name."""
+    others = key_scope._CLIPBOARD["others"]
+    named = {} if own else {(path, i): recs for (_action, path, i), recs in reversed(list(others.items()))}
+    out = []
+    for fc in curves if others else ():
+        path, index = fc.data_path, fc.array_index
+        recs = others.get((fc.id_data.name, path, index), named.get((path, index)))
+        if recs is not None:
+            out.append((fc, recs, (1.0, 0.0)))
+    return out
+
+
+NOT_PICKED = i18n.mark("No objects selected to paste keys")
+FRAMES_STAY = i18n.mark("Cut copied the frames and left them in place")
+
+
+def nothing_pasted(context):
+    """What a key editor says after a paste that pasted nothing."""
+    if in_key_editor(context):
+        view = _view(context)
+        if (view.dope or not view.all_nodes) and not key_scope._really_picked(context, key_nodes.nodes(context)):
+            return NOT_PICKED
+    return "Nothing keyable selected"
+
+
 def paste_editor(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge"):
     """Paste Keys into a key editor from its buffer: Current = at the current time, Clipboard = at the copied
     times; Merge mixes, Replace replaces the pasted range, Insert pushes later keys right by the pasted length.
     Time / value offsets move the pasted keys; Copies repeats them end to end. A newer copy made outside the key
-    editors is what gets pasted, onto the selected nodes."""
+    editors is what gets pasted, onto the picked nodes. What goes where: ``paste_plan``."""
     space = _space(context)
     if space is None:
         return 0
-    if kit_clipboard():
-        return key_scope.paste_scope(context, time_range=time_range, time_offset=time_offset,
-                                     value_offset=value_offset, copies=copies, method=method, edit='CHANNEL')
-    graph = space.type == 'GRAPH_EDITOR'
+    time_range = "Clipboard" if time_range == "Clipboard" else "Current"        # Start, Start/End: the current time too
+    own = {"offset": 'NONE' if time_range == "Clipboard" else 'START',
+           "merge": 'OVER_RANGE' if method == "Replace" else 'MIX'}
+    if frames_only(context):
+        return _own_command("paste", **own)
+    plain = not time_offset and not value_offset and copies <= 1 and method != "Insert"    # Blender's paste has none
+
+    def paste(own_keys=True, driven=False):
+        # where they go is read from the selected keys, before the paste clears them
+        pairs, others, chosen = paste_plan(context) if own_keys else ([], [], set())
+        targets = graph_driven_keys.paste_targets(context) if driven else []
+        n = 0
+        with key_scope.new_keys_selected():
+            if driven:
+                n += graph_driven_keys.paste(context, time_range, time_offset, value_offset, copies, method, targets)
+            if not own_keys:
+                pass
+            elif plain and _buffer_does(context, pairs, others):
+                with _all_marked(context):
+                    n += paste_editor_native(context, time_range, method)
+            else:
+                n += key_scope.paste_scope(context, time_range=time_range, time_offset=time_offset, pairs=pairs,
+                                           others=others, value_offset=value_offset, copies=copies, method=method,
+                                           edit='CHANNEL')
+            if own_keys and _clip["frames"]:
+                n += _paste_frames(context, own)
+        if n and editor_clipboard():
+            key_scope.note_keys(context, chosen)
+        return n
+
     from . import graph_driven_keys
-    if graph and graph_driven_keys.has_clip():      # driven keys copied: the kit's clipboard (time keys along)
-        n = graph_driven_keys.paste(context, time_range, time_offset, value_offset, copies, method)
-        if not graph_driven_keys.clip_native():
-            return n
-        return n + paste_editor_native(context, time_range, time_offset, value_offset, copies, method)
-    return paste_editor_native(context, time_range, time_offset, value_offset, copies, method)
+    if kit_clipboard():
+        return paste()
+    if _clip["from"] is None and space.type == 'DOPESHEET_EDITOR' and _clip["frames"]:
+        return _paste_frames(context, own)
+    if not editor_clipboard():
+        return paste_editor_native(context, time_range, method)
+    if space.type == 'GRAPH_EDITOR' and graph_driven_keys.has_clip():   # driven keys copied: the kit's clipboard
+        return paste(graph_driven_keys.clip_native(), driven=True)      # (time keys along)
+    return paste()
+
+
+@contextmanager
+def _all_marked(context):
+    """Every curve of the editor selected in the channel list, for Blender's paste, which leaves out the others; after
+    it the ones that were."""
+    marks = {fc.as_pointer(): fc.select for fc in editor_curves(context)}
+    for fc in editor_curves(context):
+        fc.select = True
+    try:
+        yield
+    finally:
+        for fc in editor_curves(context):
+            fc.select = marks.get(fc.as_pointer(), fc.select)
+
+
+def _paste_frames(context, options):
+    """The Grease Pencil frames copied along with the keys: Blender's own paste, with every curve locked (with keys
+    to paste it can leave the frames out)."""
+    open_curves = [fc for fc in editor_curves(context) if not fc.lock]
+    for fc in open_curves:
+        fc.lock = True
+    try:
+        return _own_command("paste", **options)
+    finally:
+        for fc in open_curves:
+            fc.lock = False
 
 
 def _own_target(context):
@@ -187,59 +488,27 @@ def _own_target(context):
     return any(free[0].data_path.endswith(rel) and axis == index for _part, rel, index in copied)
 
 
-def paste_editor_native(context, time_range="Current", time_offset=0.0, value_offset=0.0, copies=1, method="Merge",
-                        flipped=False):
-    """Paste Keys from the editor's own key buffer; ``flipped`` = the mirrored pose (left and right swapped). The
-    channels not pasted into keep their values (``time_hold.values_kept``)."""
-    with time_hold.values_kept(context, time_hold.owners_of(editor_curves(context))) as touch:
-        return _paste_buffer(context, time_range, time_offset, value_offset, copies, method, flipped, touch)
-
-
-def _paste_buffer(context, time_range, time_offset, value_offset, copies, method, flipped, touch):
-    space = _space(context)
-    graph = space.type == 'GRAPH_EDITOR'
-    paste = bpy.ops.graph.paste if graph else bpy.ops.action.paste
-    offset = 'NONE' if time_range == "Clipboard" else 'START'
-    merge = 'OVER_RANGE' if method == "Replace" else 'MIX'
+def paste_editor_native(context, time_range="Current", method="Merge", flipped=False):
+    """Paste Keys from the editor's own key buffer (Merge or Replace, one copy, no offsets: the other options are
+    ``key_scope.paste_scope``'s); ``flipped`` = the mirrored pose (left and right swapped). The channels not pasted
+    into keep their values (``time_hold.values_kept``). Returns the number of pasted keys."""
+    paste = bpy.ops.graph.paste if _space(context).type == 'GRAPH_EDITOR' else bpy.ops.action.paste
     n = 0
-    shift = 0.0
-    for _i in range(max(1, int(copies))):
-        before = {fc.as_pointer(): {kp.as_pointer() for kp in fc.keyframe_points} for fc in editor_curves(context)}
+    with time_hold.values_kept(context, time_hold.owners_of(editor_curves(context))) as touch:
         try:
             with key_nodes.locks_held('CHANNEL', context) as held:
                 if held and not _own_target(context):
-                    return n
-                paste(offset=offset, merge=merge, flipped=flipped)
+                    return 0
+                paste(offset='NONE' if time_range == "Clipboard" else 'START',
+                      merge='OVER_RANGE' if method == "Replace" else 'MIX', flipped=flipped)
         except RuntimeError:
-            return n
-        pasted = []
+            return 0
         for fc in editor_curves(context):
-            if fc in held:
-                continue
-            old = before.get(fc.as_pointer(), set())
-            pasted += [(fc, kp) for kp in fc.keyframe_points if kp.as_pointer() not in old or kp.select_control_point]
-        if not pasted:
-            return n
-        span = max(kp.co.x for _f, kp in pasted) - min(kp.co.x for _f, kp in pasted)
-        dx = time_offset + shift
-        for fc, kp in pasted:
-            u = time_keys.value_unit(fc)
-            if abs(dx) > 1e-9:
-                time_keys._move(kp, dx)
-            if abs(value_offset) > 1e-12:
-                time_keys._offset_value(kp, value_offset * u)
-        if method == "Insert":
-            start = min(kp.co.x for _f, kp in pasted)
-            ids = {kp.as_pointer() for _f, kp in pasted}
-            for fc in {f.as_pointer(): f for f, _k in pasted}.values():
-                for kp in fc.keyframe_points:
-                    if kp.as_pointer() not in ids and kp.co.x >= start - EPS:
-                        time_keys._move(kp, span + 1.0)
-        for fc in {f.as_pointer(): f for f, _k in pasted}.values():
-            touch(fc)
-            fc.update()
-        n += len(pasted)
-        shift += span + 1.0
+            pasted = 0 if fc in held else sum(kp.select_control_point for kp in fc.keyframe_points)
+            if pasted:                                  # Blender selects the pasted keys
+                touch(fc)
+                fc.update()
+                n += pasted
     return n
 
 
@@ -373,7 +642,8 @@ def _key_at(fc, t):
 def _ensure_key(fc, t):
     """A key at time ``t`` on ``fc`` holding the curve's value there (the existing one if any)."""
     if _key_at(fc, t) is None:
-        fc.keyframe_points.insert(t, fc.evaluate(t))
+        kp = fc.keyframe_points.insert(t, fc.evaluate(t))
+        kp.select_control_point = kp.select_left_handle = kp.select_right_handle = False
 
 
 def _remove_at(fc, times):

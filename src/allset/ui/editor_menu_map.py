@@ -68,10 +68,10 @@ def _tangents_menu(ed):
     return m
 
 
-def _channel_commands(ed, menu, graph):
+def _channel_commands(ed, menu):
     """Bake / Mute / Lock: the Graph Editor's Curves menu, the Dope Sheet's Channels menu (Maya 2026)."""
     return {
-        f"{ed}/{menu}/Bake Channel": "graph.bake_keys" if graph else "action.bake_keys",
+        f"{ed}/{menu}/Bake Channel": "allset.bake_channel",
         f"{ed}/{menu}/Mute Channel": ("allset.mute_channel", {"mute": True}),
         f"{ed}/{menu}/Unmute Channel": ("allset.mute_channel", {"mute": False}),
         f"{ed}/{menu}/Lock Channel": ("allset.lock_channel", {"lock": True}),
@@ -80,7 +80,7 @@ def _channel_commands(ed, menu, graph):
 
 
 def _curves_menu(ed, graph):
-    m = _channel_commands(ed, "Curves", graph)
+    m = _channel_commands(ed, "Curves")
     for side, sub in (("PRE", "Pre Infinity"), ("POST", "Post Infinity")):
         for label, mode in (("Cycle", "CYCLE"), ("Cycle with Offset", "CYCLE_OFFSET"), ("Oscillate", "OSCILLATE"),
                             ("Linear", "LINEAR"), ("Constant", "CONSTANT")):
@@ -95,6 +95,7 @@ def _curves_menu(ed, graph):
             f"{ed}/Curves/Smooth Filter (Butterworth)": "graph.butterworth_smooth",
             f"{ed}/Curves/Smooth Filter (Gaussian)": "graph.gaussian_smooth",
             f"{ed}/Curves/Euler Filter": "graph.euler_filter",
+            # Blender's own: the new keys stand in for the selected ones, so they are selected
             f"{ed}/Curves/Resample Curve": "graph.bake_keys",
         })
     else:
@@ -107,7 +108,7 @@ def _curves_menu(ed, graph):
 
 def _edit_menu(ed, graph):
     move = "transform.translate" if graph else "allset.dope_move_keys"
-    scale = "transform.resize" if graph else ("transform.transform", {"mode": 'TIME_SCALE'})
+    scale = "transform.resize" if graph else ("allset.dope_move_keys", {"scale": True})
     m = {
         f"{ed}/Edit/Undo": "ed.undo",
         f"{ed}/Edit/Redo": "ed.redo",
@@ -318,7 +319,7 @@ MAP = {
     f"{DS}/View/Frame Playback Range": "anim.scene_range_frame",
     f"{DS}/View/Center Current Time": "action.view_frame",
     f"{DS}/View/Dope Sheet Summary": _prop(f"{_DS}.show_summary"),
-    **_channel_commands(DS, "Channels", False),
+    **_channel_commands(DS, "Channels"),
     **_keys_menu(DS, False),
     **_list_show_menus(DS),
     f"{DS}/Edit/Select Unsnapped": "allset.select_unsnapped",

@@ -90,14 +90,26 @@ def save():
         print("Maya Workflow Kit: could not save window places:", ex)
 
 
+HERE = "menu:"           # kinds named "menu:<menu>" open where they are asked for, never at their last place
+
+
+def keeps_place(kind):
+    """Windows of ``kind`` open where they were last; a torn-off menu's (``HERE``) opens at the menu every time."""
+    return not kind.startswith(HERE)
+
+
 def place(kind):
     """The remembered rect of ``kind`` or None."""
+    if not keeps_place(kind):
+        return None
     if not _state["loaded"]:
         load()
     return _places.get(kind)
 
 
 def remember(kind, rect):
+    if not keeps_place(kind):
+        return
     if not _state["loaded"]:
         load()                      # what is on disk first, then this rect over it
     rect = [int(v) for v in rect]
@@ -170,6 +182,43 @@ def target_in_window(kind, window, area, default=None):
     return snap_margins(fitted, bounds) if fitted is not None else None
 
 
+def _off(got, rect, enough):
+    """How far ``got`` is from ``rect`` (both x, y, w, h; left and top edges): (size lost, distance)."""
+    lost = max(0, enough - got[2]) + max(0, rect[3] - got[3])
+    return lost, abs(got[0] - rect[0]) + abs(got[1] + got[3] - rect[1] - rect[3])
+
+
+def _whole_view(screen):
+    """The rect of all four view panels of ``screen`` together, or None."""
+    from . import four_view
+    panels = list(four_view.block(screen).values())
+    if not panels:
+        return None
+    x, y = min(a.x for a in panels), min(a.y for a in panels)
+    return _Rect(x, y, max(a.x + a.width for a in panels) - x, max(a.y + a.height for a in panels) - y)
+
+
+def nearest_area(windows, rect, enough=0):
+    """(window, area) of ``windows`` where a window of ``rect`` (screen px) keeps the most of its size and then comes
+    closest to its place; None when no area is big enough. ``enough``: the width that loses nothing (0 = the rect's).
+    A four view counts as one area (``open_at`` folds it)."""
+    from . import four_view
+    best, enough = None, enough or rect[2]
+    for window in windows:
+        whole = _whole_view(window.screen)
+        for area in window.screen.areas:
+            rel = (rect[0] - window.x, rect[1] - window.y, rect[2], rect[3])
+            own = fit(rel, _rect(area))
+            pane = whole is not None and four_view.pane_of(window.screen, area)
+            got = fit(rel, _rect(whole)) if pane else own
+            if got is None:
+                continue
+            key = (*_off(got, rel, enough), *(_off(own, rel, enough) if own is not None else (rel[2] + rel[3], 0)))
+            if best is None or key < best[0]:
+                best = (key, window, area)
+    return best[1:] if best is not None else None
+
+
 # --- carving and opening -------------------------------------------------------------------------------------------
 
 def _rect(a):
@@ -237,6 +286,20 @@ def calling_operator():
     return None
 
 
+def split(window, area, direction, factor):
+    """Split ``area`` at ``factor`` of its width (VERTICAL) or height (HORIZONTAL): (the left / bottom area, the right
+    / top area, which of the two is the new one), or None when it can't be split. Blender keeps ``area`` as the bigger
+    part, so the new area is the left / bottom one up to the middle and the right / top one above it. Neither has its
+    new rect before the next tick."""
+    before = {a.as_pointer() for a in window.screen.areas}
+    with bpy.context.temp_override(window=window, screen=window.screen, area=area):
+        bpy.ops.screen.area_split(direction=direction, factor=factor)
+    new = next((a for a in window.screen.areas if a.as_pointer() not in before), None)
+    if new is None:
+        return None
+    return (area, new, new) if factor > 0.5 else (new, area, new)
+
+
 class _Carve:
     """Splits ``area`` until one piece covers the target rect — every cut in one tick, each piece's rect worked out
     from the cut (Blender lays areas out only between ticks: an area split in this call keeps its old rect, and the
@@ -254,6 +317,7 @@ class _Carve:
         self.joins = []
         self.todo = cuts(rect, _rect(area))
         self.wait = 0
+        self.timer = self.tick          # one object: Blender knows a timer by it
 
     def _window(self):
         return live_refs.window(self.win)
@@ -320,21 +384,18 @@ class _Carve:
             factor = (at - lo) / size if size else 0
             if not 0.02 < factor < 0.98:
                 continue
-            before = {a.as_pointer() for a in window.screen.areas}
-            with bpy.context.temp_override(window=window, screen=window.screen, area=piece):
-                bpy.ops.screen.area_split(direction=direction, factor=factor)
-            new = next((a for a in window.screen.areas if a.as_pointer() not in before), None)
-            if new is None:
+            parts = split(window, piece, direction, factor)
+            if parts is None:
                 continue
+            low, high, new = parts
             new.ui_type = self.piece_type
             if self.piece_type == PIECE:
                 _blank(new)
             self.made.append(new.as_pointer())
             self.joins.append((piece.as_pointer(), new.as_pointer()))
-            # the smaller part is the new area: left / bottom below the middle, right / top above it
             first = [px, py, at - px, ph] if vertical else [px, py, pw, at - py]
             second = [at, py, px + pw - at, ph] if vertical else [px, at, pw, py + ph - at]
-            geo[new.as_pointer()], geo[piece.as_pointer()] = (first, second) if factor < 0.5 else (second, first)
+            geo[low.as_pointer()], geo[high.as_pointer()] = first, second
             inside = geo[new.as_pointer()]
             if inside[0] <= cx < inside[0] + inside[2] and inside[1] <= cy < inside[1] + inside[3]:
                 piece = new
@@ -446,6 +507,12 @@ def deferred():
     return _deferred[0]
 
 
+def carving(win_ptr):
+    """True while a place is being carved out of the window ``win_ptr``: its areas are split for a moment."""
+    # asked of the timer itself: Blender drops it when a file is opened
+    return any(c.win == win_ptr and bpy.app.timers.is_registered(c.timer) for c in _pending.values())
+
+
 def reopening(kind):
     """True while the opening operator runs again to copy the carved piece of ``kind`` (its first run did the rest
     of its work already)."""
@@ -467,25 +534,27 @@ def open_at(context, area, kind, default=None, then=None, piece_type=None):
             return None
         new = dupli(context, window, piece or area)
     else:
+        from . import four_view
         rect = target_in_window(kind, window, area, default) if kind and not bpy.app.background else None
-        call = None
-        if rect is not None and rect != _rect(area):
+        call, pane, fits = None, rect is not None and four_view.pane_of(window.screen, area), True
+        if pane:                               # a window the panel is too small for is cut out of the whole view
+            want = place(kind) or default
+            fits = abs(rect[2] - want[2]) <= CARVE_SLACK and abs(rect[3] - want[3]) <= CARVE_SLACK
+            if fits and not keeps_place(kind):          # nearer to its place across the panels
+                fits = rect == target_in_window(kind, window, _whole_view(window.screen), default)
+        if rect is not None and (rect != _rect(area) or not fits):
             if then is not None:
                 call = then
             else:
                 op = calling_operator()
                 call = (op.bl_idname, op.as_keywords()) if op is not None else None
         if call is not None and kind not in _pending:
-            from . import four_view
-            pane = four_view.pane_of(window.screen, area)
-            want = place(kind) or default
-            fits = want is None or (abs(rect[2] - want[2]) <= CARVE_SLACK and abs(rect[3] - want[3]) <= CARVE_SLACK)
             if pane and fits:
                 four_view._folded.add(window.as_pointer())       # the panel is cut for a moment: Space waits
             carve = _pending[kind] = _Carve(kind, window, area, rect, call, piece_type, pane and not fits, default,
                                             busy=pane and fits)
             carve.start()
-            bpy.app.timers.register(carve.tick, first_interval=TICK_FAST)
+            bpy.app.timers.register(carve.timer, first_interval=TICK_FAST)
             _deferred[0] = True
             return None
         if kind in _pending:

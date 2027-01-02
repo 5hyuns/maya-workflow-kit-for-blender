@@ -34,6 +34,7 @@ import bpy
 from mathutils import Vector
 
 from .. import results
+from . import key_scope
 
 IK_BLEND = "ikBlend"
 # handle: 1 while a turned joint of its chain is shown (Maya solves the chain again only when the handle changes)
@@ -264,11 +265,12 @@ def fk_end(arm, pb, con):
 
 # --- keys ---------------------------------------------------------------------------------------------------------
 
+@key_scope.selection_kept()
 def _key(owner, path, frame, group, index=-1, interp=None):
     """Key ``path`` with the Default In / Out Tangent like the S key, or ``interp``."""
+    from . import graph_key_menu
     if not owner.keyframe_insert(path, index=index, frame=frame, group=group):
         return
-    from . import graph_key_menu
     graph_key_menu.after_insert(owner, path, index, frame)
     if interp is None:
         return
@@ -299,6 +301,7 @@ def _key_rp_channels(handle, frame):
             _key(handle, f'["{name}"]', frame, handle.name)
 
 
+@key_scope.selection_kept()
 def set_ik_fk_key(context, found, frame=None):
     """Maya Set IK/FK Key on ``found`` (ik_constraints). Returns the handles keyed."""
     from . import rig_maya

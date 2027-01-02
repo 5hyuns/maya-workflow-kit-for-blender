@@ -36,7 +36,7 @@ from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, StringProperty
 
 from .. import i18n
-from . import naming
+from . import key_scope, naming
 from .anim_layer_tracks import (add_object, _add_track, BASE, blend_node, display_layer, ensure_base, ensure_list,
                                 _evaluate, _fcurve, has_layers, is_scale, layer_curves, layer_ids, layers, _leaf, MARK,
                                 members, _new_action, order_tracks, remove_object, restore_strip_state, SCALE_PATHS,
@@ -235,6 +235,7 @@ def _identity(path):
     return 1.0 if is_scale(path) else 0.0
 
 
+@key_scope.selection_kept()
 def zero_key(scene, obs, frame=None):
     """Maya Zero Key Layer (``cmds.setKeyframe(identity=True,
     inTangentType="flat")``): an identity key on every member channel of the selected layer at ``frame`` (an existing
@@ -286,6 +287,11 @@ def merge_down(scene, layer):
     keys; the layer is deleted."""
     if layer == BASE:
         return False
+    with key_scope.selection_emptied():
+        return _merge_onto_base(scene, layer)
+
+
+def _merge_onto_base(scene, layer):
     for ob in members(scene, layer):
         base_act = _strip(tracks(ob)[BASE]).action
         curves = layer_curves(ob, BASE) + layer_curves(ob, layer)
